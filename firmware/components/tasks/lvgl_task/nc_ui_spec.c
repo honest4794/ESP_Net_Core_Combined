@@ -3152,13 +3152,25 @@ static int s_cp_to_x, s_cp_to_y, s_cp_to_w, s_cp_to_h;
 // 索性保留圓角框：視覺同設計稿一致，成本差唔多。
 // 呼吸 = border_opa 每 16 ms 變一次 → 每次 invalidate 整個框 bbox（~61 KB）；
 // 閒置頁率由 4.3 升到 ~23 頁/s（2026-12-09 上板實測，drops/fail 0）。
-static void cp_frame_pulse_cb(void *v, int32_t o)
+// 呼吸動畫開關（2026-12-14 用家定調：以流暢度優先 → 預設關）。
+// 為什麼關：border_opa 140↔255、700 ms、LV_ANIM_REPEAT_INFINITE，每 16 ms
+// invalidate 整個焦點框 bbox（~61 KB）；連閒置都食 **62% 單核**
+// （CP-F 實測 static 10 s：swdraw 6.20 s），動畫一嚟就冇 CPU 剩 → 肉眼見「卡」。
+// studio 線 2026-12-12 亦已喺 4927ee29 關過同一個動畫。要開返就 -DNC_UI_FOCUS_PULSE=1。
+#ifndef NC_UI_FOCUS_PULSE
+#define NC_UI_FOCUS_PULSE 0
+#endif
+
+static void __attribute__((unused)) cp_frame_pulse_cb(void *v, int32_t o)
 {
     lv_obj_set_style_border_opa((lv_obj_t *)v, (lv_opa_t)o, 0);
 }
 
 static void cp_frame_pulse_start(void)
 {
+#if !NC_UI_FOCUS_PULSE
+    return;
+#else
     if (s_cp_frame == NULL) {
         return;
     }
@@ -3176,6 +3188,7 @@ static void cp_frame_pulse_start(void)
     lv_anim_set_exec_cb(&a, cp_frame_pulse_cb);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
     lv_anim_start(&a);
+#endif
 }
 
 static void cp_anim_progress(void *v, int32_t p)
