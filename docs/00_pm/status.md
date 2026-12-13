@@ -23099,3 +23099,39 @@ unpinned，只可報總量。數值包含 run-time counter 的少量 context-swi
 - 實測：按頂部按鈕 → activity `ui POST /api/reboot`、板子重開（`up_s` 由 0 起）。
 
 **提醒**：`ui.json` 的 `start` 係「開機讀一次」——改完一定要重啟，所以「儲存＋重啟」就係日常流程。
+
+### 7.759 2026-12-13（`redo/1210-1755` 補齊 WebMaster＋經網頁服務 OTA）
+
+**背景**：`1210-1755`（由 12-10 17:55 `925c0bed` 重建）只帶 UI／字型／投喂，`web_tools/`
+對該 base **零改動**，studio 12-10～12-13 的 6 個 webmaster commit 全部落後，今日新開的
+「模式手動設定」頁在 redo 上完全沒有。決定 redo 做正線，先補齊網頁服務再上板。
+
+**搬落嚟的 6 個 commit（只搬 `web_tools/`，firmware／UI 一行都唔碰）**：
+`85522f2a` 免權限一鍵開（`OpenWebMaster.command`＋指令小抄）、`1ea535e4` 換板後
+`0x100D` 帶住舊 cid → 全部 timeout（點名前清返廣播）、`0c312aff` IDE 樹骨架目錄＋
+上載目標跟當前目錄、`60597172` known-dir 顯示空目錄、`9931ae5b` 投喂 timeout 後補
+`FILE_SCAN`、`22c33232` 指令頁「模式手動設定」0x3105／0x3106（`send_frame` no_ack 廣播）。
+
+**順手修**：`tests/test_frontend.py` 的 `EXPECTED` 未加 `71-mode-manual.js`，令
+`test_js_dir_has_exactly_expected_modules`／`..._in_expected_order` 兩支紅（studio 上同樣紅）。
+加返之後 webmaster 測試 **357 passed, 1 skipped**；`node --check` 三個 js 通過。
+
+**建置**（macOS，`idf=v6.1.1`）：`make.py build ESP32-S3-Control-Panel-F
+--project ESP32-S3-Control-Panel-F-ModeTest --fresh` → 89 s，image **1,643,280 B**
+（`0x191310`，分區剩 61%），比上一顆 −2,288 B。
+
+**OTA 經 WebMaster**（`POST /api/firmware?apply=1&expect_chip=esp32s3`，唔使放手動／
+唔使 BOOT）：**31.8 s**、`sha256=0142a31e…`、`applied=1`。
+
+**上板驗證（CP-F `0x9830`，port `/dev/cu.usbmodem1401`，transport=cdc）**：
+- `status sys`：`fw=690336b0`（＝`PROJECT_VER`，同 image descriptor 一致）、
+  `app=0a7fb240`、`rst=3`、`idf=v6.1.1`。
+- `0x1005` 任務表：`render_task`／`pixel_encode_task`／`lvgl_task`／
+  `pixel_paint_task`／`pixel_effect_task` 全部 `level=4 started=1`。
+- 開機入 `control_panel`：`模式目錄已更新（gen=0、0 筆）`、計時卡 `00:00 待機`
+  —— 預期，因為 `fw_hash` 一變就 factory reset，`/data` 重新 seed（冇 mode／冇字型覆蓋檔）。
+- FAT 可讀：`/api/file?path=/ui/ui.json` 回 `start=control_panel`（新預設已入 seed）。
+
+**已知（唔係今次改動）**：`h_dma` 只剩 ~500 B，SD 的 `sdmmc_cmd: allocate_dma_buf` 隔幾秒
+就 `err=0x101`，連帶 `nc_file_action: sha256 失敗`；舊 image（`4927ee29-dirty`）同一現象。
+要修就要再壓 internal DMA（scratch／band 或 sha 的 buffer），另案處理。
