@@ -787,7 +787,7 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     //   LCD band 16 KB→8 KB（4 KB×2，仍然雙緩衝）、OSD 23 KB→PSRAM、scratch 以外唔再削。
     // 實測搬返 internal 之後 h_int 仍然有 ~14.8 KB（壞之前係 5.9 KB），寫檔／OTA 安全。
     s_scratch = heap_caps_malloc(s_scratch_bytes,
-                                 MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);   // A/B 實驗：PSRAM
 #endif
     bool alloc_ok = (s_page_frame != NULL) &&
                     (NC_LVGL_FULL_MODE ? true : (s_scratch != NULL));

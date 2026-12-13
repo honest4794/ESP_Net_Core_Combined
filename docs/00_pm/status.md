@@ -23249,3 +23249,26 @@ headroom 改由另外三樣供給，唔再靠 scratch：
   —— 仍然係爆之前（5,900 / 440）嘅 2.5–16 倍；
 - 寫檔 `PUT /t.txt` → ok；factory reset 後自動 seed **17 個檔**；
 - 模式目錄 5 s／30 s 兩隻正常。
+
+### 7.765 2026-12-13（A/B：LVGL scratch 擺 internal vs PSRAM —— 冇分別）
+
+用家要求「用數據驗證擺位有冇影響」，唔靠肉眼。做法：餵一隻 **300 秒**倒數模式
+（每 tick 都重繪 bar，係連續 workloads），重開機 re-arm，之後用 `status rt` 量
+10 秒內每個 task 嘅 CPU `run` 增量，再用 `0xF081` 量 LCD 幀數／幀間隔。
+
+| 指標（10 s 取樣） | scratch=internal | scratch=PSRAM |
+|---|---:|---:|
+| `swdraw` CPU | 6.336 s（63.4%） | 6.337 s（63.4%） |
+| `lvgl_loop` CPU | 4.782 s（47.8%） | 4.787 s（47.9%） |
+| `lcd_encode` CPU | 0.683 s（6.8%） | 0.686 s（6.9%） |
+| `lcd_out` CPU | 0.304 s（3.0%） | 0.300 s（3.0%） |
+| LCD 幀數 | 504（**50.4 fps**） | 504（**50.4 fps**） |
+| `avg_us` | 19,991 | 19,998 |
+| `bad`／`overrun` | 1／3 | 0／1 |
+
+**結論**：完全一樣（誤差 <0.1%）。原因：scratch 只有 **7.7 KB**（320×12×2），
+遠細過 S3 嘅 **32 KB D-cache** → 長期 cache-resident，寫入唔會落到 PSRAM。
+所以之前「搬 PSRAM 會慢」嘅顧慮喺呢個尺寸下唔成立。
+
+**定案**：scratch 擺 **PSRAM**（多 7.7 KB headroom，量到零代價）；
+`h_int` 21,423／`h_dma` 13,635 B。
