@@ -23180,3 +23180,29 @@ ModeTest 正常。另外 `/data` 寫檔仍然 `err_write_fail`、SD 一直
 - 目錄餵 0x0101（5 s）＋0x0102（30 s），重開機後主動倒嘅係已確認嗰隻
   （log `mode 0x0102、30000 ms` → `00:30 … 00:00`、bar 276→0）；
 - 轉旋鈕調節期間 log **冇再出現新的 `計時（預覽）` 重設行**（要現場扭實機確認手感）。
+
+### 7.762 2026-12-13（internal DMA 見底 → `/data` 全死；少一個 LCD band 救返）
+
+**症狀**：`/data` 讀寫全部失敗——`FILE_SCAN 完成：0 個檔`、`sha256 失敗`（連 16 B
+`manifest.ncst` 都讀唔到）、WebMaster 檔案頁空白、上傳 `err_write_fail`、模式目錄
+cache 只落得一半（第二隻名／長度重開機就冇）。`storage` 顯示 `free 7.1 MB`，
+即係**唔係滿**、亦唔係分區壞（`fs_format` 後 `fmt` 由 -99 → 0，照樣寫唔入）。
+
+**根因**：FatFS 要一個 DMA-capable sector buffer（512 B），但板上 `h_dma` 只剩
+**~440 B** → `heap_caps_malloc(MALLOC_CAP_DMA)` 失敗 → 所有檔案 I/O 靜默失敗。
+（同一時間 SD 一直 `sdmmc_cmd: allocate_dma_buf: not enough mem, err=0x101`。）
+
+**改法**：`nc_render_task.c` 的 `LCD_BAND_SLOTS` 2 → 1（每條 band 8 KB internal DMA）。
+代價：LCD 冇 double buffering（UI 靜態為主，可接受）；換到嘅 DMA 即刻救返 FatFS。
+
+**上板驗證**（CP-F 0x9830、ModeTest、fw `d82ebcaf-dirty`、`app=8af644c8`）：
+- `sys`：`h_int` 5,900 → **14,395 B**、`h_dma` 440 → **6,607 B**；
+- `fs_format` + 重開機 → seed **16 個檔**（`/config/*`、`/pixel/*`、`/ui/ui.json`…）；
+- 寫檔：`PUT /api/file?path=/t.txt` → `ok`、`sha256=2cf24dba…`，讀返 `hello`；
+- 模式目錄：餵 0x0101（5 s）＋0x0102（30 s），**等 ~6 s 俾 cache 落盤**再重開機，
+  兩隻嘅名同長度都保住（唔等就只會保住第一隻）；
+- 倒數照跑：`00:05 → 00:04 → 00:02 → 00:01 → 00:00`（bar 276→0）。
+
+**待跟**：`NC_LVGL_SCRATCH_LINES`（320×12×2 = 7.7 KB internal DMA）同 USB rx
+frame buffer（8,205 B）仲可以再壓；production build（冇 pixel 任務）理論上更鬆，
+但之前會 reboot loop，未查。

@@ -1212,7 +1212,11 @@ static void px_stop(void)
 //   一頁切成 N 個 band（每 band ≤ 8 KB internal），band 之間各自 set_window；
 //   唔使 continuous-window streaming API，先驗證分層同 render 薄化。
 #define LCD_BAND_BYTES 8192u
-#define LCD_BAND_SLOTS 2
+// 2026-12-13：2 → 1。CP-F 呢塊板 internal DMA 見底（h_dma ~440 B），
+// FatFS 連 512 B sector buffer 都攞唔到 → /data 全部讀寫失敗（寫檔、scan、
+// 字型、模式 cache 全死）。少一個 8 KB band 換返 ~8 KB DMA，代價係 LCD
+// 冇 double buffering（UI 靜態為主，可接受）；要返雙緩衝就再諗其他位。
+#define LCD_BAND_SLOTS 1
 
 typedef struct {
     nc_disp_job_t job;
