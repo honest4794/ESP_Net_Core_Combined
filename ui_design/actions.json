@@ -26,6 +26,12 @@
         "value"
       ]
     },
+    "pixel.brightness.set": {
+      "desc": "設定燈效亮度（arg = 0..31，控制輸出燈／外部；唔係螢幕背光）",
+      "args": [
+        "value"
+      ]
+    },
     "page.home": {
       "desc": "回 Home（清 history，載入 start page；長按返回鍵同效）",
       "args": []

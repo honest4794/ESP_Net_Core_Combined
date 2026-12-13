@@ -3380,16 +3380,15 @@ static void cp_draw_bright(bool apply)
         lv_obj_set_style_bg_color(s_cp_segs[i], c, 0);
     }
     if (apply) {
-        int pct = (s_cp_bright * 100 + 15) / 31;
         char arg[16];
-        snprintf(arg, sizeof arg, "%d", pct);
-        const int idx = nc_ui_action_find("brightness.set");
+        snprintf(arg, sizeof arg, "%d", s_cp_bright);
+        const int idx = nc_ui_action_find("pixel.brightness.set");
         if (idx >= 0) {
-            nc_ui_action_call(idx, arg);   // 經 action 層發指令，同舊項目 _display_cmd 一致
+            nc_ui_action_call(idx, arg);   // 燈效亮度（控制外部燈），唔再經螢幕背光
         } else {
-            (void)nc_display_brightness_apply((uint8_t)pct, false);
+            ESP_LOGW(TAG, "CP 亮度：action pixel.brightness.set 唔存在");
         }
-        ESP_LOGI(TAG, "CP 亮度指令 brightness=%d%%（%d/31）", pct, s_cp_bright);
+        ESP_LOGI(TAG, "CP 燈效亮度=%d/31（唔係螢幕背光）", s_cp_bright);
     }
 }
 
@@ -3517,6 +3516,10 @@ static void nc_cp_on_page_loaded(const char *id)
         }
     }
     s_cp_bright = 20;
+    uint32_t pb = 20;
+    if (nc_ui_key_u32("pixel.brightness", &pb) && pb <= 31) {
+        s_cp_bright = (int)pb;     // 跟返 pixel.brightness（燈效亮度，唔係螢幕背光）
+    }
     cp_setup_cells();
     cp_draw_wheel();
     cp_draw_bright(false);
