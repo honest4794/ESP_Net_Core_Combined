@@ -2680,7 +2680,11 @@ static void cp_update_timer(void)
     const uint8_t ps = (has_paint && nc_px_paint_play_state != NULL)
                            ? nc_px_paint_play_state() : 0u;
     bool preview = false;
-    if (!has_paint) {
+    // 冇 pixel 管線（production／display-only）一定走目錄預覽。
+    // 有管線但**冇任何播放中嘅 mode**（cur==0 或 total==0，例如面板只餵過目錄、
+    // 未有真 /pixel/modes 資產）都退回目錄預覽 —— 否則計時卡永遠 00:00 待機，
+    // 用家餵咗 mode 都見唔到倒數。真實播放中（cur/total 有值）就照跟步數。
+    if (!has_paint || cur == 0 || total == 0) {
         const uint32_t n = nc_mode_catalog_count();
         if (n > 0) {
             uint32_t idx = (s_cp_cursor >= 0) ? (uint32_t)s_cp_cursor : 0u;

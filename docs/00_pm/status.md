@@ -23135,3 +23135,31 @@ unpinned，只可報總量。數值包含 run-time counter 的少量 context-swi
 **已知（唔係今次改動）**：`h_dma` 只剩 ~500 B，SD 的 `sdmmc_cmd: allocate_dma_buf` 隔幾秒
 就 `err=0x101`，連帶 `nc_file_action: sha256 失敗`；舊 image（`4927ee29-dirty`）同一現象。
 要修就要再壓 internal DMA（scratch／band 或 sha 的 buffer），另案處理。
+
+### 7.760 2026-12-13（CP 計時卡：冇真播放都倒數得到）
+
+**用家問題**：餵咗模式目錄（0x3102／0x3108），面板模式卡見到「測試模式」，但計時卡一直
+`00:00 待機`，冇倒數。
+
+**根因**：`cp_update_timer()` 用 `nc_px_paint_steps_played != NULL` 判斷「有冇 pixel 管線」。
+ModeTest 有 pixel 任務 ⇒ `has_paint=true` ⇒ 永遠走真步數；但真播放要有
+`/pixel/modes/*.json`，而板上冇資產（`px_content: 請求 mode=1：表入面冇（現有 0 個）`），
+所以 `cur/total` 永遠 0 → 待機。目錄預覽那段 code 喺 `!has_paint` 之下，永遠跑唔到。
+
+**改法**：預覽條件由「冇管線」擴到「冇管線 **或者** 冇任何播放中嘅 mode」：
+`if (!has_paint || cur == 0 || total == 0)`。真播放中（cur/total 有值）照舊跟步數，
+所以唔會影響正常播放；只係「有管線但未播」時，用目錄所選 mode 做 wall-clock 預覽。
+
+**上板驗證**（CP-F `0x9830`、ModeTest、fw `da1f2ce6-dirty`、`app=d3304939`）：
+- `modules/lab/feed_test_mode.py --seconds 30 --name 測試模式 --id 1` → 目錄 1 筆；
+- device log 連續：`計時（預覽）：00:25 → 00:20 → 00:15 → 00:10 → 00:05 → 00:00`、
+  `bar 238→193→146→100→54→18→0`；`ui.json on_end=stop` 生效，凍結喺 `00:00`。
+
+**同場發現（未修）**：production `ESP32-S3-Control-Panel-F`（display-only）同日刷上同一塊板
+會 reboot loop（`status` 全部 timeout、esptool 要撞幾次 usb-reset 才入得返）；
+ModeTest 正常。另外 `/data` 寫檔仍然 `err_write_fail`、SD 一直
+`allocate_dma_buf: not enough mem`（內部 DMA 只剩 ~440 B）——同之前 OTA／PSA 係同一個
+記憶體病，另案處理。
+
+**刷機不再需要按 BOOT**：`esptool --before usb-reset` 可以直接將板子送入 ROM bootloader
+（實測 read/write-flash 全部正常），所以「按 BOOT 一齊插線」呢一步可以省。
