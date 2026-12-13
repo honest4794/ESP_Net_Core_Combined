@@ -33,6 +33,7 @@ EXPECTED = [
     "65-browser-flash.js",
     "66-flash-request.js",
     "70-console.js",
+    "71-mode-manual.js",
     "75-shell.js",
     "78-lvfont.js",
     "79-lvgl.js",

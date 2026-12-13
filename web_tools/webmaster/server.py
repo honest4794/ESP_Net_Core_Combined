@@ -310,6 +310,11 @@ def _identify_addr(link) -> int | None:
     # 永遠學唔到 cid，之後全部請求用廣播 → 全部 timeout（2026-12-07 實測）。
     # 只在「完全唔知 cid」時才叫用；force=1 清 firmware 的去重記錄，
     # 保證一定答（正常重連會先用記住的 cid，唔會行到這裡）。
+    # ⚠ 點名前一定要**廣播**：換板／換 port 之後，`_probe_addr()` 會把 link.addr
+    # 留在「記住的舊 cid」；唔清就會變成「用舊 cid 問新板」→ 三次都靜默 timeout，
+    # 之後所有請求都打去舊 cid（2026-12-10 實測：舊板 0x912C → 新板 0x36D8，
+    # WebMaster 重連卡死喺 addr=0x912c、status 全部 timeout）。
+    link.addr = 0xFFFF
     req = bytes([1, 0xFF, 0xFF, 0x00, 0x00, 0x01])
     # 剛開 port 時第一幀可能未打通（USJ 要等 driver settle），單次失敗 = 之後所有
     # 請求都用廣播 = 全部 timeout（2026-12-07 實測：addr 停在 0xffff，連
@@ -378,6 +383,7 @@ def _connect(state: State, body: dict) -> dict:
                 cid = state.cids.get(key)
                 if cid is not None and not _probe_addr(link, cid):
                     cid = None
+                    link.addr = 0xFFFF     # probe 已把 addr 設成舊 cid；清返做廣播
                 if cid is None:
                     cid = _identify_addr(link)
                 if cid is not None:
@@ -764,6 +770,10 @@ def create_app(sim_root: str | Path | None = None,
         if not (0 <= addr <= 0xFFFF):
             raise HTTPException(status_code=400, detail="addr 超出 16-bit")
         link.addr = addr
+        # 手動設定（換板／學唔到 cid 時）要記住：重連會先用記住的 cid probe，
+        # 唔係就會再一次撞「舊 cid 問新板」。
+        if addr not in (0, 0xFFFF) and state.active:
+            state.cids[state.active] = addr
         return {"ok": True, "addr": hex(addr)}
 
     @app.post("/api/disconnect")
@@ -1762,12 +1772,34 @@ def create_app(sim_root: str | Path | None = None,
             expect = body.get("expect")
             exp = {int(str(x), 0) for x in expect} if expect else None
             timeout = float(body.get("timeout", 5))
+            addr = body.get("addr")
+            addr = int(str(addr), 0) & 0xFFFF if addr not in (None, "", False) else None
+            no_ack = bool(body.get("no_ack"))
         except (ValueError, TypeError) as e:
             raise HTTPException(status_code=400, detail=f"參數錯：{e}")
         with state.lock:
+            if no_ack:
+                try:
+                    link.send_frame(cmd, payload, addr=addr)
+                except LinkError as e:
+                    raise HTTPException(status_code=504, detail=str(e))
+                state.activity(x_actor or "api", "NC4 send(no_ack)",
+                               cmd=f"0x{cmd:04X}", bytes=len(payload),
+                               addr=f"0x{(addr if addr is not None else link.addr):04X}", ok=True)
+                return {"ok": True, "cmd": f"0x{cmd:04X}", "no_ack": True, "len": 0}
             try:
-                rcmd, rsp = link.request(cmd, payload, expect=exp, timeout=timeout)
+                rcmd, rsp = link.request(cmd, payload, expect=exp, timeout=timeout, addr=addr)
             except LinkError as e:
+                # 0x3102／0x3108 投喂冇 ACK，timeout 係預期；但 cache/modes.ncst
+                # 已經寫入，順手叫一次 FILE_SCAN，令 WebMaster 檔案列表見到新檔。
+                if cmd in (0x3102, 0x3108):
+                    try:
+                        files.scan(link, 0)
+                    except LinkError:
+                        pass
+                    state.activity(x_actor or "api", "NC4 feed",
+                                   cmd=f"0x{cmd:04X}", bytes=len(payload), ok=True)
+                    return {"ok": True, "feed": True, "timeout": str(e)}
                 state.activity(x_actor or "api", "NC4 cmd",
                                cmd=f"0x{cmd:04X}", bytes=len(payload), ok=False)
                 raise HTTPException(status_code=504, detail=str(e))
