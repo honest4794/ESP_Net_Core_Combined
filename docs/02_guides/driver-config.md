@@ -325,12 +325,11 @@ python3 tools/nc4.py --port <PORT> --addr 0x<CID> status cfg     # act.run 應�
 - `nc_cfg_load` 會 typed 解析（`nc_enc_cfg_t`）；hwcheck 會 claim 四支腳（`enc` owner）。
 - `drv_enc` 兩條路：
   1. **PCNT 硬件正交解碼（主路；S3／P4／C6）**：正交解碼在硬件做，**唔會漏格**
-     （舊版 1 kHz 軟件輪詢仍有「每幾格跳一批」，status §7.686）。用 IDF
-     `pcnt_unit_config_t.flags.accum_count = 1`，計數器過 ±32000 由 driver 在 ISR
-     累加，`pcnt_unit_get_count()` 直接讀連貫位置 —— 唔使自己睇 overflow。
-     用 IDF 的 overflow 補償三步（`accum_count=1`＋watch point ±32000，見 IDF 文件
+     （舊版 1 kHz 軟件輪詢仍有「每幾格跳一批」，status §7.686）。用 IDF 的 overflow
+     補償三步：`flags.accum_count = 1` ＋ watch point ±32000（見 IDF 文件
      「Compensate Overflow Loss」；**只開 `accum_count` 唔夠**，冇 watch point 位置每
-     32000 count 會跳返 0）。
+     32000 count 會跳返 0）。之後 `pcnt_unit_get_count()` 直接讀連貫位置 —— 唔使自己
+     睇 overflow。
      參考：舊專案 `mp_Net-Core/slave/driver/enc_drv.py`＋`machine.Encoder`；實作在
      MicroPython fork `mp_Make-Tools/lib/micropython/ports/esp32/modules/machine.py`。
   2. **軟件輪詢 fallback**（冇 PCNT 或 PCNT 開唔到）：1 kHz task 讀 A/B ＋
@@ -364,7 +363,15 @@ python3 tools/nc4.py --port <PORT> --addr 0x<CID> status cfg     # act.run 應�
   · `take_delta()` 係「讀硬件 count 再減上次快照」，唔係逐個 event queue；UI 慢幾拍都唔會漏步
     （只會合併成一個較大的 delta，loop 用 `while` 逐格餵 `nc_ui_adjust`）。
   · `pos`＝累計 detent 步數（UI 已 consume 的），`edges`＝`|count|` 絕對活動量（含機械彈跳），
-    兩者语义唔同。
+    兩者語義唔同。
+  · **超出「範圍」點算？分三層**：
+    ① 硬件：PCNT 有 ±32000 上限，但 overflow 補償後對外係**單調位置（唔會歸零／跳）**；
+    ② driver：`pos` 係 int32 累計、無界（理論上 ~2^31 counts ≈ 5.4 億格才需要理）；
+    ③ UI：真正嘅範圍語意由 UI 決定 —— focus／list 用 `% n` **環形捲動**
+    （`nc_ui_focus_next`，捲到最尾會返最頭並 scroll into view）、slider edit
+    **clamp** 0–100、CP 亮度 **clamp** 0–31、CP 模式輪 `% n` 環形。
+    只有 reboot／driver reinstall（install 時 `memset`）會將 `pos` 歸零；冇 NC4 reset
+    指令，虛擬注入只係加／減 delta。所以「重設」唔係處理超界嘅手段，範圍由 widget 決定。
 
 
 ## 3. LED 10 個 schema key（`driver.json:LED.*`）
