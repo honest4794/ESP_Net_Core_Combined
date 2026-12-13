@@ -224,8 +224,9 @@ boot[B01] 7.89 | B02 148.00 | B03 0.58 | B04 1.73 | B05 0.88 | B06 15.19
 
 - **TFT 畫面目視**（顏色次序／方向／可讀性）：驅動同 flush 已上板量到（draws↑、fail=0），
   但 AI 睇唔到實體畫面；用家要目視確認。方向／紅藍可改 `driver.json:TFT.rotation`／`color_order`。
-- 旋轉編碼器：PCNT 硬件解碼已接（2026-12-14），但**實體轉動手感**要用人手轉；
-  AI 只驗到 `src=pcnt`、`cnt` 隨虛擬注入變、UI 正常。I2C／WS2812 仍未接（見上表）。
+- 旋轉編碼器：PCNT 硬件解碼已接（2026-12-14）**並已上板驗**——`src=pcnt`、實體右／左轉
+  log `ENC delta=±1`（每格一步、`virt=0`）、按鈕 back 正常（status §7.769）。
+- I2C／WS2812 仍未接（見上表）。
 - SD 32K／64K staging（內部 DMA 已被 64 KB bench 緩衝佔用；要測就要減 tests 映像 BSS）。
 - 4 KB chunk 寫入要換一張基準卡做 A/B 才能確認「卡嘅 4 KB 寫上限」歸因
   （現有證據：同卡 raw 4 KB 寫 2,131 KB/s < 基準 FAT 4 KB 2,317）。

@@ -23376,13 +23376,22 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
   抖動不漂移／不變量）；cfgstruct_test 250/250（新增 phases／filter 預設、phases=2 冇 steps → 2、phases=3 → invalid＋回 4）。
 - build：ModeTest `0x193c40`（1,653,824 B、**+8,880 B**、分區剩 61%）；production CP-F
   `0x17ade0`（1,551,840 B、**+9,104 B**、分區剩 63%）。
-- 上板：**未上板**——`/dev/cu.usbmodem1401` 被另一個 `python3.1`（pid 54652、lsof FD 4u）
-  佔住，而本 session 開 serial 亦被 sandbox 擋（`Operation not permitted`）。所以
-  `src=pcnt`、`cnt` 同實體轉動手感**未在真機確認**（唔當測過）。板空閒時：OTA →
-  `python3 tools/nc4.py --port <PORT> status display` 睇 `input.src=pcnt`、`input.cnt` 隨手轉變、
-  再人手轉格確認 UI ±1。
+- 上板（**已驗**，經 WebMaster `http://127.0.0.1:8011` 的 `POST /api/firmware?apply=1&expect_chip=esp32s3`）：
+  - OTA：ModeTest image 1,653,824 B、sha256 `12d73bf5…2417`、**30.27 s**、`applied=true`；
+    換 `fw_hash` → `/data` factory reset＋重 seed（預期行為）。
+  - 重啟後 `status sys`：`fw=06a48205-dirty`、`app=7f019a31`、`rst=3`、`cid=38960 (0x9830)`、
+    `idf=v6.1.1` —— 即新映像真係跑起。
+  - `status display.input`：`{en:1, src:"pcnt", phases:4, cnt:8, edges:388, presses:1,
+    virt:0, raw:15, pos:2}` → **PCNT 已安裝**（`src=pcnt` 只會喺 `nc_enc_drv_hw()` 為 true 時出現）。
+  - **實體轉旋鈕**（用家右轉再左轉）：device log `ENC delta=+1 pos=3…14` → `ENC delta=-1
+    pos=13…2`，每格 ±1、`virt` 保持 0（唔係虛擬注入）→ 硬件正交路徑真係計到；
+    net count 8／4＝pos 2 對得上。`edges=388` 係「已 consume 的 |count| 總量」，
+    含機械彈跳的來回 edge（net 變化仍然正確）——呢個係帳面定義，不是漏格。
+  - 按鈕：`BTN back down（GPIO 8）`、`presses=1`；UI 由 control_panel 返回 launcher
+    （nav=10、errors=0、fail=0）。
+  - 全程 device log **0 條 error**；PCNT 安裝／watch point／filter 冇失敗。
 
 **未做**
-- 真機 PCNT 行為／手感（等板）。
 - `phases=1／2` 未在真機驗（CP-F 用預設 4）；第二粒編碼器（第二個 PCNT unit）未驗。
+- 長按 700 ms／confirm 按鈕喺本輪冇逐項按（只 back 一次），機制同舊版一樣未改。
 - P4 的 PCNT（4 unit）未特別調參；C3 冇 PCNT 只行 fallback。
