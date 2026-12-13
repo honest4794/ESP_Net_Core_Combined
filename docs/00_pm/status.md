@@ -23206,3 +23206,30 @@ cache 只落得一半（第二隻名／長度重開機就冇）。`storage` 顯�
 **待跟**：`NC_LVGL_SCRATCH_LINES`（320×12×2 = 7.7 KB internal DMA）同 USB rx
 frame buffer（8,205 B）仲可以再壓；production build（冇 pixel 任務）理論上更鬆，
 但之前會 reboot loop，未查。
+
+### 7.763 2026-12-13（真正抽 headroom：LVGL scratch 搬 PSRAM ＋ band 4 KB×2）
+
+**用家問**：之前試過好多次都冇事，為何這次會爆？係唔係今次某個改動攞多咗緩衝？
+
+**查證（唔靠估）**：
+- **靜態 RAM 完全一樣**：用 `esptool image-info` 加總兩個 image 嘅 DRAM／IRAM segment —
+  studio 12-12 build 同 redo 今晚 build 都係 **DRAM 40,912 B／IRAM 72,400 B**，
+  即係今次新加嘅（軟件 SHA-256、亮度邏輯）冇令靜態 RAM 增長。
+- **緩衝常數兩邊一樣**：`LCD_BAND_BYTES 8192 × 2`、`NC_LVGL_SCRATCH_LINES 12`
+  （320×12×2 = 7.7 KB internal）、`usb.rx 8,205 B` —— `nc_lvgl_task.c` 兩條分支
+  byte-identical。
+- **呢塊板一直喺邊緣**：studio 自己 §7.758（2026-12-10）就記錄過**一模一樣**嘅病
+  （`h_int 191 B`、檔案操作全失敗），當時靠「scratch 24→12、band 3→2」救返。
+  今晚只係再跌穿一次；而且 free heap 會跟 uptime／操作漂移（studio 32 分鐘後
+  都跌到 179 B），所以「之前試幾次都冇事」係因為每次都未跌穿。
+
+**真正抽 headroom（唔再只係削）**：
+- `nc_lvgl_task.c`：LVGL scratch（7.7 KB）由 internal 搬 **PSRAM**。scratch 係 LVGL
+  繪製目標（CPU 畫、flush 再 blit 去 page frame），**全程唔經 DMA**，唔需要 internal。
+- `nc_render_task.c`：`LCD_BAND_BYTES 8192 → 4096`、`LCD_BAND_SLOTS 1 → 2`
+  （總量一樣 8 KB，但**恢復 double buffering**）。
+
+**上板驗證**（CP-F 0x9830、ModeTest、fw `7aac617c-dirty`、`app=6644fbeb`）：
+- `h_int` 5,900 → **21,727 B**；`h_dma` 440 → **13,939 B**（首次開機就自動 seed
+  17 個檔，唔使再 fs_format）；
+- 寫檔 `PUT /t.txt` → ok；模式目錄 5 s／30 s 兩隻正常；倒數 `00:05 → 00:00`。

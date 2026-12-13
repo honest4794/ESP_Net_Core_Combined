@@ -776,11 +776,13 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
 #else
     const size_t scratch_lines = NC_LVGL_SCRATCH_LINES;
     s_scratch_bytes = (size_t)w * scratch_lines * 2u;
-    // 大條帶（> 40 KB）放 PSRAM；細條帶放 internal DMA（LVGL 寫得快）。
+    // 一律放 PSRAM（2026-12-13）。scratch 係 LVGL 嘅**繪製目標**：CPU 畫入去，
+    // flush 時再 blit 去 s_page_frame（PSRAM），全程唔經 DMA，唔需要 internal。
+    // 320×12×2 = 7.7 KB 對呢塊板嚟講係救命 headroom（internal 見底時 FatFS
+    // 連 2 KB 讀取緩衝都 malloc 唔到 → 檔案全死，見 status §7.758／§7.762）。
+    // 代價：LVGL 寫 PSRAM 慢過 internal，但 draw 範圍細（12 行），可接受。
     s_scratch = heap_caps_malloc(s_scratch_bytes,
-                                 (s_scratch_bytes > 40960u)
-                                     ? (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
-                                     : (MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 #endif
     bool alloc_ok = (s_page_frame != NULL) &&
                     (NC_LVGL_FULL_MODE ? true : (s_scratch != NULL));
