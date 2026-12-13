@@ -465,8 +465,13 @@ static bool osd_ensure_buffers(void)
         return s_osd_buf[0] != NULL;
     }
     const size_t bytes = (size_t)s_osd_w * s_osd_h * 2u;
-    s_osd_buf[0] = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL);
-    s_osd_buf[1] = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL);
+    // OSD 狀態列（320×18×2 = 11.5 KB ×2）係**資源**，唔係 DMA buffer：
+    // 佢由 render task 的 process_overlay() 用 CPU 逐像素 blend 入 band buffer，
+    // 全程冇 DMA 讀過呢塊記憶體 → 應該擺 PSRAM（2026-12-13 用家定調：
+    // PSRAM 本來就係用嚟放資源；internal 留返俾 DMA 同 stack）。
+    // 兩塊合共 23 KB，係目前 internal 最大嘅「擺錯位」項目。
+    s_osd_buf[0] = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    s_osd_buf[1] = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (s_osd_buf[0] == NULL || s_osd_buf[1] == NULL) {
         heap_caps_free(s_osd_buf[0]);
         heap_caps_free(s_osd_buf[1]);
