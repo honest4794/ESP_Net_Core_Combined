@@ -344,6 +344,28 @@ python3 tools/nc4.py --port <PORT> --addr 0x<CID> status cfg     # act.run 應�
   `pos` = 累計 detent 步數。每次有 delta 會 log `ENC delta=%+d pos=%d`，對齊舊
   ControlPanelTask 的 `enc_pos`／`[CP] enc_delta`（2026-12-08）。
 - 原 `PIN.list` 的 `encC`／`btn` 已搬入 `ENC.GPIO`（避免兩層 claim 同一腳）。
+- **資料流（LVGL 唔會直接碰硬件）**：
+
+  ```text
+  A/B(GPIO41/42) ──► PCNT 硬件正交計數（4x、filter 1 µs、accum_count+watch ±32000）
+                          │ pcnt_unit_get_count()
+                          ▼
+                  drv_enc「中間記錄」◄── nc_enc_drv_inject_*（NC4 0x1401／WebMaster／dev ui.rotate）
+                          │ take_delta()／take_confirm()／take_back()／poll(長按)（consume 後清零）
+                          ▼
+                  lvgl_task display loop（DISP_PERIOD_MS=5 ms）
+                          │ nc_ui_adjust(±1)／nc_ui_confirm()／nc_ui_exit()／nc_ui_home()
+                          ▼
+                  LVGL 語意層（focus／slider edit／CP 模式輪）→ invalidate → 重繪
+  ```
+
+  · 真硬件同網頁／NC4 注入**寫入同一組記錄**（`virt_delta`／`confirm_hit`／`back_hit`），
+    UI 分唔到；`status display.input.virt` 只係帳面用（例如今次上板靠 `virt=0` 證明係手轉）。
+  · `take_delta()` 係「讀硬件 count 再減上次快照」，唔係逐個 event queue；UI 慢幾拍都唔會漏步
+    （只會合併成一個較大的 delta，loop 用 `while` 逐格餵 `nc_ui_adjust`）。
+  · `pos`＝累計 detent 步數（UI 已 consume 的），`edges`＝`|count|` 絕對活動量（含機械彈跳），
+    兩者语义唔同。
+
 
 ## 3. LED 10 個 schema key（`driver.json:LED.*`）
 

@@ -20,7 +20,7 @@
 //   2) 軟件輪詢（fallback）：SOC 冇 PCNT（C3）或 PCNT 開唔到 → 1 kHz task 讀 A/B，
 //      4-state 表解碼。會漏格，所以開機 `ESP_LOGE` 大聲講（鐵律 9：唔靜默降級）。
 //
-// 按鈕（confirm／back）兩條路一樣：display loop 每 tick（約 20 ms）呼叫
+// 按鈕（confirm／back）兩條路一樣：display loop 每 tick（DISP_PERIOD_MS=5 ms）呼叫
 // `nc_enc_drv_poll()` 讀 GPIO 電平 —— 取樣率本身就係 debounce，另外 700 ms 長按。
 // 虛擬硬件注入（NC4 0x1401 HW_CTL）兩條路共用。
 #include "nc_enc_drv.h"
