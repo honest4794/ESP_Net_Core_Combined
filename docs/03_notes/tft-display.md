@@ -206,8 +206,9 @@ CONFIG_LV_DEF_REFR_PERIOD=16
   `spi_device_polling_transmit` 回 `ESP_ERR_INVALID_STATE`，整頁報廢（實測 42%）。
   `drv_spi` 現在對 PSRAM 來源先 copy 入 16 KB internal bounce 再送（lazy：第一次 PSRAM frame 才配）；代價 `h_int` −16 KB。
 - **M1b**：非同步 DMA flush（`lv_display_flush_ready` 等 DMA 完成），量重疊前後 FPS。
-- **輸入**：旋轉編碼器（ENC 段未型別化）＋兩鍵未接；M2 的 UI 要能操作就要補 `drv_enc`／
-  GPIO 輪詢 decoder ＋ LVGL indev。
+- **輸入 ✔（2026-12-06／2026-12-14）**：ENC 段已型別化、`drv_enc` 已接；A/B 交
+  **PCNT 硬件正交解碼**（無 PCNT 才退回 GPIO 輪詢），confirm／back 兩鍵 polling＋長按。
+  詳見 [status §7.769](../00_pm/status.md) 同 [driver-config.md §2.6](../02_guides/driver-config.md)。
 - **M2 ✔（2026-12-06）**：`ui_design/` JSON spec runtime＋FAT `/data/ui/page.json` 熱載入＋真機
   中文 binfont（內嵌）。實測 `status display.ui`：`src=embed→fat、reloads=1、errors=0`；詳見
   [status §7.588](../00_pm/status.md) 同 [ui-design.md](../02_guides/ui-design.md)。

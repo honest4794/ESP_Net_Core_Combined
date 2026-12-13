@@ -741,6 +741,7 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
         nc_enc_drv_cfg_t ec = {
             .a = e->a, .b = e->b, .confirm = e->confirm, .back = e->back,
             .invert = e->invert, .steps = e->steps,
+            .phases = e->phases, .filter_ns = e->filter_ns,
         };
         if (nc_enc_drv_install(&ec) == ESP_OK) {
             s_enc_on = true;
@@ -1299,7 +1300,10 @@ size_t nc_display_status_json(char *buf, size_t cap)
         "\"bright\":%u,\"pwm\":%d,\"osd\":%d,\"osd_n\":%u,\"osd_text\":%d,\"osd_gen\":%u,\"osd_h\":%u,"
         "\"osd_soak\":%u,\"osd_soak_left\":%u,"
         "\"draws\":%u,\"px\":%u,\"fail\":%u,\"flush_fail\":%u,"
-        "\"input\":{\"en\":%d,\"edges\":%u,\"presses\":%u,\"longs\":%u,\"virt\":%u,\"raw\":%d,\"pos\":%d},"
+        // input.src = 解碼來源（pcnt／sw）；cnt = PCNT 累計 count（sw 回 -1）；
+        // phases = 實際生效倍率（sw 回 0）。edges 係「已 consume 的 count 總量」。
+        "\"input\":{\"en\":%d,\"src\":\"%s\",\"cnt\":%d,\"phases\":%u,"
+        "\"edges\":%u,\"presses\":%u,\"longs\":%u,\"virt\":%u,\"raw\":%d,\"pos\":%d},"
         "\"mode\":{\"steps\":%u,\"total\":%u,\"ms\":%u,\"elapsed_ms\":%u,\"total_ms\":%u,\"remaining_ms\":%u,\"on_end\":%u,\"state\":%u},"
         "\"pipe\":{\"en\":%d,\"slots\":%u,\"lines\":%u,\"stages\":\"%s\",\"payload\":%u,\"puts\":%u,\"cons\":%u,"
         "\"pages_done\":%u,\"drops\":%u,\"waits\":%u,\"fill\":%u,"
@@ -1328,7 +1332,10 @@ size_t nc_display_status_json(char *buf, size_t cap)
         (unsigned)s_osd_soak_done, (unsigned)nc_display_osd_soak_left(),
         (unsigned)nc_tft_draws(), (unsigned)nc_tft_pixels(),
         (unsigned)nc_tft_fail(), (unsigned)s_flush_fail,
-        s_enc_on ? 1 : 0, (unsigned)nc_enc_drv_edges(), (unsigned)nc_enc_drv_presses(),
+        s_enc_on ? 1 : 0,
+        s_enc_on ? (nc_enc_drv_hw() ? "pcnt" : "sw") : "off",
+        nc_enc_drv_counts(), (unsigned)nc_enc_drv_phases(),
+        (unsigned)nc_enc_drv_edges(), (unsigned)nc_enc_drv_presses(),
         (unsigned)nc_enc_drv_longs(), (unsigned)nc_enc_drv_virtual(),
         nc_enc_drv_raw(), (int)nc_enc_drv_steps(),
         (unsigned)m_steps, (unsigned)m_total, (unsigned)m_ms,

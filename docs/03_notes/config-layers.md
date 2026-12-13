@@ -30,7 +30,7 @@ build 時優先嵌入它。改 `wiring.json` 後要跑一次 sync，否則 snaps
 > runtime 可由 `/data/config/hardware.json` 覆蓋）。render 任務讀 `nc_cfg_hardware()`＋
 > `nc_led_cfg_t`，不再經 Kconfig。
 > **其餘段（TFT／SDcard／PCA9685…）firmware 仍然冇讀**，改了不會生效。
-> `hardware.json` 其餘未型別化的段（`I2C`／`I2S`／`ENC`／`XL9555`）同理，
+> `hardware.json` 其餘未型別化的段（`I2C`／`I2S`／`XL9555`）同理，
 > 只留在 generated seed，等 driver 有型別才逐個接。**`I80` 與 `SPI` 已型別化**（見 §5）。
 > 下面 §2–§4 有一部分是**目標設計**，不是現況；以本頁頂部 2026-11-16 更新為準。
 >
@@ -145,12 +145,13 @@ CDC／MSC／log 三樣都冇人要 → 連 TinyUSB 都唔裝。以前缺名會�
 | ETH | ✅ typed enable／pins | `ETH` |
 | SDIO | ✅ typed | `SDIO` |
 | SPI／I80 | ✅ typed（2026-11-24） | `SPI`／`I80`；`I80` 是燈鏈／面板的腳位來源（`bus_width` 由 `len(data)` 推） |
-| I2C／I2S／ENC／XL9555 | 🟡 只係 generated seed，未 typed | 改了**不會生效**，等 driver |
+| ENC | ✅ typed（2026-12-06） | `ENC`；A/B 交 `drv_enc` PCNT 硬件正交（2026-12-14），confirm／back 按鈕 |
+| I2C／I2S／XL9555 | 🟡 只係 generated seed，未 typed | 改了**不會生效**，等 driver |
 | USB | 🟡 link 在 `system.json`；`msc`／`cdc_log` 在 `usb` 段；port 能力在 build | 見 [usb-layers.md](usb-layers.md) |
 | flash／PSRAM／CPU／console／分割表 | ❌ build-time | `board.json`／`sdkconfig.defaults` |
 
 所以「把所有硬件線路註冊進 Interface」不是改個名就完成：**每個 driver 要先有 typed struct**
-（PIN／PWM／UART／ETH／SDIO／I80／SPI 已有；I2C／I2S／ENC／XL9555 未有），USB 也要先有 port registry。
+（PIN／PWM／UART／ETH／SDIO／I80／SPI／TFT／ENC 已有；I2C／I2S／XL9555 未有），USB 也要先有 port registry。
 改名本身只係文件／schema 的整理，唔會令未 typed 的段生效。
 
 ### USB 在 Interface 裡應該長什麼樣（目標，未實作）
@@ -402,7 +403,7 @@ ETH PHY 沒 link、UART 沒接，就不該照 config 硬開一條 link。
 **型別化的段（改它 = 真的改行為）**：`ETH`／`SDIO`／`PIN`／`PWM`／`UART`／**`I80`**／**`SPI`**。
 `I80` 沿用舊專案原形狀 `{data[], wr, cs, freq}` ＋ 一個 `dc`（esp_lcd 必要）：
 **`bus_width` 由 `data` 的長度推出**（8 → D0..D7、16 → D0..D15），唔另設欄位（多一個欄位
-就多一個真相）。未型別化的只剩 `I2C`／`I2S`／`ENC`／`XL9555`——改它們仍然唔會生效。
+就多一個真相）。未型別化的只剩 `I2C`／`I2S`／`XL9555`——改它們仍然唔會生效。
 
 `ETH` 是特例：不掛在任何匯流排上，整段放最頂，不拆去 driver。
 DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time，見 `ports/_profiles/eth-rmii.defaults`
@@ -694,7 +695,7 @@ DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time
 |---|---|---|
 | `System`／`Buffer`／`CircuitDecode`／`Router` | `config/system.json`（F.live／F.preset） | ✅ 已 typed |
 | `Network` | `config/network.json` | ⚠️ 分段讀（wifi／net lines／raw／bt） |
-| `PIN`／`SPI`／`I2C`／`UART`／`PWM`／`I2S`／`I80`／`ENC` | `wiring.json`（F.wiring）→ `hardware.json` snapshot | ✅ PIN／SPI／UART／PWM／I80 已 typed；I2C／I2S／ENC 未型別化 |
+| `PIN`／`SPI`／`I2C`／`UART`／`PWM`／`I2S`／`I80`／`ENC` | `wiring.json`（F.wiring）→ `hardware.json` snapshot | ✅ PIN／SPI／UART／PWM／I80／ENC 已 typed；I2C／I2S 未型別化 |
 | `SDcard` | `wiring.json` 的 `SDIO`（bus）＋ **未有 sd device 段** | ⚠️ bus 有，device 未有 |
 | `TFT` | `driver.json` → `TFT`（`bus:{type:spi,i80}`＋`profile`＋`pins` label／xl9555 IO） | ❌ 聲明未實作 |
 | `WS2812`／`APA102` | `driver.json` → `LED`（backend／bus／lanes／px／format／timing） | ✅ **LED 已讀**（WS2812 via I80）；APA102 未實作 |
@@ -725,7 +726,7 @@ F.live     /data/config/*.json 用戶執行期設定（最高優先）
 2. `driver.json` 其餘段冇 parser、冇 driver：**改了不會生效**（目前冇 log 提醒，
    呢個係缺口——應該「明示未支援」而唔係靜靜唔理）。
 3. SDcard 只有 SDIO 巴士定義，未有 `sd` device 段（slot／寬度／掛載點／freq）。
-4. I2C／I2S／ENC／XL9555 四個 bus 段仍未 typed。
+4. I2C／I2S／XL9555 三個 bus 段仍未 typed（ENC 2026-12-06 起已 typed）。
 
 ### 6.4 建議（分兩步，第一步細）
 

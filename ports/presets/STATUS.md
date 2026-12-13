@@ -15,7 +15,7 @@ _同一套設定的「冇 PSRAM」版本——所有 buffer 只可以放 interna
 
 | 檔案 | 存在 | JSON | version | bytes |
 |---|---|---|---|---:|
-| `hardware.json` | ✅ | ✅ | 1 | 1815 |
+| `hardware.json` | ✅ | ✅ | 1 | 1809 |
 | `system.json` | ✅ | ✅ | 1 | 950 |
 | `network.json` | ✅ | ✅ | 1 | 446 |
 | `tasks.json` | ✅ | ✅ | 1 | 971 |
@@ -77,7 +77,7 @@ _一份「齊全、跟得過」的 S3 示範設定，唔綁任何一塊板。_
 
 | 檔案 | 存在 | JSON | version | bytes |
 |---|---|---|---|---:|
-| `hardware.json` | ✅ | ✅ | 1 | 1627 |
+| `hardware.json` | ✅ | ✅ | 1 | 1621 |
 | `system.json` | ✅ | ✅ | 1 | 815 |
 | `network.json` | ✅ | ✅ | 1 | 446 |
 | `tasks.json` | ✅ | ✅ | 1 | 796 |

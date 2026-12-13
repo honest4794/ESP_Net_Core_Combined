@@ -540,19 +540,45 @@ int main(void)
     check_preset_hw(PRESET_HARDWARE_PANEL, 0); // Control-Panel-F（PIN／SPI enable=1）
 #endif
 
-    printf("[22] ENC 旋鈕（hardware 型別化）\n");
+    printf("[22] ENC 旋鈕（hardware 型別化；PCNT phases／filter_ns）\n");
     {
         const char *hw_enc =
             "{\"version\":1,\"ENC\":{\"enable\":1,\"list\":[{\"GPIO\":"
             "{\"a\":41,\"b\":42,\"confirm\":2,\"back\":1},"
-            "\"invert\":true,\"steps\":2}]}}";
+            "\"invert\":true,\"steps\":2,\"phases\":2,\"filter_ns\":800}]}}";
         nc_hardware_cfg_t hw;
         nc_cfg_stat_t st = parse_hw(hw_enc, &hw);
         ok("ENC 解析零 invalid", st.invalid == 0);
         ok("ENC 一條、a/b/confirm/back 正確",
            hw.n_enc == 1 && hw.enc[0].enable && hw.enc[0].a == 41 &&
            hw.enc[0].b == 42 && hw.enc[0].confirm == 2 && hw.enc[0].back == 1);
-        ok("ENC invert／steps", hw.enc[0].invert && hw.enc[0].steps == 2);
+        ok("ENC invert／steps／phases／filter",
+           hw.enc[0].invert && hw.enc[0].steps == 2 &&
+           hw.enc[0].phases == 2 && hw.enc[0].filter_ns == 800);
+
+        // 冇寫 phases／steps／filter_ns：預設 4／4／1000 ns（一格 4 個正交 edge＝一步）。
+        const char *def_enc =
+            "{\"version\":1,\"ENC\":{\"enable\":1,\"list\":[{\"GPIO\":"
+            "{\"a\":41,\"b\":42}}]}}";
+        nc_cfg_stat_t dst = parse_hw(def_enc, &hw);
+        ok("ENC 預設 phases/steps/filter", dst.invalid == 0 && hw.enc[0].phases == 4 &&
+           hw.enc[0].steps == 4 && hw.enc[0].filter_ns == 1000);
+
+        // 只寫 phases=2、冇 steps：steps 跟 phases（2 個 count = 1 步），唔可以變 4。
+        const char *ph2_enc =
+            "{\"version\":1,\"ENC\":{\"enable\":1,\"list\":[{\"GPIO\":"
+            "{\"a\":41,\"b\":42},\"phases\":2}]}}";
+        nc_cfg_stat_t p2st = parse_hw(ph2_enc, &hw);
+        ok("ENC phases=2 冇 steps → steps=2", p2st.invalid == 0 &&
+           hw.enc[0].phases == 2 && hw.enc[0].steps == 2);
+
+        // phases=3 冇意義 → invalid，但照用 4，唔會令整條 ENC 消失。
+        const char *bad_ph =
+            "{\"version\":1,\"ENC\":{\"enable\":1,\"list\":[{\"GPIO\":"
+            "{\"a\":41,\"b\":42},\"phases\":3}]}}";
+        nc_cfg_stat_t pst = parse_hw(bad_ph, &hw);
+        ok("ENC phases=3 → invalid＋回 4", pst.invalid > 0 && hw.n_enc == 1 &&
+           hw.enc[0].phases == 4);
 
         const char *bad_enc =
             "{\"version\":1,\"ENC\":{\"enable\":1,\"list\":[{\"GPIO\":"

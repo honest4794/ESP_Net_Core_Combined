@@ -4,8 +4,8 @@
     "Hardware 層：實體腳位與匯流排。enable = 0 就是「這塊板沒有這個東西」；填好腳位再開。",
     "driver 用 bus = { type, index } 引用這裡的實例；index = 該類型 list 的次序（0,1,2…），跟註冊次序一致。",
     "來源：舊專案 mp_Net-Core/ports/S3/ESP32-S3-Control_Panel_F/config.json（README 的接線表）。",
-    "本板 = S3 控制面板：ST7789 TFT(SPI 240x320) + 旋轉編碼器(A/B 41/42、PUSH 2) + 按鍵 1 + microSD(slot0 4-bit) + ESP-NOW。舊專案另有 WS2812(GPIO3)／APA102(SPI)／PCA9685(I2C) 測試輸出。",
-    "新 firmware 現時只有 SDIO／PIN／SPI／I80／PWM／UART 有 typed 解析；I2C／ENC／I2S 仍然是鏡子（寫了只記錄、冇人讀）。",
+    "本板 = S3 控制面板：ST7789 TFT(SPI 240x320) + 旋轉編碼器(A/B 41/42、confirm 9、back 8) + microSD(slot0 4-bit) + ESP-NOW。舊專案另有 WS2812(GPIO3)／APA102(SPI)／PCA9685(I2C) 測試輸出。",
+    "typed 解析：ETH／SDIO／PIN／PWM／UART／SPI／I80／TFT／ENC／RMT（ENC 2026-12-06 起 typed、2026-12-14 起 PCNT 硬件解碼）；I2C／I2S／XL9555 仍然是鏡子（寫了只記錄、冇人讀）。",
     "SDIO 的 GPIO.data 次序是 **D0,D1,D2,D3**（不是舊專案的 D3..D0）；width=1 只用 data[0]。",
     "SD 卡只在這裡宣告一次（enable + 腳位 + 頻率 + 寬度）；system.json 沒有 SDcard 選項，掛載點固定 /sd。",
     "2026-12-05：SPI 加 GPIO.data[]（1/2/4/8 條＝線寬自動）＋ TFT 硬體段（面板腳位由 PIN.list 搬過來）。"
@@ -145,6 +145,7 @@
   },
   "ENC": {
     "enable": 1,
+    "_comment": "A/B 正交＋confirm/back。PCNT 硬件解碼（2026-12-14）：phases=4（每個正交 edge 都計，同舊軟件 4-state 表 1:1）＋steps=4（一格 4 edge＝1 步）；filter_ns=1000（硬件 glitch 濾波，0＝關）。",
     "list": [
       {
         "GPIO": {
@@ -152,7 +153,11 @@
           "b": 42,
           "confirm": 9,
           "back": 8
-        }
+        },
+        "invert": false,
+        "steps": 4,
+        "phases": 4,
+        "filter_ns": 1000
       }
     ]
   },

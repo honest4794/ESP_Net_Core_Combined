@@ -14,7 +14,7 @@
 | 板 | ESP32-S3 Control-Panel-F（cid 0x9830） |
 | 面板 | ST7789 240×320 SPI（rot90 → 320×240 view）、80 MHz mode0 |
 | 背光 | GPIO10，LEDC PWM 5 kHz／10-bit（失敗 fallback GPIO 兩級） |
-| 旋鈕 | A=41／B=42、confirm=2、back=1；ISR 正交解碼＋30 ms debounce＋長按 700 ms |
+| 旋鈕 | A=41／B=42、confirm=9、back=8；**PCNT 硬件正交解碼**（phases=4／steps=4／filter 1 µs，2026-12-14）＋software fallback＋長按 700 ms |
 | 顯示路徑 | LVGL flush → tile ring（3 格）→ stage 鏈 → `display_renderer` → SPI |
 
 ## 2. 11 頁（`ui_design/pages/`，全部可 FAT 熱載入）

@@ -20823,7 +20823,7 @@ Log：`ENC raw A=1 B=1` → `A=0 B=0` → `A=1 B=1`（雙 bit 同時跳，唔係
    - 或把 bar 厚度改 3px、arc 寬度一致，確認重疊；
    - 錄慢動作確認係頂線定底線變。
 3. **Encoder 每幾格跳一批**：已改 1kHz task，仲要實測；如仍漏，
-   下一步直接上 ESP32 **PCNT** 硬件正交計數。
+   下一步直接上 ESP32 **PCNT** 硬件正交計數。（2026-12-14 已落地，見 §7.769）
 4. IO8/9 按鈕已通，但長按 back 700ms 未實測。
 
 **驗證**
@@ -23338,3 +23338,51 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
 `NC_UI_FRAME_FLIGHT_MS` 預設改返 260（參數保留，日後要試就 -D 覆寫）。
 結論：呢類動畫時長係**手感**決定，唔係數字決定 —— 160 ms 量測上冇問題
 （50.5 fps、0 遲到幀），但觀感反而太急。
+
+### 7.769 2026-12-14（旋轉編碼器改 PCNT 硬件正交解碼；phases／filter／steps 可調）
+
+**背景**：§7.686 第 3 點「Encoder 每幾格跳一批」——1 kHz 軟件輪詢仍會漏正交狀態，
+當時已寫「如仍漏，下一步直接上 ESP32 **PCNT** 硬件正交計數」。舊專案用 MicroPython
+`machine.Encoder`（`mp_Net-Core/slave/driver/enc_drv.py`），實作喺 `mp_Make-Tools/lib/micropython`
+的 `esp32.PCNT` wrapper（`ports/esp32/modules/machine.py`：`phases` 1／2／4、`filter_ns`、
+±32000 overflow 累加）。本輪照呢個語義搬入 C／ESP-IDF。
+
+**改動**
+- `driver/drv_enc`（對外 API 不變）：
+  - 主路 = IDF `esp_driver_pcnt`：unit `low/high = ±32000`、`flags.accum_count = 1`
+    ＋watch point ±32000（IDF 文件「Compensate Overflow Loss」3 步；**只開
+    `accum_count` 唔夠** —— 冇 watch point limit event 唔會開，位置每 32000 count 跳返 0）
+    → 過界由 driver 喺 ISR 累加，`pcnt_unit_get_count()` 直接回連貫位置。
+    phases=4 開兩條 channel（A edge + B level／B edge + A level），edge 動作跟 IDF
+    `rotary_encoder` 範例；方向同舊 `nc_enc_decode_step()` 表一致。
+  - `phases`：4 = 每 edge 一個 count（預設）、2 = 只計 A、1 = 每格一個 count（B 低 HOLD）
+    ——即 MicroPython `machine.Encoder(phases=1/2/4)`。
+  - `filter_ns`：`pcnt_unit_set_glitch_filter`（clamp 12000 ns；80 MHz APB 硬件上限 ≈12787）。
+  - `steps` 保留原義「幾個硬件 count 算一個邏輯步」，改用除數＋餘數
+    （`nc_enc_steps_div()` 純函式，host 驗不變量）；預設 phases=4／steps=4 →
+    **一格（4 個正交 edge）＝一步**，同舊版軟件解碼輸出一致。
+  - 冇 PCNT（C3）或 PCNT 開唔到 → 1 kHz 軟件輪詢 fallback，`ESP_LOGE` 大聲講（唔靜默降級）。
+  - 按鈕（confirm／back）同舊一樣 display loop polling＋700 ms 長按；虛擬注入（0x1401）不變。
+  - 新診斷 API：`nc_enc_drv_hw()/counts()/phases()`。
+- config：`nc_enc_cfg_t` 加 `phases`／`filter_ns`；runtime parser 預設 `steps = phases`
+  （即 4／4／1000 ns）；`tools/ncportgen.py`、`tools/board.py` 同步驗 1／2／4 同 0..12000；
+  CP-F `wiring.json` 明寫 `steps=4／phases=4／filter_ns=1000`，
+  `python3 tools/sync_hardware_presets.py S3` 已更新 project 鏡像 hardware.json。
+- `status display.input` 加 `src`（`pcnt`／`sw`）、`cnt`（PCNT 累計 count；sw 回 -1）、
+  `phases`（實際倍率；sw 回 0）。
+
+**驗證**（idf=v6.1.1 macOS，`06a48205-dirty`）
+- host：`bash tools/hosttest/run_all.sh` **42/42**。enc_test 20/20（新增 steps 除數／餘數／
+  抖動不漂移／不變量）；cfgstruct_test 250/250（新增 phases／filter 預設、phases=2 冇 steps → 2、phases=3 → invalid＋回 4）。
+- build：ModeTest `0x193c40`（1,653,824 B、**+8,880 B**、分區剩 61%）；production CP-F
+  `0x17ade0`（1,551,840 B、**+9,104 B**、分區剩 63%）。
+- 上板：**未上板**——`/dev/cu.usbmodem1401` 被另一個 `python3.1`（pid 54652、lsof FD 4u）
+  佔住，而本 session 開 serial 亦被 sandbox 擋（`Operation not permitted`）。所以
+  `src=pcnt`、`cnt` 同實體轉動手感**未在真機確認**（唔當測過）。板空閒時：OTA →
+  `python3 tools/nc4.py --port <PORT> status display` 睇 `input.src=pcnt`、`input.cnt` 隨手轉變、
+  再人手轉格確認 UI ±1。
+
+**未做**
+- 真機 PCNT 行為／手感（等板）。
+- `phases=1／2` 未在真機驗（CP-F 用預設 4）；第二粒編碼器（第二個 PCNT unit）未驗。
+- P4 的 PCNT（4 unit）未特別調參；C3 冇 PCNT 只行 fallback。

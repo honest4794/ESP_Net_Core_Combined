@@ -286,8 +286,14 @@ typedef struct {
 
 // ENC（旋轉編碼器＋兩粒按鈕）：腳位只在 hardware 層。
 //   a／b = 正交編碼 A/B；confirm = 旋鈕按下（舊面板 encC）；back = 返回鍵（舊面板 btn）。
-//   invert = 反轉旋轉方向；steps = 每格步數（1..4；預設 1，driver 只做 ×1 解碼，UI 可以再乘）。
+//   invert = 反轉旋轉方向。
+//   steps = 幾個硬件 count 算一個邏輯步（1..4；0 = 1）。機械編碼器一格＝4 個正交
+//           edge，所以預設 4＝每格一步；driver 內部用除數累加（餘數唔丟）。
+//   phases = PCNT 硬件解碼倍率（1／2／4；預設 4）：4 = 每個 edge 都計、
+//            2 = 只計 A 兩條 edge、1 = 每格一個 count（舊專案 machine.Encoder 預設）。
+//   filter_ns = PCNT 硬件 glitch filter（ns；0 = 關，上限 12000 ≈ 12.8 µs）。
 #define NC_CFG_MAX_ENC 2
+#define NC_ENC_FILTER_NS_MAX 12000u
 
 typedef struct {
     bool     enable;
@@ -296,7 +302,9 @@ typedef struct {
     int8_t   confirm;     // -1 = 冇旋鈕按鍵
     int8_t   back;        // -1 = 冇返回鍵
     bool     invert;      // 反轉方向
-    uint8_t  steps;       // 每格步數（1..4；0 = 1）
+    uint8_t  steps;       // 幾個硬件 count = 1 邏輯步（1..4；0 = 1）
+    uint8_t  phases;      // PCNT 倍率：1／2／4（0 = 4）
+    uint32_t filter_ns;   // PCNT glitch filter ns（0 = 關）
 } nc_enc_cfg_t;
 
 // RMT：舊專案原形狀 `{enable, gpio, mode, dma}`。schema 的 rmt0..rmt7 已是

@@ -43,9 +43,9 @@ PCA9685 輸出）。
 | ST7789 | DC | 12 | `PIN` → `tft_dc` |
 | ST7789 | CS | 11 | `PIN` → `tft_cs` |
 | ST7789 | BLK | 10 | `PIN` → `tft_bl` |
-| 旋轉編碼器 | A / B | 41 / 42 | `ENC.list[0].GPIO.a/b`（2026-12-06 typed；`drv_enc` ISR 解碼） |
-| 旋轉編碼器 | PUSH（confirm） | 2 | `ENC.list[0].GPIO.confirm`（舊名 encC） |
-| 返回鍵 | back | 1 | `ENC.list[0].GPIO.back`（舊名 btn） |
+| 旋轉編碼器 | A / B | 41 / 42 | `ENC.list[0].GPIO.a/b`（2026-12-14 改 **PCNT 硬件正交解碼**；phases=4／steps=4／filter 1 µs） |
+| 旋轉編碼器 | PUSH（confirm） | 9 | `ENC.list[0].GPIO.confirm`（舊名 encC；2026-12-07 由 IO2 搬去 IO9） |
+| 返回鍵 | back | 8 | `ENC.list[0].GPIO.back`（舊名 btn；2026-12-07 由 IO1 搬去 IO8） |
 | 按鍵 KO | — | 1 | `PIN` → `btn` |
 | microSD | CLK / CMD / D0–D3 | 7 / 6 / 15,16,4,5 | `SDIO.list[0].GPIO`（4-bit、40 MHz） |
 | APA102（舊測試） | SCK / DATA | 8 / 9 | `SPI.list[1]`（driver 未啟用） |
@@ -60,7 +60,7 @@ PCA9685 輸出）。
 
 | 硬體 | 狀態 | 說明 |
 |---|---|---|
-| **旋轉編碼器（A/B＋兩鍵）** | ✅ **driver 就緒（2026-12-06）** | `drv_enc` ISR 解碼；`status display.input` 有 edges／presses；UI 映射：轉→focus／edit 改值、confirm→確認、back→返回、長按 back(≥700ms)→Home |
+| **旋轉編碼器（A/B＋兩鍵）** | ✅ **PCNT 硬件解碼（2026-12-14）** | `drv_enc`：A/B 交 PCNT 硬件正交計數（`status display.input.src=pcnt`）＋無 PCNT 時 software fallback；`input` 有 cnt／edges／presses／pos；UI 映射：轉→focus／edit 改值、confirm→確認、back→返回、長按 back(≥700ms)→Home |
 | **microSD（SDIO 4-bit）** | ✅ **接得起** | `sd_boot()` 掛 `/sd`；`status storage` 看得到 `mb`／`err`；SD bench `0xF012–0xF019` 可直接量（見 status §7.460） |
 | USB-Serial/JTAG（NC4） | ✅ | `usb.phy = usj-fs` → link kind `usb_jtag`；`tools/nc4.py` 照常使用 |
 | PIN（按鍵／編碼器 push） | ✅ 只 claim／設方向 | `PIN` 段有 typed 解析；TFT 四支腳**已搬去 `TFT.GPIO`**（唔再放 PIN，否則 claim 撞） |
@@ -224,7 +224,8 @@ boot[B01] 7.89 | B02 148.00 | B03 0.58 | B04 1.73 | B05 0.88 | B06 15.19
 
 - **TFT 畫面目視**（顏色次序／方向／可讀性）：驅動同 flush 已上板量到（draws↑、fail=0），
   但 AI 睇唔到實體畫面；用家要目視確認。方向／紅藍可改 `driver.json:TFT.rotation`／`color_order`。
-- 旋轉編碼器／I2C／WS2812：新 firmware 未有 driver（見上表）。
+- 旋轉編碼器：PCNT 硬件解碼已接（2026-12-14），但**實體轉動手感**要用人手轉；
+  AI 只驗到 `src=pcnt`、`cnt` 隨虛擬注入變、UI 正常。I2C／WS2812 仍未接（見上表）。
 - SD 32K／64K staging（內部 DMA 已被 64 KB bench 緩衝佔用；要測就要減 tests 映像 BSS）。
 - 4 KB chunk 寫入要換一張基準卡做 A/B 才能確認「卡嘅 4 KB 寫上限」歸因
   （現有證據：同卡 raw 4 KB 寫 2,131 KB/s < 基準 FAT 4 KB 2,317）。

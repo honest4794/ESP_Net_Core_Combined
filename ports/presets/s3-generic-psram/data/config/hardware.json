@@ -3,7 +3,7 @@
     "中央示範（S3 通用，有 PSRAM）：hardware.json = 腳位與週邊事實。",
     "這份是 **runtime 可改** 的鏡像；build 時真正的出廠預設是 ncport.c（由 wiring.json 生成）。",
     "示範用 2 lane × 256 px、資料腳 GPIO14/15 —— 換你的板就改 I80.list[0].data。",
-    "未 typed 的段（I2C／I2S／ENC／XL9555）改咗唔會生效，先問 driver 實作。"
+    "未 typed 的段（I2C／I2S／XL9555）改咗唔會生效，先問 driver 實作。"
   ],
   "version": 1,
   "_gpio_convention": "-1 = 未設定／不啟用；null = 沒接這條線（寫 -1 會變成 Pin(-1)）。",

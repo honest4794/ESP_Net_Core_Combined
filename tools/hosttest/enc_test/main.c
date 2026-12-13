@@ -1,4 +1,9 @@
-// enc_test — 旋轉編碼器解碼純函式（唔需要 IDF／GPIO 硬件）。
+// enc_test — 旋轉編碼器解碼純函式（唔需要 IDF／GPIO／PCNT 硬件）。
+//
+// 驗兩層：
+//   1. 軟件 fallback 的 4-state 正交表（nc_enc_decode_step）＋ invert／steps（乘法版）。
+//   2. 硬件 PCNT 路的「count → 邏輯步」除數（nc_enc_steps_div）：餘數唔丟、
+//      正反抵銷唔漂移。PCNT phases=4 時一格 = 4 個 count，steps=4 → 每格一步。
 #include <stdio.h>
 
 #include "nc_enc_drv.h"
@@ -43,6 +48,37 @@ int main(void)
     ok("apply steps=2", nc_enc_apply(-4, false, 2) == -8);
     ok("apply steps=0 當 1", nc_enc_apply(-4, false, 0) == -4);
     ok("apply invert+steps", nc_enc_apply(2, true, 3) == -6);
+
+    printf("—— PCNT count → 邏輯步（除數＋餘數）\n");
+    {
+        int acc = 0;
+        ok("steps=4：3 個 count 未夠一步", nc_enc_steps_div(3, &acc, 4) == 0 && acc == 3);
+        ok("steps=4：補 1 個 count 出一步", nc_enc_steps_div(1, &acc, 4) == 1 && acc == 0);
+        ok("steps=4：-4 個 count = -1 步", nc_enc_steps_div(-4, &acc, 4) == -1 && acc == 0);
+        ok("steps=4：+4 個 count = +1 步", nc_enc_steps_div(4, &acc, 4) == 1 && acc == 0);
+        ok("steps=1：count 直通", nc_enc_steps_div(3, &acc, 1) == 3 && acc == 0);
+        ok("steps=0 當 1（同 apply 一致）", nc_enc_steps_div(-2, &acc, 0) == -2);
+        ok("正反抵銷：+3 再 -3 回到 0 步、冇餘數",
+           (acc = 0, nc_enc_steps_div(3, &acc, 4) == 0 &&
+                     nc_enc_steps_div(-3, &acc, 4) == 0 && acc == 0));
+        // 機械抖動：同一個 detent 內來回，累計唔可以漂出一步。
+        acc = 0;
+        int steps_out = 0;
+        for (int i = 0; i < 100; i++) {
+            steps_out += nc_enc_steps_div((i % 2) ? 3 : -3, &acc, 4);
+        }
+        ok("抖動 100 次唔漂移", steps_out == 0 && acc == 0);
+        // 不變量：sum(out)*steps + acc == sum(counts)
+        acc = 0;
+        int sum_in = 0, sum_out = 0;
+        const int seq[] = { 1, 3, -2, 4, 0, -5, 7, -1, 2, -6 };
+        for (unsigned i = 0; i < sizeof(seq) / sizeof(seq[0]); i++) {
+            sum_in += seq[i];
+            sum_out += nc_enc_steps_div(seq[i], &acc, 4);
+        }
+        ok("不變量：output×4＋餘數 == 輸入總和",
+           sum_out * 4 + acc == sum_in);
+    }
 
     printf("—— %d/%d\n", checks - fails, checks);
     return fails == 0 ? 0 : 1;

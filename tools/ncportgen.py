@@ -372,7 +372,11 @@ def gen_hardware(wiring: dict) -> tuple[str, dict]:
     lines.append(f"    .n_i80 = {len(items)},")
     lines.append("    .i80 = { " + ("\n" + "\n".join(items) + "\n    " if items else "{ 0 }") + " },")
 
-    # ── ENC（旋轉編碼器＋按鍵；2026-12-06 typed）──
+    # ── ENC（旋轉編碼器＋按鍵；2026-12-06 typed、2026-12-14 加 PCNT 參數）──
+    # phases／filter_ns 係 drv_enc 的 PCNT 硬件解碼參數：
+    #   phases 4（預設）＝每個正交 edge 都計、2＝只計 A、1＝每格一個 count；
+    #   filter_ns 係硬件 glitch filter（0＝關；80 MHz APB 上限 ≈12787 ns，收 12000）。
+    # steps 冇寫就跟 phases（＝一格一步），同 runtime parser（nc_cfg_load.c apply_enc）一致。
     en, lst = section("ENC", "enc")
     items = []
     for enc_idx, it in enumerate(lst):
@@ -382,12 +386,21 @@ def gen_hardware(wiring: dict) -> tuple[str, dict]:
         a, b = pin(g.get("a")), pin(g.get("b"))
         if a < 0 or b < 0 or a == b:
             raise GenError(f"wiring.json ENC.list[{enc_idx}].GPIO 要 a／b 兩支有效且不同 GPIO")
+        phases = num(it.get("phases"), 4)
+        if phases not in (1, 2, 4):
+            raise GenError(f"wiring.json ENC.list[{enc_idx}].phases={phases} 只可以 1／2／4")
+        steps = num(it.get("steps"), phases)
+        if steps < 1 or steps > 4:
+            raise GenError(f"wiring.json ENC.list[{enc_idx}].steps={steps} 只可以 1..4")
+        filter_ns = num(it.get("filter_ns"), 1000)
+        if filter_ns < 0 or filter_ns > 12000:
+            raise GenError(f"wiring.json ENC.list[{enc_idx}].filter_ns={filter_ns} 只可以 0..12000")
         items.append(
             "        { "
             f".enable = true, .a = {a}, .b = {b}, "
             f".confirm = {pin(g.get('confirm'))}, .back = {pin(g.get('back'))}, "
             f".invert = {'true' if it.get('invert') else 'false'}, "
-            f".steps = {num(it.get('steps'), 1)} }},")
+            f".steps = {steps}, .phases = {phases}, .filter_ns = {filter_ns}u }},")
     if len(lst) > MAX["enc"]:
         raise GenError(f"ENC list 有 {len(lst)} 條，上限 {MAX['enc']}")
     summary["counts"]["enc"] = len(items)

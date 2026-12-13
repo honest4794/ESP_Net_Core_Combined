@@ -48,7 +48,7 @@
 | SPI | host=SPI2／1、**80 MHz**、mode 0（phase 0／polarity 0）、SCK=21、MOSI=14 |
 | 控制腳 | CS=11（idle 1）、DC=12、RST=13、BL=10（**先開 BL 再 init**） |
 | SD | SDMMC 4-bit、CLK7／CMD6／D0–3=15,16,4,5、40 MHz（唔關 SPI） |
-| 輸入 | 旋鈕 A/B=41/42（ENC 段）＋PUSH encC=2、KO btn=1（active-low、pull-up） |
+| 輸入 | 旋鈕 A/B=41/42（ENC 段；2026-12-14 起 **PCNT 硬件正交解碼**）＋PUSH confirm=9、back=8（active-low、pull-up） |
 | PSRAM | 8 MB octal；internal heap 開機約 184 KB |
 
 ### 1.2 舊專案權威行為（MicroPython，已驗證）

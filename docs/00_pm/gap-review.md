@@ -42,7 +42,7 @@ OTA）確實冇基礎功能缺陷；但「支援的晶片都用得」未成立 �
 | 4 | **ETH SPI PHY ＋ static IP** | `main.c:3983`「SPI PHY 未實作」；`main.c:4040`「static 未實作」 | S3 冇內建 MAC → **S3 有線網絡＝零**，且只有 DHCP | 中 |
 | 5 | **NC4 `out` 轉發** | `main.c:3499`：「今日只實作 `in → decodeN`；`out` 裡 link 轉發同 `outbound` 未實作」 | 冇 gateway／bus：一台帶唔到幾台下線 | 中 |
 | 6 | **外掛私有指令 0x3400–0x3FFF** | manifest 有 `cmds[]`，`nc_mod_cmd_at()`（`nc_mod.c:1000`）**零呼叫**；`commands.md:45` 亦寫「路由，未實作」 | action 模組寫咗都收唔到指令 → 外掛生態只通一半 | 中 |
-| 7 | **device 層只有燈** | `nc_cfg_load.c:1060` 收 I2C／I2S／ENC／XL9555 但只 `apply_eth/sdio/pin/pwm/uart/i80/spi`；`nc_cfg_load.c:1655` 只讀 `LED` | TFT／PCA9685／XL9555／I2C 裝置全部用唔到（enable=1 只 warn） | 中 |
+| 7 | **device 層只有燈** | `nc_cfg_load.c:1060` 收 I2C／I2S／XL9555（ENC 2026-12-06 已 typed）但只 `apply_eth/sdio/pin/pwm/uart/i80/spi/enc`；`nc_cfg_load.c:1655` 只讀 `LED` | TFT／PCA9685／XL9555／I2C 裝置全部用唔到（enable=1 只 warn） | 中 |
 | 8 | **OTA rollback** | `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` 冇開；`nc_ota_action.h:6` 2212／2214／2216 未實作 | 推壞 image 要 BOOT 救（AGENTS §8.1 自己寫「Rollback 未開」） | 中 |
 | 9 | **跨機同步** | `roadmap.md` Phase 3 未開始；`goal-hardware-acceleration.md` M4–M5 未動；firmware 冇 timebase／scheduled start 實作 | 多塊板拼一個大畫面：固件層面係零 | 高（產品級） |
 | 10 | **UI／BLE** | `components/ui/` 唔存在；`bt.pin` 冇人讀（`main.c:449`） | 機身頁面／藍牙都冇 | 低 |

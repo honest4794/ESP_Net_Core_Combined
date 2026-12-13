@@ -1,10 +1,16 @@
 // nc_enc_drv.h — 旋轉編碼器（A/B 正交）＋兩粒按鈕（confirm／back）。
 //
-// 只識 GPIO 同「轉了幾格／按了邊粒掣」；唔知 LVGL、唔知 UI。UI 由 lvgl_task 消費：
-//   轉 → nc_ui_focus_next(±1)；confirm → nc_ui_confirm()；back → nc_ui_exit()。
+// 只識 GPIO／PCNT 同「轉了幾格／按了邊粒掣」；唔知 LVGL、唔知 UI。UI 由 lvgl_task 消費：
+//   轉 → nc_ui_adjust(±1)；confirm → nc_ui_confirm()；back → nc_ui_exit()。
 //
-// 解碼：A/B 兩線任一 edge 入 ISR，用 4-state 表計 ±1（標準 x4 → 每格靠 UI 再累積）；
-// 按鈕：falling edge＋30 ms debounce，latch 到被 consume 為止。
+// 解碼（2026-12-14 起）：
+//   主路 = 硬件 PCNT（S3／P4／C6）：正交解碼在硬件完成，唔會漏格。`phases` 揀倍率
+//   （4 = 每個 edge 都計、2 = 只計 A、1 = 每格一個 count）；`filter_ns` 係硬件
+//   glitch 濾波。`steps` 仍然係「幾個 count 算一個邏輯步」——預設 4，
+//   即機械編碼器一格（4 個正交 edge）＝一步，同舊版軟件解碼的輸出一致。
+//   fallback = 軟件輪詢（SOC 冇 PCNT 或 PCNT 開唔到）：A/B 1 kHz task＋4-state 表，
+//   會漏格，開機大聲 warn。
+// 按鈕：兩條路都係 GPIO polling（30 ms debounce、700 ms 長按），latch 到 consume。
 #pragma once
 
 #include <stdbool.h>
@@ -22,7 +28,10 @@ typedef struct {
     int      confirm;      // 旋鈕按下；-1 = 冇
     int      back;         // 返回鍵；-1 = 冇
     bool     invert;       // 反轉方向
-    uint8_t  steps;        // 每格步數（1..4；0 = 1）
+    uint8_t  steps;        // 幾個硬件 count = 一個邏輯步（1..4；0 = 1）
+                           //   PCNT phases=4 時：一格 = 4 個 count → steps=4（預設）
+    uint8_t  phases;       // PCNT 硬件解碼倍率：1／2／4（0／其他 = 4）
+    uint32_t filter_ns;    // PCNT glitch filter ns（0 = 關；上限 12000）
 } nc_enc_drv_cfg_t;
 
 // 正交解碼表（prev/curr = (A<<1)|B）。純函式，host test 直接驗。
@@ -38,12 +47,25 @@ static inline int nc_enc_decode_step(int prev, int curr)
     return table[((prev & 3) << 2) | (curr & 3)];
 }
 
-// 套用 invert／steps（純函式；host test）。
+// 套用 invert／steps（純函式；host test）。注意係「乘」：raw × steps；
+// driver 的硬件 count 路徑用下面的除數版（steps 個 count 先算一步），兩者語義唔同。
 static inline int nc_enc_apply(int raw, bool invert, uint8_t steps)
 {
     const int s = (steps == 0) ? 1 : (int)steps;
     const int v = raw * s;
     return invert ? -v : v;
+}
+
+// 硬件 count 差量 → 邏輯步（純函式；host test）。
+// `steps` 個 count 才出一步，餘數留在 *acc —— 半格唔會丟，亦唔會累積漂移。
+// 例：steps=4，raw=+3 → 0（acc=3）；再 raw=+1 → +1（acc=0）；反向抵銷。
+static inline int nc_enc_steps_div(int counts, int *acc, int steps)
+{
+    const int div = (steps > 0) ? steps : 1;
+    const int t = *acc + counts;
+    const int out = t / div;          // C 整數除法向零截斷，正負對稱
+    *acc = t - out * div;
+    return out;
 }
 
 esp_err_t nc_enc_drv_install(const nc_enc_drv_cfg_t *cfg);
@@ -63,8 +85,13 @@ bool      nc_enc_drv_take_back(void);
 #define NC_ENC_LONG_BACK    0x02u
 uint8_t   nc_enc_drv_poll(uint32_t now_ms);
 
+// ── 解碼來源（status／診斷用）──
+bool      nc_enc_drv_hw(void);        // true = PCNT 硬件解碼（false = 軟件輪詢 fallback）
+int       nc_enc_drv_counts(void);    // 硬件累計 count（軟件 fallback 回 -1）
+uint8_t   nc_enc_drv_phases(void);    // 實際生效的 PCNT 倍率（軟件 fallback 回 0）
+
 // ── 虛擬硬件注入（NC4 0x1401 HW_CTL／舊 hw_actions 遷移）──
-// 同 ISR 一樣入同一組 counters：UI 分唔到真硬件定注入。
+// 同真實硬件事件入同一組 counters：UI 分唔到真硬件定注入。
 // delta 係「已解碼後」的邏輯增量（唔再乘 steps／invert）。
 void      nc_enc_drv_inject_delta(int delta);
 void      nc_enc_drv_inject_confirm(void);

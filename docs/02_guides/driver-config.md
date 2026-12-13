@@ -293,32 +293,56 @@ python3 tools/nc4.py --port <PORT> --addr 0x<CID> status cfg     # act.run 應�
 | 開機 hwcheck 腳位衝突 | TFT 腳同時在 `PIN.list` | 由 `PIN.list` 搬去 `TFT.GPIO` |
 | `status display` 冇呢個 key | image 唔係 `display:true` 的 project（NC_DISPLAY=OFF） | 確認 project.json＋rebuild |
 
-### 2.6 ENC（旋轉編碼器＋兩鍵；2026-12-06 typed）
+### 2.6 ENC（旋轉編碼器＋兩鍵；2026-12-06 typed、2026-12-14 PCNT）
 
 `wiring.json`（腳位唯一出處）：
 
 ```json
 "ENC": { "enable": 1, "list": [
-  { "GPIO": { "a": 41, "b": 42, "confirm": 2, "back": 1 },
-    "invert": false, "steps": 1 }
+  { "GPIO": { "a": 41, "b": 42, "confirm": 9, "back": 8 },
+    "invert": false, "steps": 4, "phases": 4, "filter_ns": 1000 }
 ] }
 ```
 
 | 欄位 | 意思 |
 |---|---|
 | `a`／`b` | 正交 A/B（必填，且唔可以同腳） |
-| `confirm` | 旋鈕按下（-1 = 冇；本板 GPIO2，舊名 encC） |
-| `back` | 返回鍵（-1 = 冇；本板 GPIO1，舊名 btn） |
+| `confirm` | 旋鈕按下（-1 = 冇；本板 GPIO9，舊名 encC） |
+| `back` | 返回鍵（-1 = 冇；本板 GPIO8，舊名 btn） |
 | `invert` | 反轉旋轉方向 |
-| `steps` | 每格步數 1–4（0 = 1） |
+| `steps` | **幾個硬件 count 算一個邏輯步**（1–4；0 = 1；預設 4） |
+| `phases` | PCNT 硬件解碼倍率：`4`（預設，= 每個正交 edge 都計）／`2`／`1` |
+| `filter_ns` | PCNT 硬件 glitch 濾波（ns；0 = 關；預設 1000；上限 12000） |
+
+**默認值＝機械編碼器一格一步**：EC11 類編碼器一格有 4 個正交 edge；`phases=4`
+每個 edge 都出一個 count，`steps=4` 再除成一步。UI 只會見到 ±1／格。
+如果手上那粒編碼器一格只有 2 個 edge，就寫 `phases=2`（`steps` 唔寫＝跟 `phases`），
+而 `phases=1` 就係每格一個 count（同舊專案 MicroPython `machine.Encoder` 預設一致）。
+注意 `phases=1` 只計「B 高電平時 A 的下降沿」、`phases=2` 只計 A 的兩條 edge；
+若實物 idle 電平係 00（而唔係 11），同一轉向的符號會同 `phases=4` 相反 → 用
+`invert: true` 校正（`phases=4` 每個 edge 都計，冇這個問題 —— 本板用 4）。
 
 - `nc_cfg_load` 會 typed 解析（`nc_enc_cfg_t`）；hwcheck 會 claim 四支腳（`enc` owner）。
-- `drv_enc`：A/B 任一 edge 入 ISR，4-state 表解碼（`nc_enc_decode_step`）；按鈕 falling edge＋
-  30 ms debounce latch。API：`nc_enc_drv_take_delta/confirm/back`。
-- UI 映射（display_task）：轉→`nc_ui_focus_next`、confirm→`nc_ui_confirm()`、back→`nc_ui_exit()`
-  （= page.back）。`status display.input` 有 `en/edges/presses/longs/virt/raw/pos`
-  （`pos` ＝累計 detent 步數；每次有 delta 會 log `ENC delta=%+d pos=%d`，對齊舊
-  ControlPanelTask 的 `enc_pos`／`[CP] enc_delta`，2026-12-08）。
+- `drv_enc` 兩條路：
+  1. **PCNT 硬件正交解碼（主路；S3／P4／C6）**：正交解碼在硬件做，**唔會漏格**
+     （舊版 1 kHz 軟件輪詢仍有「每幾格跳一批」，status §7.686）。用 IDF
+     `pcnt_unit_config_t.flags.accum_count = 1`，計數器過 ±32000 由 driver 在 ISR
+     累加，`pcnt_unit_get_count()` 直接讀連貫位置 —— 唔使自己睇 overflow。
+     用 IDF 的 overflow 補償三步（`accum_count=1`＋watch point ±32000，見 IDF 文件
+     「Compensate Overflow Loss」；**只開 `accum_count` 唔夠**，冇 watch point 位置每
+     32000 count 會跳返 0）。
+     參考：舊專案 `mp_Net-Core/slave/driver/enc_drv.py`＋`machine.Encoder`；實作在
+     MicroPython fork `mp_Make-Tools/lib/micropython/ports/esp32/modules/machine.py`。
+  2. **軟件輪詢 fallback**（冇 PCNT 或 PCNT 開唔到）：1 kHz task 讀 A/B ＋
+     `nc_enc_decode_step()` 4-state 表。**會漏格，開機 `ESP_LOGE` 大聲講**（唔靜默降級）。
+  按鈕（confirm／back）兩條路一樣：display loop 每 tick polling，700 ms 長按。
+- API：`nc_enc_drv_take_delta/confirm/back`；診斷 `nc_enc_drv_hw()/counts()/phases()`。
+- UI 映射（display_task）：轉→`nc_ui_adjust(±1)`（非 edit 態＝focus 移動）、
+  confirm→`nc_ui_confirm()`、back→`nc_ui_exit()`（= page.back）、長按 back→Home。
+  `status display.input` 有 `en/src/cnt/phases/edges/presses/longs/virt/raw/pos`：
+  `src` = `pcnt`／`sw`／`off`（解碼來源；`off` = 冇 install）、`cnt` = PCNT 累計 count（sw 回 -1）、
+  `pos` = 累計 detent 步數。每次有 delta 會 log `ENC delta=%+d pos=%d`，對齊舊
+  ControlPanelTask 的 `enc_pos`／`[CP] enc_delta`（2026-12-08）。
 - 原 `PIN.list` 的 `encC`／`btn` 已搬入 `ENC.GPIO`（避免兩層 claim 同一腳）。
 
 ## 3. LED 10 個 schema key（`driver.json:LED.*`）

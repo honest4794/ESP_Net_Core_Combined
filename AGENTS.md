@@ -4,7 +4,7 @@
 > 這個專案，**先由頭讀到落尾**，再開始改任何東西。細節文件在 `docs/`，但方向、鐵律、
 > 工作流程、最常踩的坑全部在這一份。
 >
-> **最後更新**：2026-12-09（**TFT S2a**：display backend（stage／submit／背光）搬入 `render_task`＋2 頁 ring；上板滾動頁率 +38%、`fail=0`；`drv_spi` PSRAM→internal DMA bounce；host 41 支；見 §7.743）；**儲存**：NCSTATE ver 2（`file_fp` 快路徑）＋NCSTORE 權威 DB（WiFi 憑證、`.bak` 復原、同值唔寫）；host test **41 支**（disp_pipeline 56 項；hw_action 16/16）；WebMaster **LVGL Studio（設計＋模擬器工具）**（rail view＝`#lvgl`；頂部「設計項目（風格）」下拉選單，切換時左右一齊切；左右都顯示同一份 HTML 設計：左邊 **設計模擬器**（可操作、四操作）、右邊 **HTML 設計目標**（預覽／編輯），大小對齊；JSON 模式保留 ui_design JSON／樹／版本；共用連線狀態／終端 log；未負責 firmware 整合；**2026-12-09：renderdock-glass 9 頁復現由 HTML 稿重畫（`fw/`）、左右一齊切＋四操作導覽、zh_s 字型入 JS canvas；主頁放大成 42 px 滾動選單＋品牌綠選定框（scroll 容器／focus_color）；晚上真 LVGL wasm 重寫（通用 interpreter：9 頁全部 focus／scroll／四操作、左 pane 永遠真 LVGL（冇 JS canvas 切換）、iframe 放大到可用尺寸、控制面板輪式 harness 保留；同日修正字型（LV_USE_FS_MEMFS））**）；UI：11 頁＋items/list／chart＋旋鈕／slider edit＋theme light/dark＋icons／fonts／OSD 熱載入＋亮度／OSD NVS＋六種非阻塞 soak＋NC4 0x1401 HW_CTL（舊 hw_actions 遷移）；總覽見 docs/00_pm/ui-feature-matrix.md、§7.595–§7.704）
+> **最後更新**：2026-12-14（**旋鈕 PCNT（2026-12-14）**：旋轉編碼器 A/B 改 **PCNT 硬件正交解碼**（`phases` 1/2/4、`filter_ns`、`steps` 除數；冇 PCNT 或開唔到才退回 1 kHz 軟件輪詢、會大聲 warn）＋ `status display.input.src/cnt`／`nc_enc_cfg_t` 新欄位；host **42 支**；**未上板**（serial 被佔）；見 §7.769；早前 **TFT S2a**：display backend（stage／submit／背光）搬入 `render_task`＋2 頁 ring；上板滾動頁率 +38%、`fail=0`；`drv_spi` PSRAM→internal DMA bounce；host 41 支；見 §7.743）；**儲存**：NCSTATE ver 2（`file_fp` 快路徑）＋NCSTORE 權威 DB（WiFi 憑證、`.bak` 復原、同值唔寫）；WebMaster **LVGL Studio（設計＋模擬器工具）**（rail view＝`#lvgl`；頂部「設計項目（風格）」下拉選單，切換時左右一齊切；左右都顯示同一份 HTML 設計：左邊 **設計模擬器**（可操作、四操作）、右邊 **HTML 設計目標**（預覽／編輯），大小對齊；JSON 模式保留 ui_design JSON／樹／版本；共用連線狀態／終端 log；未負責 firmware 整合；**2026-12-09：renderdock-glass 9 頁復現由 HTML 稿重畫（`fw/`）、左右一齊切＋四操作導覽、zh_s 字型入 JS canvas；主頁放大成 42 px 滾動選單＋品牌綠選定框（scroll 容器／focus_color）；晚上真 LVGL wasm 重寫（通用 interpreter：9 頁全部 focus／scroll／四操作、左 pane 永遠真 LVGL（冇 JS canvas 切換）、iframe 放大到可用尺寸、控制面板輪式 harness 保留；同日修正字型（LV_USE_FS_MEMFS））**）；UI：11 頁＋items/list／chart＋旋鈕／slider edit＋theme light/dark＋icons／fonts／OSD 熱載入＋亮度／OSD NVS＋六種非阻塞 soak＋NC4 0x1401 HW_CTL（舊 hw_actions 遷移）；總覽見 docs/00_pm/ui-feature-matrix.md、§7.595–§7.704）
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 
 ---
@@ -411,7 +411,8 @@ esp_Net-Core/
 │  ├─ components/tasks/      pixel_*_task、lvgl_task（LVGL／UI／頁面生產者）、
 │  │                         render_task（公用輸出層：pixel backend＋display backend）
 │  ├─ components/effects/    內建效果
-│  ├─ components/driver/     drv_i80、drv_spi、drv_rmt、drv_uart、drv_usb、drv_sd
+│  ├─ components/driver/     drv_i80、drv_spi、drv_rmt、drv_uart、drv_usb、drv_sd、
+│  │                         drv_enc（旋轉編碼器：PCNT 硬件正交＋軟件 fallback）
 │  ├─ components/sw/tft/     tft（panel descriptor＋init/window/draw＋bus backend）
 │  │                         ＋ nc_disp_stage（stage 鏈：fmt／brightness／γ／overlay）
 │  └─ components/bench/      0xF065／0xF077 量測
@@ -678,7 +679,8 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
   的 `links.echo_drop`。設計見 [`transports.md`](docs/01_protocol/transports.md) §3.1。
 - WiFi **兩道閘**：build-time `CONFIG_NETCORE_WIFI`＋runtime `network.json wifi.enable`。
 - `hardware.json` 已 typed：ETH／SDIO／PIN／PWM／UART／**I80／SPI／TFT**（TFT 2026-12-05 加入）；
-  `I2C`／`I2S`／`ENC`／`XL9555` 仍然未 parse。**`I80` 由 2026-11-24 起真的生效**：
+  `I2C`／`I2S`／`XL9555` 仍然未 parse；**`ENC` 由 2026-12-06 已 typed**（2026-12-14 起
+  A/B 交 PCNT 硬件正交計數，`phases`／`filter_ns` 可調；見 §7.769）。**`I80` 由 2026-11-24 起真的生效**：
   `/data/config/hardware.json` 的 `I80.list[]`（`data`／`wr`／`dc`／`cs`／`freq`；
   `bus_width` 由 `len(data)` 推出）開機由 `nc_cfg_apply_hardware()` 讀，改腳位唔使重 build。
 - **應用硬件（device）層（2026-11-26）**：`/data/config/driver.json`（runtime **最高權威**，改完 reboot 生效；壞檔／缺檔才回 build-time `driver.json`）；`nc_cfg_devices()` 解析，render 優先讀它；未支援 device 寫 `enable=1` 會大聲 warn。目前只有 LED 有 runtime device 支援；**LED 的定案形狀 = `LED_WS2812`**（每 item 一條線、`bus` 引用 hardware 的 list；`i80`／`rmt` 都收），完整規則見 [`driver-config.md`](docs/02_guides/driver-config.md) §1.5。
@@ -1468,3 +1470,4 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-10 | **預設形狀統一（系統層）**：用家指正「所有 project 的預設要一樣」。骨架全部住 `main.c`；project 只決定 `/config` 內容。修掉唯一不一致：`/ui/ui.json` 由 weak `nc_ui_global_json()`（只 display build 有）改成 **main 嵌入 repo 全域 `ui_design/ui.json`**（CMake `_preset_ui`）。驗證：Matrix（非 display）建置 OK、image 內 `"page_cache"`×1 證明嵌入；CP-F 16 檔、`ui.json` 565 B 同原檔 byte 相同。status §7.757 | lead（AI） |
 | 2026-12-10 | **開機直入重頁**：`nc_ui_load()` 由 `on_start` 延後到 loop 第二個 tick（`nc_ui_init()` 留 on_start；第一版連 init 一齊搬 → `rst=4` panic，已回滾重做）；`NC_LVGL_SCRATCH_LINES` 24→12、`LCD_BAND_SLOTS` 3→2。真機：開機直入 `control_panel`、`h_int 6,959 B`、上傳／旋鈕可用、19.5 頁/s、`drops/fail=0`。status §7.758 | lead（AI） |
 | 2026-12-10 | **WebMaster 重啟按鈕**：頂部 `⟳ 重啟`＋IDE「儲存＋重啟」；共用 `rebootDevice()`（送 `/api/reboot` 後自動 poll 重連 40 s）、`ideSaveReboot()` 儲存失敗唔重啟。實測按鈕→板子重開。status §7.758 | lead（AI） |
+| 2026-12-14 | **旋鈕改 PCNT 硬件正交解碼**：`driver/drv_enc` A/B 交 IDF `esp_driver_pcnt`（unit ±32000＋`accum_count`＋watch point ±32000 做 IDF overflow 補償、phases 4/2/1、`filter_ns` glitch、edge/level 動作跟 IDF rotary_encoder 範例；方向同舊 table 一致）；`steps` 改除數＋餘數（一格 4 edge＝1 步）；冇 PCNT／開唔到 → 1 kHz 軟件輪詢 fallback＋`ESP_LOGE`。config `nc_enc_cfg_t` 加 `phases`／`filter_ns`（parser／ncportgen／board.py 同步；CP-F wiring 明寫）；`status display.input` 加 `src/cnt/phases`。host 42/42（enc_test 20/20、cfgstruct 250/250）；ModeTest `0x193c40`（+8,880 B）、production `0x17ade0`（+9,104 B）；**未上板**（serial 被佔）。status §7.769 | lead（AI） |

@@ -100,8 +100,8 @@ ph_hardware   ETH／SDIO 真正 init
 
 第一版只 claim 已型別化的 `hardware.json` 段（ETH、SDIO）：
 SDIO 的 clk／cmd／D0–D3；ETH 的 mdc／mdio／ref_clk。
-其他段（PIN／SPI／I2C／I80／UART／I2S／PWM／ENC／XL9555）目前仍是 `unknown`，
-等 driver 有型別才逐個加 claim。
+其他段（PIN／SPI／I2C／I80／UART／I2S／PWM／XL9555）目前仍是 `unknown`，
+等 driver 有型別才逐個加 claim；**ENC 2026-12-06 已 typed**，四支腳由 hwcheck 以 `enc` owner claim。
 
 `nc_hw_json()` 印 `resources` 與 `claims`；衝突時 `nc_hw_claim_ok()=false` 並印 `ESP_LOGE`。
 第一版仍然繼續開機（fail-visible，不 halt）；`boot_strict` 之後再加。

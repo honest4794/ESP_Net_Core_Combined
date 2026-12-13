@@ -142,6 +142,7 @@
   },
   "ENC": {
     "enable": 1,
+    "_comment": "A/B 正交＋confirm/back。PCNT 硬件解碼（2026-12-14）：phases=4（每個正交 edge 都計，同舊軟件 4-state 表 1:1）＋steps=4（一格 4 edge＝1 步）；filter_ns=1000（硬件 glitch 濾波，0＝關）。",
     "list": [
       {
         "GPIO": {
@@ -149,7 +150,11 @@
           "b": 42,
           "confirm": 9,
           "back": 8
-        }
+        },
+        "invert": false,
+        "steps": 4,
+        "phases": 4,
+        "filter_ns": 1000
       }
     ]
   },

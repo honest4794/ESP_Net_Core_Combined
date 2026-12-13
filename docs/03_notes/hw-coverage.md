@@ -87,7 +87,7 @@
 | 新 unit | 通道上限 | 欄位 | keys | 來源 |
 |---|---:|---:|---:|---|
 | `hw.rmt` | 8（C3 4） | 4（gpio／mode／mem_block／dma） | 32 | 遙控／WS2812／IR |
-| `hw.pcnt` | 4（C3 0） | 3（gpio／ctrl／unit） | 12 | 編碼器／轉速 |
+| `hw.pcnt` | 4（C3 0） | 3（gpio／ctrl／unit） | 12 | 編碼器／轉速（**2026-12-14 `drv_enc` 已實際用 PCNT**，見 status §7.769） |
 | `hw.mcpwm` | 2（C3 0） | 6（unit／timer／gpioA／gpioB／freq／duty） | 12 | 馬達／舵機 |
 | `hw.adc` | 20（P4 14／C3 6） | 3（unit／channel／atten） | 60 | 感測 |
 | `hw.twai` | 3（S3/C3 1） | 5（tx／rx／bitrate／mode／enable） | 15 | CAN |

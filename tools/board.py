@@ -845,9 +845,17 @@ def _check_enc(wiring: dict, r: Report) -> None:
         inv = it.get("invert")
         if inv is not None and not isinstance(inv, bool):
             r.err(f"wiring.json ENC.list[{i}].invert 要係 bool")
-        steps = _int_of(it.get("steps"), 1)
+        steps = _int_of(it.get("steps"), 4)
         if steps < 1 or steps > 4:
             r.err(f"wiring.json ENC.list[{i}].steps={steps} 只可以 1..4")
+        phases = _int_of(it.get("phases"), 4)
+        if phases not in (1, 2, 4):
+            r.err(f"wiring.json ENC.list[{i}].phases={phases} 只可以 1／2／4"
+                  "（PCNT 硬件解碼倍率）")
+        filter_ns = _int_of(it.get("filter_ns"), 1000)
+        if filter_ns < 0 or filter_ns > 12000:
+            r.err(f"wiring.json ENC.list[{i}].filter_ns={filter_ns} 只可以 0..12000"
+                  "（80 MHz APB 的 PCNT glitch 上限 ≈12787 ns）")
 
 
 def _check_tft_pipeline(d: dict, r: Report) -> None:
