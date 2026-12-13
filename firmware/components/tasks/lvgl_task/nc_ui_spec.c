@@ -2687,7 +2687,10 @@ static void cp_update_timer(void)
     if (!has_paint || cur == 0 || total == 0) {
         const uint32_t n = nc_mode_catalog_count();
         if (n > 0) {
-            uint32_t idx = (s_cp_cursor >= 0) ? (uint32_t)s_cp_cursor : 0u;
+            // 用「已確認」嘅 active mode，唔用游標：轉旋鈕調節期間倒數要停住，
+            // 一直轉一路跳（用家 2026-12-13：「調節後確定才會跳進去」）。
+            // 確認嗰下 cp_confirm() 會更新 s_cp_active_idx 並重設 preview id → 重新倒。
+            uint32_t idx = (s_cp_active_idx >= 0) ? (uint32_t)s_cp_active_idx : 0u;
             if (idx >= n) {
                 idx = n - 1;
             }
@@ -3568,6 +3571,11 @@ static void cp_confirm(void)
     }
     if (s_cp_section == 0) {
         s_cp_active_idx = s_cp_cursor;
+        // 確認咗先開始倒數：清 preview id，下一個 tick 會用新 mode 由頭倒；
+        // 就算揀返同一隻都重新嚟（用家要「確定才會跳進去」）。
+        s_cp_preview_id = 0;
+        s_cp_preview_start_ms = 0;
+        s_cp_preview_stopped = false;
         const nc_mode_ent_t *e = nc_mode_catalog_at((uint32_t)s_cp_active_idx);
         if (e != NULL) {
             const esp_err_t se = nc_db_put_u32(NC_MODE_DB_KEY_LAST, e->id);

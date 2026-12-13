@@ -23163,3 +23163,20 @@ ModeTest 正常。另外 `/data` 寫檔仍然 `err_write_fail`、SD 一直
 
 **刷機不再需要按 BOOT**：`esptool --before usb-reset` 可以直接將板子送入 ROM bootloader
 （實測 read/write-flash 全部正常），所以「按 BOOT 一齊插線」呢一步可以省。
+
+### 7.761 2026-12-13（CP 倒數：轉旋鈕唔再即刻跳，確認先開始）
+
+**用家**：「計時那裏要讓我調節後確定才會跳進去，現在一撥動就馬上跳。」
+
+**根因**：預覽倒數用 `s_cp_cursor`（游標）揀目錄項；入 edit 之後每轉一格 cursor 就變，
+`cur` 一變 `cp_update_timer()` 就 `s_cp_preview_id != cur` → 即刻由頭倒。
+
+**改法**：
+- 預覽改用 **`s_cp_active_idx`（已確認嘅 mode）**，唔用游標 → 調節期間倒數完全唔動；
+- `cp_confirm()` 套用 mode 時順手清 `s_cp_preview_id`／`start_ms`／`stopped` →
+  下一個 tick 由新 mode 全長重新倒（揀返同一隻都重嚟）。
+
+**上板驗證**（CP-F 0x9830、ModeTest、fw `7b1e76be-dirty`、`app=79f16c70`）：
+- 目錄餵 0x0101（5 s）＋0x0102（30 s），重開機後主動倒嘅係已確認嗰隻
+  （log `mode 0x0102、30000 ms` → `00:30 … 00:00`、bar 276→0）；
+- 轉旋鈕調節期間 log **冇再出現新的 `計時（預覽）` 重設行**（要現場扭實機確認手感）。
