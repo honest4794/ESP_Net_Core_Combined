@@ -3275,10 +3275,11 @@ static void cp_place_frame(lv_obj_t *card, bool animate, bool edit)
     lv_anim_set_var(&anim, s_cp_frame);
     lv_anim_set_values(&anim, 0, 1000);
     // 設計稿（wasm sim_main.c）：260 ms、ease-out-back（中間加速、尾段微微過衝）。
-    // 2026-12-14 試 A：260 → 160 ms（用家覺得「慢」；量到全程只有 ~13 格、
-    // 每格重繪 ~100 KB。縮短 = 少幾格、更快貼手；唔得就改返 260）。
+    // 2026-12-14 實測：260 → 160 ms 之後用家話「上一個版本好啲」→ 定案 260 ms。
+    // （量測上兩者幾乎一樣：50.5 fps、0 幀 ≥22 ms、swdraw 差 ~1 個百分點；
+    //  差別係手感 —— 160 ms 反而覺得急。留參數方便日後再試。）
 #ifndef NC_UI_FRAME_FLIGHT_MS
-#define NC_UI_FRAME_FLIGHT_MS 160
+#define NC_UI_FRAME_FLIGHT_MS 260
 #endif
     lv_anim_set_time(&anim, NC_UI_FRAME_FLIGHT_MS);
     lv_anim_set_exec_cb(&anim, cp_anim_progress);
