@@ -13,7 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "psa/crypto.h"
+#include "nc_sha256.h"
 
 static const char *TAG = "nc_ota_action";
 
@@ -65,7 +65,11 @@ typedef struct {
     size_t written;
     size_t image_size;
     uint8_t sha_expect[32];
-    psa_hash_operation_t sha;
+    // 軟件 SHA-256：唔用 PSA／硬件 SHA。2026-12-13 實測 psa_hash 喺 internal
+    // DMA 見底時會失敗（setup／update return code 被忽略）→ 每個 OTA 都
+    // 「sha256 不符」，連 100 B 單 chunk 都撞。軟件版用幾百 bytes state、
+    // 唔碰 DMA／heap，正確性由 tools/hosttest/sha256_test 鎖住。
+    nc_sha256_t sha;
     bool sha_active;
 } ota_state_t;
 
@@ -230,9 +234,8 @@ static void on_begin_impl(nc4_ctx_t *ctx, const nc4_frame_t *f)
     s_ota.written = 0;
     s_ota.image_size = image_size;
     memcpy(s_ota.sha_expect, f->data + 6, 32);
-    psa_crypto_init();
-    s_ota.sha = (psa_hash_operation_t)PSA_HASH_OPERATION_INIT;
-    s_ota.sha_active = (psa_hash_setup(&s_ota.sha, PSA_ALG_SHA_256) == PSA_SUCCESS);
+    nc_sha256_init(&s_ota.sha);
+    s_ota.sha_active = true;
 
     ESP_LOGW(TAG, "[%s] OTA_BEGIN size=%u chunk=%u fw=%s → %s",
              ctx->source, (unsigned)image_size, chunk_size, fw_ver, part->label);
@@ -270,7 +273,7 @@ static void on_write_impl(nc4_ctx_t *ctx, const nc4_frame_t *f)
         return;
     }
     if (s_ota.sha_active) {
-        psa_hash_update(&s_ota.sha, data, dlen);
+        nc_sha256_update(&s_ota.sha, data, dlen);
     }
     s_ota.written += dlen;
     reply_ack(ctx, offset);
@@ -286,13 +289,16 @@ static void on_end_impl(nc4_ctx_t *ctx, const nc4_frame_t *f)
 
     uint8_t got[32] = {0};
     if (s_ota.sha_active) {
-        size_t olen = 0;
-        psa_hash_finish(&s_ota.sha, got, sizeof(got), &olen);
+        nc_sha256_final(&s_ota.sha, got);
         s_ota.sha_active = false;
     }
 
     if (memcmp(got, s_ota.sha_expect, 32) != 0) {
-        ESP_LOGE(TAG, "sha256 不符（收到 %u bytes）", (unsigned)s_ota.written);
+        ESP_LOGE(TAG, "sha256 不符（收到 %u bytes）got=%02x%02x%02x%02x… want=%02x%02x%02x%02x…",
+                 (unsigned)s_ota.written,
+                 got[0], got[1], got[2], got[3],
+                 s_ota.sha_expect[0], s_ota.sha_expect[1],
+                 s_ota.sha_expect[2], s_ota.sha_expect[3]);
         esp_ota_abort(s_ota.handle);
         s_ota.busy = false;
         s_ota.pausing = false;
@@ -328,7 +334,7 @@ static void on_abort_impl(nc4_ctx_t *ctx, const nc4_frame_t *f)
         s_ota.busy = false;
     }
     if (s_ota.sha_active) {
-        psa_hash_abort(&s_ota.sha);
+        // 軟件 SHA 冇資源要還，只需要清旗標。
         s_ota.sha_active = false;
     }
     s_ota.verified = false;
