@@ -23233,3 +23233,19 @@ frame buffer（8,205 B）仲可以再壓；production build（冇 pixel 任務�
 - `h_int` 5,900 → **21,727 B**；`h_dma` 440 → **13,939 B**（首次開機就自動 seed
   17 個檔，唔使再 fs_format）；
 - 寫檔 `PUT /t.txt` → ok；模式目錄 5 s／30 s 兩隻正常；倒數 `00:05 → 00:00`。
+
+### 7.764 2026-12-13（流暢度優先：LVGL scratch 搬返 internal）
+
+用家定調：**主要想保持流暢度**。scratch 係 LVGL 每一筆 draw 都會寫入嘅繪製目標，
+PSRAM 隨機寫慢過 internal → 搬返 internal DMA（7.7 KB）。
+
+headroom 改由另外三樣供給，唔再靠 scratch：
+- LCD band 16 KB → 8 KB（`4096×2`，仍然 double buffering）；
+- OSD overlay 23 KB → PSRAM；
+- 其餘唔再削。
+
+**上板驗證**（CP-F 0x9830、ModeTest、fw `ee2c8fa9-dirty`、`app=58e07828`）：
+- `h_int` 22,539 → **14,995 B**、`h_dma` 14,751 → **7,207 B**
+  —— 仍然係爆之前（5,900 / 440）嘅 2.5–16 倍；
+- 寫檔 `PUT /t.txt` → ok；factory reset 後自動 seed **17 個檔**；
+- 模式目錄 5 s／30 s 兩隻正常。
