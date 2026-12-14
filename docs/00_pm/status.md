@@ -23527,3 +23527,5 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - 還原 `driver.json`＋reboot → `cfg=valid`（key `926717265`）、UI `errors=0`、`draws=3`、
   `fail=0`、`input phases=4`。
 - **未做**：`px_assets` 失敗記 `EMPTY` 語意（待拍板）；第二 encoder／P4／C3；Task B–F。
+- 現況圖：[boot-cache-map.html](boot-cache-map.html)（動畫：B01–B11 時間線、實際 cache ⇄
+  7 slot 對照、Task A–F 進度；PNG `boot-cache-map.png`／GIF `boot-cache-map.gif`）。

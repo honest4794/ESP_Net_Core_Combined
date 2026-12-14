@@ -30,6 +30,8 @@
 | [test-register.md](test-register.md) | **測試冊**：每個功能／測試的收納層級（L0–L3）、驗證證據、性能數字 | 每次驗證／收納時追加 |
 | [goal-hardware-acceleration.md](goal-hardware-acceleration.md) | **終極目標**：L3 硬件加速的定義、S3/P4 能力表、里程碑 M1–M5、量測方法 | 里程碑推進時 |
 | [briefing-2026-11-22-sdio-nc4.html](briefing-2026-11-22-sdio-nc4.html) | **對外彙報（17 頁，單檔可離線）**：SDIO 1-bit／4-bit、chunk、buffer 三組實測＋判讀；NC4 四個機制、域↔零件對照、兩條控制路徑、易錯點。← → 換頁、F 全螢幕、可印 PDF | 有新量測或新零件時 |
+| [px-cache-plan.md](px-cache-plan.md) | **統一快取計劃**：Phase A（狀態表＋診斷）已做；Task B–F 待做；§7 覆核發現、§8 接手狀態 | 每完成一個 Task |
+| [boot-cache-map.html](boot-cache-map.html)（PNG：[boot-cache-map.png](boot-cache-map.png)／GIF：[boot-cache-map.gif](boot-cache-map.gif)） | **快取現況圖（可動）**：B01–B11 開機時間線、實際 cache ⇄ `cache_tbl` 7 slot 對照、Task A–F 整合進度；單檔離線，可暫停／逐格睇 | 每次快取進度／驗證更新 |
 
 ### 圖（由 `tools/*_diagram.py` 產生，唔好手改）
 

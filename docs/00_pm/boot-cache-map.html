@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>開機快取現況 — 統一快取 Phase A 與實際 cache 對照</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111720; --panel2:#151c27; --line:#243040; --line2:#2f3b4d;
+    --ink:#e6edf3; --dim:#8b949e; --dim2:#6b7480;
+    --green:#3DDC97; --blue:#42C2FF; --amber:#F0A500; --red:#FF6B6B; --violet:#B392F0; --cyan:#56D4DD;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 560px at 12% -8%, rgba(66,194,255,.13), transparent 62%),
+      radial-gradient(900px 520px at 92% -4%, rgba(61,220,151,.10), transparent 58%),
+      radial-gradient(700px 700px at 50% 105%, rgba(179,146,240,.07), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:-apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    font-size:13.5px;
+    line-height:1.55;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background-image:linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+    background-size:44px 44px;
+    mask-image:linear-gradient(180deg, #000 0%, rgba(0,0,0,.35) 55%, transparent 100%);
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:28px 30px 42px;position:relative}
+  code{font-family:var(--mono);font-size:.92em;background:rgba(66,194,255,.10);border:1px solid rgba(66,194,255,.14);padding:1px 5px;border-radius:5px;color:#a9dcff;white-space:nowrap}
+
+  /* ── hero ── */
+  .hero{margin:0 0 18px}
+  .eyebrow{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:9px}
+  .pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(61,220,151,.55);animation:pulseDot 2s infinite}
+  @keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(61,220,151,.55)}70%{box-shadow:0 0 0 7px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+  h1{font-size:29px;line-height:1.22;letter-spacing:-.01em;margin:0 0 8px;font-weight:750}
+  .grad{background:linear-gradient(90deg,#7fe7ff,#3DDC97);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .h1-sep{color:var(--dim2);font-weight:400;margin:0 6px}
+  .h1-warn{color:#ffcf6b;background:linear-gradient(90deg,#ffcf6b,#ff9a7a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .meta{color:var(--dim);font-size:12.5px;margin:0 0 13px}
+  .meta b{color:var(--ink)}
+  .verdict{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+  .badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:650;border:1px solid transparent}
+  .badge.ok{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.38);color:#8ff2c8}
+  .badge.warn{background:rgba(240,165,0,.11);border-color:rgba(240,165,0,.38);color:#ffd27a}
+  .badge.bad{background:rgba(255,107,107,.11);border-color:rgba(255,107,107,.36);color:#ffa3a3}
+  .badge.info{background:rgba(66,194,255,.10);border-color:rgba(66,194,255,.32);color:#9bdcff}
+  .lead{margin:0;padding:11px 14px;background:linear-gradient(90deg,rgba(66,194,255,.08),rgba(61,220,151,.05));border:1px solid rgba(66,194,255,.18);border-left:3px solid var(--blue);border-radius:9px;color:#c9d6e2;font-size:13px}
+  .lead b{color:#fff}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:14px 0 16px;font-size:11.5px;color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .sw.green{background:var(--green)} .sw.blue{background:var(--blue)} .sw.amber{background:var(--amber)} .sw.grey{background:#5b6573}
+
+  /* ── panel ── */
+  .panel{background:linear-gradient(180deg,rgba(20,27,38,.92),rgba(14,19,27,.92));border:1px solid var(--line);border-radius:16px;padding:18px 20px 20px;margin:0 0 18px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  .sec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:0 0 14px}
+  .sec-head h2{font-size:16px;margin:0;letter-spacing:.01em;display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+  .sec-head h2 small{font-size:11.5px;font-weight:500;color:var(--dim)}
+  .sec-num{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:7px;background:rgba(66,194,255,.13);border:1px solid rgba(66,194,255,.32);color:#9bdcff;font-size:12px;font-weight:700;vertical-align:1px}
+  .controls{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .play-state{font-size:11.5px;color:var(--dim);min-width:146px;text-align:right}
+  .play-state b{color:var(--blue)}
+  .btn{cursor:pointer;background:#182130;color:#cfe0f0;border:1px solid var(--line2);border-radius:8px;padding:5px 10px;font-size:11.5px;font-family:inherit;transition:.15s}
+  .btn:hover{border-color:rgba(66,194,255,.55);color:#fff}
+
+  /* ── boot rail ── */
+  .rail{position:relative;display:flex;gap:6px;padding:4px 2px 12px;overflow-x:auto}
+  .rail-line{position:absolute;left:2px;right:2px;top:35px;height:2px;background:linear-gradient(90deg,rgba(66,194,255,.18),rgba(66,194,255,.38),rgba(61,220,151,.35));border-radius:2px;z-index:0}
+  .spark{position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(66,194,255,.35),0 0 18px 4px rgba(66,194,255,.75);transform:translateX(-50%);transition:left .55s cubic-bezier(.22,.8,.24,1);z-index:2}
+  .stage{position:relative;z-index:1;flex:1 1 0;min-width:88px;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:1px solid transparent;border-radius:10px;padding:6px 4px 7px;color:var(--dim);cursor:pointer;font-family:inherit;transition:.18s}
+  .stage b{font-size:11.5px;font-weight:750;color:#7f93a8;letter-spacing:.02em}
+  .stage span{font-size:10.5px;white-space:nowrap;color:#708090}
+  .stage em{font-style:normal;font-size:9.5px;color:#5c6d7e;font-family:var(--mono)}
+  .stage.hot::after{content:"";position:absolute;top:3px;right:7px;width:5px;height:5px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px rgba(240,165,0,.8)}
+  .stage:hover{border-color:rgba(66,194,255,.25)}
+  .stage.active{background:linear-gradient(180deg,rgba(66,194,255,.16),rgba(61,220,151,.07));border-color:rgba(66,194,255,.52);box-shadow:0 0 0 1px rgba(66,194,255,.12),0 8px 24px rgba(66,194,255,.12)}
+  .stage.active b{color:#dff6ff}
+  .stage.active span{color:#a9dcff}
+  .stage.active em{color:#8ff2c8}
+  .stage.active.hot::after{background:var(--green);box-shadow:0 0 8px rgba(61,220,151,.8)}
+
+  /* ── boot detail ── */
+  .boot-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:11px;margin-top:2px}
+  .bcard{background:rgba(16,22,31,.86);border:1px solid var(--line);border-radius:12px;padding:12px 13px 11px;transition:.2s}
+  .bcard.on{border-color:rgba(66,194,255,.55);box-shadow:0 0 0 1px rgba(66,194,255,.14),0 0 30px rgba(66,194,255,.08);background:linear-gradient(180deg,rgba(22,32,45,.95),rgba(15,21,30,.92))}
+  .bhead{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+  .btag{font-family:var(--mono);font-size:10px;font-weight:700;color:#9bdcff;background:rgba(66,194,255,.10);border:1px solid rgba(66,194,255,.28);padding:2px 6px;border-radius:5px}
+  .bhead h3{font-size:13px;margin:0;font-weight:700}
+  .bhead h3 em{font-style:normal;font-size:10.5px;color:var(--dim);font-family:var(--mono);margin-left:5px;font-weight:500}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 8px}
+  .flow i{color:#4a5a6b;font-style:normal;font-size:11px}
+  .fnode{display:inline-flex;align-items:center;gap:4px;background:#0e141c;border:1px solid var(--line);border-radius:7px;padding:3px 7px;font-size:10.5px;color:#b8c7d6;white-space:nowrap}
+  .fnode b{color:#fff;font-family:var(--mono);font-weight:650}
+  .fnode.ok{border-color:rgba(61,220,151,.36);background:rgba(61,220,151,.08);color:#a8f0d1}
+  .fnode.ok b{color:#8ff2c8}
+  .flow.small .fnode{font-size:10px;padding:2px 6px}
+  .ticks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+  .ticks li{position:relative;padding-left:13px;color:#b5c3d1;font-size:11.5px;line-height:1.5}
+  .ticks li::before{content:"";position:absolute;left:2px;top:7px;width:4px;height:4px;border-radius:50%;background:#4c6a86}
+  .ticks li b{color:#e9f1f8}
+  .tag{display:inline-flex;align-items:center;border-radius:5px;padding:1px 5px;font-size:10px;font-weight:650;white-space:nowrap}
+  .tag.ok{background:rgba(61,220,151,.13);color:#8ff2c8;border:1px solid rgba(61,220,151,.28)}
+  .tag.amber{background:rgba(240,165,0,.12);color:#ffd27a;border:1px solid rgba(240,165,0,.3)}
+  .tag.blue{background:rgba(66,194,255,.11);color:#9bdcff;border:1px solid rgba(66,194,255,.28)}
+  .tag.grey{background:rgba(139,148,158,.1);color:#aab4bf;border:1px solid rgba(139,148,158,.22)}
+  .mini-block{border-left:2px solid rgba(66,194,255,.35);padding:0 0 0 9px;margin:0 0 9px}
+  .mini-block:nth-of-type(2){border-left-color:rgba(61,220,151,.45)}
+  .mini-title{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#dce8f3;margin:0 0 5px}
+  .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+  .dot.blue{background:var(--blue)} .dot.green{background:var(--green)} .dot.amber{background:var(--amber)}
+  .note{font-size:10.8px;color:var(--dim);margin:5px 0 0;line-height:1.5}
+
+  /* ── mapping ── */
+  .map-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .map-legend{display:flex;gap:14px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+  .map-legend span{display:inline-flex;align-items:center;gap:6px}
+  .ml{width:26px;height:0;border-top:2px solid var(--green);display:inline-block;position:relative}
+  .ml::after{content:"";position:absolute;right:-1px;top:-4px;border:3px solid transparent;border-left-color:var(--green)}
+  .ml.dash{border-top:2px dashed var(--amber)}
+  .ml.dash::after{border-left-color:var(--amber)}
+  .rows{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  .mrow{display:grid;grid-template-columns:1.06fr 122px 1.02fr;align-items:stretch;gap:8px;border-radius:11px;padding:2px;transition:.18s}
+  .mrow:hover{background:rgba(66,194,255,.045)}
+  .mleft,.mright{background:rgba(16,22,31,.9);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+  .mrow.wired .mleft{border-color:rgba(61,220,151,.3)}
+  .mrow.wired .mright{border-color:rgba(61,220,151,.45);box-shadow:0 0 22px rgba(61,220,151,.06)}
+  .m-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#e9f1f8;margin:0 0 3px}
+  .m-title code{font-weight:500;font-size:10.5px;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);color:#cfe0f0}
+  .kind{font-size:9.5px;font-weight:700;letter-spacing:.03em;padding:2px 5px;border-radius:4px;white-space:nowrap}
+  .kind.blue{background:rgba(66,194,255,.11);color:#9bdcff;border:1px solid rgba(66,194,255,.25)}
+  .kind.amber{background:rgba(240,165,0,.1);color:#ffd27a;border:1px solid rgba(240,165,0,.26)}
+  .kind.grey{background:rgba(139,148,158,.1);color:#aab4bf;border:1px solid rgba(139,148,158,.22)}
+  .m-desc{font-size:11px;color:#a9b7c5;line-height:1.5}
+  .m-meta{font-size:10.5px;color:var(--dim);margin-top:4px}
+  .conn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0 2px}
+  .wire{position:relative;width:100%;height:2px;border-radius:2px;overflow:visible}
+  .conn.wired .wire{background:linear-gradient(90deg,rgba(61,220,151,.22),rgba(61,220,151,.95),rgba(61,220,151,.22));background-size:200% 100%;animation:flow 2.1s linear infinite}
+  .conn.wired .wire::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:var(--green)}
+  .conn.unwired .wire{border-top:2px dashed rgba(240,165,0,.68);height:0;background:none}
+  .conn.unwired .wire::after{content:"";position:absolute;right:-1px;top:-6px;border:5px solid transparent;border-left-color:rgba(240,165,0,.8)}
+  @keyframes flow{0%{background-position:0 0}100%{background-position:200% 0}}
+  .conn-label{font-size:9.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap;padding:2px 6px;border-radius:999px}
+  .conn.wired .conn-label{color:#8ff2c8;background:rgba(61,220,151,.1);border:1px solid rgba(61,220,151,.28)}
+  .conn.unwired .conn-label{color:#ffd27a;background:rgba(240,165,0,.09);border:1px solid rgba(240,165,0,.26)}
+  .conn-sub{font-size:9.5px;color:var(--dim2);text-align:center;line-height:1.35;max-width:118px}
+  .slot-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px}
+  .slot-name{font-size:12.5px;font-weight:750;color:#fff;font-family:var(--mono)}
+  .owner{font-size:10px;color:var(--dim);background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);padding:1px 5px;border-radius:4px;white-space:nowrap}
+  .state{margin-left:auto;font-size:9.5px;font-weight:750;padding:2px 6px;border-radius:5px;border:1px solid transparent;white-space:nowrap}
+  .state.valid{background:rgba(61,220,151,.13);border-color:rgba(61,220,151,.4);color:#8ff2c8}
+  .state.empty{background:rgba(139,148,158,.09);border-color:rgba(139,148,158,.23);color:#98a4b1}
+  .slot-meta{font-size:10.5px;color:#a9b7c5;font-family:var(--mono);line-height:1.6}
+  .slot-meta b{color:#dce8f3;font-weight:650}
+  .slot-note{font-size:10.3px;color:var(--dim);margin-top:3px;line-height:1.45}
+  .slot-note b{color:#dce8f3}
+
+  /* ── extras ── */
+  .extra-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:11px}
+  .extra-card{background:rgba(16,22,31,.86);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+  .extra-card.blue{border-color:rgba(66,194,255,.3)}
+  .extra-card.green{border-color:rgba(61,220,151,.3)}
+  .extra-card.grey{border-color:rgba(139,148,158,.24)}
+  .ex-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;margin:0 0 3px}
+  .ex-title code{font-size:10px;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);color:#bfd0e0}
+  .ex-desc{font-size:10.8px;color:#a9b7c5;line-height:1.5}
+  .bars{display:flex;flex-direction:column;gap:4px;margin:7px 0 1px}
+  .bar-row{display:grid;grid-template-columns:112px 1fr 52px;align-items:center;gap:6px;font-size:10px;color:var(--dim)}
+  .bar-label{white-space:nowrap;text-align:right}
+  .bar-track{height:7px;border-radius:5px;background:#0c1219;border:1px solid rgba(255,255,255,.05);overflow:hidden}
+  .bar-fill{height:100%;border-radius:5px;transform-origin:left;animation:grow 1.5s cubic-bezier(.2,.7,.2,1) both}
+  .bar-fill.slow{width:100%;background:linear-gradient(90deg,#ff8a5c,#ffd27a)}
+  .bar-fill.fast{width:3%;min-width:6px;background:linear-gradient(90deg,#3DDC97,#7fe7ff);animation-delay:.35s}
+  @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .bar-val{font-family:var(--mono);color:#dce8f3;font-size:10px;text-align:right}
+  .ex-note{font-size:10.3px;color:var(--dim);margin-top:5px;line-height:1.45}
+
+  /* ── integration ── */
+  .int-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:12px;align-items:start}
+  .tasks{display:flex;flex-direction:column;gap:6px}
+  .task{display:flex;gap:9px;align-items:flex-start;background:rgba(16,22,31,.86);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .task.done{border-color:rgba(61,220,151,.32);background:linear-gradient(90deg,rgba(61,220,151,.07),rgba(16,22,31,.86))}
+  .task .tick{flex:0 0 20px;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-top:1px}
+  .task.done .tick{background:rgba(61,220,151,.16);color:#8ff2c8;border:1px solid rgba(61,220,151,.42)}
+  .task.todo .tick{background:rgba(139,148,158,.08);color:#8794a1;border:1px dashed rgba(139,148,158,.36)}
+  .task-body{min-width:0}
+  .task-title{font-size:12px;font-weight:700;color:#e9f1f8;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .task-title .tkey{font-family:var(--mono);font-size:10px;color:#9bdcff}
+  .task-desc{font-size:10.8px;color:#a9b7c5;line-height:1.45;margin-top:1px}
+  .meters{display:flex;gap:12px;margin:0 0 9px;flex-wrap:wrap}
+  .meter{flex:1 1 160px;background:rgba(16,22,31,.86);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .meter-top{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;color:var(--dim);margin-bottom:4px}
+  .meter-top b{font-family:var(--mono);color:#e9f1f8;font-size:11.5px}
+  .m-track{height:7px;background:#0c1219;border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.05)}
+  .m-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#42C2FF,#3DDC97)}
+  .gaps{background:rgba(16,22,31,.86);border:1px solid rgba(240,165,0,.28);border-radius:12px;padding:11px 13px}
+  .gaps h4{margin:0 0 7px;font-size:12.5px;color:#ffd27a;display:flex;align-items:center;gap:6px}
+  .gap-item{position:relative;padding-left:14px;font-size:11px;color:#b9c5d1;line-height:1.55;margin-bottom:5px}
+  .gap-item::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--amber);opacity:.75}
+  .gap-item b{color:#f1f6fb}
+  .shipped{margin-top:12px;border-top:1px dashed var(--line2);padding-top:11px}
+  .shipped-title{font-size:11.5px;color:var(--dim);margin:0 0 7px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;padding:4px 8px;border-radius:7px;background:rgba(66,194,255,.07);border:1px solid rgba(66,194,255,.2);color:#b9dff2}
+  .chip.ok{background:rgba(61,220,151,.08);border-color:rgba(61,220,151,.28);color:#a8f0d1}
+  .chip.fix{background:rgba(240,165,0,.08);border-color:rgba(240,165,0,.3);color:#ffd27a}
+  .foot{margin-top:16px;color:var(--dim2);font-size:10.5px;line-height:1.7;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .foot a{color:#9bdcff;text-decoration:none}
+  .foot a:hover{text-decoration:underline}
+
+  @media (max-width:1080px){
+    .boot-grid{grid-template-columns:1fr}
+    .extra-grid{grid-template-columns:1fr}
+    .int-grid{grid-template-columns:1fr}
+    .mrow{grid-template-columns:1fr;gap:3px}
+    .conn{flex-direction:row;padding:4px 6px;justify-content:flex-start}
+    .conn .wire{width:34px}
+    .conn-sub{text-align:left;max-width:none}
+  }
+  @media (max-width:720px){
+    .wrap{padding:18px 14px 28px}
+    h1{font-size:23px}
+    .stage{min-width:82px}
+    .sec-head{flex-direction:column}
+    .play-state{text-align:left}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ───────────── HERO ───────────── -->
+  <header class="hero">
+    <div class="eyebrow"><span class="pulse-dot"></span>esp_Net-Core · 開機快取現況 · 2026-12-14 晚</div>
+    <h1>開機快取系統：<span class="grad">Phase A 已落地</span><span class="h1-sep">·</span><span class="h1-warn">未完全整合</span></h1>
+    <p class="meta">CP-F <code>0x9830</code> ｜ fw <code>2a94f5b8-dirty</code> ｜ app <code>e666af0a</code> ｜ idf <code>v6.1.1</code>（macOS）｜ 本地 commit <code>f47c4201</code></p>
+    <div class="verdict">
+      <span class="badge ok">✅ Phase A 狀態表＋診斷</span>
+      <span class="badge warn">⚠ 7 slot：2 已接線 / 5 未接</span>
+      <span class="badge bad">✖ 未完全整合</span>
+      <span class="badge info">原有 cache 各自運作、未入表</span>
+    </div>
+    <p class="lead">一句：<code>cache_tbl</code> 而家係「儀表板」——只登記狀態、<b>未接管讀取路徑</b>；真正統一快取仲差 <b>Task B–F</b>。原有 NCSTATE／NCRED／NCLAYOUT／names／NCMODES／NCMANIF 各有自己 cache，未登記入表。</p>
+  </header>
+
+  <div class="legend">
+    <span><i class="sw green"></i>已接線（有 <code>nc_cache_tbl_note</code>）</span>
+    <span><i class="sw blue"></i>實際 cache／資料來源</span>
+    <span><i class="sw amber"></i>實際存在但未接線</span>
+    <span><i class="sw grey"></i>非 cache／冇對應 slot</span>
+  </div>
+
+  <!-- ───────────── 1. BOOT ───────────── -->
+  <section class="panel" id="boot">
+    <div class="sec-head">
+      <div>
+        <h2><span class="sec-num">1</span>開機時間線 <small>B01–B11｜實際 cache 喺邊一步發生</small></h2>
+      </div>
+      <div class="controls">
+        <span class="play-state" id="playState">播放中：<b>B01</b> banner+nvs</span>
+        <button class="btn" id="btnPlay">⏸ 暫停</button>
+        <button class="btn" id="btnReplay">↻ 重播</button>
+      </div>
+    </div>
+
+    <div class="rail-wrap">
+      <div class="rail" id="rail">
+        <div class="rail-line"><i class="spark" id="spark"></i></div>
+        <button class="stage" data-i="0" data-g="0"><b>B01</b><span>banner + nvs</span></button>
+        <button class="stage hot" data-i="1" data-g="0"><b>B02</b><span>storage + cfg</span><em>160.33 ms</em></button>
+        <button class="stage" data-i="2" data-g="1"><b>B03</b><span>capability</span></button>
+        <button class="stage" data-i="3" data-g="1"><b>B04</b><span>hwcheck</span></button>
+        <button class="stage" data-i="4" data-g="1"><b>B05</b><span>hardware</span></button>
+        <button class="stage" data-i="5" data-g="1"><b>B06</b><span>declare</span></button>
+        <button class="stage" data-i="6" data-g="1"><b>B07</b><span>commit</span></button>
+        <button class="stage hot" data-i="7" data-g="2"><b>B08</b><span>start</span><em>925.15 ms</em></button>
+        <button class="stage" data-i="8" data-g="3"><b>B09</b><span>usb</span></button>
+        <button class="stage hot" data-i="9" data-g="3"><b>B10</b><span>channels</span></button>
+        <button class="stage" data-i="10" data-g="3"><b>B11</b><span>account</span></button>
+      </div>
+    </div>
+
+    <div class="boot-grid">
+      <article class="bcard" data-g="0">
+        <div class="bhead"><span class="btag">B01–B02</span><h3>storage + cfg <em>160.33 ms</em></h3></div>
+        <div class="flow">
+          <span class="fnode">nc_boot／seed</span><i>→</i>
+          <span class="fnode">config parse <b>25.7 ms</b></span><i>→</i>
+          <span class="fnode ok">NCSTATE <b>3.6 ms</b> hit</span><i>→</i>
+          <span class="fnode">NCSTORE <b>5.0 ms</b></span><i>→</i>
+          <span class="fnode">NCMODES</span><i>→</i>
+          <span class="fnode">state→cfg</span><i>→</i>
+          <span class="fnode ok">cache_tbl.cfg <b>valid</b></span>
+        </div>
+        <ul class="ticks">
+          <li><b>seed：</b>fw_hash 變／fs_format → 抹 <code>/data</code> 重建；<code>seed_file</code> 缺檔才寫。</li>
+          <li><b>NCSTATE 真 fast hit：</b>FILE_FP（config raw bytes＋schema）中 → 直接 load、跳過 rebuild；第一次 reset/OTA 後 <b>348 ms</b>，之後 reboot <b>3.6 ms</b>（<code>hit=1 fast=1</code>）。</li>
+          <li><b>cfg 仍每次 parse：</b>25.7 ms；冇 cfg cache 檔 <span class="tag amber">Task F 未做</span>。</li>
+          <li><b>NCMODES：</b>B02 讀 <code>/data/cache/modes.ncst</code>，現時 <code>n=0</code>。<b>NCSTORE：</b>權威 DB，唔係 cache。</li>
+        </ul>
+      </article>
+
+      <article class="bcard" data-g="1">
+        <div class="bhead"><span class="btag">B03–B07</span><h3>capability → hardware</h3></div>
+        <ul class="ticks">
+          <li>capability → hwcheck → hardware → declare → commit。</li>
+          <li>typed cfg＋state override 生效（override 一定喺 <b>B05 前</b>套）。</li>
+          <li>cache：冇新增登記；<code>cache_tbl</code> 唔參與。</li>
+        </ul>
+      </article>
+
+      <article class="bcard" data-g="2">
+        <div class="bhead"><span class="btag">B08</span><h3>start <em>925.15 ms</em></h3></div>
+        <div class="mini-block">
+          <div class="mini-title"><span class="dot blue"></span>LVGL／UI</div>
+          <div class="flow small">
+            <span class="fnode">NCRED <b>2,676 B</b></span><i>→</i>
+            <span class="fnode">pages JSON 逐頁 build</span>
+          </div>
+          <div class="note">fingerprint（pages name/mtime/size＋ui.json）hit → 用 cache；唔中 → embed+scan FAT 再 save。<br><span class="tag amber">cache_tbl.ui_pages 未接（empty）</span></div>
+        </div>
+        <div class="mini-block">
+          <div class="mini-title"><span class="dot green"></span>pixel_paint on_start</div>
+          <div class="flow small">
+            <span class="fnode">/data/pixel JSON scan</span><i>+</i>
+            <span class="fnode">names.ncc</span><i>+</i>
+            <span class="fnode">NCLAYOUT *.ncc</span>
+          </div>
+          <div class="note">每次開機掃描；<code>cache_prebuild_missing()</code> 補建 layout；<span class="tag ok">cache_tbl.px_assets note</span>（valid/empty、key=0、us=0）。</div>
+        </div>
+        <ul class="ticks">
+          <li>UI <code>pages=12</code>、<code>errors=0</code>；現時 <code>px_assets=empty</code>（缺 <code>/pixel</code> effects；上傳 1 個 effect 後曾驗 <code>valid</code>）。</li>
+        </ul>
+      </article>
+
+      <article class="bcard" data-g="3">
+        <div class="bhead"><span class="btag">B09–B11</span><h3>usb → channels → account</h3></div>
+        <ul class="ticks">
+          <li>USB/log → channels（WiFi／Net）→ account。</li>
+          <li><b>之後 decode tick：</b>NCMANIF <code>/data/cache/manifest.ncst</code>（<b>1,166 B</b>）——開機冇檔自動全掃、之後 append。</li>
+          <li><span class="tag amber">cache_tbl.res_index 未接（empty）</span></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- ───────────── 2. MAPPING ───────────── -->
+  <section class="panel" id="mapping">
+    <div class="sec-head">
+      <div>
+        <h2><span class="sec-num">2</span>實際 cache ⇄ 統一表 <small>邊個接咗線、邊個只係「存在」</small></h2>
+      </div>
+      <div class="map-legend">
+        <span><i class="ml"></i>已接線（有 note）</span>
+        <span><i class="ml dash"></i>未接線</span>
+      </div>
+    </div>
+
+    <div class="rows">
+      <!-- 1: config -> cfg -->
+      <div class="mrow wired">
+        <div class="mleft">
+          <div class="m-title"><span class="kind blue">config／typed cfg</span>每次開機讀 <code>/data/config/*.json</code></div>
+          <div class="m-desc">cJSON parse → typed cfg（<b>25.7 ms</b>）；系統／tasks／resources／hardware／driver 任何一層壞 → DEFAULT。</div>
+          <div class="m-meta">無 cfg cache 檔（Task F 未做）；key = hardware+driver raw CRC32</div>
+        </div>
+        <div class="conn wired">
+          <div class="wire"></div>
+          <span class="conn-label">已接線</span>
+          <span class="conn-sub"><code>nc_cache_tbl_note(CFG,…)</code></span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">cfg</span><span class="owner">owner boot</span><span class="state valid">VALID</span></div>
+          <div class="slot-meta">key <b>926717265</b> ｜ us <b>25.7 ms</b><br>hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">板現況：<code>valid</code>；壞 system／driver + reboot → <code>default</code>（driver 為今日修）。</div>
+        </div>
+      </div>
+
+      <!-- 2: pixel JSON -> px_assets -->
+      <div class="mrow wired">
+        <div class="mleft">
+          <div class="m-title"><span class="kind blue">pixel 四層 JSON</span><code>/data/pixel/{effects,map,modes,registry.json}</code></div>
+          <div class="m-desc"><code>nc_px_layer_load_all()</code> 每次開機掃描／解析；成功 → VALID、失敗 → EMPTY；<b>冇 compiled assets cache</b>。</div>
+          <div class="m-meta">note 實際喺 <code>pixel_paint_task</code>（owner 表寫 pixel_effect）</div>
+        </div>
+        <div class="conn wired">
+          <div class="wire"></div>
+          <span class="conn-label">已接線</span>
+          <span class="conn-sub">只 note，無讀取快路徑</span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">px_assets</span><span class="owner">owner pixel_effect*</span><span class="state empty">EMPTY</span></div>
+          <div class="slot-meta">key <b>0</b> ｜ us <b>0</b><br>hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">板現況：缺 <code>/pixel</code> effects → <code>empty</code>；上傳 1 個 effect + reboot → 曾驗 <b>valid</b>，刪走 → 回 empty。</div>
+        </div>
+      </div>
+
+      <!-- 3: NCRED -> ui_pages -->
+      <div class="mrow">
+        <div class="mleft">
+          <div class="m-title"><span class="kind amber">實際 cache</span>NCRED UI registry <code>/data/cache/ui_registry.ncr</code></div>
+          <div class="m-desc">2,676 B ｜ pages <code>*.json</code>（name/mtime/size）＋ <code>ui.json</code> FNV fingerprint：中 → 用 cache；唔中 → embedded + scan FAT 再 save。</div>
+          <div class="m-meta">實際有 hit path；UI pages=12、errors=0（頁面本身 FAT／embed 逐頁 build）</div>
+        </div>
+        <div class="conn unwired">
+          <div class="wire"></div>
+          <span class="conn-label">未接線</span>
+          <span class="conn-sub">實際 cache 存在，但 slot 冇人 note</span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">ui_pages</span><span class="owner">owner lvgl</span><span class="state empty">EMPTY</span></div>
+          <div class="slot-meta">key <b>0</b> ｜ us <b>0</b> ｜ hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">應由 lvgl 登記；現時完全冇 <code>note</code>。</div>
+        </div>
+      </div>
+
+      <!-- 4: NCLAYOUT -> px_layout -->
+      <div class="mrow">
+        <div class="mleft">
+          <div class="m-title"><span class="kind amber">實際 cache</span>NCLAYOUT <code>/data/cache/&lt;8hex&gt;.ncc</code></div>
+          <div class="m-desc">key = mode hash＋map hash＋px＋assets hash；讀唔中 → build；開機 <code>cache_prebuild_missing()</code> 補建；runtime 換場寫檔會掉幀所以唔寫。</div>
+          <div class="m-meta">Task B 要加 assets gen；LRU 修剪／舊 cache 清理已有</div>
+        </div>
+        <div class="conn unwired">
+          <div class="wire"></div>
+          <span class="conn-label">未接線</span>
+          <span class="conn-sub">有 cache load/build，但 slot 空</span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">px_layout</span><span class="owner">owner pixel_paint</span><span class="state empty">EMPTY</span></div>
+          <div class="slot-meta">key <b>0</b> ｜ us <b>0</b> ｜ hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">ModeTest 冇 pixel assets，暫未觸發；slot 亦未接。</div>
+        </div>
+      </div>
+
+      <!-- 5: names -> px_names -->
+      <div class="mrow">
+        <div class="mleft">
+          <div class="m-title"><span class="kind amber">實際 cache</span>names 字典 <code>/data/cache/names.ncc</code></div>
+          <div class="m-desc">pixel 名稱字典：<code>names_load()</code> 讀、<code>names_save()</code> 寫；壞檔／缺 → 重建並清走舊 layout cache。</div>
+          <div class="m-meta">現時 0 B（未有 pixel assets）</div>
+        </div>
+        <div class="conn unwired">
+          <div class="wire"></div>
+          <span class="conn-label">未接線</span>
+          <span class="conn-sub">字典 cache 存在但未登記</span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">px_names</span><span class="owner">owner pixel_effect</span><span class="state empty">EMPTY</span></div>
+          <div class="slot-meta">key <b>0</b> ｜ us <b>0</b> ｜ hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">派生自 px_assets；應跟 assets gen 一齊更新。</div>
+        </div>
+      </div>
+
+      <!-- 6: NCMODES -> px_mode_catalog -->
+      <div class="mrow">
+        <div class="mleft">
+          <div class="m-title"><span class="kind amber">實際 cache</span>NCMODES <code>/data/cache/modes.ncst</code></div>
+          <div class="m-desc">B02 <code>nc_mode_catalog_boot()</code> 讀；local 掃描／remote 查詢寫入；dirty 每 2 s 落盤（有 .bak）。</div>
+          <div class="m-meta">現時 <code>modes={src:0,n:0}</code>；檔案 0 B</div>
+        </div>
+        <div class="conn unwired">
+          <div class="wire"></div>
+          <span class="conn-label">未接線</span>
+          <span class="conn-sub">模式目錄 cache 未入表</span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">px_mode_catalog</span><span class="owner">owner pixel_effect</span><span class="state empty">EMPTY</span></div>
+          <div class="slot-meta">key <b>0</b> ｜ us <b>0</b> ｜ hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">實際 NCMODES 已運作，但 slot 未接。</div>
+        </div>
+      </div>
+
+      <!-- 7: NCMANIF -> res_index -->
+      <div class="mrow">
+        <div class="mleft">
+          <div class="m-title"><span class="kind amber">實際 cache</span>NCMANIF <code>/data/cache/manifest.ncst</code></div>
+          <div class="m-desc">1,166 B ｜ 檔案索引：FILE_SCAN 全掃；上傳／刪除 append；開機冇檔會自動全掃一次。</div>
+          <div class="m-meta">decode tick 更新；<code>res_index</code> 未接</div>
+        </div>
+        <div class="conn unwired">
+          <div class="wire"></div>
+          <span class="conn-label">未接線</span>
+          <span class="conn-sub">manifest 存在但 slot 空</span>
+        </div>
+        <div class="mright">
+          <div class="slot-head"><span class="slot-name">res_index</span><span class="owner">owner file_action</span><span class="state empty">EMPTY</span></div>
+          <div class="slot-meta">key <b>0</b> ｜ us <b>0</b> ｜ hit <b>0</b> ｜ miss <b>0</b></div>
+          <div class="slot-note">實作喺 file_action；未 <code>note</code>。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- no-slot caches -->
+    <div class="extra-grid">
+      <div class="extra-card blue">
+        <div class="ex-title"><span class="kind blue">真 boot cache</span>NCSTATE <code>/data/cache/state.ncst</code></div>
+        <div class="ex-desc">153 B ｜ FILE_FP = config raw bytes CRC＋schema 版本；hit → 直接 load、跳過 rebuild；檔案少咗保留快取；config 改過才重建。<code>hit=1 fast=1</code>。</div>
+        <div class="bars">
+          <div class="bar-row"><span class="bar-label">第一次 reset／OTA</span><span class="bar-track"><span class="bar-fill slow"></span></span><span class="bar-val">348 ms</span></div>
+          <div class="bar-row"><span class="bar-label">之後 reboot</span><span class="bar-track"><span class="bar-fill fast"></span></span><span class="bar-val">3.6 ms</span></div>
+        </div>
+        <div class="ex-note">≈100× 快；但 <b>冇 cache_tbl slot</b>（Task B／F 要決定是否納入）。</div>
+      </div>
+
+      <div class="extra-card grey">
+        <div class="ex-title"><span class="kind grey">非 cache</span>NCSTORE <code>/data/cache/store.ncst</code></div>
+        <div class="ex-desc">權威 user DB：WiFi 憑證、last mode 等；boot 讀（≈5.0 ms），改動才寫，有 .bak 復原。</div>
+        <div class="ex-note">板現況：<code>db n=0</code>（未有憑證）；唔應該當 cache 管理。</div>
+      </div>
+
+      <div class="extra-card grey">
+        <div class="ex-title"><span class="kind grey">seed 機制</span>config preset ⇄ F.live</div>
+        <div class="ex-desc">embedded preset → <code>/data/config/*.json</code>；<code>seed_file</code> 缺檔才寫；fw_hash 變／fs_format → 抹 <code>/data</code> 重建；F.live 最高優先。</div>
+        <div class="ex-note">每次開機全部 JSON 重新 parse（25.7 ms）；Task F 目標係 hit 就跳過。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 3. INTEGRATION ───────────── -->
+  <section class="panel" id="integration">
+    <div class="sec-head">
+      <div>
+        <h2><span class="sec-num">3</span>整合進度與缺口 <small>Task A–F｜點解仲未叫「完全整合」</small></h2>
+      </div>
+    </div>
+
+    <div class="meters">
+      <div class="meter">
+        <div class="meter-top"><span>Task 進度（A–F）</span><b>1 / 6</b></div>
+        <div class="m-track"><div class="m-fill" style="width:17%"></div></div>
+      </div>
+      <div class="meter">
+        <div class="meter-top"><span>slot 接線</span><b>2 / 7</b></div>
+        <div class="m-track"><div class="m-fill" style="width:29%"></div></div>
+      </div>
+      <div class="meter">
+        <div class="meter-top"><span>hit／miss 實際呼叫</span><b>0</b></div>
+        <div class="m-track"><div class="m-fill" style="width:0%"></div></div>
+      </div>
+      <div class="meter">
+        <div class="meter-top"><span>STALE 出現過</span><b>0</b></div>
+        <div class="m-track"><div class="m-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="int-grid">
+      <div class="tasks">
+        <div class="task done">
+          <div class="tick">✓</div>
+          <div class="task-body">
+            <div class="task-title"><span class="tkey">Task A</span>狀態表＋診斷 <span class="tag ok">已做</span></div>
+            <div class="task-desc">7 slot＋<code>status cache</code>＋<code>cache_test</code>；<code>cfg</code>／<code>px_assets</code> 登記；今日補 driver 層檢查＋<code>status ?</code> 目錄（17 key）。</div>
+          </div>
+        </div>
+        <div class="task todo">
+          <div class="tick">B</div>
+          <div class="task-body">
+            <div class="task-title"><span class="tkey">Task B</span>assets gen＋layout key gen <span class="tag grey">未做</span></div>
+            <div class="task-desc"><code>nc_px_assets_gen()</code>；<code>nc_px_layout_cache_key()</code> 5 個呼叫點加 gen。</div>
+          </div>
+        </div>
+        <div class="task todo">
+          <div class="tick">C</div>
+          <div class="task-body">
+            <div class="task-title"><span class="tkey">Task C</span>自動失效 <span class="tag grey">未做</span></div>
+            <div class="task-desc">FAT 事件／週期 <code>*.json</code> 核對 → STALE → 唯一 writer reload；唔靠 <code>0xF06F</code>。</div>
+          </div>
+        </div>
+        <div class="task todo">
+          <div class="tick">D</div>
+          <div class="task-body">
+            <div class="task-title"><span class="tkey">Task D</span>單一 writer <span class="tag grey">未做</span></div>
+            <div class="task-desc">收走 <code>nc_px_layer_clear()</code>；paint apply 核對 gen。</div>
+          </div>
+        </div>
+        <div class="task todo">
+          <div class="tick">E</div>
+          <div class="task-body">
+            <div class="task-title"><span class="tkey">Task E</span>狀態管理員 <span class="tag grey">未做</span></div>
+            <div class="task-desc">key／值域／寫入權（下一輪設計）。</div>
+          </div>
+        </div>
+        <div class="task todo">
+          <div class="tick">F</div>
+          <div class="task-body">
+            <div class="task-title"><span class="tkey">Task F</span>開機 hash 比對原型 <span class="tag grey">未做</span></div>
+            <div class="task-desc">先做 <code>cfg</code>；用 <code>s_cfg_parse_us</code> 量 hit 跳過 parse 省幾多（而家 25.7 ms）。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="gaps">
+        <h4>⚠ 未完全整合 — 仲差乜</h4>
+        <div class="gap-item"><b>5／7 slot 未接線：</b>ui_pages、px_mode_catalog、px_names、px_layout、res_index 全部 <code>empty</code>。</div>
+        <div class="gap-item"><b>只有狀態，冇行為：</b><code>hit</code>／<code>miss</code> 永遠 0；<code>STALE</code> 從未出現；表只喺 RAM、reboot 重算；無鎖（診斷用）。</div>
+        <div class="gap-item"><b>key／語意未齊：</b><code>cfg.key</code> 只 cover hw+driver；<code>px_assets</code> key=0／us=0；失敗記 <code>EMPTY</code> 唔係 <code>DEFAULT</code>。</div>
+        <div class="gap-item"><b>owner 唔對齊：</b>px_assets 表寫 pixel_effect，實際 note 喺 pixel_paint_task。</div>
+        <div class="gap-item"><b>cfg 仍每次 parse：</b>25.7 ms；冇 cfg cache 檔、冇 hash skip（Task F）。</div>
+        <div class="gap-item"><b>目標 plan §1–§3 未實現：</b>開機規則 ①–⑥、R1–R3、自動失效、單 writer、狀態管理員全部未做；現有 cache 未統一入表。</div>
+      </div>
+    </div>
+
+    <div class="shipped">
+      <div class="shipped-title">今日（2026-12-14 晚）已驗／已修 — 唔代表統一快取已完成</div>
+      <div class="chips">
+        <span class="chip ok">host 43/43</span>
+        <span class="chip ok">build 0x194030／1,654,832 B</span>
+        <span class="chip ok">OTA 29.5 s／54.8 KB/s</span>
+        <span class="chip ok">fw 2a94f5b8-dirty／app e666af0a</span>
+        <span class="chip ok">NCSTATE fast hit 3.6 ms</span>
+        <span class="chip ok">cfg 壞 system → default</span>
+        <span class="chip fix">壞 driver → default（今日修）</span>
+        <span class="chip fix">status ? 17 keys（今日修）</span>
+        <span class="chip ok">px_assets effect → valid</span>
+        <span class="chip ok">PCNT phases 1/2＋按鍵實體 PASS</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <div>資料來源：<a href="status.md">status.md</a> §7.770–§7.772、<a href="px-cache-plan.md">px-cache-plan.md</a>、CP-F <code>0x9830</code> 實測（2026-12-14 晚）。圖表為<b>現況</b>示意，唔係最終目標架構。</div>
+    <div>esp_Net-Core · boot cache map · 2026-12-14</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const stages = Array.from(document.querySelectorAll('.stage'));
+  const groups = Array.from(document.querySelectorAll('.bcard'));
+  const spark  = document.getElementById('spark');
+  const playState = document.getElementById('playState');
+  const btnPlay = document.getElementById('btnPlay');
+  let cur = 0, auto = true, timer = null;
+
+  function moveSpark(i){
+    const el = stages[i];
+    if(!el) return;
+    const x = el.offsetLeft + el.offsetWidth / 2;
+    spark.style.left = x + 'px';
+  }
+  function setStage(i, user){
+    if(i < 0 || i >= stages.length) return;
+    if(user){ setAuto(false); }
+    cur = i;
+    stages.forEach((s, idx) => s.classList.toggle('active', idx === i));
+    const g = stages[i].dataset.g;
+    groups.forEach(c => c.classList.toggle('on', c.dataset.g === g));
+    moveSpark(i);
+    const b = stages[i].querySelector('b').textContent;
+    const n = stages[i].querySelector('span').textContent;
+    playState.innerHTML = (auto ? '播放中：' : '目前：') + '<b>' + b + '</b> ' + n;
+  }
+  function setAuto(on){
+    auto = on;
+    btnPlay.textContent = auto ? '⏸ 暫停' : '▶ 播放';
+    if(timer){ clearInterval(timer); timer = null; }
+    if(auto){
+      timer = setInterval(() => { setStage((cur + 1) % stages.length, false); }, 1500);
+    }
+    setStage(cur, false);
+  }
+  stages.forEach((s, i) => {
+    s.addEventListener('click', () => setStage(i, true));
+  });
+  btnPlay.addEventListener('click', () => setAuto(!auto));
+  document.getElementById('btnReplay').addEventListener('click', () => {
+    cur = 0; setAuto(true); setStage(0, false);
+  });
+  window.addEventListener('resize', () => moveSpark(cur));
+
+  // expose for screenshots
+  window.__boot = {
+    stop(){ setAuto(false); },
+    start(){ setAuto(true); },
+    setStage(i){ setAuto(false); setStage(i, false); },
+    next(){ setStage((cur + 1) % stages.length, true); }
+  };
+
+  // initial: start at B02 (storage+cfg) to show the main cache stage, then auto play
+  setStage(1, false);
+  setAuto(true);
+})();
+</script>
+</body>
+</html>
