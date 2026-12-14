@@ -74,7 +74,7 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - [x] **Task A（Phase A）**：新增 `firmware/components/sys/cache/`（`nc_cache.{h,c}`），
       slot 表 7 個＋狀態機記錄 API＋`status cache`；`main.c` 登記 `cfg`、`pixel_paint_task` 登記 `px_assets`；
       host 測試 `tools/hosttest/cache_test/` 加入 `run_all.sh`。**零讀取路徑改動**。
-      （本機 bash 被封 → host 測試／build 未能在本 session 跑，**待補跑**。）
+      （已驗：host 全綠含 cache_test；WSL2 IDF v6.1.1 build OK；OTA fw=2bf57125；status cache 7 slot、cfg=valid。）
 - [ ] **Task B**：`nc_px_assets_gen()`＋layout cache key 加 gen
 - [ ] **Task C**：自動失效（manq／週期 `*.json` 核對 → STALE → 唯一 writer reload）
 - [ ] **Task D**：收走 `nc_px_layer_clear()`、paint apply 核對 gen

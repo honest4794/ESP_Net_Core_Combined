@@ -23412,8 +23412,11 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
   登記 `px_assets` 狀態（成功 VALID／失敗 EMPTY）——**只記錄，唔改行為**。
 - Host 測試新增 `tools/hosttest/cache_test/`（狀態機記錄、hit／miss 計數、JSON 契約、
   cap 不夠回 0、非法 slot 安全），已加入 `run_all.sh` 的 TESTS。
-- **未驗**：本機沙箱 bash 被封（E_ACCESSDENIED）、`gcc` 缺 cc1 → `run_all.sh`
-  同 `make.py build` 都跑唔到；需要喺可跑 bash／IDF 的環境補跑：
-  `bash tools/hosttest/run_all.sh`、`python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest`。
-  亦未上板。**不要當成已驗收。**
+- **驗證（2026-12-14 晚，WSL2 原生 IDF）**：
+  - host：`bash tools/hosttest/run_all.sh` → **全部通過（含 `cache_test OK`）**。
+  - build：WSL2 `~/esp/esp-idf` v6.1.1，ModeTest `esp_net_core.bin` = 0x194110（1,655,056 B，app 分區剩 61%）。
+  - OTA：`tools/ota.py --port COM11 --addr 0xEAB4` → WRITE ok（28.9 s、55.9 KB/s）、END ok、APPLY；`status sys` `fw=2bf57125`、`app=fa5f7983`、`rst=3`。
+  - 上板：`status cache` 見 7 個 slot；`cfg` = `valid`（key=4159442465、us=25337）；其餘 6 個 = `empty`
+    （CP-F display-only 冇 pixel 任務，`px_assets` 等未登記係預期）。
+    broadcast STATUS_GET 被 FF 政策 DROP，要 `--addr 0xEAB4` 單播。
 - 計劃與圖：`docs/00_pm/px-cache-plan.md`、`docs/00_pm/px-cache-flow.html`（v4）。
