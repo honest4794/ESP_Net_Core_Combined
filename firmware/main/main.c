@@ -2260,9 +2260,27 @@ static void on_status_get(nc4_ctx_t *ctx, const nc4_frame_t *f)
     }
 
     if (strcmp(keys, "?") == 0) {
-        reply_json(ctx, NC4_CMD_STATUS_RSP,
-                   "{\"keys\":[\"sys\",\"storage\",\"cfg\",\"log\",\"rt\","
-                   "\"mem\",\"provides\",\"tasks\",\"ncm\",\"wifi\",\"net\",\"cmds\"]}");
+        // 目錄由 k_status_blocks 即時砌（包 cache／display／pages／clock／nce 等
+        // 條件 block）——唔好再手抄一份：2026-12-14 加 cache 就係手抄漏咗。
+        char list[256] = {0};
+        size_t lo = 0;
+        bool first = true;
+        for (size_t i = 0; i < NC_STATUS_BLOCKS; i++) {
+            const int w = snprintf(list + lo, sizeof(list) - lo, "%s\"%s\"",
+                                   first ? "" : ",", k_status_blocks[i].name);
+            if (w <= 0 || (size_t)w >= sizeof(list) - lo) {
+                break;
+            }
+            lo += (size_t)w;
+            first = false;
+        }
+        char out[320];
+        const int n = snprintf(out, sizeof(out), "{\"keys\":[%s]}", list);
+        if (n > 0 && (size_t)n < sizeof(out)) {
+            reply_json(ctx, NC4_CMD_STATUS_RSP, out);
+        } else {
+            reply_json(ctx, NC4_CMD_STATUS_RSP, "{\"keys\":[]}");
+        }
         return;
     }
 
@@ -4184,8 +4202,11 @@ static esp_err_t ph_storage(void)
     cfg_fat_hash_sync();
     // Phase A：只登記（零行為改動）。key 用現成 hw/driver hash；任何一層缺檔／壞檔
     // 就報 DEFAULT（真係用緊出廠預設），唔好扮成 VALID。
+    // ⚠ driver 層一定要查：佢既 hash 入 cfg.key，又決定 TFT／LED 裝置；2026-12-14
+    //   壞 driver.json 時曾靜靜報 VALID（display 消失但 cfg=valid）。
     const bool cfg_bad = nc_cfg_layer_bad("system") || nc_cfg_layer_bad("tasks") ||
-                         nc_cfg_layer_bad("resources") || nc_cfg_layer_bad("hardware");
+                         nc_cfg_layer_bad("resources") || nc_cfg_layer_bad("hardware") ||
+                         nc_cfg_layer_bad("driver");
     nc_cache_tbl_note(NC_CACHE_TBL_CFG,
                       cfg_bad ? NC_CACHE_TBL_DEFAULT : NC_CACHE_TBL_VALID,
                       s_cfg_fat_hash, s_cfg_parse_us);

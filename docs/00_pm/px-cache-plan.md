@@ -124,7 +124,8 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 | 5 | 跨任務寫入（boot／paint）＋ decode 讀 status，無鎖；整筆 u32 對齊但唔保證一致 | 🟢 低 | 診斷用途可接受；將來要 seqlock |
 | 6 | `ui_pages`／`res_index` 明明有資料（LVGL 12 頁／NCMANIF）卻報 `empty` | 🟡 中 | 未接線；接上表才真實 |
 | 7 | status 每 block 一頁、上限 2600 B；`cache` block ≈640 B | — | 安全，冇需處理 |
-| 8 | `cfg` slot 漏查 `driver` 層：`main.c` 只查 system／tasks／resources／hardware；`driver.json` 壞檔時仍報 `valid`（2026-12-14 晚 `0x9830` 重現：`cfg=valid`、key 變、display 消失、`act.run` 只剩 `sdio,spi,usb`） | 🔴 高 | **未修**；`nc_cfg_layer_bad("driver")` 已支援，一行可補 |
+| 8 | `cfg` slot 漏查 `driver` 層：`main.c` 只查 system／tasks／resources／hardware；`driver.json` 壞檔時仍報 `valid`（2026-12-14 晚 `0x9830` 重現：`cfg=valid`、key 變、display 消失、`act.run` 只剩 `sdio,spi,usb`） | 🔴 高 | **已修**（§7.772）：加 `nc_cfg_layer_bad("driver")`；壞 driver → `cfg=default`，還原 → `valid` |
+| 9 | `status keys="?"` 目錄手抄，漏 `cache`（連 display／pages／clock／nce 都漏；同 `commands.md`「回可用 KEY 清單」唔一致） | 🟡 中 | **已修**（§7.772）：改由 `k_status_blocks` 即時生成（17 key） |
 
 ---
 
@@ -146,10 +147,10 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - **`0xEAB4`**（第二塊 CP-F、冇旋鈕；Windows/WSL）：`fw=3baa7a46`、`app=061db6a5`、`rst=3`；
   `status cache`：`cfg=valid`（key=4159442465、us≈25.9 ms）、其餘 6 slot `empty`；`/data` 係
   12-10 seed。`px_assets` 一直 `empty` 嘅原因未確認（要睇嗰塊板 `/config/tasks.json`；見 §8.4）。
-- **`0x9830`**（第一塊 CP-F、有旋鈕；macOS）：2026-12-14 晚已 OTA HEAD `4fc04d17`
-  （`app=08105c7d`、`rst=3`）；`status cache` baseline `cfg=valid`（key=`926717265`）、其餘
-  `empty`；`px_assets` 缺 `/pixel` 時 `empty`、上傳 effects 後 `valid`；已還原 `phases=4`。
-  詳見 status §7.771。
+- **`0x9830`**（第一塊 CP-F、有旋鈕；macOS）：2026-12-14 晚已 OTA HEAD `4fc04d17`，之後再上
+  修正版 `2a94f5b8-dirty`（`app=e666af0a`、`rst=3`；§7.772，cfg driver 修正＋status ? 目錄）；
+  `status cache` baseline `cfg=valid`（key=`926717265`）、其餘 `empty`；`px_assets` 缺 `/pixel`
+  時 `empty`、上傳 effects 後 `valid`；已還原 `phases=4`。詳見 status §7.771／§7.772。
 
 ### 8.3 下一步（照順序）
 
@@ -168,8 +169,9 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
   唔係 display-only；`/data/pixel` 缺／冇有效 effects → `px_assets=empty`；上傳一個合法
   `effects.json` → `valid`；刪走 → `empty`。`px_layout`／`px_mode_catalog`／`px_names`／
   `ui_pages`／`res_index` 仍未接線（未有任何 note 呼叫），任何板都未會有值。
-- **`driver.json` 漏洞（§7 #8）**：`cfg` slot 漏查 `driver` 層；壞 `driver.json` 仍報 `valid`
-  （`0x9830` 已重現）。Task B／F 之前要補 `nc_cfg_layer_bad("driver")`。
+- **`driver.json` 漏洞（§7 #8，已修）**：`cfg` slot 漏查 `driver` 層，壞 `driver.json` 仍報
+  `valid`；§7.772 加 `nc_cfg_layer_bad("driver")` 後 `0x9830` 實測壞檔 → `cfg=default`、
+  還原 → `valid`。`status ?` 目錄亦已改由 block 表生成（§7 #9）。
 - `px_assets` 失敗記 `EMPTY`（唔係 `DEFAULT`）同 §2 R3 有語意出入，要拍板。
 - `px_assets` 的 note 放在 paint 任務：如果將來 paint 唔啟動（例如純顯示 project），
   呢個 slot 會永遠 `empty` —— 屬預期，但唔好當 bug。

@@ -23460,11 +23460,11 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   `empty`。`status cache` 輸出 1,152 B（pretty），遠低於 2,600 B 頁上限（plan §7 #7）。
 - `cfg` 語義：上傳壞 `system.json`＋reboot → `cfg=default`、`cfg.sys.bad=1`；還原 → `valid`
   （§7 #2 改嗰段有效）。
-- **新問題：`cfg` 漏查 `driver` 層（未修）**。上傳壞 `driver.json`＋reboot →
+- **新問題：`cfg` 漏查 `driver` 層（已修，見 §7.772）**。上傳壞 `driver.json`＋reboot →
   `status cache` 仍 `cfg=valid`（key 變 `1492204884`），但實際 `cfg.hw.def` 7→6、display
   消失、`act.run` 只剩 `sdio,spi,usb`。`nc_cfg_layer_bad("driver")` 本身支援
   （`nc_cfg_stat_of` 有 `s_dev_stat`），main.c 只查 system／tasks／resources／hardware。
-  一行可補；等拍板。
+  一行可補（當晚已補＋上板驗，見 §7.772）。
 - `cfg.key` 範圍（§7 #3）：改 `system.json`（加空白）→ key **不變**（`926717265`）、state
   valid；改 `hardware.json`（`ENC.phases`）→ key 變（`14135861`／`1225352936`）。證實 key
   只 cover hardware＋driver，未 cover system／tasks／resources。
@@ -23477,7 +23477,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   「失敗要明示」有語意出入，待定。
 - `ui_pages`／`res_index`：UI `pages=12`、`errors=0`、`page=control_panel`，cache 仍
   `empty`（§7 #6 未接線；grep 只有 cfg／px_assets 兩個 note call site）。
-- `hit`／`miss` 全 0（§7 #4；模組外冇 call site）；`status ?` 目錄冇 `cache`。
+- `hit`／`miss` 全 0（§7 #4；模組外冇 call site）；`status ?` 目錄冇 `cache`（已修，見 §7.772）。
 - §7 #1 撞名修正：`sys/cache_tbl`＋`sys/nc_cache` 並存、舊 `sys/cache` 已冇；macOS build OK。
 - `cfg.act.match=0` 係 ModeTest 嘅 hardware／driver mirror 同 CP-F preset 唔同（設計如此，
   舊事，非今日 regression）。
@@ -23500,4 +23500,30 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   `cfg=valid`（key `926717265`）、UI `errors=0`、`draws=3`、`fail=0`。`/pixel/effects` 留咗個
   空目錄（`FILE_DELETE` 唔支援刪目錄），唔影響行為。
 - **未做**：第二粒編碼器（第二個 PCNT unit）、P4／C3；`px_layout`／其餘 5 slot、Task B–F；
-  `driver` 層 cfg 漏洞；`steps:0` 文件寫「=1」但 parser 只收 1..4。
+  `steps:0` 文件寫「=1」但 parser 只收 1..4。
+
+### 7.772 2026-12-14（修正：`cfg` 漏查 `driver` 層＋`status ?` 目錄改由 block 表生成）
+
+**起因**：§7.771 覆核揭發壞 `driver.json` 仍報 `cfg=valid`；`status ?` 手抄目錄漏咗 `cache`
+（同 `commands.md`「回可用 KEY 清單」語義唔一致，連 display／pages／clock／nce 都冇）。
+
+**改動（`firmware/main/main.c`）**
+- `ph_storage()`：`cfg_bad` 加 `nc_cfg_layer_bad("driver")`（`nc_cfg_stat_of` 本身支援
+  `driver`／`devices`；壞檔 → `s_dev_stat.bad_json=1`）。driver 層**缺檔**仍回 build-time 預設
+  （`missing=0`），唔當壞；壞檔／版本不符才報 `DEFAULT`。
+- `status keys="?"`：由 `k_status_blocks` 即時砌（唔再手抄）；現時包 `cache`／`display`／
+  `pages`／`clock`／`nce`（pixel build）等，同 `commands.md` §STATUS 語義對齊。
+
+**驗證（macOS `idf=v6.1.1`、CP-F `0x9830`、build `PROJECT_VER=2a94f5b8-dirty`）**
+- host：`bash tools/hosttest/run_all.sh` **43/43**。
+- build：ModeTest `0x194030`（**1,654,832 B**、+144 B、分區剩 61%）；`git_dirty=true`（code 未
+  commit 時 build）。
+- OTA：`tools/ota.py --port /dev/cu.usbmodem11401 --addr 0x9830` → **29.5 s／54.8 KB/s**、
+  END ok、APPLY；重開 `fw=2a94f5b8-dirty`、`app=e666af0a`、`rst=3`、`cid=38960`。
+- 上板 baseline：`cfg=valid`（key `926717265`）、`input {src:"pcnt", phases:4}`、UI `errors=0`、
+  `draws=3`、`fail=0`；`status ?` 見 17 個 key（含 `cache`、`display`、`pages`、`clock`、`nce`）。
+- 壞 `driver.json`＋reboot → **`cfg=default`**（key `2174050828`）、`act.run=sdio,spi,usb`、
+  display 消失（修前係 `cfg=valid`）；`status ?` 照正常。
+- 還原 `driver.json`＋reboot → `cfg=valid`（key `926717265`）、UI `errors=0`、`draws=3`、
+  `fail=0`、`input phases=4`。
+- **未做**：`px_assets` 失敗記 `EMPTY` 語意（待拍板）；第二 encoder／P4／C3；Task B–F。
