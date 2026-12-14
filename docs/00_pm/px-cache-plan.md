@@ -221,3 +221,12 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - **修正**：`cache_tbl` file hook 加 present（SET／DEL）＋`nc_cache_tbl_forget_file`；file_action DEL → manifest DEL → res_sync；paint trim／cleanup、pixel drop_layout_cache 補 forget；Kconfig `FILE_KB` help 對齊（0=8 MB 實務上限，唔係 32 KB）。
 - **驗證**：改 map 後舊 `.ncc`（1182dc8c／16b6ba6e）HTTP 404 且 manifest 已 DEL；新 key（b65f7c7d／ce24db2b）200＋SET；最終 manifest 24 項、2 個 `.ncc`（0ed5d76f／75ae8039）均 200；7/7 valid、cfg hit 14,934 us、state 3,490 us。詳見 status §7.776。
 - **未做**：`schedule.ncc` hook；LRU eviction 本身未在板上觸發（與 cleanup 同一 forget 路徑）。
+
+---
+
+## 13. 2026-12-15：架構決策——Option A（保留 `.ncc`、統一框架）
+
+- 核實 NCSTATE 只收數值（96 records × 12 B、拒收 bytes、動態 key 只 s32）；NCSTORE 限 96 B/value、4 KB 且權威；layout 124 B–460 KB compiled plan，塞唔入；全部 cache 用同一格式亦唔合理。
+- 用家拍板 **Option A**：保留 `.ncc`＋FAT 預算／近似 LRU／cleanup／prebuild；統一 manager 框架（owner／state／gen／查詢／STALE／file index SET＋DEL／status／文件）。
+- `.ncc` 係唯一 derived＋持久化＋FAT LRU 例外；維持 rebuildable、內容 hash 名、刪檔通知 manager。
+- 唔做 B（RAM-only 實驗）／C（全面 RAM 重構）／D（通用 blob）；重訪條件見 `docs/03_notes/cache-files.md` §5。

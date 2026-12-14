@@ -98,3 +98,25 @@
 | 睇 cache 檔內容 | WebMaster IDE 點 `.ncst`／`.ncc` 有檢視器；cfg.ncst 暫時顯示 raw（header 見上表） |
 
 > 對應實作／量測：`px-cache-plan.md` §9–§12、`status.md` §7.773–§7.776。
+
+---
+
+## 5. 架構決策（2026-12-15）：保留 `.ncc`——統一「框架」，唔強求「格式」
+
+**背景**：曾討論把 layout 搬入 NCSTATE／改成 RAM-only／做通用 persistent blob。核實後：
+- NCSTATE RAM store 只收數值（96 records × 12 B；`nc_state_store_put` 明文拒收 bytes），動態 key 只有 s32；NCSTORE 雖然收 bytes，但限 96 B/value、32 records、4 KB，且係權威 DB 不可自動重建。layout（124 B–460 KB、compiled runs／jobs／aprog）塞唔入。
+- 若「每次整張重建」，正確性完全可行；但 layout 搬去 RAM 會失去跨 reboot／切 mode 快取，大 mode 要重新 build（40–267 ms 級），而且大 layout 唔可能全部 prebuild 入 RAM。
+- 全部 cache 用同一 byte 格式亦唔合理：NCSTATE（scalar state）、NCSTORE（權威 bytes）、JSON（來源）、NCLAYOUT（compiled plan）生命週期／大細／熱路徑都唔同。
+
+**決定（用家拍板 2026-12-15）：Option A**
+- **保留** `.ncc` 持久 layout cache、FAT 預算／近似 LRU、cleanup、prebuild；NCSTATE／NCSTORE／JSON 各守本份。
+- **統一嘅係框架**：`cache_tbl` 7-slot 狀態表（owner／state／key／gen／hit／miss）、查詢 ops、FAT 事件 STALE、file hook → NCMANIF SET／DEL、`status cache`、文件。
+- **已知邊界（刻意接受）**：`.ncc` 係全套 cache 入面唯一「derived 但持久化＋有自己 FAT LRU」嘅例外；佢必須維持 rebuildable、內容 hash 命名、刪檔通知 manager（已做），唔會變成真相（source 永遠係 JSON／NCSTATE／NCSTORE）。
+- **唔做**：唔重寫 layout 為 RAM-only、唔做通用 blob cache、唔改 NCSTATE 型別／容量、唔搬 cache 格式。
+
+**何時再考慮 B／C／D**：
+- `.ncc` 維護再出現 ghost／FAT 風險／budget 事故，或 layout 格式／RAM 政策大改；
+- 若量到 boot／切 mode 時間變得唔重要，或 RAM 足夠到可以完全 RAM-only；
+- 若真係需要跨 reboot 快取＋一個 persistent 格式 → 先考慮 Option D（manager generic blob），唔會塞入 NCSTATE。
+
+> 現時狀態（2026-12-15）：fw `11825cfc-dirty`／app `2779b294`；7／7 slot valid；cfg cache hit 14.9 ms、state fast 3.5 ms；manifest 24 項（cache 7 項，所有 `.ncc` 均 HTTP 200）；host 43/43；本地 commit `75b8f8c3`（此決策文件另 commit）。

@@ -23714,3 +23714,21 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 
 **限制**：`schedule.ncc` 未接 hook；LRU eviction 本身未在板上觸發（今次驗證係 cleanup 刪舊 key，兩者同一 `forget_file` 路徑）；
 `NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB>0` 硬限仍在（預設 0=8 MB 實務上限）。
+
+### 7.777 2026-12-15（架構決策：Option A——保留 `.ncc`，統一 manager 框架，唔強求格式）
+
+**問題**：用家質疑 layout `.ncc` 同 state manager 並存係「不上不下」，問係唔係應該解構成更基礎單元、甚至放入 NCSTATE。
+
+**核實**：
+- NCSTATE：286 key、16 units；schema type 只 u8／u16／u32／i8／bool／enum；RAM store 12 B × 96 records，`nc_state_store_put()` 拒收 bytes；動態 key（`0xF0|hash24(name)`）目前只 s32。NCSTATE 係 B02 數值 state，唔係 blob store。
+- NCSTORE：收 bytes 但限 96 B/value、32 records、4 KB，權威不可重建，塞唔入 layout。
+- layout：compiled runs／jobs／aprog／flat6，124 B–460 KB，rebuildable；喺 RAM-only 要接受 boot／切 mode build（40–267 ms／大 mode）同 RAM 政策；格式同 NCSTATE／NCSTORE 本質唔同。
+
+**決定（用家 2026-12-15 拍板 Option A）**：
+- 保留 `.ncc` 持久 layout cache＋FAT 預算／近似 LRU／cleanup／prebuild；NCSTATE／NCSTORE／JSON 各守本份。
+- 統一嘅係**框架**：`cache_tbl` 7-slot（owner／state／key／gen／hit／miss）、查詢 ops、FAT 事件 STALE、file hook → NCMANIF SET／DEL、auto-index、`status cache`、文件／cache-files.md。
+- `.ncc` 係唯一「derived＋持久化＋自己 FAT LRU」例外；必須 rebuildable、內容 hash 名、刪檔通知 manager（已做）。
+- 唔做大重構：唔改 NCSTATE 型別／容量、唔做通用 blob cache、唔重寫 layout RAM-only。B／C／D 只留作未來觸發條件（ghost／FAT 事故、RAM 政策大改、真係需要跨 reboot 通用 blob 時再評估）。
+- 文件：`docs/03_notes/cache-files.md` §5（決策＋邊界＋重訪條件）；`px-cache-plan.md` §13。
+
+**現況（未變）**：fw `11825cfc-dirty`／app `2779b294`；7/7 valid；cfg hit 14.9 ms、state 3.5 ms；manifest 24 項（cache 7 項、`.ncc` 全 200）；host 43/43。
