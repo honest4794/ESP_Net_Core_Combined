@@ -23419,4 +23419,12 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
   - 上板：`status cache` 見 7 個 slot；`cfg` = `valid`（key=4159442465、us=25337）；其餘 6 個 = `empty`
     （CP-F display-only 冇 pixel 任務，`px_assets` 等未登記係預期）。
     broadcast STATUS_GET 被 FF 政策 DROP，要 `--addr 0xEAB4` 單播。
+- **網頁工具（WebMaster，127.0.0.1:8011）流程實測**：
+  - 已連接 `COM11 @ 0xEAB4`；`GET /api/status?keys=cache` 讀到同一份 7-slot 表（`cfg` valid）。
+  - `POST /api/firmware`（raw body、`expect_chip=esp32s3`）→ **1,655,056 B／32.02 s／applied**；
+    重啟後 `status sys` `fw=2bf57125`、`app=fa5f7983`、`rst=3`、`up_s=9`；`cfg.us=25880`。
+  - 已知缺口：`POST /api/build` 仍失敗 —— `make.py doctor` 的 `idf.py`／`esptool` 檢查走
+    `bash export.sh`（本機 bash 唔通），另 `board.py check` 報錯誤；`canBuild=true` 但實際唔通。
+    可行做法：把 `IDF_PATH` 指向 WSL2 的 `~/esp/esp-idf`（Windows 見唔到），
+    或修好 `make.py` 的 export 路徑（CRLF／bash）。
 - 計劃與圖：`docs/00_pm/px-cache-plan.md`、`docs/00_pm/px-cache-flow.html`（v4）。
