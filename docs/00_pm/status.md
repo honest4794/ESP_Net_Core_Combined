@@ -23424,15 +23424,23 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
   - `POST /api/firmware`（raw body、`expect_chip=esp32s3`）→ **1,655,056 B／32.02 s／applied**；
     重啟後 `status sys` `fw=2bf57125`、`app=fa5f7983`、`rst=3`、`up_s=9`；`cfg.us=25880`。
   - 已知缺口：`POST /api/build` 仍失敗 —— `make.py doctor` 的 `idf.py`／`esptool` 檢查走
+  - 已知缺口：`POST /api/build` 仍失敗 —— `make.py doctor` 的 `idf.py`／`esptool` 檢查走
     `bash export.sh`（本機 bash 唔通），另 `board.py check` 報錯誤；`canBuild=true` 但實際唔通。
-- **程式碼覆核（同日）—— 發現並修正一個真問題**：我最初把新模組叫
+    可行做法：把 `IDF_PATH` 指向 WSL2 的 `~/esp/esp-idf`（Windows 進程見唔到），
+    或修好 `make.py` 的 export 路徑（CRLF／bash）。
+- **程式碼覆核（同日）—— 發現並修正一個真問題**：新模組最初叫
   `sys/cache`／`nc_cache.h`，同 repo **既有**的 `sys/nc_cache`（representation
   artifact cache：`nc_cache_load/save/drop`、NCRED 檔案格式，2026-12-10 §7.751）
-  **header 同名**。兩個 component 都在 include path 上，同名 header 會令
-  編譯器按 include 次序揀錯檔（今次 main 剛好拎到新檔，屬僥倖）。
-  已改名：component `sys/cache_tbl`、header `nc_cache_tbl.h`、API `nc_cache_tbl_*`、
-  enum `NC_CACHE_TBL_*`；`main.c`／`pixel_paint_task`／host test 全部跟改。
-  另修正 `cfg` slot 語義：由無條件 `VALID` 改為「任何一層缺檔／壞檔 → `DEFAULT`」
-  （`nc_cfg_layer_bad()`），唔再扮成有效。    可行做法：把 `IDF_PATH` 指向 WSL2 的 `~/esp/esp-idf`（Windows 見唔到），
-    或修好 `make.py` 的 export 路徑（CRLF／bash）。
-- 計劃與圖：`docs/00_pm/px-cache-plan.md`、`docs/00_pm/px-cache-flow.html`（v4）。
+  **header 同名**。兩個 component 都在 include path 上，同名 header 會令編譯器按
+  include 次序揀錯檔（今次 main 剛好拎到新檔，屬僥倖）。
+  - 已改名：component `sys/cache_tbl`、header `nc_cache_tbl.h`、API `nc_cache_tbl_*`、
+    enum `NC_CACHE_TBL_*`；`main.c`／`pixel_paint_task`／host test 全部跟改。
+  - 另修正 `cfg` slot 語義：由無條件 `VALID` 改為「任何一層缺檔／壞檔 → `DEFAULT`」
+    （`nc_cfg_layer_bad("system"/"tasks"/"resources"/"hardware")`），唔再扮成有效。
+  - 改名後重建＋再上板（WSL2 IDF v6.1.1；WebMaster `POST /api/firmware`）：
+    **1,655,264 B／34.03 s／applied**；`status sys` `fw=3baa7a46`、`app=061db6a5`、
+    `rst=3`；`status cache` `cfg=valid`（key=4159442465、us≈25906）；host 43 支全綠。
+- 計劃與圖：`docs/00_pm/px-cache-plan.md`（含 §7 覆核發現、§8 接手須知）、
+  `docs/00_pm/px-cache-flow.html`（v4）。
+- **現時未完成**：真正快取行為（`assets_gen`、開機 hash 比對、自動失效、持久化縮小表、
+  收走 `nc_px_layer_clear()`、狀態管理員）全部未做；7 個 slot 只接咗 2 個。

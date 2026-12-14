@@ -71,14 +71,26 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 
 ## 4. Task 進度
 
-- [x] **Task A（Phase A）**：新增 `firmware/components/sys/cache_tbl/`（`nc_cache_tbl.{h,c}`；原本叫 `sys/cache`／`nc_cache.h`，因同既有 `sys/nc_cache` 撞名而改名），
-      slot 表 7 個＋狀態機記錄 API＋`status cache`；`main.c` 登記 `cfg`、`pixel_paint_task` 登記 `px_assets`；
-      host 測試 `tools/hosttest/cache_test/` 加入 `run_all.sh`。**零讀取路徑改動**。
-      （已驗：host 全綠含 cache_test；WSL2 IDF v6.1.1 build OK；OTA fw=2bf57125；status cache 7 slot、cfg=valid。）
-- [ ] **Task B**：`nc_px_assets_gen()`＋layout cache key 加 gen
-- [ ] **Task C**：自動失效（manq／週期 `*.json` 核對 → STALE → 唯一 writer reload）
-- [ ] **Task D**：收走 `nc_px_layer_clear()`、paint apply 核對 gen
+- [x] **Task A（Phase A）：狀態表＋診斷。已完成並上板驗證。**
+      - 新 module：`firmware/components/sys/cache_tbl/`（`nc_cache_tbl.{h,c}`）；
+        component 名 `cache_tbl`，header `nc_cache_tbl.h`，API `nc_cache_tbl_*`，
+        enum `NC_CACHE_TBL_*`。
+      - 7 個 slot 表（名字＋owner 寫死）＋狀態機（EMPTY／VALID／STALE／DEFAULT）＋
+        `nc_cache_tbl_status_json()` → `status cache`。
+      - 已接線 **2／7**：`cfg`（`main.c` `ph_storage()`，`nc_cfg_layer_bad()` 判 VALID／DEFAULT）、
+        `px_assets`（`pixel_paint_task` boot＋`content_reload()`）。
+      - host 測試 `tools/hosttest/cache_test/`（已入 `run_all.sh`）。
+      - **零讀取路徑改動**：所有既有 cache／parse／reload 行為完全冇變。
+      - 驗證：host 43 支全綠（含 `cache_test OK`）；WSL2 IDF v6.1.1 build OK；
+        OTA（WebMaster `/api/firmware`）34.03 s applied；
+        上板 `status sys` `fw=3baa7a46`、`app=061db6a5`、`rst=3`；
+        `status cache` 7 slot 齊、`cfg=valid`（key=4159442465、us≈25.9 ms）。
+- [ ] **Task B**：`nc_px_assets_gen()`（RAM 表版本號）＋layout cache key 加 gen
+- [ ] **Task C**：自動失效（FAT 事件／週期 `*.json` 核對 → STALE → 唯一 writer reload；
+      唔靠 `0xF06F`）
+- [ ] **Task D**：收走 `nc_px_layer_clear()`（改單一 writer）＋paint apply 核對 gen
 - [ ] **Task E**：狀態管理員鍵值／寫入權（下一輪設計）
+- [ ] **Task F**（Task B 之後）：開機 hash 比對原型（先 `cfg` 一個 domain；量「hit 跳過 parse」省幾多）
 
 ---
 
@@ -98,3 +110,56 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - ❌ 把 FS 操作由 `sw/pixel` 搬走。
 - ❌ paint 10 個 `0xF0xx` bench handler 搬去 `components/bench/`。
 - ❌ 引入 NCSTATE key（下一輪：狀態管理員）。
+
+---
+
+## 7. 程式碼覆核發現（2026-12-14）
+
+| # | 發現 | 嚴重度 | 處理 |
+|---|---|---|---|
+| 1 | 新模組原本叫 `sys/cache`／`nc_cache.h`，同 repo **既有** `sys/nc_cache`（representation artifact cache：`nc_cache_load/save/drop`、NCRED 格式，§7.751）**header 撞名**。兩個 component 都在 include path，同名 header 會按次序揀錯檔。 | 🔴 高 | **已修**：改名 `cache_tbl`／`nc_cache_tbl.*`／`nc_cache_tbl_*`／`NC_CACHE_TBL_*` |
+| 2 | `cfg` slot 無條件報 `VALID`（config 缺檔／壞檔時其實用緊出廠預設） | 🟡 中 | **已修**：`nc_cfg_layer_bad("system"/"tasks"/"resources"/"hardware")` → 報 `DEFAULT` |
+| 3 | `cfg.key` 其實只是 `s_cfg_fat_hash`（hardware＋driver 兩份），唔係「全部 config 輸入」的 hash | 🟡 中 | 未修；Task B／F 要定「組合 hash」 |
+| 4 | `hit`／`miss` 永遠 0（Phase A 只 `note`，冇讀取路徑呼叫） | 🟢 低 | 文件已註明，唔好解讀成「冇 hit」 |
+| 5 | 跨任務寫入（boot／paint）＋ decode 讀 status，無鎖；整筆 u32 對齊但唔保證一致 | 🟢 低 | 診斷用途可接受；將來要 seqlock |
+| 6 | `ui_pages`／`res_index` 明明有資料（LVGL 12 頁／NCMANIF）卻報 `empty` | 🟡 中 | 未接線；接上表才真實 |
+| 7 | status 每 block 一頁、上限 2600 B；`cache` block ≈640 B | — | 安全，冇需處理 |
+
+---
+
+## 8. 接手須知（回家後由這裡開始）
+
+### 8.1 環境（今次實測可行）
+
+| 用途 | 做法 |
+|---|---|
+| **Build（唯一可行）** | 在 **WSL2** 用原生 IDF（`~/esp/esp-idf` v6.1.1）：<br>`wsl -e bash -lc 'source ~/esp/esp-idf/export.sh && cd /mnt/c/Users/bl24847/Documents/code/git/esp_Net-Core/firmware && NC_PORT=S3/ESP32-S3-Control-Panel-F NC_PROJECT=S3/ESP32-S3-Control-Panel-F-ModeTest idf.py -B ../artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest -DPORT=S3/ESP32-S3-Control-Panel-F -DPROJECT=S3/ESP32-S3-Control-Panel-F-ModeTest -DIDF_TARGET=esp32s3 -DPROJECT_VER=<hash> -DSDKCONFIG=../artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest/sdkconfig -DNC_ENABLE_TESTS=OFF -DNC_DISPLAY=ON build'` |
+| Build（Windows `make.py`） | ❌ 不通：`bash export.sh`（CRLF）＋ `idf.py`／`esptool` 檢查失敗；WebMaster `/api/build` 同樣卡 doctor |
+| OTA | ✅ `tools/ota.py --port COM11 --addr 0xEAB4 <bin>`；或 WebMaster `POST /api/firmware`（raw body、`expect_chip=esp32s3`） |
+| 讀 status | ✅ `tools/nc4.py --port COM11 --addr 0xEAB4 status cache`（**必須單播**；廣播被 FF 政策 DROP） |
+| WebMaster | `web_tools/webmaster/.venv\Scripts\python.exe run.py --port 8011`；**注意佢會佔住 COM11**，用 `nc4.py` 前要關掉或先 `/api/port/release` |
+
+### 8.2 現時板上狀態
+
+- `fw=3baa7a46`、`app=061db6a5`、`rst=3`、`cid=0xEAB4`。
+- `status cache`：`cfg=valid`（key=4159442465、us≈25.9 ms）；其餘 6 slot `empty`
+  （CP-F 係 display-only，冇 pixel 任務，`px_assets` 等本來就唔會登記）。
+- 板上 firmware 資料：`/data` 仍係 12-10 seed，冇改過 config。
+
+### 8.3 下一步（照順序）
+
+1. **Task B**：`sw/pixel` 加 `nc_px_assets_gen()`（`load_all()` 成功才 ++）；
+   `nc_px_layout_cache_key()` 加 gen（5 個呼叫點：paint 1117／1271／1735／1767、
+   `pxLayout_test.c:497`）。
+2. **Task F**：開機 hash 比對原型（先 `cfg`）——用 `s_cfg_parse_us` 量 hit 省幾多。
+3. **Task C／D**：自動失效＋收走 `nc_px_layer_clear()`。
+4. **Task E**：狀態管理員（key／值域／寫入權）。
+
+### 8.4 未驗／風險
+
+- 所有驗證都只在 **CP-F display-only** 板做過；`px_assets`／`px_layout` 要在**有 pixel
+  任務的板**（Matrix／Show／SuperMini）才驗得到。
+- `px_assets` 的 note 放在 paint 任務：如果將來 paint 唔啟動（例如純顯示 project），
+  呢個 slot 會永遠 `empty` —— 屬預期，但唔好當 bug。
+- 未 push；本地 commit：`2bf57125`（Phase A）→ `6ce69547`／`bb4de86d`（記錄）→
+  `3baa7a46`（改名＋cfg 語義）。
