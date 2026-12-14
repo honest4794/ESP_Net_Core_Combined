@@ -1,4 +1,5 @@
 // nc_ui_registry.c — page 自動登記（embedded＋FAT），同 ui.json 全域設定。
+#include "nc_cache_tbl.h"
 #include "nc_ui_registry.h"
 
 #include <dirent.h>
@@ -586,11 +587,67 @@ static void rebuild_categories(void)
     }
 }
 
+// ── 統一狀態管理器：UI page registry 經 cache_tbl 查詢（owner=lvgl）──
+enum { UI_K_PAGE = 0 };
+static nc_cache_tbl_lookup_t s_ui_ops;
+static bool s_ui_ops_ok;
+
+static const nc_ui_reg_entry_t *ui_find_internal(const char *id)
+{
+    if (id == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < s_n; i++) {
+        if (s_ent[i].valid && strcmp(s_ent[i].id, id) == 0) {
+            return &s_ent[i];
+        }
+    }
+    return NULL;
+}
+
+static const void *ui_ops_find(uint32_t kind, const char *q, void *ctx)
+{
+    (void)ctx;
+    return (kind == UI_K_PAGE) ? ui_find_internal(q) : NULL;
+}
+static const void *ui_ops_at(uint32_t kind, uint32_t i, void *ctx)
+{
+    (void)ctx;
+    return (kind == UI_K_PAGE && i < (uint32_t)s_n) ? &s_ent[i] : NULL;
+}
+static uint32_t ui_ops_count(uint32_t kind, void *ctx)
+{
+    (void)ctx;
+    return (kind == UI_K_PAGE) ? (uint32_t)s_n : 0u;
+}
+
+static void ui_ops_ensure(void)
+{
+    if (s_ui_ops_ok) {
+        return;
+    }
+    s_ui_ops.find = ui_ops_find;
+    s_ui_ops.at = ui_ops_at;
+    s_ui_ops.count = ui_ops_count;
+    s_ui_ops.ctx = NULL;
+    s_ui_ops_ok = nc_cache_tbl_set_lookup(NC_CACHE_TBL_UI_PAGES,
+                                          NC_CACHE_TBL_OWNER_LVGL, &s_ui_ops);
+}
+
+static void ui_publish(void)
+{
+    ui_ops_ensure();
+    (void)nc_cache_tbl_publish(NC_CACHE_TBL_UI_PAGES, NC_CACHE_TBL_OWNER_LVGL,
+                               NC_CACHE_TBL_VALID, s_src_hash ? s_src_hash : 1u,
+                               0, 0, (const void *)s_ent, (size_t)s_n);
+}
+
 void nc_ui_registry_init(void)
 {
     if (s_inited) {
         return;
     }
+    ui_ops_ensure();
     s_n = 0;
     s_ncat = 0;
     s_gen = 1;
@@ -600,6 +657,7 @@ void nc_ui_registry_init(void)
         rebuild_categories();
         s_last_scan = 0;
         s_inited = true;
+        ui_publish();
         ESP_LOGI(TAG, "registry cache hit：%d page(s)、%d category（src %08x/%u）",
                  s_n, s_ncat, (unsigned)s_src_hash, (unsigned)s_src_count);
         return;
@@ -626,6 +684,7 @@ void nc_ui_registry_init(void)
     (void)save_registry_cache();
     s_last_scan = 0;
     s_inited = true;
+    ui_publish();
     ESP_LOGI(TAG, "registry：%d page(s)、%d category、gen=%u（FAT %s）",
              s_n, s_ncat, (unsigned)s_gen, UI_PAGES_DIR);
 }
@@ -647,14 +706,28 @@ void nc_ui_registry_tick(uint32_t now_ms)
         (void)save_registry_cache();
         ESP_LOGI(TAG, "registry 更新：%d page(s)、%d category、gen=%u",
                  s_n, s_ncat, (unsigned)s_gen);
+        ui_publish();
+    } else if (nc_cache_tbl_state(NC_CACHE_TBL_UI_PAGES) == NC_CACHE_TBL_STALE) {
+        ui_publish();       // 巡邏確認冇變／非 pages 檔改動 → 清除 STALE
     }
 }
 
 uint32_t nc_ui_registry_gen(void) { return s_gen; }
-int nc_ui_registry_count(void) { return s_n; }
+int nc_ui_registry_count(void)
+{
+    ui_ops_ensure();
+    return s_ui_ops_ok
+        ? (int)nc_cache_tbl_count(NC_CACHE_TBL_UI_PAGES, UI_K_PAGE) : s_n;
+}
 
 const nc_ui_reg_entry_t *nc_ui_registry_at(int idx)
 {
+    ui_ops_ensure();
+    if (s_ui_ops_ok) {
+        return (idx >= 0) ? (const nc_ui_reg_entry_t *)nc_cache_tbl_at(
+                                NC_CACHE_TBL_UI_PAGES, UI_K_PAGE, (uint32_t)idx)
+                          : NULL;
+    }
     return (idx >= 0 && idx < s_n) ? &s_ent[idx] : NULL;
 }
 
@@ -663,12 +736,12 @@ const nc_ui_reg_entry_t *nc_ui_registry_find(const char *id)
     if (id == NULL) {
         return NULL;
     }
-    for (int i = 0; i < s_n; i++) {
-        if (s_ent[i].valid && strcmp(s_ent[i].id, id) == 0) {
-            return &s_ent[i];
-        }
+    ui_ops_ensure();
+    if (s_ui_ops_ok) {
+        return (const nc_ui_reg_entry_t *)nc_cache_tbl_find(
+            NC_CACHE_TBL_UI_PAGES, UI_K_PAGE, id);
     }
-    return NULL;
+    return ui_find_internal(id);
 }
 
 bool nc_ui_registry_visible(const nc_ui_reg_entry_t *e)

@@ -10,6 +10,7 @@
 
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "nc_cache_tbl.h"
 
 static const char *TAG = "modecat";
 
@@ -34,6 +35,64 @@ static bool          s_dirty;
 static bool          s_loaded;
 static uint32_t      s_gen;            // 內容版本（每次寫入 +1）
 static int64_t       s_last_save_us;      // 節流：對上一次成功落盤
+
+// ── 統一狀態管理器：mode catalog 亦經 cache_tbl 查詢（owner=mode）──
+enum { MC_K_COUNT = 0, MC_K_AT, MC_K_FIND };
+static nc_cache_tbl_lookup_t s_mc_ops;
+static bool s_mc_ops_ok;
+
+static const nc_mode_ent_t *mc_find_internal(uint16_t id)
+{
+    for (uint32_t i = 0; i < s_n; i++) {
+        if (s_ent[i].id == id) {
+            return &s_ent[i];
+        }
+    }
+    return NULL;
+}
+
+static const void *mc_ops_find(uint32_t kind, const char *q, void *ctx)
+{
+    (void)ctx;
+    if (kind == MC_K_FIND && q != NULL) {
+        return mc_find_internal((uint16_t)strtoul(q, NULL, 10));
+    }
+    return NULL;
+}
+static const void *mc_ops_at(uint32_t kind, uint32_t i, void *ctx)
+{
+    (void)ctx;
+    if (kind == MC_K_AT) {
+        return (i < s_n) ? &s_ent[i] : NULL;
+    }
+    return NULL;
+}
+static uint32_t mc_ops_count(uint32_t kind, void *ctx)
+{
+    (void)ctx;
+    return (kind == MC_K_COUNT) ? s_n : 0u;
+}
+
+static void mc_ops_ensure(void)
+{
+    if (s_mc_ops_ok) {
+        return;
+    }
+    s_mc_ops.find = mc_ops_find;
+    s_mc_ops.at = mc_ops_at;
+    s_mc_ops.count = mc_ops_count;
+    s_mc_ops.ctx = NULL;
+    s_mc_ops_ok = nc_cache_tbl_set_lookup(NC_CACHE_TBL_PX_MODE_CATALOG,
+                                          NC_CACHE_TBL_OWNER_MODE, &s_mc_ops);
+}
+
+static void catalog_publish(void)
+{
+    mc_ops_ensure();
+    (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_MODE_CATALOG, NC_CACHE_TBL_OWNER_MODE,
+                               NC_CACHE_TBL_VALID, s_gen ? s_gen : 1u, 0, 0, NULL,
+                               (size_t)s_n);
+}
 
 // ── CRC32（同 Python zlib.crc32 一致）────────────────────────────
 static uint32_t crc32_update(uint32_t crc, const void *data, size_t n)
@@ -171,6 +230,7 @@ static esp_err_t save_now(void)
     }
     s_dirty = false;
     s_last_save_us = esp_timer_get_time();
+    catalog_publish();
     ESP_LOGI(TAG, "目錄已存：source=%u、%u 筆、%u B", (unsigned)s_src,
              (unsigned)s_n, (unsigned)total);
     return ESP_OK;
@@ -286,6 +346,7 @@ static esp_err_t load_file(const char *path)
 
 esp_err_t nc_mode_catalog_boot(void)
 {
+    mc_ops_ensure();
     if (s_loaded) {
         return ESP_OK;
     }
@@ -303,15 +364,18 @@ esp_err_t nc_mode_catalog_boot(void)
     }
     if (e == ESP_ERR_NOT_FOUND) {
         ESP_LOGI(TAG, "未有目錄（%s）→ 空（等 local／remote 寫入）", NC_MODE_PATH);
+        catalog_publish();
         return ESP_OK;
     }
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "目錄解唔到（%s）→ 當空", esp_err_to_name(e));
         s_n = 0;
         s_src = NC_MODE_SRC_NONE;
+        catalog_publish();
         return ESP_OK;
     }
     ESP_LOGI(TAG, "目錄：source=%u、%u 筆", (unsigned)s_src, (unsigned)s_n);
+    catalog_publish();
     return ESP_OK;
 }
 
@@ -337,22 +401,30 @@ uint8_t nc_mode_catalog_source(void)
 
 uint32_t nc_mode_catalog_count(void)
 {
-    return s_n;
+    mc_ops_ensure();
+    return s_mc_ops_ok ? nc_cache_tbl_count(NC_CACHE_TBL_PX_MODE_CATALOG, MC_K_COUNT) : s_n;
 }
 
 const nc_mode_ent_t *nc_mode_catalog_at(uint32_t i)
 {
+    mc_ops_ensure();
+    if (s_mc_ops_ok) {
+        return (const nc_mode_ent_t *)nc_cache_tbl_at(NC_CACHE_TBL_PX_MODE_CATALOG,
+                                                      MC_K_AT, i);
+    }
     return (i < s_n) ? &s_ent[i] : NULL;
 }
 
 const nc_mode_ent_t *nc_mode_catalog_find(uint16_t id)
 {
-    for (uint32_t i = 0; i < s_n; i++) {
-        if (s_ent[i].id == id) {
-            return &s_ent[i];
-        }
+    mc_ops_ensure();
+    if (s_mc_ops_ok) {
+        char q[8];
+        snprintf(q, sizeof(q), "%u", (unsigned)id);
+        return (const nc_mode_ent_t *)nc_cache_tbl_find(NC_CACHE_TBL_PX_MODE_CATALOG,
+                                                        MC_K_FIND, q);
     }
-    return NULL;
+    return mc_find_internal(id);
 }
 
 esp_err_t nc_mode_catalog_set_local(const nc_mode_ent_t *list, uint32_t n)
@@ -491,6 +563,7 @@ esp_err_t nc_mode_catalog_set_remote_name(uint16_t id, const char *name, uint32_
     }
     s_dirty = true;
     s_gen++;
+    catalog_publish();
     return nc_mode_catalog_flush(false);   // 節流；最後一筆由 tick 補
 }
 
@@ -499,5 +572,7 @@ esp_err_t nc_mode_catalog_clear(void)
     s_n = 0;
     s_src = NC_MODE_SRC_NONE;
     s_dirty = true;
+    s_gen++;
+    catalog_publish();
     return save_now();
 }

@@ -84,6 +84,37 @@ int main(void)
         CHECK(nc_manif_rec_del(buf, sizeof buf, longp) == 0, "超長 path 要拒");
     }
 
+    printf("[6] 查詢（SET／FLAG／DEL 最新狀態）\n");
+    {
+        const char *mp = "/tmp/ncManif_find_test.bin";
+        (void)remove(mp);
+        FILE *f = fopen(mp, "wb");
+        CHECK(f != NULL, "開測試 manifest");
+        if (f != NULL) {
+            uint8_t h[NC_MANIF_HDR];
+            nc_manif_hdr(h, sizeof h);
+            fwrite(h, 1, sizeof h, f);
+            uint8_t r[256];
+            size_t n;
+            n = nc_manif_rec_set(r, sizeof r, "/a", 0x1234u, sha, 1);
+            fwrite(r, 1, n, f);
+            n = nc_manif_rec_set(r, sizeof r, "/b", 0x10u, sha, 0);
+            fwrite(r, 1, n, f);
+            n = nc_manif_rec_flag(r, sizeof r, "/a", 0);
+            fwrite(r, 1, n, f);
+            n = nc_manif_rec_del(r, sizeof r, "/b");
+            fwrite(r, 1, n, f);
+            fclose(f);
+            nc_manif_entry_t e;
+            CHECK(nc_manif_find(mp, "/a", &e), "/a 要搵到");
+            CHECK(e.size == 0x1234u && e.flags == 0, "/a 最新 state：size=%u flags=%u", e.size, e.flags);
+            CHECK(!nc_manif_find(mp, "/b", &e), "/b 已 DEL");
+            CHECK(!nc_manif_find(mp, "/nope", &e), "唔存在");
+            CHECK(!nc_manif_find("/tmp/no_such_manifest_xyz", "/a", &e), "檔唔存在");
+            (void)remove(mp);
+        }
+    }
+
     if (g_fail == 0) {
         printf("ncManif_test OK\n");
         return 0;

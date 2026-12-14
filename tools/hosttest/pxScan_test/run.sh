@@ -12,11 +12,12 @@ mkdir -p "$OUT"
 
 "$CC" -std=c17 -Wall -Wextra -Werror -O1 \
     -I"$PXF/include" -I"$SHIM" \
+    -I"firmware/components/sys/cache_tbl/include" \
     "$PXF/asset/nc_px_json.c" \
     "$PXF/asset/nc_px_asset.c" \
     "$PXF/asset/nc_px_name_dict.c" \
     "$PXF/asset/nc_px_asset_scan.c" \
     "$PXF/asset/nc_px_layer.c" \
     "$PXF/asset/nc_px_layer_scan.c" \
-    "$T/pxScan_test.c" -o "$OUT/pxScan_test"
+    "$T/pxScan_test.c" "firmware/components/sys/cache_tbl/nc_cache_tbl.c" -o "$OUT/pxScan_test"
 "$OUT/pxScan_test"

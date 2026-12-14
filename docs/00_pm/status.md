@@ -23527,5 +23527,71 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - 還原 `driver.json`＋reboot → `cfg=valid`（key `926717265`）、UI `errors=0`、`draws=3`、
   `fail=0`、`input phases=4`。
 - **未做**：`px_assets` 失敗記 `EMPTY` 語意（待拍板）；第二 encoder／P4／C3；Task B–F。
-- 現況圖：[boot-cache-map.html](boot-cache-map.html)（動畫：B01–B11 時間線、實際 cache ⇄
-  7 slot 對照、Task A–F 進度；PNG `boot-cache-map.png`／GIF `boot-cache-map.gif`）。
+- 現況圖：**最新** [state-mgr-map.html](state-mgr-map.html)／`state-mgr-map.png`（7／7 接線、owner／gen／hit／miss、自動失效、上板數據；§7.773）；舊 [boot-cache-map.html](boot-cache-map.html) 係 Phase A 歷史快照（2／7）。
+
+### 7.773 2026-12-14（統一快取狀態管理器落地：Task B／C／D／E；7/7 slot 接線＋查詢全經 manager）
+
+**目標**：由「Phase A 儀表板」升級成真正嘅統一狀態管理器——所有 cache 由一張表統籌，
+所有組件搵嘢（config／pixel／mode／UI page／file index／layout）都經 manager。
+
+**改動**
+- `sys/cache_tbl` 擴充成狀態管理器核心：
+  - `owner` 寫入權（slot→owner 寫死；錯 owner publish → `denied++`、回 0）；
+  - `publish`（state/key/gen/us/data/bytes；gen 自動 +1）、`mark_stale`、`needs_rebuild`、`clear`；
+  - 讀取：`get`（VALID→hit；STALE 回舊值＋miss；EMPTY/DEFAULT→NULL）、`peek`；
+  - keyed-set：`kv_publish`／`kv_get`／`kv_count`／`kv_key_at`／`kv_clear`（px_layout）；
+  - lookup ops：`set_lookup`＋`find`／`at`／`count`（owner 登記；所有人經 manager 搜）；
+  - `on_path_changed(path)`：FAT 事件按前綴 mark_stale（pixel→assets/names/catalog/layout；
+    ui→ui_pages；config→cfg；其他→res_index）；
+  - `status cache` 加 `gen`／`bytes`／`denied`／`n`（輸出 1,724 B pretty，遠低於 2,600 cap）。
+- **7／7 slot 接線（owner＝實際唯一寫入者）**
+  - `cfg`（boot）：`main.c` publish；key=`nc_cfg_raw_hash()`（全部 config，唔再只 hw+drv）；
+    壞 system／tasks／resources／hardware／driver→DEFAULT。config public getters
+    （system／tasks／hardware／devices／resources／link／route）全部經 manager ops。
+  - `ui_pages`（lvgl）：`nc_ui_registry_init/tick` register ops＋publish（key=fingerprint、
+    gen）；count／at／find 經 manager；tick 見 STALE 會補 publish。
+  - `px_assets`（pixel_paint）：`nc_px_layer_load_all()` register ops＋publish（key=RAM 表指紋、
+    bytes=effect 數；失敗→DEFAULT）；map／mode／show／find／find_id 經 manager。
+  - `px_mode_catalog`（mode）：boot／set_local／set_remote*／clear 即 publish（key=s_gen、
+    bytes=n）；count／at／find 經 manager。
+  - `px_names`（pixel_paint）：`load_all()` publish（data=字典指標、bytes=名數）；
+    `nc_px_name_dict_global_str()` 經 manager find（miss 早段已見）。
+  - `px_layout`（pixel_paint）：`nc_px_layout_cache_key(..., assets_gen)` 加 gen（5 個 paint
+    呼叫點＋pxLayout_test）；layout load/build 公佈 KV；keyed-set n=1；miss 計數正常。
+  - `res_index`（file_action）：`res_sync()` 發佈 NCMANIF（key=mtime^size、bytes）；`res_ops_find`
+    → 新 `nc_manif_find()`；public `nc_file_index_find()` 經 manager。FAT 事件後 STALE 會即
+    重新 publish（修過「res_index 留在 stale」）。
+- **自動失效＋單一 writer**
+  - file_action `manq_apply_one()`：append 後 `on_path_changed(e.path)`＋`res_sync()`。
+  - paint `content_loop()`：每 ~1 s 對 pixel 樹指紋（effects／map／modes／registry 名＋size＋mtime）；
+    指紋變或 `PX_ASSETS==STALE` → `content_reload()`（唯一 writer；唔使 0xF06F／reboot）。
+  - UI registry tick：gen 變／STALE → publish；`nc_px_layer_clear()` firmware 只剩 load_all 內部叫
+    （host 測試仍可 call）；publish owner 閘＝單 writer 機器閘。
+- Host 測試：`cache_test` 擴充（owner denied／publish+gen／stale→rebuild／KV／lookup ops／status
+  JSON）；`ncManif_test` 加 `nc_manif_find`（SET／FLAG／DEL）；受影響 run.sh 加 link cache_tbl。
+
+**驗證（macOS `idf=v6.1.1`、CP-F `0x9830`）**
+- host：`bash tools/hosttest/run_all.sh` **43/43**。
+- build：ModeTest `0x195b80`（**1,661,824 B**、分區剩 60%、`git_dirty=true`）；
+  OTA `tools/ota.py --port /dev/cu.usbmodem11401 --addr 0x9830` → WRITE **56.7 s／28.6 KB/s**、
+  END ok、APPLY（該次較慢；前一次同大小 29.7 s）。
+- 重開：`fw=c330cfc9-dirty`、`app=e4203f2a`、`rst=3`、`cid=38960`。
+- baseline（未有 `/pixel` assets）：`cfg=valid`（key 1182155721、hit 32+）、`ui_pages=valid`
+  （key 442998746、bytes 12、hit 2）、`px_assets=default`（gen1、miss 3）、
+  `px_mode_catalog=valid`（key1、n0）、`px_names=default`、`px_layout=empty`、
+  `res_index=valid`（bytes 1040）——**res_index 唔再 stale**。
+- 上傳 `/pixel`（Matrix-Show 64px：effects／map／2 modes／registry）後（**冇 reboot、冇 0xF06F**）：
+  - `px_assets=valid`（key 498490421、gen6、hit76/miss3）、`px_names=valid`（gen6、hit18/miss48）、
+    `px_mode_catalog=valid`（key5、gen10、bytes2、hit1604/miss88）、
+    `px_layout=valid`（key 2983942830、gen3、KV n1、miss3）、
+    `res_index=valid`（key 315540965、gen11、bytes1377）、`cfg` hit35、`ui_pages` hit2。
+  - `status cfg.modes {src:1,n:2}`；`display.mode {steps:256,total:256,elapsed_ms:5120}`、
+    `draws=368、fail=0`、UI `pages=12、errors=0` → pixel 管線正常行。
+  - 上傳 UI page（`/ui/pages/settings.json`，上一顆映像）→ `ui_pages` gen 1→2、key 變、errors=0；
+    `res_index` gen 13、valid。
+  - 自動 reload 證據：連續上傳 5 個 pixel 檔 → `px_assets` gen 1→6、mode catalog gen 8→10、
+    res_index gen 11+，全部無 reboot；FAT 事件 mark STALE → owner reload 後回 VALID。
+- **未做／限制**：Task F（cfg 開機 hash 跳過 parse——而家仍 25.2 ms）；layout KV hit 統計實機只
+  見 miss（首次 build；cache_test 有 hit 測試）；`res_index` find 由 `nc_manif_find` host 測試
+  覆蓋（板上冇 NC4 指令直接 call）；`nc_px_layer_clear()` 保留俾 host 測試。
+- 圖：最新 [state-mgr-map.html](state-mgr-map.html)／[state-mgr-map.png](state-mgr-map.png)；舊 [boot-cache-map.html](boot-cache-map.html) 已標為 Phase A 歷史快照。

@@ -115,7 +115,7 @@ void nc_px_layout_free(nc_px_layout_t *l);
 #define NC_PX_CACHE_OLD_LAYOUT   ".layout"
 #define NC_PX_CACHE_OLD_NAMES    "names.ncd"
 uint32_t nc_px_layout_cache_key(uint32_t mode_hash, uint32_t map_hash, uint32_t px,
-                                uint32_t assets_hash);
+                                uint32_t assets_hash, uint32_t assets_gen);
 size_t    nc_px_layout_cache_bytes(const nc_px_layout_t *l);
 esp_err_t nc_px_layout_save(const nc_px_layout_t *l, const char *path, uint32_t key);
 esp_err_t nc_px_layout_load(nc_px_layout_t *out, const char *path, uint32_t key,

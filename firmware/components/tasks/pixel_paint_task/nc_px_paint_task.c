@@ -81,6 +81,81 @@
 
 static const char *TAG = "px_paint";
 
+// ── 統一狀態管理器：pixel 樹指紋（自動失效保險線）＋ layout gen/keyed-set ──
+static uint32_t s_px_tree_fp;
+static bool     s_px_tree_fp_ok;
+static uint32_t s_px_fp_check_ms;
+
+static uint32_t px_fnv_str(uint32_t h, const char *s)
+{
+    for (const unsigned char *p = (const unsigned char *)s; p != NULL && *p; p++) {
+        h ^= *p;
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static uint32_t px_tree_fp(const char *base)
+{
+    if (base == NULL || base[0] == '\0') {
+        return 0;
+    }
+    uint32_t h = 2166136261u;
+    static const char *const dirs[] = { "effects", "map", "modes" };
+    for (size_t di = 0; di < sizeof(dirs) / sizeof(dirs[0]); di++) {
+        char path[128];
+        const int n = snprintf(path, sizeof(path), "%s/%s", base, dirs[di]);
+        if (n <= 0 || (size_t)n >= sizeof(path)) {
+            continue;
+        }
+        h = px_fnv_str(h, dirs[di]);
+        DIR *d = opendir(path);
+        if (d == NULL) {
+            continue;
+        }
+        struct dirent *de;
+        while ((de = readdir(d)) != NULL) {
+            if (de->d_name[0] == '.') {
+                continue;
+            }
+            char fp[256];
+            const int fn = snprintf(fp, sizeof(fp), "%s/%s", path, de->d_name);
+            if (fn <= 0 || (size_t)fn >= sizeof(fp)) {
+                continue;
+            }
+            struct stat st;
+            if (stat(fp, &st) != 0) {
+                continue;
+            }
+            h = px_fnv_str(h, de->d_name);
+            h ^= (uint32_t)st.st_size;
+            h *= 16777619u;
+            h ^= (uint32_t)st.st_mtime;
+            h *= 16777619u;
+        }
+        closedir(d);
+    }
+    char reg[128];
+    const int rn = snprintf(reg, sizeof(reg), "%s/registry.json", base);
+    if (rn > 0 && (size_t)rn < sizeof(reg)) {
+        struct stat st;
+        if (stat(reg, &st) == 0) {
+            h = px_fnv_str(h, "registry.json");
+            h ^= (uint32_t)st.st_size;
+            h *= 16777619u;
+            h ^= (uint32_t)st.st_mtime;
+            h *= 16777619u;
+        }
+    }
+    return h ? h : 1u;
+}
+
+static uint32_t layout_assets_gen(void)
+{
+    const uint32_t g = nc_cache_tbl_gen(NC_CACHE_TBL_PX_ASSETS);
+    return g ? g : 1u;
+}
+
 // ── 0xF06B／0xF06C：最近一幀 ──
 #define NC4_CMD_SHOWFRAME     0xF06B
 #define NC4_CMD_SHOWFRAME_RSP 0xF06C
@@ -1116,10 +1191,13 @@ static void content_prepare_next(void)
     const int64_t t0 = esp_timer_get_time();
     nc_px_layout_free(&s_content.next_layout);
     const uint32_t ckey = nc_px_layout_cache_key(m->hash, map->hash, s_content.px,
-                                                   assets_hash(s_content.next_assets));
+                                                   assets_hash(s_content.next_assets),
+                                                   layout_assets_gen());
     char cpath[96];
     (void)snprintf(cpath, sizeof(cpath), "%s/%08lx.ncc", NC_CACHE_ROOT,
                    (unsigned long)ckey);
+    uint32_t kv_gen = 0;
+    (void)nc_cache_tbl_kv_get(NC_CACHE_TBL_PX_LAYOUT, ckey, &kv_gen);
     esp_err_t e = nc_px_layout_load(&s_content.next_layout, cpath, ckey,
                                     s_content.next_assets);
     bool next_from_build = false;
@@ -1140,6 +1218,9 @@ static void content_prepare_next(void)
                  esp_err_to_name(e), (unsigned)s_content.next_layout.njobs);
         return;
     }
+    (void)nc_cache_tbl_kv_publish(NC_CACHE_TBL_PX_LAYOUT, NC_CACHE_TBL_OWNER_PIXEL_PAINT,
+                                  ckey, NULL,
+                                  nc_px_layout_cache_bytes(&s_content.next_layout));
     // 只有 runs 多過熱路徑門檻才需要 6 B 表；runs=1（呼吸／純色／新彩虹）時
     // flatify 9,600 px 要 ~38 ms，白白卡住 paint loop（換場抖動的主因）。
     if (s_content.next_layout.nruns > 64u) {
@@ -1270,10 +1351,13 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
     // 內容一改（hash 變）或 px 改，key 就唔夾 → 當失效，重建並覆寫。
     // 每個組合一個檔案（key 由 mode／map 內容＋px 決定）：切返之前用過的組合可以即刻讀。
     const uint32_t ckey = nc_px_layout_cache_key(mode->hash, map->hash, s_content.px,
-                                                      assets_hash(s_content.assets));
+                                                      assets_hash(s_content.assets),
+                                                      layout_assets_gen());
     char cpath[96];
     (void)snprintf(cpath, sizeof(cpath), "%s/%08lx.ncc", NC_CACHE_ROOT,
                    (unsigned long)ckey);
+    uint32_t kv_gen = 0;
+    (void)nc_cache_tbl_kv_get(NC_CACHE_TBL_PX_LAYOUT, ckey, &kv_gen);
     const int64_t t_load0 = esp_timer_get_time();
     esp_err_t pe = nc_px_layout_load(&s_content.layout, cpath, ckey, s_content.assets);
     const uint32_t load_us = (uint32_t)(esp_timer_get_time() - t_load0);
@@ -1332,6 +1416,8 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
                  esp_err_to_name(pe));
         return ESP_ERR_NOT_FOUND;
     }
+    (void)nc_cache_tbl_kv_publish(NC_CACHE_TBL_PX_LAYOUT, NC_CACHE_TBL_OWNER_PIXEL_PAINT,
+                                  ckey, NULL, nc_px_layout_cache_bytes(&s_content.layout));
 
     s_content.mode_name_id = mode->name_id;
     snprintf(s_content.mode_name, sizeof(s_content.mode_name), "%s",
@@ -1400,8 +1486,12 @@ static esp_err_t content_reload(void)
     const esp_err_t le = nc_px_layer_load_all(s_content.pixel_dir);
     log_tree(s_content.pixel_dir);
     xSemaphoreGive(s_plan_mtx);
-    nc_cache_tbl_note(NC_CACHE_TBL_PX_ASSETS,
-                      (le == ESP_OK) ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_EMPTY, 0, 0);
+    s_px_tree_fp = px_tree_fp(s_content.pixel_dir);
+    s_px_tree_fp_ok = true;
+    if (le == ESP_OK) {
+        (void)nc_cache_tbl_kv_clear(NC_CACHE_TBL_PX_LAYOUT,
+                                    NC_CACHE_TBL_OWNER_PIXEL_PAINT);
+    }
     nc_content_on_scan_done(le == ESP_OK);
     if (le != ESP_OK) {
         content_set_fallback("reload：四層載入失敗");
@@ -1462,6 +1552,26 @@ static void content_loop(void *arg)
         // 0xF06F：效果層排 reload；layer 表由 paint 擁有 → 一定喺呢個任務重掃。
         if (nc_content_take_reload()) {
             (void)content_reload();
+        }
+        // 統一快取自動失效（Task C 保險線）：每 ~1s 對一次 pixel 樹指紋；
+        // 有變就由唯一 writer（本任務）自動 reload，唔使等 0xF06F 或 FAT 事件。
+        {
+            const uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000);
+            if (s_px_tree_fp_ok && (now_ms - s_px_fp_check_ms) >= 1000u) {
+                s_px_fp_check_ms = now_ms;
+                const uint32_t fp = px_tree_fp(s_content.pixel_dir);
+                const bool stale = (nc_cache_tbl_state(NC_CACHE_TBL_PX_ASSETS) ==
+                                    NC_CACHE_TBL_STALE);
+                if (fp != 0 && (fp != s_px_tree_fp || stale)) {
+                    ESP_LOGW(TAG, "pixel 樹有變（fp %08x → %08x%s）→ 自動 reload",
+                             (unsigned)s_px_tree_fp, (unsigned)fp,
+                             stale ? "、FAT 事件標 STALE" : "");
+                    nc_cache_tbl_on_path_changed("/pixel/");
+                    s_px_tree_fp = fp;
+                    (void)content_reload();
+                    continue;
+                }
+            }
         }
         // 效果層要求換 mode → 喺呢個任務建 layout（plan／asset 都係 paint 擁有）。
         const nc_px_mode_t *apply = nc_content_take_apply();
@@ -1581,12 +1691,13 @@ static void content_start_pipeline(void)
     ensure_pixel_dirs(pixel_dir);          // 先建 map/、modes/（上傳/FILE_BEGIN 需要）
     const esp_err_t le = nc_px_layer_load_all(pixel_dir);
     log_tree(pixel_dir);
+    s_px_tree_fp = px_tree_fp(pixel_dir);
+    s_px_tree_fp_ok = true;
     if (le != ESP_OK) {
-        nc_cache_tbl_note(NC_CACHE_TBL_PX_ASSETS, NC_CACHE_TBL_EMPTY, 0, 0);
         content_set_fallback("四層載入失敗（/data/pixel 缺失或 effects 全壞）");
         return;
     }
-    nc_cache_tbl_note(NC_CACHE_TBL_PX_ASSETS, NC_CACHE_TBL_VALID, 0, 0);
+    (void)nc_cache_tbl_kv_clear(NC_CACHE_TBL_PX_LAYOUT, NC_CACHE_TBL_OWNER_PIXEL_PAINT);
     (void)nc_content_boot_after_scan(pixel_dir);
 
     // ③ 起播 mode：先 (a) NCSTORE 上次選擇（跨重開機；UI confirm 寫）→
@@ -1738,7 +1849,7 @@ static void cache_prebuild_missing(void)
                     break;
                 }
                 valid_keys[ci] = nc_px_layout_cache_key(m->hash, map->hash, s_content.px,
-                                                        assets_hash(tmp));
+                                                        assets_hash(tmp), layout_assets_gen());
             }
             if (keys_ok) {
                 cache_cleanup_stale(valid_keys, n);
@@ -1769,7 +1880,8 @@ static void cache_prebuild_missing(void)
         }
         const uint32_t key = keys_ok
             ? valid_keys[ci]
-            : nc_px_layout_cache_key(m->hash, map->hash, s_content.px, assets_hash(tmp));
+            : nc_px_layout_cache_key(m->hash, map->hash, s_content.px, assets_hash(tmp),
+                                     layout_assets_gen());
         char path[96];
         (void)snprintf(path, sizeof(path), "%s/%08lx.ncc", NC_CACHE_ROOT,
                        (unsigned long)key);

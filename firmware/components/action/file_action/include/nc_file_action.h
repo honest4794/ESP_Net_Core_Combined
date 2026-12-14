@@ -24,6 +24,14 @@ void nc_file_action_init(void);
 // 增量掃描：由 nc4_bus 的 tick hook 每輪叫一次（最多處理一個檔）。
 void nc_file_scan_tick(void);
 
+// 檔案索引（res_index）查詢：經統一狀態管理器搜尋；path 係邏輯路徑（例 "/pixel/modes/demo.json"）。
+typedef struct {
+    char     path[192];
+    uint32_t size;
+    uint8_t  flags;
+} nc_file_index_ent_t;
+bool nc_file_index_find(const char *path, nc_file_index_ent_t *out);
+
 #ifdef __cplusplus
 }
 #endif

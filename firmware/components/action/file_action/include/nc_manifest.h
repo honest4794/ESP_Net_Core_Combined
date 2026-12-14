@@ -20,6 +20,7 @@
 // 檔案變大就靠 FILE_SCAN 重寫一次（compaction），唔需要 firmware 自己讀返。
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -30,6 +31,15 @@ extern "C" {
 #define NC_MANIF_VER   1
 #define NC_MANIF_HDR   16
 #define NC_MANIF_PATH_MAX 192      // 同 PATH_MAX_LOCAL
+
+// 查詢：由 manifest 檔（header＋逐筆 record）搵一條 path 嘅最新狀態。
+typedef struct {
+    char     path[NC_MANIF_PATH_MAX + 1];
+    uint32_t size;
+    uint8_t  flags;
+} nc_manif_entry_t;
+bool nc_manif_find(const char *manifest_path, const char *path, nc_manif_entry_t *out);
+
 
 enum {
     NC_MANIF_REC_SET  = 1,

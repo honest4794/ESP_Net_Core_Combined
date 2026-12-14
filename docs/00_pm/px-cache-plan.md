@@ -55,17 +55,17 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 
 ## 3. 七個 slot（集中表）
 
-| slot | owner | key | 備註 |
+| slot | owner（實際唯一寫入者） | key | 備註 |
 |---|---|---|---|
-| `cfg` | boot | `cfg_fat_hash`（已有） | B02 尾 |
-| `ui_pages` | lvgl | res gen | |
-| `px_assets` | pixel_effect | gen／manifest sha | 唯一向外讀碟 |
-| `px_mode_catalog` | pixel_effect | 跟 `px_assets` 同 gen | 派生（零 IO） |
-| `px_names` | pixel_effect | 跟 `px_assets` 同 gen | 派生 |
-| `px_layout` | pixel_paint | mode+map+px+assets+gen | keyed-set（多 key） |
-| `res_index` | file_action | — | NCMANIF（已有） |
+| `cfg` | boot | 全部 config raw hash（`nc_cfg_raw_hash()`） | B02 尾 publish；state 包 driver 層 |
+| `ui_pages` | lvgl | UI registry fingerprint（`s_src_hash`） | NCRED→RAM registry；tick 更新即 publish |
+| `px_assets` | pixel_paint（`nc_px_layer_load_all()`） | RAM 表指紋（counts＋hash） | 失敗→DEFAULT；gen 由 manager 提供 |
+| `px_mode_catalog` | mode（`nc_mode_catalog`） | `s_gen` | boot／set_local／set_remote／clear 即 publish |
+| `px_names` | pixel_paint | 跟 `px_assets` 同 key | data=名字字典指標；`global_str` 經 manager find |
+| `px_layout` | pixel_paint | mode+map+px+assets hash+**assets_gen** | keyed-set（KV_CACHE_MAX 16） |
+| `res_index` | file_action | manifest mtime^size | `nc_manif_find` → manager ops（public `nc_file_index_find`） |
 
-**失效觸發**：FAT 事件（`manq` SET/DEL）為主路徑；每 N 秒掃 FAT 下所有 `*.json`（stat mtime/size）為保險，有變就補一筆 `SET`。
+**失效觸發**：FAT 事件（`manq` SET/DEL）→ `nc_cache_tbl_on_path_changed()` 按前綴 mark_stale；paint 每 ~1s 掃 pixel 樹指紋（保險線）＋ manager STALE 即 reload；UI registry tick republish；file_action `res_sync`。【2026-12-14 晚已落地】
 
 ---
 
@@ -85,12 +85,11 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
         OTA（WebMaster `/api/firmware`）34.03 s applied；
         上板 `status sys` `fw=3baa7a46`、`app=061db6a5`、`rst=3`；
         `status cache` 7 slot 齊、`cfg=valid`（key=4159442465、us≈25.9 ms）。
-- [ ] **Task B**：`nc_px_assets_gen()`（RAM 表版本號）＋layout cache key 加 gen
-- [ ] **Task C**：自動失效（FAT 事件／週期 `*.json` 核對 → STALE → 唯一 writer reload；
-      唔靠 `0xF06F`）
-- [ ] **Task D**：收走 `nc_px_layer_clear()`（改單一 writer）＋paint apply 核對 gen
-- [ ] **Task E**：狀態管理員鍵值／寫入權（下一輪設計）
-- [ ] **Task F**（Task B 之後）：開機 hash 比對原型（先 `cfg` 一個 domain；量「hit 跳過 parse」省幾多）
+- [x] **Task B**：RAM 表版本號＝`nc_cache_tbl_gen(PX_ASSETS)`；`nc_px_layout_cache_key(..., assets_gen)`（5 個 paint 呼叫點＋pxLayout_test 已改）。
+- [x] **Task C**：自動失效：FAT 事件→mark_stale；paint 1 s 指紋＋STALE→`content_reload()`；UI tick／res_sync republish；唔靠 `0xF06F`。
+- [x] **Task D**：單一 writer＝owner 閘（publish 錯 owner → denied）；firmware 只剩 `nc_px_layer_load_all()` 內部 clear（host 測試仍可 call）；paint apply 用當前 gen 砌 layout key＋KV。
+- [x] **Task E**：狀態管理器＝`sys/cache_tbl` 擴充：owner 寫入權、publish／get／peek、state／key／gen／bytes、mark_stale／needs_rebuild、keyed-set KV、lookup ops（find／at／count）、路徑事件失效；**7／7 slot 已接線**，各 domain public 查詢入口全部經 manager ops。
+- [ ] **Task F**：開機 hash 比對原型（先 `cfg`；而家仲係每次 parse JSON 25.2 ms；下一步）。
 
 ---
 
@@ -119,10 +118,10 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 |---|---|---|---|
 | 1 | 新模組原本叫 `sys/cache`／`nc_cache.h`，同 repo **既有** `sys/nc_cache`（representation artifact cache：`nc_cache_load/save/drop`、NCRED 格式，§7.751）**header 撞名**。兩個 component 都在 include path，同名 header 會按次序揀錯檔。 | 🔴 高 | **已修**：改名 `cache_tbl`／`nc_cache_tbl.*`／`nc_cache_tbl_*`／`NC_CACHE_TBL_*` |
 | 2 | `cfg` slot 無條件報 `VALID`（config 缺檔／壞檔時其實用緊出廠預設） | 🟡 中 | **已修**：`nc_cfg_layer_bad("system"/"tasks"/"resources"/"hardware")` → 報 `DEFAULT` |
-| 3 | `cfg.key` 其實只是 `s_cfg_fat_hash`（hardware＋driver 兩份），唔係「全部 config 輸入」的 hash | 🟡 中 | 未修；Task B／F 要定「組合 hash」 |
-| 4 | `hit`／`miss` 永遠 0（Phase A 只 `note`，冇讀取路徑呼叫） | 🟢 低 | 文件已註明，唔好解讀成「冇 hit」 |
+| 3 | `cfg.key` 其實只是 `s_cfg_fat_hash`（hardware＋driver 兩份），唔係「全部 config 輸入」的 hash | 🟡 中 | **已修**：改用 `nc_cfg_raw_hash()`（全部 layer）；狀態機 key 見 §7.773 |
+| 4 | `hit`／`miss` 永遠 0（Phase A 只 `note`，冇讀取路徑呼叫） | 🟢 低 | **已修**：所有 public 查詢經 manager ops／get，hit／miss 真計數 |
 | 5 | 跨任務寫入（boot／paint）＋ decode 讀 status，無鎖；整筆 u32 對齊但唔保證一致 | 🟢 低 | 診斷用途可接受；將來要 seqlock |
-| 6 | `ui_pages`／`res_index` 明明有資料（LVGL 12 頁／NCMANIF）卻報 `empty` | 🟡 中 | 未接線；接上表才真實 |
+| 6 | `ui_pages`／`res_index` 明明有資料（LVGL 12 頁／NCMANIF）卻報 `empty` | 🟡 中 | **已修**：7 slot 全接線；上板全部 valid（見 status §7.773） |
 | 7 | status 每 block 一頁、上限 2600 B；`cache` block ≈640 B | — | 安全，冇需處理 |
 | 8 | `cfg` slot 漏查 `driver` 層：`main.c` 只查 system／tasks／resources／hardware；`driver.json` 壞檔時仍報 `valid`（2026-12-14 晚 `0x9830` 重現：`cfg=valid`、key 變、display 消失、`act.run` 只剩 `sdio,spi,usb`） | 🔴 高 | **已修**（§7.772）：加 `nc_cfg_layer_bad("driver")`；壞 driver → `cfg=default`，還原 → `valid` |
 | 9 | `status keys="?"` 目錄手抄，漏 `cache`（連 display／pages／clock／nce 都漏；同 `commands.md`「回可用 KEY 清單」唔一致） | 🟡 中 | **已修**（§7.772）：改由 `k_status_blocks` 即時生成（17 key） |
@@ -176,3 +175,13 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - `px_assets` 的 note 放在 paint 任務：如果將來 paint 唔啟動（例如純顯示 project），
   呢個 slot 會永遠 `empty` —— 屬預期，但唔好當 bug。
 - 真正快取行為（Task B–F）全部未做；Phase A 只係「狀態表＋診斷」，`hit`／`miss` 永遠 0。
+
+---
+
+## 9. 2026-12-14 晚：統一狀態管理器落地（B／C／D／E）
+
+- `sys/cache_tbl` 由 Phase A 狀態表擴充成**狀態管理器核心**（owner 寫入權／gen／publish／get／stale／KV／lookup ops／路徑事件）；7 個 slot 全部接線，owner＝實際唯一寫入者（見 §3）。
+- 各 domain 公開查詢入口經 manager：config getters、pixel map/mode/show/find、name dict `global_str`、mode catalog count/at/find、UI registry count/at/find、`nc_file_index_find`（NCMANIF）；layout 用 keyed-set＋gen key。
+- 自動失效：FAT 事件（`manq`）→ mark_stale；paint 1 s 指紋＋STALE 自動 `content_reload()`（單一 writer）；UI tick／res_sync republish；唔靠 `0xF06F`。
+- 未做：**Task F**（cfg 開機 hash 跳過 parse；而家 25.2 ms）；layout KV hit 統計只有首次 miss（cache_test 有 hit 測試）；`nc_px_layer_clear()` 保留俾 host 測試。
+- 驗證數據（host 43/43、build `0x195b80`／1,661,824 B、OTA 56.7 s、上板全 7 slot valid、自動 reload）見 status §7.773；最新圖 `state-mgr-map.html`／`state-mgr-map.png`。

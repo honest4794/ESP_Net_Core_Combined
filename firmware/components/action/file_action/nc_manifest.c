@@ -4,6 +4,8 @@
 // 同 Python 的 zlib.crc32 完全一致（poly 0xEDB88320、init/final 取反）。
 #include "nc_manifest.h"
 
+#include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 static const uint8_t k_magic[8] = {'N', 'C', 'M', 'A', 'N', 'I', 'F', 0};
@@ -147,4 +149,80 @@ size_t nc_manif_rec_len(const uint8_t *rec, size_t cap)
     }
     body += 4;                                // CRC
     return (body <= cap) ? body : 0;
+}
+
+bool nc_manif_find(const char *manifest_path, const char *path, nc_manif_entry_t *out)
+{
+    if (manifest_path == NULL || path == NULL || out == NULL) {
+        return false;
+    }
+    FILE *f = fopen(manifest_path, "rb");
+    if (f == NULL) {
+        return false;
+    }
+    uint8_t hdr[NC_MANIF_HDR];
+    bool found = false;
+    nc_manif_entry_t cur;
+    memset(&cur, 0, sizeof(cur));
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr ||
+        nc_manif_hdr_ver(hdr, sizeof hdr) != NC_MANIF_VER) {
+        fclose(f);
+        return false;
+    }
+    for (;;) {
+        uint8_t rh[3];
+        if (fread(rh, 1, sizeof rh, f) != sizeof rh) {
+            break;
+        }
+        const uint8_t type = rh[0];
+        const uint16_t plen = (uint16_t)(rh[1] | (rh[2] << 8));
+        if (plen == 0 || plen > NC_MANIF_PATH_MAX) {
+            break;
+        }
+        char pbuf[NC_MANIF_PATH_MAX + 1];
+        if (fread(pbuf, 1, plen, f) != plen) {
+            break;
+        }
+        pbuf[plen] = '\0';
+        uint8_t payload[37];
+        size_t paylen = 0;
+        if (type == NC_MANIF_REC_SET) {
+            paylen = 37;
+        } else if (type == NC_MANIF_REC_FLAG) {
+            paylen = 1;
+        } else if (type != NC_MANIF_REC_DEL) {
+            break;
+        }
+        if (paylen != 0 && fread(payload, 1, paylen, f) != paylen) {
+            break;
+        }
+        uint8_t crc[4];
+        if (fread(crc, 1, sizeof crc, f) != sizeof crc) {
+            break;
+        }
+        const bool same = (strcmp(pbuf, path) == 0);
+        if (type == NC_MANIF_REC_SET) {
+            const uint32_t sz = (uint32_t)payload[0] | ((uint32_t)payload[1] << 8) |
+                                ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 24);
+            if (same) {
+                found = true;
+                snprintf(cur.path, sizeof(cur.path), "%s", path);
+                cur.size = sz;
+                cur.flags = payload[36];
+            }
+        } else if (type == NC_MANIF_REC_DEL) {
+            if (same) {
+                found = false;
+            }
+        } else if (type == NC_MANIF_REC_FLAG) {
+            if (same && found) {
+                cur.flags = payload[0];
+            }
+        }
+    }
+    fclose(f);
+    if (found) {
+        *out = cur;
+    }
+    return found;
 }

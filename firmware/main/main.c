@@ -4207,9 +4207,15 @@ static esp_err_t ph_storage(void)
     const bool cfg_bad = nc_cfg_layer_bad("system") || nc_cfg_layer_bad("tasks") ||
                          nc_cfg_layer_bad("resources") || nc_cfg_layer_bad("hardware") ||
                          nc_cfg_layer_bad("driver");
-    nc_cache_tbl_note(NC_CACHE_TBL_CFG,
-                      cfg_bad ? NC_CACHE_TBL_DEFAULT : NC_CACHE_TBL_VALID,
-                      s_cfg_fat_hash, s_cfg_parse_us);
+    {
+        uint32_t ckey = nc_cfg_raw_hash();
+        if (ckey == 0) {
+            ckey = s_cfg_fat_hash;
+        }
+        (void)nc_cache_tbl_publish(NC_CACHE_TBL_CFG, NC_CACHE_TBL_OWNER_BOOT,
+                                   cfg_bad ? NC_CACHE_TBL_DEFAULT : NC_CACHE_TBL_VALID,
+                                   ckey, 0, s_cfg_parse_us, NULL, 0);
+    }
     // system.json 的 "log_debug_mode"：
     //   0 = 正常（INFO、2 KB、USB 起來之後開始記 → 看到服務/bus 啟動）
     //   1 = 除錯（全部等級、8 KB、第一行開始）

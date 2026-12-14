@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>統一快取狀態管理器 — 7/7 slot 已接線（2026-12-14 晚）</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#121a31; --panel2:#172241; --line:#2a3960;
+    --txt:#e8eeff; --mute:#9fb0d4; --dim:#7183aa;
+    --green:#2ee6a6; --lime:#b6f35a; --amber:#ffc857; --red:#ff6b8a; --blue:#6aa8ff; --violet:#b08cff;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:34px 34px 48px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--green);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+  .pulse-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px rgba(46,230,166,.18);animation:pulse 1.8s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 10px rgba(46,230,166,.04)}}
+  h1{font-size:38px;line-height:1.18;margin:14px 0 10px;letter-spacing:-.02em}
+  .grad{background:linear-gradient(90deg,#2ee6a6,#6aa8ff 55%,#b08cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .h1-sep{margin:0 10px;color:var(--dim)}
+  .meta{font-family:var(--mono);font-size:12.5px;color:var(--mute);margin:0 0 16px}
+  .meta code,.mono{font-family:var(--mono)}
+  code{font-family:var(--mono);font-size:.93em;color:#cfe0ff;background:#0d1733;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  .verdict{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .badge{font-family:var(--mono);font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid;font-weight:600}
+  .badge.ok{color:#052a1f;background:var(--green);border-color:var(--green)}
+  .badge.info{color:#cfe0ff;background:#152447;border-color:#35548d}
+  .badge.warn{color:#3a2600;background:var(--amber);border-color:var(--amber)}
+  .lead{font-size:15px;line-height:1.7;color:#cdd9f5;max-width:1050px;margin:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-top:20px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
+  h2{font-size:20px;margin:0;letter-spacing:-.01em}
+  h2 small{font-weight:400;color:var(--dim);font-size:12.5px;margin-left:10px}
+  .sec-num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#1a2c55;color:var(--blue);font-family:var(--mono);font-size:12px;margin-right:9px;vertical-align:2px}
+  .grid7{display:grid;grid-template-columns:1.05fr .72fr 1.25fr 1.5fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12.5px}
+  .grid7 > div{padding:10px 12px;border-bottom:1px solid var(--line)}
+  .grid7 .th{background:#0e1730;color:var(--mute);font-family:var(--mono);font-size:11px;letter-spacing:.04em}
+  .grid7 > div:nth-last-child(-n+4){border-bottom:0}
+  .slot{font-family:var(--mono);color:#fff;font-weight:600}
+  .own{font-family:var(--mono);color:var(--violet)}
+  .st{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px}
+  .st.v{background:rgba(46,230,166,.16);color:var(--green);border:1px solid rgba(46,230,166,.4)}
+  .st.d{background:rgba(255,200,87,.14);color:var(--amber);border:1px solid rgba(255,200,87,.4)}
+  .st.e{background:rgba(159,176,212,.12);color:var(--mute);border:1px solid rgba(159,176,212,.3)}
+  .num{font-family:var(--mono);color:#dbe7ff}
+  .flow{display:grid;grid-template-columns:1fr 96px 1.15fr 96px 1fr;gap:0;align-items:center}
+  .col{display:flex;flex-direction:column;gap:9px}
+  .node{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.45}
+  .node b{display:block;font-family:var(--mono);color:#fff;font-size:12px;margin-bottom:2px}
+  .node small{color:var(--mute);font-size:11px}
+  .node.green{border-color:rgba(46,230,166,.45)}
+  .node.blue{border-color:rgba(106,168,255,.45)}
+  .node.violet{border-color:rgba(176,140,255,.45)}
+  .node.amber{border-color:rgba(255,200,87,.45)}
+  .arrow{position:relative;height:2px;background:linear-gradient(90deg,var(--line),var(--blue));margin:0 10px}
+  .arrow:after{content:"";position:absolute;right:-1px;top:-4px;border-left:7px solid var(--blue);border-top:5px solid transparent;border-bottom:5px solid transparent}
+  .arrow span{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:9.5px;color:var(--mute);white-space:nowrap}
+  .mgr{background:linear-gradient(160deg,#142a44,#1a2048 60%,#241b48);border:1px solid #3d5b9c;border-radius:14px;padding:14px;box-shadow:0 0 0 4px rgba(106,168,255,.08),0 16px 40px rgba(0,0,0,.35)}
+  .mgr h3{margin:0 0 4px;font-size:15px}
+  .mgr p{margin:0 0 10px;font-size:11.5px;color:var(--mute);line-height:1.55}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+  .chip{font-family:var(--mono);font-size:10px;color:#d9e6ff;background:#0e1834;border:1px solid #2d4375;border-radius:6px;padding:3px 7px}
+  .inval{margin-top:14px;background:#0e1730;border:1px dashed #3b4d79;border-radius:10px;padding:10px 12px;font-size:11.5px;color:#c5d4f3;line-height:1.65}
+  .inval b{color:var(--green)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:4px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .stat .k{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
+  .stat .v{font-family:var(--mono);font-size:17px;color:#fff;margin-top:4px}
+  .stat .s{font-size:10.5px;color:var(--mute);margin-top:3px;line-height:1.4}
+  .two{display:grid;grid-template-columns:1.25fr .9fr;gap:14px;margin-top:14px}
+  .box{background:#0f1932;border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:12px;line-height:1.65;color:#cbd8f4}
+  .box h4{margin:0 0 7px;font-size:12.5px;color:#fff}
+  .box ul{margin:0;padding-left:17px}
+  .box li{margin:3px 0}
+  .todo{border-color:rgba(255,200,87,.4);background:rgba(255,200,87,.06)}
+  .todo h4{color:var(--amber)}
+  .ok{color:var(--green)} .warnc{color:var(--amber)} .dimc{color:var(--dim)}
+  footer{margin-top:18px;color:var(--dim);font-size:11.5px;line-height:1.7}
+  footer a{color:var(--blue);text-decoration:none;border-bottom:1px dotted rgba(106,168,255,.45)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mute);margin-top:10px}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  .sw-green{background:var(--green)} .sw-amber{background:var(--amber)} .sw-blue{background:var(--blue)} .sw-grey{background:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><span class="pulse-dot"></span>esp_Net-Core · 統一快取狀態管理器 · 2026-12-14 晚</div>
+    <h1>統一狀態管理器：<span class="grad">7／7 slot 已接線</span><span class="h1-sep">·</span>查詢全部經 manager</h1>
+    <p class="meta">CP-F <code>0x9830</code> ｜ fw <code>c330cfc9-dirty</code> ｜ app <code>e4203f2a</code> ｜ idf <code>v6.1.1</code>（macOS）｜ host <b>43/43</b> ｜ ModeTest <b>1,661,824 B</b>（<code>0x195b80</code>）</p>
+    <div class="verdict">
+      <span class="badge ok">✅ Task B／C／D／E 已落地</span>
+      <span class="badge ok">✅ 7／7 slot 上板 VALID</span>
+      <span class="badge info">host 43／43 全綠</span>
+      <span class="badge warn">Task F（cfg 跳 parse）未做</span>
+    </div>
+    <p class="lead">一句：<code>sys/cache_tbl</code> 由「Phase A 儀表板」升級成<b>狀態管理器核心</b>——owner 寫入權、state／gen／hit／miss、keyed-set、lookup ops、路徑失效全部集中；config／pixel／mode／UI page／name／layout／file index 嘅公開查詢入口全部經 manager，owner 只負責 build 同 publish。FAT 事件＋paint 1 s 指紋會自動 mark STALE → 唯一 writer reload，唔使 0xF06F／reboot。</p>
+    <div class="legend">
+      <span><i class="sw-green"></i>已接線／VALID</span>
+      <span><i class="sw-amber"></i>DEFAULT（未有資料）</span>
+      <span><i class="sw-blue"></i>實際 cache／資料來源</span>
+      <span><i class="sw-grey"></i>非 cache／未做</span>
+    </div>
+  </header>
+
+  <section class="panel" id="slots">
+    <div class="sec-head">
+      <div><h2><span class="sec-num">1</span>七個 slot：owner／狀態／搜尋入口 <small>上板載入 Matrix-Show 64px assets 後</small></h2></div>
+      <div class="mono" style="font-size:11px;color:var(--dim)">owner 寫死；錯 owner publish → denied</div>
+    </div>
+    <div class="grid7">
+      <div class="th">slot</div><div class="th">owner（唯一 writer）</div><div class="th">key ／ gen ／ hit/miss ／ bytes</div><div class="th">搜尋入口（全部經 manager ops／get）</div>
+
+      <div><span class="slot">cfg</span> <span class="st v">VALID</span></div><div><span class="own">boot</span></div>
+      <div class="num">key 1182155721 ｜ gen 1 ｜ hit 35 / miss 5 ｜ us 25.2 ms</div>
+      <div><code>nc_cfg_system/hardware/devices/tasks/resources/link/route()</code> → ops find</div>
+
+      <div><span class="slot">ui_pages</span> <span class="st v">VALID</span></div><div><span class="own">lvgl</span></div>
+      <div class="num">key 442998746 ｜ gen 1 ｜ hit 2 ｜ bytes 12（12 pages）</div>
+      <div><code>nc_ui_registry_count/at/find()</code> → ops；tick 見 STALE 補 publish</div>
+
+      <div><span class="slot">px_assets</span> <span class="st v">VALID</span></div><div><span class="own">pixel_paint</span></div>
+      <div class="num">key 498490421 ｜ gen 6 ｜ hit 76 / miss 3 ｜ bytes 1</div>
+      <div><code>nc_px_map/mode_table()、nc_px_*_find/_find_id()</code> → ops</div>
+
+      <div><span class="slot">px_mode_catalog</span> <span class="st v">VALID</span></div><div><span class="own">mode</span></div>
+      <div class="num">key 5 ｜ gen 10 ｜ hit 1604 / miss 88 ｜ bytes 2（n=2）</div>
+      <div><code>nc_mode_catalog_count/at/find()</code> → ops</div>
+
+      <div><span class="slot">px_names</span> <span class="st v">VALID</span></div><div><span class="own">pixel_paint</span></div>
+      <div class="num">key 498490421 ｜ gen 6 ｜ hit 18 / miss 48 ｜ bytes 4</div>
+      <div><code>nc_px_name_dict_global_str()</code> → ops find；data=字典指標</div>
+
+      <div><span class="slot">px_layout</span> <span class="st v">VALID</span></div><div><span class="own">pixel_paint</span></div>
+      <div class="num">key 2983942830 ｜ gen 3 ｜ hit 0 / miss 3 ｜ KV n=1</div>
+      <div><code>nc_px_layout_cache_key(...,assets_gen)</code>＋keyed-set KV；paint load/build 公佈</div>
+
+      <div><span class="slot">res_index</span> <span class="st v">VALID</span></div><div><span class="own">file_action</span></div>
+      <div class="num">key 315540965 ｜ gen 11 ｜ bytes 1377</div>
+      <div><code>nc_file_index_find()</code> → manager ops → <code>nc_manif_find()</code></div>
+    </div>
+    <div class="inval"><b>單一 writer：</b><code>nc_cache_tbl_publish()</code> 檢查 slot→owner；唔啱就 <code>denied++</code> 回 0。firmware 只剩 <code>nc_px_layer_load_all()</code> 內部 call <code>nc_px_layer_clear()</code>；layout 用 assets gen 入 key，reload 後唔會食返舊表。</div>
+  </section>
+
+  <section class="panel" id="flow">
+    <div class="sec-head">
+      <div><h2><span class="sec-num">2</span>一次過統籌：來源 → manager → 消費者，失效自動回流 <small>Task C／D</small></h2></div>
+    </div>
+    <div class="flow">
+      <div class="col">
+        <div class="node blue"><b>config JSON ×5</b><small>boot parse；壞任何層 → DEFAULT</small></div>
+        <div class="node blue"><b>pixel 四層 JSON</b><small>effects／map／modes／registry</small></div>
+        <div class="node blue"><b>UI pages／ui.json</b><small>NCRED＋FAT scan</small></div>
+        <div class="node blue"><b>NCMANIF＋NCMODES</b><small>file index／mode 目錄</small></div>
+      </div>
+      <div class="arrow"><span>publish</span></div>
+      <div class="mgr">
+        <h3>🧭 cache_tbl — 統一狀態管理器</h3>
+        <p>一張 7-slot 表：state（EMPTY／VALID／STALE／DEFAULT）、key、gen、hit／miss、bytes、owner 閘；keyed-set（layout）；lookup ops（find／at／count）；路徑事件失效。</p>
+        <div class="chips">
+          <span class="chip">publish / get / peek</span><span class="chip">mark_stale / needs_rebuild</span>
+          <span class="chip">owner enforcement</span><span class="chip">kv_publish / kv_get</span>
+          <span class="chip">lookup ops</span><span class="chip">on_path_changed(path)</span>
+          <span class="chip">status cache: gen/bytes/denied/n</span>
+        </div>
+      </div>
+      <div class="arrow"><span>find / at / count / get</span></div>
+      <div class="col">
+        <div class="node green"><b>config getters</b><small>main／tasks／state／net／mode…</small></div>
+        <div class="node green"><b>pixel／paint</b><small>map／mode／name／layout key</small></div>
+        <div class="node green"><b>UI／mode／file</b><small>registry／catalog／manifest find</small></div>
+      </div>
+    </div>
+    <div class="inval">
+      <b>① FAT 事件：</b>file_action <code>manq_apply_one()</code> 寫完 manifest → <code>nc_cache_tbl_on_path_changed(path)</code>：<code>/pixel/</code> → px_assets／names／catalog／layout STALE；<code>/ui/</code> → ui_pages；<code>/config/</code> → cfg；其他 → res_index；<code>res_sync()</code> 即重 publish。<br>
+      <b>② 保險線：</b>paint loop 每 ~1 s 計 pixel 樹指紋（names／size／mtime）；指紋變 <b>或</b> <code>PX_ASSETS==STALE</code> → <code>content_reload()</code>（唯一 writer，同一個任務）。UI registry tick 見 gen 變／STALE 補 publish。<br>
+      <b>③ 結果：</b>上傳 5 個 pixel 檔後，冇 reboot、冇 0xF06F：px_assets gen 1→6、mode catalog gen 8→10、res_index gen 11、layout gen 1→3；全部回到 VALID。
+    </div>
+  </section>
+
+  <section class="panel" id="verify">
+    <div class="sec-head">
+      <div><h2><span class="sec-num">3</span>驗證證據 <small>host／build／OTA／上板</small></h2></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">host tests</div><div class="v ok">43 / 43</div><div class="s">cache_test 擴充；ncManif_test 加 find；config／mode／pixel tests 全綠</div></div>
+      <div class="stat"><div class="k">ModeTest build</div><div class="v">0x195b80</div><div class="s">1,661,824 B ｜ 分區剩 60% ｜ IDF v6.1.1</div></div>
+      <div class="stat"><div class="k">OTA → CP-F</div><div class="v">56.7 s</div><div class="s">28.6 KB/s ｜ END ok ｜ APPLY 重啟</div></div>
+      <div class="stat"><div class="k">board slots</div><div class="v ok">7 / 7 valid</div><div class="s">modes n=2 ｜ layouts KV n=1 ｜ UI pages 12 ｜ errors 0</div></div>
+    </div>
+    <div class="two">
+      <div class="box">
+        <h4>上板（CP-F 0x9830，fw c330cfc9-dirty／app e4203f2a）</h4>
+        <ul>
+          <li><b>baseline：</b>cfg=valid、ui_pages=valid、mode_catalog=valid、res_index=valid（bytes 1040）；px_assets=default、px_names=default、px_layout=empty（未有 effects）。</li>
+          <li><b>上傳 Matrix-Show 64px assets：</b>effects／map／2 modes／registry → 7 個 slot 全部 valid；<code>status cfg.modes {src:1,n:2}</code>；<code>display.mode steps=256／total=256</code>；paint <b>draws 368、fail 0</b>；UI <b>pages 12、errors 0</b>。</li>
+          <li><b>UI 自動更新（前一顆映像）：</b>上傳 <code>/ui/pages/settings.json</code> → ui_pages gen 1→2、key 變；res_index gen 13、valid；UI errors 0。</li>
+          <li><b>修過：</b>res_index 曾被 paint 嘅 <code>on_path_changed("/pixel/")</code> 再標 STALE 而無重 publish；<code>res_sync()</code> 見 STALE 即重 publish，現時 final 板 res_index 一直 valid。</li>
+        </ul>
+      </div>
+      <div class="box todo">
+        <h4>⚠ 仍未做／限制</h4>
+        <ul>
+          <li><b>Task F：</b>cfg 開機仍然每次 parse JSON（25.2 ms）；未做 cfg cache blob／hash skip。</li>
+          <li><b>px_layout hit：</b>實機只見首次 miss 3（build 後 publish）；KV hit 有 cache_test 覆蓋。</li>
+          <li><b>res_index find：</b><code>nc_manif_find()</code> 由 ncManif_test 覆蓋；板上冇 NC4 指令直接 call <code>nc_file_index_find()</code>。</li>
+          <li><b>舊圖：</b><code>boot-cache-map.html</code> 係 Phase A 歷史快照；最新係本圖。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    資料來源：<a href="status.md">status.md</a> §7.773、<a href="px-cache-plan.md">px-cache-plan.md</a> §4／§9、CP-F <code>0x9830</code> 實測（2026-12-14 晚）。<br>
+    歷史快照（Phase A 儀表板）：<a href="boot-cache-map.html">boot-cache-map.html</a>。所有數字以 final 板上 <code>status cache</code> 為準。
+  </footer>
+</div>
+</body>
+</html>

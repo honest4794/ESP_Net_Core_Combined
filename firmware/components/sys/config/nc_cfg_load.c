@@ -11,6 +11,7 @@
 //   整份壞 JSON     → 整層用預設     （bad_json=1）
 //   檔案不存在      → 整層用預設     （missing=1）
 // 以上全部**不會寫回用戶的檔**。
+#include "nc_cache_tbl.h"
 #include "nc_cfg.h"
 
 #include <stdio.h>
@@ -38,6 +39,7 @@ static nc_cfg_stat_t   s_resources_stat;
 static nc_hardware_cfg_t s_hw;
 static nc_cfg_stat_t   s_hw_stat;
 static nc_devices_cfg_t s_dev;
+static void cfg_ops_ensure(void);
 static nc_cfg_stat_t   s_dev_stat;
 static bool s_loaded;
 
@@ -2213,14 +2215,72 @@ esp_err_t nc_cfg_apply_devices(const cJSON *root, nc_devices_cfg_t *out, nc_cfg_
 
 esp_err_t nc_cfg_boot(void)
 {
+    cfg_ops_ensure();
     nc_cfg_raw_hash_begin();
     const esp_err_t e = nc_cfg_boot_ex(NULL, 0);
     nc_cfg_raw_hash_end();
     return e;
 }
 
+// ── 統一狀態管理器：config 查詢入口全部經 cache_tbl lookup ops（owner=boot）──
+// 內部 build/parse 仍然用 static structs；public getters 唔再直接摸 array。
+enum {
+    CFG_K_SYSTEM = 0,
+    CFG_K_TASKS,
+    CFG_K_HARDWARE,
+    CFG_K_DEVICES,
+    CFG_K_RESOURCES,
+    CFG_K_LINK,
+    CFG_K_ROUTE,
+};
+
+static const nc_link_cfg_t *cfg_link_internal(const char *name);
+static const nc_route_cfg_t *cfg_route_internal(const char *name);
+
+static const void *cfg_ops_find(uint32_t kind, const char *q, void *ctx)
+{
+    (void)ctx;
+    switch (kind) {
+    case CFG_K_SYSTEM:    return &s_sys;
+    case CFG_K_TASKS:     return &s_tasks;
+    case CFG_K_HARDWARE:  return &s_hw;
+    case CFG_K_DEVICES:   return &s_dev;
+    case CFG_K_RESOURCES: return &s_resources;
+    case CFG_K_LINK:      return (q != NULL) ? cfg_link_internal(q) : NULL;
+    case CFG_K_ROUTE:     return (q != NULL) ? cfg_route_internal(q) : NULL;
+    default: return NULL;
+    }
+}
+static const void *cfg_ops_at(uint32_t kind, uint32_t i, void *ctx) { (void)kind; (void)i; (void)ctx; return NULL; }
+static uint32_t cfg_ops_count(uint32_t kind, void *ctx) { (void)kind; (void)ctx; return 0u; }
+
+static nc_cache_tbl_lookup_t s_cfg_ops;
+static bool s_cfg_ops_ok;
+static bool s_cfg_ops_tried;
+
+static void cfg_ops_ensure(void)
+{
+    if (s_cfg_ops_tried) {
+        return;
+    }
+    s_cfg_ops_tried = true;
+    s_cfg_ops.find = cfg_ops_find;
+    s_cfg_ops.at = cfg_ops_at;
+    s_cfg_ops.count = cfg_ops_count;
+    s_cfg_ops.ctx = NULL;
+    s_cfg_ops_ok = nc_cache_tbl_set_lookup(NC_CACHE_TBL_CFG,
+                                           NC_CACHE_TBL_OWNER_BOOT, &s_cfg_ops);
+}
+
 const nc_system_cfg_t *nc_cfg_system(void)
 {
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        const void *p = nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_SYSTEM, "");
+        if (p != NULL) {
+            return (const nc_system_cfg_t *)p;
+        }
+    }
     return &s_sys;
 }
 
@@ -2242,21 +2302,41 @@ nc_devices_cfg_t *nc_cfg_devices_mut(void)
 
 const nc_tasks_cfg_t *nc_cfg_tasks(void)
 {
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        const void *p = nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_TASKS, "");
+        if (p != NULL) return (const nc_tasks_cfg_t *)p;
+    }
     return &s_tasks;
 }
 
 const nc_resources_cfg_t *nc_cfg_resources(void)
 {
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        const void *p = nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_RESOURCES, "");
+        if (p != NULL) return (const nc_resources_cfg_t *)p;
+    }
     return &s_resources;
 }
 
 const nc_hardware_cfg_t *nc_cfg_hardware(void)
 {
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        const void *p = nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_HARDWARE, "");
+        if (p != NULL) return (const nc_hardware_cfg_t *)p;
+    }
     return &s_hw;
 }
 
 const nc_devices_cfg_t *nc_cfg_devices(void)
 {
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        const void *p = nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_DEVICES, "");
+        if (p != NULL) return (const nc_devices_cfg_t *)p;
+    }
     return &s_dev;
 }
 
@@ -2283,7 +2363,7 @@ const nc_cfg_stat_t *nc_cfg_stat_of(const char *layer)
     return NULL;
 }
 
-const nc_link_cfg_t *nc_cfg_link(const char *name)
+static const nc_link_cfg_t *cfg_link_internal(const char *name)
 {
     if (name == NULL) {
         return NULL;
@@ -2296,7 +2376,7 @@ const nc_link_cfg_t *nc_cfg_link(const char *name)
     return NULL;
 }
 
-const nc_route_cfg_t *nc_cfg_route(const char *name)
+static const nc_route_cfg_t *cfg_route_internal(const char *name)
 {
     if (name == NULL) {
         return NULL;
@@ -2307,6 +2387,30 @@ const nc_route_cfg_t *nc_cfg_route(const char *name)
         }
     }
     return NULL;
+}
+
+const nc_link_cfg_t *nc_cfg_link(const char *name)
+{
+    if (name == NULL) {
+        return NULL;
+    }
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        return (const nc_link_cfg_t *)nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_LINK, name);
+    }
+    return cfg_link_internal(name);
+}
+
+const nc_route_cfg_t *nc_cfg_route(const char *name)
+{
+    if (name == NULL) {
+        return NULL;
+    }
+    cfg_ops_ensure();
+    if (s_cfg_ops_ok) {
+        return (const nc_route_cfg_t *)nc_cache_tbl_find(NC_CACHE_TBL_CFG, CFG_K_ROUTE, name);
+    }
+    return cfg_route_internal(name);
 }
 
 bool nc_cfg_layer_bad(const char *layer)

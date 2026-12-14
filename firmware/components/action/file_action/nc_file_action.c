@@ -1,3 +1,4 @@
+#include "nc_cache_tbl.h"
 #include "nc_file_action.h"
 #include "nc_action.h"
 
@@ -387,6 +388,95 @@ static bool manifest_paths(void)
     return t > 0 && (size_t)t < sizeof s_m_tmp;
 }
 
+// ───────── res_index：manifest 查詢入口經統一狀態管理器（owner=file_action）─────────
+// owner 只係寫 manifest；所有人搵檔（path→size/flags）經 nc_file_index_find → manager ops。
+static nc_file_index_ent_t s_res_ent;
+static bool s_res_ops_ok;
+static bool s_res_ops_tried;
+static bool s_res_pub_done;
+static uint32_t s_res_pub_key;
+
+static bool manifest_find_internal(const char *path, nc_file_index_ent_t *out)
+{
+    if (path == NULL || out == NULL || !manifest_paths()) {
+        return false;
+    }
+    nc_manif_entry_t e;
+    if (!nc_manif_find(s_m_path, path, &e)) {
+        return false;
+    }
+    const size_t pl = strlen(e.path);
+    if (pl >= sizeof(out->path)) {
+        return false;
+    }
+    memcpy(out->path, e.path, pl + 1u);
+    out->size = e.size;
+    out->flags = e.flags;
+    return true;
+}
+
+static const void *res_ops_find(uint32_t kind, const char *q, void *ctx)
+{
+    (void)ctx;
+    if (kind == 0 && q != NULL && manifest_find_internal(q, &s_res_ent)) {
+        return &s_res_ent;
+    }
+    return NULL;
+}
+static const void *res_ops_at(uint32_t kind, uint32_t i, void *ctx) { (void)kind; (void)i; (void)ctx; return NULL; }
+static uint32_t res_ops_count(uint32_t kind, void *ctx) { (void)kind; (void)ctx; return 0u; }
+
+static nc_cache_tbl_lookup_t s_res_ops;
+static void res_ops_ensure(void)
+{
+    if (s_res_ops_tried) {
+        return;
+    }
+    s_res_ops_tried = true;
+    s_res_ops.find = res_ops_find;
+    s_res_ops.at = res_ops_at;
+    s_res_ops.count = res_ops_count;
+    s_res_ops.ctx = NULL;
+    s_res_ops_ok = nc_cache_tbl_set_lookup(NC_CACHE_TBL_RES_INDEX,
+                                           NC_CACHE_TBL_OWNER_FILE_ACTION, &s_res_ops);
+}
+
+static void res_sync(void)
+{
+    res_ops_ensure();
+    struct stat st;
+    const bool ex = manifest_paths() && stat(s_m_path, &st) == 0 &&
+                    st.st_size >= NC_MANIF_HDR;
+    const uint32_t key = ex ? ((uint32_t)st.st_mtime ^ (uint32_t)st.st_size) : 0u;
+    if (s_res_pub_done && key == s_res_pub_key &&
+        nc_cache_tbl_state(NC_CACHE_TBL_RES_INDEX) != NC_CACHE_TBL_STALE) {
+        return;      // 只喺 key 變或者被 on_path_changed 標咗 STALE 時重新 publish
+    }
+    s_res_pub_done = true;
+    s_res_pub_key = key;
+    (void)nc_cache_tbl_publish(NC_CACHE_TBL_RES_INDEX, NC_CACHE_TBL_OWNER_FILE_ACTION,
+                               ex ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_DEFAULT,
+                               key, 0, 0, NULL, ex ? (size_t)st.st_size : 0u);
+}
+
+bool nc_file_index_find(const char *path, nc_file_index_ent_t *out)
+{
+    if (path == NULL || out == NULL) {
+        return false;
+    }
+    res_ops_ensure();
+    if (s_res_ops_ok) {
+        const nc_file_index_ent_t *p = (const nc_file_index_ent_t *)nc_cache_tbl_find(
+            NC_CACHE_TBL_RES_INDEX, 0, path);
+        if (p != NULL) {
+            *out = *p;
+            return true;
+        }
+        return false;
+    }
+    return manifest_find_internal(path, out);
+}
+
 // ───────── manifest 自動記錄（2026-12-07）─────────
 // FILE_END／DELETE／CONFIRM 只**排隊**（decode 4 KB 棧唔可以做 FAT／cJSON），
 // 由 decode loop tick 每輪套用一筆。所以「工具／指令上傳」都會自動入索引，
@@ -499,6 +589,8 @@ static void manq_apply_one(void)
     if (!ok) {
         ESP_LOGW(TAG, "manifest：append 失敗（%s）→ 下次 FILE_SCAN 會補齊", s_m_path);
     }
+    nc_cache_tbl_on_path_changed(e.path);
+    res_sync();
 }
 
 // ═══════════════ 0x200B FILE_SCAN：增量掃描（decode loop 每輪一個檔）═══════════
@@ -586,6 +678,8 @@ static void scan_finish(bool ok)
     if (!ok) {
         remove(s_m_tmp);                  // 失敗：舊 manifest 保留
     }
+    s_res_pub_done = false;               // 強制下次 res_sync 重新 publish
+    res_sync();
     ESP_LOGI(TAG, "FILE_SCAN 完成：%u 個檔，manifest %s（tick=%u、busy=%lu ms、max=%lu ms）",
              (unsigned)s->count, ok ? "已寫入" : "寫入失敗（舊檔保留）",
              (unsigned)s->ticks, (unsigned long)(s->busy_us / 1000),
@@ -662,6 +756,7 @@ static void scan_begin(void)
 void nc_file_scan_tick(void)
 {
     nc_mode_catalog_tick();               // 模式目錄：dirty 就最多每 2 s 落盤一次
+    res_sync();                           // res_index：manifest 有變就 publish
     if (s_scan == NULL) {
         // 開機第一次：索引檔唔存在（舊版 JSON、或者從未 scan）→ 自動全量建一次。
         // 建完之後所有上傳／刪除都只 append，唔會再全樹掃。

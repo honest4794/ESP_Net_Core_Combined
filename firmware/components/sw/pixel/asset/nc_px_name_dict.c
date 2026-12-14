@@ -1,3 +1,4 @@
+#include "nc_cache_tbl.h"
 #include "nc_px_name_dict.h"
 
 #include <stdio.h>
@@ -449,10 +450,55 @@ uint32_t nc_px_name_dict_global_intern(const char *name, size_t len)
     return nc_px_name_dict_intern(nc_px_name_dict_global(), name, len, NULL);
 }
 
-const char *nc_px_name_dict_global_str(uint32_t id)
+// ── 統一狀態管理器：名稱查詢入口經 cache_tbl lookup ops（owner=pixel_paint）──
+// 字典本體仍然係 nc_px_name_dict_global()；但所有人搵名都係經 manager find。
+static nc_cache_tbl_lookup_t s_nd_ops;
+static bool s_nd_ops_tried;
+static bool s_nd_ops_ok;
+
+static const char *name_str_internal(uint32_t id)
 {
     const char *s = nc_px_name_dict_name(nc_px_name_dict_global(), id, NULL);
     return (s != NULL) ? s : "";
+}
+
+static const void *nd_ops_find(uint32_t kind, const char *q, void *ctx)
+{
+    (void)ctx;
+    if (kind == 0 && q != NULL) {
+        return name_str_internal((uint32_t)strtoul(q, NULL, 10));
+    }
+    return NULL;
+}
+static const void *nd_ops_at(uint32_t kind, uint32_t i, void *ctx) { (void)kind; (void)i; (void)ctx; return NULL; }
+static uint32_t nd_ops_count(uint32_t kind, void *ctx) { (void)kind; (void)ctx; return 0u; }
+
+static void nd_ops_ensure(void)
+{
+    if (s_nd_ops_tried) {
+        return;
+    }
+    s_nd_ops_tried = true;
+    s_nd_ops.find = nd_ops_find;
+    s_nd_ops.at = nd_ops_at;
+    s_nd_ops.count = nd_ops_count;
+    s_nd_ops.ctx = NULL;
+    s_nd_ops_ok = nc_cache_tbl_set_lookup(NC_CACHE_TBL_PX_NAMES,
+                                          NC_CACHE_TBL_OWNER_PIXEL_PAINT, &s_nd_ops);
+}
+
+const char *nc_px_name_dict_global_str(uint32_t id)
+{
+    nd_ops_ensure();
+    if (s_nd_ops_ok) {
+        char q[16];
+        snprintf(q, sizeof(q), "%u", (unsigned)id);
+        const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_NAMES, 0, q);
+        if (p != NULL) {
+            return (const char *)p;
+        }
+    }
+    return name_str_internal(id);
 }
 
 const char *nc_px_name_dict_global_intern_cstr(const char *name)

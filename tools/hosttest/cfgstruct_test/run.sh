@@ -16,6 +16,7 @@ cc -std=c11 -Wall -Wextra -Werror \
    -I"$ROOT/tools/hosttest/cfgstruct_test/include" \
    -I"$ROOT/firmware/components/sys/config/include" \
    -I"$ROOT/firmware/components/sys/config" \
+   -I"$ROOT/firmware/components/sys/cache_tbl/include" \
    -I"$CJSON" \
    -DPRESET_SYSTEM="\"$ROOT/ports/project/S3/ESP32-S3-N16R8/data/config/system.json\"" \
    -DPRESET_HARDWARE_P4="\"$ROOT/ports/hardware/P4/ESP32-P4-ETH/wiring.json\"" \
@@ -30,5 +31,6 @@ cc -std=c11 -Wall -Wextra -Werror \
    "$ROOT/firmware/components/sys/config/nc_cfg_defaults.c" \
    "$ROOT/firmware/components/sys/config/nc_cfg_chip.c" \
    "$OUT/cJSON.o" \
+   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
    -o "$OUT/cfgstruct_test"
 "$OUT/cfgstruct_test"

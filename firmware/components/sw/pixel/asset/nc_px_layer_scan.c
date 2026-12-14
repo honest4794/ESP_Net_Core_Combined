@@ -8,6 +8,7 @@
 #include "nc_px_layer_scan.h"
 
 #include "nc_px_asset.h"
+#include "nc_px_name_dict.h"
 #include "nc_px_layout.h"
 
 #include <dirent.h>
@@ -18,6 +19,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "nc_cache_tbl.h"
 
 #if defined(ESP_PLATFORM)
 #include "esp_heap_caps.h"
@@ -570,11 +572,169 @@ static void cleanup_legacy_pixel_cache(const char *base)
     }
 }
 
+// ── 統一狀態管理器：pixel 查詢入口全部經 cache_tbl 嘅 lookup ops ──
+// （owner＝pixel_paint；實際寫入者係 paint 任務下面呼叫嘅 load_all）
+enum {
+    PXK_MODE_TBL = 0,
+    PXK_MAP_TBL,
+    PXK_SHOW,
+    PXK_MODE_REF,
+    PXK_MODE_ID,
+    PXK_MAP_REF,
+    PXK_MAP_ID,
+    PXK_MODE_AT,
+    PXK_MAP_AT,
+    PXK_MODE_COUNT,
+    PXK_MAP_COUNT,
+};
+
+static bool ref_is_number(const char *ref, uint16_t id)
+{
+    if (ref == NULL || ref[0] == '\0') {
+        return false;
+    }
+    for (const char *p = ref; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') {
+            return false;
+        }
+    }
+    return (uint16_t)atoi(ref) == id;
+}
+
+static const nc_px_map_t *map_find_id_internal(uint32_t name_id)
+{
+    for (uint32_t i = 0; i < s_maps.n; i++) {
+        if (s_maps.item[i].name_id == name_id) {
+            return &s_maps.item[i];
+        }
+    }
+    return NULL;
+}
+
+static const nc_px_mode_t *mode_find_id_internal(uint32_t name_id)
+{
+    for (uint32_t i = 0; i < s_modes.n; i++) {
+        if (s_modes.item[i].name_id == name_id) {
+            return &s_modes.item[i];
+        }
+    }
+    return NULL;
+}
+
+static const nc_px_map_t *map_find_ref_internal(const char *ref)
+{
+    if (ref == NULL) {
+        return NULL;
+    }
+    const uint32_t id = nc_px_name_dict_find(nc_px_name_dict_global(), ref, strlen(ref));
+    const nc_px_map_t *m = map_find_id_internal(id);
+    if (m != NULL) {
+        return m;
+    }
+    for (uint32_t i = 0; i < s_maps.n; i++) {
+        if (ref_is_number(ref, s_maps.item[i].id)) {
+            return &s_maps.item[i];
+        }
+    }
+    return NULL;
+}
+
+static const nc_px_mode_t *mode_find_ref_internal(const char *ref)
+{
+    if (ref == NULL) {
+        return NULL;
+    }
+    const uint32_t id = nc_px_name_dict_find(nc_px_name_dict_global(), ref, strlen(ref));
+    const nc_px_mode_t *m = mode_find_id_internal(id);
+    if (m != NULL) {
+        return m;
+    }
+    for (uint32_t i = 0; i < s_modes.n; i++) {
+        if (ref_is_number(ref, s_modes.item[i].id)) {
+            return &s_modes.item[i];
+        }
+    }
+    return NULL;
+}
+
+static const void *px_ops_find(uint32_t kind, const char *q, void *ctx)
+{
+    (void)ctx;
+    switch (kind) {
+    case PXK_MODE_TBL: return &s_modes;
+    case PXK_MAP_TBL:  return &s_maps;
+    case PXK_SHOW:     return &s_show;
+    case PXK_MODE_REF: return mode_find_ref_internal(q);
+    case PXK_MAP_REF:  return map_find_ref_internal(q);
+    case PXK_MODE_ID:  return (q != NULL) ? mode_find_id_internal((uint32_t)strtoul(q, NULL, 10)) : NULL;
+    case PXK_MAP_ID:   return (q != NULL) ? map_find_id_internal((uint32_t)strtoul(q, NULL, 10)) : NULL;
+    default: return NULL;
+    }
+}
+
+static const void *px_ops_at(uint32_t kind, uint32_t i, void *ctx)
+{
+    (void)ctx;
+    if (kind == PXK_MODE_AT) return (i < s_modes.n) ? &s_modes.item[i] : NULL;
+    if (kind == PXK_MAP_AT)  return (i < s_maps.n) ? &s_maps.item[i] : NULL;
+    return NULL;
+}
+
+static uint32_t px_ops_count(uint32_t kind, void *ctx)
+{
+    (void)ctx;
+    if (kind == PXK_MODE_COUNT) return s_modes.n;
+    if (kind == PXK_MAP_COUNT)  return s_maps.n;
+    return 0;
+}
+
+static nc_cache_tbl_lookup_t s_px_ops;
+static bool s_px_ops_ok;
+
+static void px_ops_ensure(void)
+{
+    if (s_px_ops_ok) {
+        return;
+    }
+    s_px_ops.find = px_ops_find;
+    s_px_ops.at = px_ops_at;
+    s_px_ops.count = px_ops_count;
+    s_px_ops.ctx = NULL;
+    s_px_ops_ok = nc_cache_tbl_set_lookup(NC_CACHE_TBL_PX_ASSETS,
+                                          NC_CACHE_TBL_OWNER_PIXEL_PAINT, &s_px_ops);
+}
+
+static uint32_t px_tables_key(void)
+{
+    uint32_t h = 2166136261u;
+#define PX_FP(v) do { h ^= (uint32_t)(v); h *= 16777619u; } while (0)
+    PX_FP(s_maps.n);
+    for (uint32_t i = 0; i < s_maps.n; i++) {
+        PX_FP(s_maps.item[i].id);
+        PX_FP(s_maps.item[i].name_id);
+        PX_FP(s_maps.item[i].hash);
+    }
+    PX_FP(s_modes.n);
+    for (uint32_t i = 0; i < s_modes.n; i++) {
+        PX_FP(s_modes.item[i].id);
+        PX_FP(s_modes.item[i].name_id);
+        PX_FP(s_modes.item[i].hash);
+    }
+    PX_FP(s_show.nlist);
+    for (uint32_t i = 0; i < s_show.nlist; i++) {
+        PX_FP(s_show.list_ids[i]);
+    }
+    PX_FP(nc_px_asset_count());
+#undef PX_FP
+    return h ? h : 1u;
+}
+
 esp_err_t nc_px_layer_load_all(const char *base)
 {
     if (base == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
+    px_ops_ensure();
     nc_px_layer_clear();
     names_load(base);
     char path[SCAN_PATH_LEN];
@@ -601,44 +761,65 @@ esp_err_t nc_px_layer_load_all(const char *base)
              (unsigned)s_show.nlist);
     names_save(base);
     cleanup_legacy_pixel_cache(base);
-    return (nc_px_asset_count() > 0) ? ESP_OK : ESP_ERR_NOT_FOUND;
+
+    const bool ok = (nc_px_asset_count() > 0);
+    const uint32_t key = ok ? px_tables_key() : 0u;
+    /* 由 state manager 記帳：px_assets＋px_names；派生 slot（mode_catalog／layout）
+     * 由 owner 自己 publish／mark_stale。 */
+    (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_ASSETS, NC_CACHE_TBL_OWNER_PIXEL_PAINT,
+                               ok ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_DEFAULT,
+                               key, 0, 0, NULL, (size_t)nc_px_asset_count());
+    nc_px_name_dict_t *nd = nc_px_name_dict_global();
+    (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_NAMES, NC_CACHE_TBL_OWNER_PIXEL_PAINT,
+                               ok ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_DEFAULT,
+                               key, 0, 0, ok ? (const void *)nd : NULL,
+                               ok && nd != NULL ? (size_t)nc_px_name_dict_count(nd) : 0u);
+    return ok ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
 
-const nc_px_map_tbl_t  *nc_px_map_table(void) { return &s_maps; }
-const nc_px_mode_tbl_t *nc_px_mode_table(void) { return &s_modes; }
-const nc_px_show_t     *nc_px_show(void) { return &s_show; }
-
-static bool ref_is_number(const char *ref, uint16_t id)
+const nc_px_map_tbl_t *nc_px_map_table(void)
 {
-    if (ref == NULL || ref[0] == '\0') {
-        return false;
-    }
-    for (const char *p = ref; *p != '\0'; p++) {
-        if (*p < '0' || *p > '9') {
-            return false;
-        }
-    }
-    return (uint16_t)atoi(ref) == id;
+    px_ops_ensure();
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_MAP_TBL, "");
+    return (p != NULL) ? (const nc_px_map_tbl_t *)p : &s_maps;
+}
+
+const nc_px_mode_tbl_t *nc_px_mode_table(void)
+{
+    px_ops_ensure();
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_MODE_TBL, "");
+    return (p != NULL) ? (const nc_px_mode_tbl_t *)p : &s_modes;
+}
+
+const nc_px_show_t *nc_px_show(void)
+{
+    px_ops_ensure();
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_SHOW, "");
+    return (p != NULL) ? (const nc_px_show_t *)p : &s_show;
 }
 
 const nc_px_map_t *nc_px_map_find_id(uint32_t name_id)
 {
-    for (uint32_t i = 0; i < s_maps.n; i++) {
-        if (s_maps.item[i].name_id == name_id) {
-            return &s_maps.item[i];
-        }
+    px_ops_ensure();
+    char q[16];
+    snprintf(q, sizeof(q), "%u", (unsigned)name_id);
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_MAP_ID, q);
+    if (p != NULL || s_px_ops_ok) {
+        return (const nc_px_map_t *)p;
     }
-    return NULL;
+    return map_find_id_internal(name_id);
 }
 
 const nc_px_mode_t *nc_px_mode_find_id(uint32_t name_id)
 {
-    for (uint32_t i = 0; i < s_modes.n; i++) {
-        if (s_modes.item[i].name_id == name_id) {
-            return &s_modes.item[i];
-        }
+    px_ops_ensure();
+    char q[16];
+    snprintf(q, sizeof(q), "%u", (unsigned)name_id);
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_MODE_ID, q);
+    if (p != NULL || s_px_ops_ok) {
+        return (const nc_px_mode_t *)p;
     }
-    return NULL;
+    return mode_find_id_internal(name_id);
 }
 
 const nc_px_map_t *nc_px_map_find(const char *ref)
@@ -646,17 +827,12 @@ const nc_px_map_t *nc_px_map_find(const char *ref)
     if (ref == NULL) {
         return NULL;
     }
-    const uint32_t id = nc_px_name_dict_find(nc_px_name_dict_global(), ref, strlen(ref));
-    const nc_px_map_t *m = nc_px_map_find_id(id);
-    if (m != NULL) {
-        return m;
+    px_ops_ensure();
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_MAP_REF, ref);
+    if (p != NULL || s_px_ops_ok) {
+        return (const nc_px_map_t *)p;
     }
-    for (uint32_t i = 0; i < s_maps.n; i++) {
-        if (ref_is_number(ref, s_maps.item[i].id)) {
-            return &s_maps.item[i];
-        }
-    }
-    return NULL;
+    return map_find_ref_internal(ref);
 }
 
 const nc_px_mode_t *nc_px_mode_find(const char *ref)
@@ -664,15 +840,10 @@ const nc_px_mode_t *nc_px_mode_find(const char *ref)
     if (ref == NULL) {
         return NULL;
     }
-    const uint32_t id = nc_px_name_dict_find(nc_px_name_dict_global(), ref, strlen(ref));
-    const nc_px_mode_t *m = nc_px_mode_find_id(id);
-    if (m != NULL) {
-        return m;
+    px_ops_ensure();
+    const void *p = nc_cache_tbl_find(NC_CACHE_TBL_PX_ASSETS, PXK_MODE_REF, ref);
+    if (p != NULL || s_px_ops_ok) {
+        return (const nc_px_mode_t *)p;
     }
-    for (uint32_t i = 0; i < s_modes.n; i++) {
-        if (ref_is_number(ref, s_modes.item[i].id)) {
-            return &s_modes.item[i];
-        }
-    }
-    return NULL;
+    return mode_find_ref_internal(ref);
 }

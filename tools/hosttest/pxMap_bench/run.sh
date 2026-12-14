@@ -11,6 +11,7 @@ SHIM=tools/hosttest/pxLayer_test/include
 mkdir -p "$OUT"
 
 "$CC" -std=c17 -O2 -Wall -Wextra -Werror \
+    -I"firmware/components/sys/cache_tbl/include" \
     -I"$PXF/include" -I"$SHIM" \
     "$PXF/asset/nc_px_json.c" \
     "$PXF/asset/nc_px_asset.c" \
@@ -19,5 +20,5 @@ mkdir -p "$OUT"
     "$PXF/asset/nc_px_show.c" \
     "$PXF/engine/nc_px_engine_tables.c" \
     "$PXF/engine/nc_px_engine_program.c" \
-    "$T/pxMap_bench.c" -lm -o "$OUT/pxMap_bench"
+    "$T/pxMap_bench.c" -lm "firmware/components/sys/cache_tbl/nc_cache_tbl.c" -o "$OUT/pxMap_bench"
 "$OUT/pxMap_bench"
