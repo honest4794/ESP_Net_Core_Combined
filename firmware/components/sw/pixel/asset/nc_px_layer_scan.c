@@ -482,6 +482,7 @@ static void drop_layout_cache(const char *base)
             (nl > ol && strcmp(de->d_name + nl - ol, NC_PX_CACHE_OLD_LAYOUT) == 0)) {
             char path[SCAN_PATH_LEN];
             if (join_path(path, sizeof(path), cdir, de->d_name) && unlink(path) == 0) {
+                nc_cache_tbl_forget_file(path);   // manifest DEL
                 removed++;
             }
         }

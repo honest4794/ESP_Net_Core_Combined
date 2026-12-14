@@ -18,8 +18,9 @@
 | `/cache/manifest.ncst` | `/data/cache/manifest.ncst` | `NCMANIF\0`；SET／DEL／FLAG＋CRC | file_action | ✅ `FILE_SCAN` 重建 | `res_index` | 上傳／刪除 queue；cache note hook | —（索引檔自己唔入索引） |
 | `/cache/ui_registry.ncr` | `/data/cache/ui_registry.ncr` | `NCACH` header＋records | lvgl | ✅ 由 embedded＋`/ui/pages` 重建 | `ui_pages` | registry init／tick 有變 | ✅ `save_registry_cache()` |
 | `/cache/names.ncc` | `/data/cache/names.ncc` | `NCNAMES\0` | pixel_paint | ✅ 由四層 JSON 重建 | `px_names` | `names_save()` dirty | ✅ `names_save()` |
-| `/cache/<8hex>.ncc` | `/data/cache/<key>.ncc` | `NCLAYOUT\0`；key＝mode+map+px+assets hash+assets gen | pixel_paint | ✅ 由四層 JSON 重建 | `px_layout`（keyed-set） | `layout_cache_save()` | ✅ `layout_cache_save()` |
+| `/cache/<8hex>.ncc` | `/data/cache/<key>.ncc` | `NCLAYOUT\0`；key＝mode hash＋map hash＋px＋assets hash＋assets gen（**內容 hash，唔係 mode 名**） | pixel_paint | ✅ 由四層 JSON 重建；LRU／cleanup 刪走後下次切 mode／prebuild 重建 | `px_layout`（keyed-set） | `layout_cache_save()`；清理由 `cache_cleanup_stale()`／`layout_cache_trim()` | ✅ 新增／更新；刪除→manifest DEL |
 | `/cache/schedule.ncc` | `/data/cache/schedule.ncc` | `NCSCHED\0` | schedule | ✅ 由 `/schedule.json` 重建 | — | schedule cache save | ⚠ 未接 hook（有 build schedule 先出現） |
+| `/cache/*.ncc.bak` | 同目錄 | 舊 layout 備份（如有） | pixel_paint | — | — | — | ❌ `.bak` 唔入索引 |
 | `/cache/*.tmp`／`*.bak`／`*.part` | 同目錄 | 暫存／備份 | 各 owner | — | — | atomic 寫入過程 | ❌ 永遠唔入索引 |
 
 > 舊 `names.ncd`／`*.layout`／`/data/pixel/cache` 由 firmware migration 清走；唔再屬新框架。
@@ -59,8 +60,22 @@
 
 - 以前：開機 FILE_SCAN 只掃一次；`cfg.ncst`／`modes.ncst`／`names.ncc`／layout `.ncc` 喺 scan 之後才由 firmware 建立 → manifest 冇，WebMaster Files 要手動「重建／FILE_SCAN」或重開機才見到。
 - 而家：cache owner 寫完檔叫 `nc_cache_tbl_note_file(path)`（傳 `/cache/...` 或 `/data/cache/...` 都自動正規化）；file_action 喺 `nc_file_action_init()` 註冊 hook，排隊後由 decode tick 讀檔、計 SHA-256、push NCMANIF SET；下一 tick append manifest，`res_sync()` 更新 `res_index`。
-- 實測（fw `1cc42dc7-dirty`／app `b2e173c3`）：OTA 後第一次 boot **冇手動 FILE_SCAN**，`/api/manifest` 已見 `/cache/cfg.ncst`（3,956 B）；上傳 2 個 mode 後再見 `/cache/modes.ncst`、`/cache/names.ncc`、`/cache/<key>.ncc`（2 個），總數 25 項；重開機後 27 項，cfg.ncst 仍在索引。
-- 限制：cache 檔被 firmware 修剪／刪除時，manifest 舊 entry 仍要等下次 FILE_SCAN／boot 清理（同舊行為）；上傳／刪除走 file_action 就即時 DEL。
+- 實測（fw `11825cfc-dirty`／app `2779b294`）：OTA 後第一次 boot **冇手動 FILE_SCAN**，`/api/manifest` 已見 `/cache/cfg.ncst`（3,956 B）；上傳 2 個 mode 後再見 `/cache/modes.ncst`、`/cache/names.ncc`、`/cache/<key>.ncc`；改 map 令 layout key 變 → 舊 `.ncc` 被 cleanup 刪走，**manifest 同時 DEL**，新 key 自動 SET（舊 `1182dc8c`／`16b6ba6e` HTTP 404 且唔再喺 manifest；新 `b65f7c7d`／`ce24db2b` HTTP 200）。最終 manifest 24 項：`/cache/cfg.ncst`、`modes.ncst`、`names.ncc`、`state.ncst`、`ui_registry.ncr`、2 個 `.ncc`（`0ed5d76f`／`75ae8039`，兩者 HTTP 200）。
+- 限制：`schedule.ncc` 未接 hook；`*.tmp`／`*.bak`／`*.part` 永遠唔入索引。
+
+### 2.3 命名 vs key vs 預算／LRU（常見疑問）
+
+- **查詢係按名，cache 身份係內容 hash**：UI／registry／mode 目錄用 mode 名（或 id）搵 mode；搵到之後用
+  `nc_px_layout_cache_key(mode->hash, map->hash, px, assets_hash, assets_gen)` 計 8-hex key。
+  檔名 = `<key>.ncc`（例：`0ed5d76f.ncc`），**唔係 `rgb_breath.ncc`**。
+  - 原因：layout 係由 mode＋map＋px＋effect assets 編譯出嚟；任何一份內容改咗，hash 就變 → 舊 cache 自動唔啱用，唔會食錯舊表；同名但內容唔同亦唔會撞。
+  - 名只係「入口」；改完名／內容 → hash 變 → 重建新檔，舊 key 由 `cache_cleanup_stale()` 清。
+- **為什麼會有「超預算」？** 每個 mode×map×px×assets 組合一份編譯表；大 mode 可以一張 460 KB（例：9,600 px × 3 entry），9 個 mode 就 715 KB，而 data 分區得 ~896 KB → 曾經食到 free=0，連 config／state／upload 都寫唔入。
+  - 所以有**動態總預算**：`FAT 剩餘 ＋ 現有 cache − 96 KB 保留量`（`NETCORE_PIXEL_LAYOUT_CACHE_KB=0`）；加到新 `.ncc` 會超就按 mtime 刪最舊（`layout_cache_trim`）。
+  - 呢個係**保護 `/data` 分區**嘅安全網，唔係按名稱 quota；ModeTest 2 個 mode × 124 B，實際從未接近預算。
+  - `cache_cleanup_stale()` 負責清「唔再屬於任何目前 mode」嘅 hash（內容／assets 改動後）；LRU 只處理「有效 key 太多／太大」。
+- **不是用重建解決嗎？** 係：`.ncc` 純派生，刪咗／evict 咗下次切 mode／prebuild 會重建；rebuild 保證正確性，但**唔會釋放磁碟**——如果唔設總預算，cache 食滿 FAT 就係歷史事故。兩者分工：cleanup（hash 失效）＋LRU（容量）＋rebuild（缺檔回復）。
+- **Kconfig 對齊**：`NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB=0` 程式實際係 8 MB 實務上限（等於不限；真正護欄係總預算），舊 help 寫「0=32 KB」唔一致，2026-12-15 已修正 help。
 
 ## 3. 新增一個 cache 檔的 checklist
 
@@ -78,8 +93,8 @@
 | 強制重建 cfg cache | 刪 `/cache/cfg.ncst` → reboot（miss 重 parse，背景再寫）；或改 config 內容 |
 | 強制重建 modes 目錄 | 刪 `/cache/modes.ncst` → reboot；pixel 掃描會再寫 |
 | 強制重建 UI registry | 刪 `/cache/ui_registry.ncr` → reboot |
-| 清走 pixel layout cache | 刪 `/cache/*.ncc`（保留 `names.ncc` 亦可）；下次 build 重建 |
+| 清走 pixel layout cache | 刪 `/cache/*.ncc`（保留 `names.ncc` 亦可）；下次 build 重建；刪檔經 hook → manifest DEL |
 | 重建 manifest | WebMaster `/api/scan`／`FILE_SCAN`（或刪 `/cache/manifest.ncst` → reboot） |
 | 睇 cache 檔內容 | WebMaster IDE 點 `.ncst`／`.ncc` 有檢視器；cfg.ncst 暫時顯示 raw（header 見上表） |
 
-> 對應實作／量測：`px-cache-plan.md` §9／§10／§11、`status.md` §7.773–§7.775。
+> 對應實作／量測：`px-cache-plan.md` §9–§12、`status.md` §7.773–§7.776。

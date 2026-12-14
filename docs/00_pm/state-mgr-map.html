@@ -89,15 +89,15 @@
   <header>
     <div class="eyebrow"><span class="pulse-dot"></span>esp_Net-Core · 統一快取狀態管理器 · 2026-12-14 晚／深夜 Task F＋自動索引</div>
     <h1>統一狀態管理器：<span class="grad">7／7 slot 已接線</span><span class="h1-sep">·</span>查詢全部經 manager</h1>
-    <p class="meta">CP-F <code>0x9830</code> ｜ fw <code>1cc42dc7-dirty</code> ｜ app <code>b2e173c3</code> ｜ idf <code>v6.1.1</code>（macOS）｜ host <b>43/43</b> ｜ ModeTest <b>1,666,608 B</b>（<code>0x196e30</code>）</p>
+    <p class="meta">CP-F <code>0x9830</code> ｜ fw <code>11825cfc-dirty</code> ｜ app <code>2779b294</code> ｜ idf <code>v6.1.1</code>（macOS）｜ host <b>43/43</b> ｜ ModeTest <b>1,666,704 B</b>（<code>0x196e90</code>）</p>
     <div class="verdict">
       <span class="badge ok">✅ Task B／C／D／E＋F 已落地</span>
       <span class="badge ok">✅ 7／7 slot 上板 VALID</span>
       <span class="badge info">host 43／43 全綠</span>
       <span class="badge ok">✅ Task F：cfg hit 15.0 ms（parse 0）</span>
-      <span class="badge ok">✅ cache 檔自動入 NCMANIF</span>
+      <span class="badge ok">✅ cache 檔自動入 NCMANIF（SET＋DEL）</span>
     </div>
-    <p class="lead">一句：<code>sys/cache_tbl</code> 由「Phase A 儀表板」升級成<b>狀態管理器核心</b>——owner 寫入權、state／gen／hit／miss、keyed-set、lookup ops、路徑失效全部集中；config／pixel／mode／UI page／name／layout／file index 嘅公開查詢入口全部經 manager。FAT 事件＋paint 1 s 指紋會自動 mark STALE → 唯一 writer reload；<b>Task F</b> 為 cfg 加 <code>/data/cache/cfg.ncst</code> raw-hash cache（cfg_us 25.5→15.0 ms）；所有 cache 檔寫完經 <code>nc_cache_tbl_note_file()</code> 自動入 NCMANIF，新路徑唔使手動重建。</p>
+    <p class="lead">一句：<code>sys/cache_tbl</code> 由「Phase A 儀表板」升級成<b>狀態管理器核心</b>——owner 寫入權、state／gen／hit／miss、keyed-set、lookup ops、路徑失效全部集中；config／pixel／mode／UI page／name／layout／file index 嘅公開查詢入口全部經 manager。FAT 事件＋paint 1 s 指紋會自動 mark STALE → 唯一 writer reload；<b>Task F</b> 為 cfg 加 <code>/data/cache/cfg.ncst</code> raw-hash cache（cfg_us 25.5→14.9 ms）；cache 檔寫完／刪除經 <code>cache_tbl</code> file hook 自動 NCMANIF SET／DEL，新路徑唔使手動重建、刪檔唔留 ghost。</p>
     <div class="legend">
       <span><i class="sw-green"></i>已接線／VALID</span>
       <span><i class="sw-amber"></i>DEFAULT（未有資料）</span>
@@ -115,31 +115,31 @@
       <div class="th">slot</div><div class="th">owner（唯一 writer）</div><div class="th">key ／ gen ／ hit/miss ／ bytes</div><div class="th">搜尋入口（全部經 manager ops／get）</div>
 
       <div><span class="slot">cfg</span> <span class="st v">VALID</span></div><div><span class="own">boot</span></div>
-      <div class="num">key 1021879242 ｜ gen 1 ｜ hit 40 / miss 2 ｜ us 15.0 ms（hit）／25.5（miss）</div>
+      <div class="num">key 1021879242 ｜ gen 1 ｜ hit 40 / miss 2 ｜ us 14.9 ms（hit）／25.6（miss）</div>
       <div><code>nc_cfg_system/hardware/devices/tasks/resources/link/route()</code> → ops find；<code>/cache/cfg.ncst</code> 自動入索引</div>
 
       <div><span class="slot">ui_pages</span> <span class="st v">VALID</span></div><div><span class="own">lvgl</span></div>
-      <div class="num">key 1182147690 ｜ gen 1 ｜ hit 2 ｜ bytes 12（12 pages）</div>
+      <div class="num">key 1769154179 ｜ gen 1 ｜ hit 2 ｜ bytes 12（12 pages）</div>
       <div><code>nc_ui_registry_count/at/find()</code> → ops；tick 見 STALE 補 publish</div>
 
       <div><span class="slot">px_assets</span> <span class="st v">VALID</span></div><div><span class="own">pixel_paint</span></div>
-      <div class="num">key 498490421 ｜ gen 1 ｜ hit 34 / miss 0 ｜ bytes 1</div>
+      <div class="num">key 1197902836 ｜ gen 1 ｜ hit 33 / miss 0 ｜ bytes 1</div>
       <div><code>nc_px_map/mode_table()、nc_px_*_find/_find_id()</code> → ops</div>
 
       <div><span class="slot">px_mode_catalog</span> <span class="st v">VALID</span></div><div><span class="own">mode</span></div>
-      <div class="num">key 1 ｜ gen 2 ｜ hit 43 / miss 0 ｜ bytes 2（n=2）</div>
+      <div class="num">key 1 ｜ gen 2 ｜ hit 76 / miss 0 ｜ bytes 2（n=2）</div>
       <div><code>nc_mode_catalog_count/at/find()</code> → ops</div>
 
       <div><span class="slot">px_names</span> <span class="st v">VALID</span></div><div><span class="own">pixel_paint</span></div>
-      <div class="num">key 498490421 ｜ gen 1 ｜ hit 7 / miss 16 ｜ bytes 4</div>
+      <div class="num">key 1197902836 ｜ gen 1 ｜ hit 9 / miss 15 ｜ bytes 4</div>
       <div><code>nc_px_name_dict_global_str()</code> → ops find；data=字典指標</div>
 
       <div><span class="slot">px_layout</span> <span class="st v">VALID</span></div><div><span class="own">pixel_paint</span></div>
-      <div class="num">key 553525081 ｜ gen 1 ｜ hit 0 / miss 1 ｜ KV n=1</div>
+      <div class="num">key 248895343 ｜ gen 1 ｜ hit 0 / miss 1 ｜ KV n=1</div>
       <div><code>nc_px_layout_cache_key(...,assets_gen)</code>＋keyed-set KV；paint load/build 公佈</div>
 
       <div><span class="slot">res_index</span> <span class="st v">VALID</span></div><div><span class="own">file_action</span></div>
-      <div class="num">key 315540446 ｜ gen 3 ｜ bytes 2526（manifest 27 項）</div>
+      <div class="num">key 315545503 ｜ gen 3 ｜ bytes 3119（manifest 24 項）</div>
       <div><code>nc_file_index_find()</code> → manager ops → <code>nc_manif_find()</code></div>
     </div>
     <div class="inval"><b>單一 writer：</b><code>nc_cache_tbl_publish()</code> 檢查 slot→owner；唔啱就 <code>denied++</code> 回 0。firmware 只剩 <code>nc_px_layer_load_all()</code> 內部 call <code>nc_px_layer_clear()</code>；layout 用 assets gen 入 key，reload 後唔會食返舊表。</div>
@@ -178,7 +178,8 @@
       <b>① FAT 事件：</b>file_action <code>manq_apply_one()</code> 寫完 manifest → <code>nc_cache_tbl_on_path_changed(path)</code>：<code>/pixel/</code> → px_assets／names／catalog／layout STALE；<code>/ui/</code> → ui_pages；<code>/config/</code> → cfg；其他 → res_index；<code>res_sync()</code> 即重 publish。<br>
       <b>② 保險線：</b>paint loop 每 ~1 s 計 pixel 樹指紋（names／size／mtime）；指紋變 <b>或</b> <code>PX_ASSETS==STALE</code> → <code>content_reload()</code>（唯一 writer，同一個任務）。UI registry tick 見 gen 變／STALE 補 publish。<br>
       <b>③ 結果：</b>上傳 5 個 pixel 檔後，冇 reboot、冇 0xF06F：px_assets gen 1→6、mode catalog gen 8→10、res_index gen 11、layout gen 1→3；全部回到 VALID。<br>
-      <b>④ 自動入索引：</b>cache owner 寫完檔 → <code>nc_cache_tbl_note_file()</code> → file_action hook（decode tick 算 SHA-256）→ NCMANIF SET → <code>res_sync()</code>；OTA 後第一次 boot 未手動 FILE_SCAN，manifest 已見 <code>/cache/cfg.ncst</code>（3,956 B）；上傳 assets 後自動見 modes.ncst／names.ncc／2 個 <code>.ncc</code>（25 項，reboot 後 27 項）。
+      <b>④ 自動入索引：</b>cache owner 寫完檔 → <code>nc_cache_tbl_note_file()</code>（刪除 → <code>forget_file()</code>）→ file_action hook（decode tick 算 SHA-256）→ NCMANIF SET／DEL → <code>res_sync()</code>；OTA 後第一次 boot 未手動 FILE_SCAN，manifest 已見 <code>/cache/cfg.ncst</code>（3,956 B）；改 map 後舊 <code>.ncc</code>（1182dc8c／16b6ba6e）404 且 manifest 已 DEL，新 key 自動 SET；最終 manifest 24 項、2 個 <code>.ncc</code> 均 HTTP 200。<br>
+      <b>⑤ 命名／預算：</b>查詢按名（mode 名／id），layout cache 身份＝內容 hash（mode+map+px+assets hash+assets gen）；LRU 只係大 mode 防食爆 FAT 嘅安全網（96 KB reserve），刪咗由重建補；ModeTest 2 mode×124 B 從未觸發。
     </div>
   </section>
 
@@ -188,24 +189,24 @@
     </div>
     <div class="stats">
       <div class="stat"><div class="k">host tests</div><div class="v ok">43 / 43</div><div class="s">cache_test 擴充；ncManif_test 加 find；config／mode／pixel tests 全綠</div></div>
-      <div class="stat"><div class="k">ModeTest build</div><div class="v">0x196e30</div><div class="s">1,666,608 B ｜ 分區剩 60% ｜ IDF v6.1.1</div></div>
-      <div class="stat"><div class="k">OTA → CP-F</div><div class="v">59.3 s</div><div class="s">28.1 KB/s ｜ WebMaster API ｜ APPLY 重啟</div></div>
-      <div class="stat"><div class="k">board slots</div><div class="v ok">7 / 7 valid</div><div class="s">cfg hit 15.0 ms ｜ state 3.5 ms ｜ modes n=2 ｜ manifest 27 ｜ errors 0</div></div>
+      <div class="stat"><div class="k">ModeTest build</div><div class="v">0x196e90</div><div class="s">1,666,704 B ｜ 分區剩 60% ｜ IDF v6.1.1</div></div>
+      <div class="stat"><div class="k">OTA → CP-F</div><div class="v">60.3 s</div><div class="s">27.0 KB/s ｜ WebMaster API ｜ APPLY 重啟</div></div>
+      <div class="stat"><div class="k">board slots</div><div class="v ok">7 / 7 valid</div><div class="s">cfg hit 14.9 ms ｜ state 3.5 ms ｜ modes n=2 ｜ manifest 24 ｜ errors 0</div></div>
     </div>
     <div class="two">
       <div class="box">
-        <h4>上板（CP-F 0x9830，fw 1cc42dc7-dirty／app b2e173c3；經 WebMaster API）</h4>
+        <h4>上板（CP-F 0x9830，fw 11825cfc-dirty／app 2779b294；經 WebMaster API）</h4>
         <ul>
-          <li><b>Task F：</b>OTA 後 boot1 miss <code>cfg_us 25.6 ms</code>（raw 11.9＋parse 12.7＋load 0.6），背景寫 189 ms；boot2（config 自動補值）miss 26.9 ms；boot3 <b>hit <code>15.0 ms</code></b>（raw 11.8＋load 2.8、parse 0）；state_us 3.5 ms。省 ~10 ms／~40%。</li>
-          <li><b>自動索引：</b>OTA 後第一次 boot，未手動 FILE_SCAN，manifest 已見 <code>/cache/cfg.ncst</code>（3,956 B）；上傳 assets 後自動見 <code>/cache/modes.ncst</code>、<code>/cache/names.ncc</code>、2 個 <code>/cache/&lt;key&gt;.ncc</code>（25 項）；reboot 後 27 項。paint <b>draws 216、fail 0</b>；UI <b>pages 12、errors 0</b>。</li>
-          <li><b>UI 自動更新：</b>上傳 <code>/ui/pages/settings.json</code> → ui_pages gen 1→2、key 變（1182147690）；res_index 更新；UI errors 0。</li>
+          <li><b>Task F：</b>OTA 後 boot1 miss <code>cfg_us 25.5 ms</code>，背景寫 189 ms；boot2（config 自動補值）miss 26.9 ms、背景寫 337 ms；boot3 <b>hit <code>14.9 ms</code></b>（raw 11.7＋load 2.8、parse 0）；state_us 3.5 ms。省 ~10–11 ms／~40%。</li>
+          <li><b>自動索引（SET＋DEL）：</b>OTA 後第一次 boot，未手動 FILE_SCAN，manifest 已見 <code>/cache/cfg.ncst</code>；改 map 後舊 <code>.ncc</code>（1182dc8c／16b6ba6e）HTTP 404 且 manifest 已 DEL，新 key（b65f7c7d／ce24db2b）HTTP 200；最終 manifest 24 項、2 個 <code>.ncc</code>（0ed5d76f／75ae8039）均 200。UI <b>pages 12、errors 0</b>。</li>
+          <li><b>UI 自動更新：</b>上傳 <code>/ui/pages/settings.json</code> → ui_pages gen 變、key 變；res_index 更新；UI errors 0。</li>
           <li><b>修過：</b>res_index 曾被 paint 嘅 <code>on_path_changed("/pixel/")</code> 再標 STALE 而無重 publish；<code>res_sync()</code> 見 STALE 即重 publish，現時 res_index 一直 valid。</li>
         </ul>
       </div>
       <div class="box todo">
         <h4>⚠ 限制／下一步</h4>
         <ul>
-          <li><b>限制：</b>raw 讀 ~11.8 ms 仍要（NCSTATE 用同一 hash）；miss 背景寫 189–323 ms 喺 boot 後；factory reset 後通常 miss 兩次先穩定 hit；cfg blob 由板測；firmware 修剪／刪除 cache 檔時 manifest 舊 entry 等下次 scan；<code>schedule.ncc</code> 未接 hook。</li>
+          <li><b>限制：</b>raw 讀 ~11.7 ms 仍要（NCSTATE 用同一 hash）；miss 背景寫 189–337 ms 喺 boot 後；factory reset 後通常 miss 兩次先穩定 hit；cfg blob 由板測；<code>schedule.ncc</code> 未接 hook；LRU eviction 今次未在板上觸發（cleanup 刪檔走同一 <code>forget_file</code> 路徑）。</li>
           <li><b>px_layout hit：</b>實機只見首次 miss 3（build 後 publish）；KV hit 有 cache_test 覆蓋。</li>
           <li><b>res_index find：</b><code>nc_manif_find()</code> 由 ncManif_test 覆蓋；板上冇 NC4 指令直接 call <code>nc_file_index_find()</code>。</li>
           <li><b>舊圖：</b><code>boot-cache-map.html</code> 係 Phase A 歷史快照；最新係本圖。</li>
@@ -215,7 +216,7 @@
   </section>
 
   <footer>
-    資料來源：<a href="status.md">status.md</a> §7.773–§7.775、<a href="px-cache-plan.md">px-cache-plan.md</a> §4／§9–§11、<a href="../03_notes/cache-files.md">cache-files.md</a>（cache 檔地圖）、CP-F <code>0x9830</code> 實測（2026-12-14 晚／深夜，經 WebMaster API）。<br>
+    資料來源：<a href="status.md">status.md</a> §7.773–§7.776、<a href="px-cache-plan.md">px-cache-plan.md</a> §4／§9–§12、<a href="../03_notes/cache-files.md">cache-files.md</a>（cache 檔地圖／§2.3 命名與預算）、CP-F <code>0x9830</code> 實測（2026-12-14 晚／深夜，經 WebMaster API）。<br>
     歷史快照（Phase A 儀表板）：<a href="boot-cache-map.html">boot-cache-map.html</a>。所有數字以 final 板上 <code>status cache</code> 為準。
   </footer>
 </div>

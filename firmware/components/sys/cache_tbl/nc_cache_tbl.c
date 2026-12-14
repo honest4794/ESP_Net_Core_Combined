@@ -300,11 +300,15 @@ bool nc_cache_tbl_kv_key_at(nc_cache_tbl_slot_t slot, uint32_t idx, uint32_t *ke
     return true;
 }
 
-// ── 統一檔案索引 hook ──
-#define NC_CACHE_TBL_NOTE_MAX 4
+// ── 統一檔案索引 hook（SET／DEL）──
+#define NC_CACHE_TBL_NOTE_MAX 8
 #define NC_CACHE_TBL_NOTE_LEN 64
+typedef struct {
+    char path[NC_CACHE_TBL_NOTE_LEN];
+    bool present;
+} nc_note_t;
 static nc_cache_tbl_file_hook_t s_file_hook;
-static char s_notes[NC_CACHE_TBL_NOTE_MAX][NC_CACHE_TBL_NOTE_LEN];
+static nc_note_t s_notes[NC_CACHE_TBL_NOTE_MAX];
 static uint8_t s_note_head, s_note_tail;
 
 static bool note_normalize(const char *path, char *out, size_t cap)
@@ -334,22 +338,33 @@ static bool note_normalize(const char *path, char *out, size_t cap)
     return true;
 }
 
-void nc_cache_tbl_note_file(const char *path)
+static void note_post(const char *path, bool present)
 {
     char np[NC_CACHE_TBL_NOTE_LEN];
     if (!note_normalize(path, np, sizeof np)) {
         return;
     }
     if (s_file_hook != NULL) {
-        s_file_hook(np);
+        s_file_hook(np, present);
         return;
     }
     const uint8_t next = (uint8_t)((s_note_head + 1u) % NC_CACHE_TBL_NOTE_MAX);
     if (next == s_note_tail) {
         s_note_tail = (uint8_t)((s_note_tail + 1u) % NC_CACHE_TBL_NOTE_MAX);
     }
-    snprintf(s_notes[s_note_head], sizeof s_notes[0], "%s", np);
+    snprintf(s_notes[s_note_head].path, sizeof s_notes[0].path, "%s", np);
+    s_notes[s_note_head].present = present;
     s_note_head = next;
+}
+
+void nc_cache_tbl_note_file(const char *path)
+{
+    note_post(path, true);
+}
+
+void nc_cache_tbl_forget_file(const char *path)
+{
+    note_post(path, false);
 }
 
 void nc_cache_tbl_set_file_hook(nc_cache_tbl_file_hook_t hook)
@@ -359,10 +374,9 @@ void nc_cache_tbl_set_file_hook(nc_cache_tbl_file_hook_t hook)
         return;
     }
     while (s_note_tail != s_note_head) {
-        char p[NC_CACHE_TBL_NOTE_LEN];
-        snprintf(p, sizeof p, "%s", s_notes[s_note_tail]);
+        nc_note_t e = s_notes[s_note_tail];
         s_note_tail = (uint8_t)((s_note_tail + 1u) % NC_CACHE_TBL_NOTE_MAX);
-        hook(p);
+        hook(e.path, e.present);
     }
 }
 

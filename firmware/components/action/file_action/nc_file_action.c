@@ -527,13 +527,17 @@ static void manq_push(uint8_t op, const char *path, uint32_t size,
 // 開機那次 FILE_SCAN 未見到 → WebMaster Files 要手動重建／重生才見到路徑。
 // 而家 cache owner 寫完檔叫 nc_cache_tbl_note_file()，hook 只排隊；decode tick
 // 讀檔算 SHA-256 → manq_push(SET) → 下一 tick append manifest → res_sync publish。
-#define FNOTE_MAX 4
+#define FNOTE_MAX 8
 #define FNOTE_LEN 64
-static char s_fnote[FNOTE_MAX][FNOTE_LEN];
+typedef struct {
+    char path[FNOTE_LEN];
+    bool present;
+} fnote_t;
+static fnote_t s_fnote[FNOTE_MAX];
 static uint8_t s_fnote_head, s_fnote_tail;
 static SemaphoreHandle_t s_fnote_mtx;
 
-static void file_note_hook(const char *path)
+static void file_note_hook(const char *path, bool present)
 {
     if (path == NULL || path[0] != '/' || strstr(path, "..") != NULL) {
         return;
@@ -553,7 +557,8 @@ static void file_note_hook(const char *path)
     if (next == s_fnote_tail) {
         s_fnote_tail = (uint8_t)((s_fnote_tail + 1u) % FNOTE_MAX);
     }
-    snprintf(s_fnote[s_fnote_head], FNOTE_LEN, "%s", path);
+    snprintf(s_fnote[s_fnote_head].path, FNOTE_LEN, "%s", path);
+    s_fnote[s_fnote_head].present = present;
     s_fnote_head = next;
     if (s_fnote_mtx != NULL) {
         xSemaphoreGive(s_fnote_mtx);
@@ -562,11 +567,11 @@ static void file_note_hook(const char *path)
 
 static void file_note_process_one(void)
 {
-    char path[FNOTE_LEN];
+    fnote_t e;
     bool have = false;
     if (s_fnote_mtx != NULL && xSemaphoreTake(s_fnote_mtx, 0) == pdTRUE) {
         if (s_fnote_tail != s_fnote_head) {
-            snprintf(path, sizeof path, "%s", s_fnote[s_fnote_tail]);
+            e = s_fnote[s_fnote_tail];
             s_fnote_tail = (uint8_t)((s_fnote_tail + 1u) % FNOTE_MAX);
             have = true;
         }
@@ -575,9 +580,13 @@ static void file_note_process_one(void)
     if (!have) {
         return;
     }
+    if (!e.present) {
+        manq_push(NC_MANIF_REC_DEL, e.path, 0, NULL, 0);   // cache 檔被刪 → manifest DEL
+        return;
+    }
     char full[FILE_FULL_MAX];
     struct stat st;
-    if (!resolve_path(path, false, full, sizeof full) ||
+    if (!resolve_path(e.path, false, full, sizeof full) ||
         stat(full, &st) != 0 || !S_ISREG(st.st_mode)) {
         return;
     }
@@ -587,7 +596,7 @@ static void file_note_process_one(void)
     if (!ok) {
         return;
     }
-    manq_push(NC_MANIF_REC_SET, path, (uint32_t)st.st_size, sha, 0);
+    manq_push(NC_MANIF_REC_SET, e.path, (uint32_t)st.st_size, sha, 0);
 }
 
 // 套用一筆（在 tick 內、已經攞到 s_lock）。append-only：只寫檔尾，唔重算全檔 CRC。
@@ -1746,6 +1755,6 @@ void nc_file_action_init(void)
     if (s_fnote_mtx == NULL) {
         s_fnote_mtx = xSemaphoreCreateMutex();
     }
-    nc_cache_tbl_set_file_hook(file_note_hook); // cache 檔寫完自動入索引
+    nc_cache_tbl_set_file_hook(file_note_hook); // cache 檔寫完／刪除自動更新索引
     nc4_bus_set_tick_hook(nc_file_scan_tick);   // decode loop 每輪推進一步
 }

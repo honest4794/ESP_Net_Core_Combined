@@ -23675,3 +23675,42 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   res_index gen3 bytes2526）。
 - Host：`bash tools/hosttest/run_all.sh` **43/43**（cache_test 加 file note hook；stateFile_test 加 cache_tbl link）。
 - 限制：cache 檔被 firmware 修剪／刪除時，manifest 舊 entry 要等下次 boot／FILE_SCAN 清（上傳／刪除即時）；`schedule.ncc` 未接 hook；file note 只覆蓋 `cache_tbl` 框架內嘅檔。
+
+### 7.776 2026-12-15（cache 刪除自動 manifest DEL＋命名／預算／重建澄清；Kconfig help 對齊）
+
+**背景／疑問**（用家 quote「超預算刪舊 .ncc」）：
+- 「唔係按名稱做？」→ **查詢**係按名（mode 名／id → 目錄／name dict）；但 **layout cache 身份係內容 hash**
+  `nc_px_layout_cache_key(mode->hash, map->hash, px, assets_hash, assets_gen)` → 檔名 `<8hex>.ncc`，唔係模式名。
+  原因：layout 由 mode＋map＋px＋effect assets 編譯；任何一份內容改動 hash 即變，舊 cache 自動失效；
+  同名不同內容唔會撞；名只係入口。詳見 `docs/03_notes/cache-files.md` §2.3。
+- 「為何會超預算？」→ `.ncc` 係每組合一份編譯表；大 mode 可 460 KB（9,600 px × 3 entry），
+  歷史 9 個 mode 共 715 KB，食爆 896 KB data 分區 → config／state／upload 寫唔入。
+  所以有動態總預算 `FAT 剩餘 + 現有 cache − 96 KB`；加到新檔會超就按 mtime 刪最舊（LRU）。
+  **ModeTest 2 個 mode × 124 B，實際從未接近預算**；呢個係大 mode 安全網，唔係日常路徑，
+  之前一句「超預算刪舊 .ncc」講得太似常態，已於文件澄清。
+- 「唔係用重建解決？」→ 係：`.ncc` 純派生，cleanup／LRU 刪咗，下次切 mode／prebuild 重建；
+  但 rebuild 只保證正確性，**唔會釋放磁碟**；冇總預算就會重演食滿 FAT。分工＝cleanup（hash 失效）
+  ＋LRU（容量）＋rebuild（缺檔回復）。
+
+**發現／修正**
+- 實測上一顆映像：manifest 有 `/cache/85d97f19.ncc`、`/cache/c1569d7b.ncc`，但下載 HTTP 404 →
+  firmware 清理（`cache_cleanup_stale`）刪咗檔，manifest 仍留 ghost entry（因為之前 hook 只做 SET）。
+- `cache_tbl` file hook 改為 `(path, present)`；新增 `nc_cache_tbl_forget_file()`；note ring 4→8。
+- `file_action` hook／decode tick：present=true → SET（SHA-256）；present=false → `manq_push(DEL)` → manifest DEL → `res_sync()`。
+- 刪檔位補 `forget_file`：paint `layout_cache_trim()`（LRU）、`cache_cleanup_stale()`；pixel `drop_layout_cache()`。
+- **Kconfig help 對齊**：`NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB` 舊 help 寫「0=32 KB」，程式實際 0 = 8 MB 實務上限
+  （真正護欄是動態總預算）；已改 prompt／help 並註明 cache 名＝內容 hash、LRU／cleanup 會通知 manifest DEL。
+
+**驗證（CP-F `0x9830`，WebMaster API；fw `11825cfc-dirty`／app `2779b294`；image 1,666,704 B、sha256 `e2b3ec22…`；OTA 60.3 s）**
+- OTA 後第一次 boot：manifest 17 項，已自動見 `/cache/cfg.ncst`（3,956 B）＋state／ui_registry（冇 FILE_SCAN）。
+- 上傳 assets → 自動見 modes.ncst／names.ncc／`.ncc`；再改 `/pixel/map/matrix.json`（hash 變）：
+  - 舊 layout key `1182dc8c`／`16b6ba6e` HTTP **404**，且 **manifest 已自動 DEL**（唔再出現）；
+  - 新 key `b65f7c7d`／`ce24db2b` HTTP 200、manifest 自動 SET；全部 manifest `.ncc` 都 200。
+- 最後 reboot（config key 穩定）：`cfg.cache={hit:1, raw_us:11740, parse_us:0, load_us:2799}`、
+  `t={cfg_us:14934, state_us:3490, store_us:5079}`；7/7 slot valid；
+  manifest 24 項／cache 7 項：`cfg.ncst`、`modes.ncst`、`names.ncc`、`state.ncst`、`ui_registry.ncr`、
+  `0ed5d76f.ncc`、`75ae8039.ncc`（2 個 `.ncc` 均 HTTP 200）；`px_layout` key 248895343（＝0x0ed5d76f）、KV n1。
+- Host：`bash tools/hosttest/run_all.sh` **43/43**（cache_test 加 forget/DEL hook 測試）。
+
+**限制**：`schedule.ncc` 未接 hook；LRU eviction 本身未在板上觸發（今次驗證係 cleanup 刪舊 key，兩者同一 `forget_file` 路徑）；
+`NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB>0` 硬限仍在（預設 0=8 MB 實務上限）。

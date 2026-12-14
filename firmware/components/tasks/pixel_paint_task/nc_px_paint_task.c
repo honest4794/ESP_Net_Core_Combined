@@ -538,6 +538,7 @@ static bool layout_cache_trim(size_t need, const char *skip)
         }
         if (unlink(oldest) == 0) {
             s_cache_trimmed++;
+            nc_cache_tbl_forget_file(oldest);   // manifest DEL（唔留 ghost entry）
             ESP_LOGI(TAG, "快取超預算（%u + %u > %u）→ 刪最舊 %s",
                      (unsigned)bytes, (unsigned)need, (unsigned)budget, oldest);
         } else {
@@ -596,6 +597,7 @@ static void cache_cleanup_stale(const uint32_t *keys, uint32_t nkeys)
         if (!valid) {
             char path[192];
             if (cache_join(path, sizeof(path), cdir, fn) && unlink(path) == 0) {
+                nc_cache_tbl_forget_file(path);   // manifest DEL
                 removed++;
             }
         }

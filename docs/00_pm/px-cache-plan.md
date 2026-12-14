@@ -209,4 +209,15 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - **框架**：cache owner 寫完檔 → `nc_cache_tbl_note_file(path)`；`cache_tbl` file hook → file_action 排隊 → decode tick 讀檔算 SHA-256 → NCMANIF SET → `res_sync()` publish。未註冊 hook 前暫存 4 條；filter `.tmp/.bak/.part/manifest.ncst`。已接：cfg.ncst、modes.ncst、ui_registry.ncr、names.ncc、`<key>.ncc`、state.ncst、store.ncst。
 - **驗證**：OTA 後第一次 boot，**冇手動 FILE_SCAN**：manifest 已見 `/cache/cfg.ncst`；上傳 assets 後自動新增 modes.ncst／names.ncc／2 個 `.ncc`（25 項）；reboot 後 27 項、cfg hit 15.0 ms、state_us 3.5 ms、7/7 valid。詳見 status §7.775。
 - **文件**：新增 `docs/03_notes/cache-files.md`（全部 `/data/cache/*` 檔案、格式、owner、可重建性、slot、自動入索引、新增 cache checklist）；README／pixel-storage-layout／AGENTS／visual 已連。
-- **限制**：firmware 修剪／刪除 cache 檔時 manifest 舊 entry 等下次 boot／FILE_SCAN；schedule.ncc 未接 hook。
+- **限制（2026-12-15 已修刪除）**：manifest SET＋DEL 同步；只餘 `schedule.ncc` 未接 hook。詳見 §12。
+
+---
+
+## 12. 2026-12-15：cache 刪除自動 manifest DEL＋命名／預算澄清
+
+- **命名 vs key**：查詢按名（mode 名／id）；layout cache 身份係內容 hash（mode+map+px+assets hash+assets gen），檔名 `<8hex>.ncc`。內容一改 hash 變、舊 key 由 cleanup 清；同名不同內容唔撞。詳見 `docs/03_notes/cache-files.md` §2.3。
+- **預算／LRU**：大 mode 可 460 KB／張，歷史 9 mode 715 KB 食爆 896 KB data 分區；故動態總預算＝FAT 剩餘＋現有 cache−96 KB，超就按 mtime 刪最舊（純 cache，可重建）。ModeTest 2 mode×124 B 從未觸發；屬安全網。
+- **重建**：cleanup／LRU 刪咗 → 下次切 mode／prebuild 重建；但 rebuild 唔釋放磁碟，所以仍需 cleanup（hash 失效）＋LRU（容量）＋rebuild（缺檔）。
+- **修正**：`cache_tbl` file hook 加 present（SET／DEL）＋`nc_cache_tbl_forget_file`；file_action DEL → manifest DEL → res_sync；paint trim／cleanup、pixel drop_layout_cache 補 forget；Kconfig `FILE_KB` help 對齊（0=8 MB 實務上限，唔係 32 KB）。
+- **驗證**：改 map 後舊 `.ncc`（1182dc8c／16b6ba6e）HTTP 404 且 manifest 已 DEL；新 key（b65f7c7d／ce24db2b）200＋SET；最終 manifest 24 項、2 個 `.ncc`（0ed5d76f／75ae8039）均 200；7/7 valid、cfg hit 14,934 us、state 3,490 us。詳見 status §7.776。
+- **未做**：`schedule.ncc` hook；LRU eviction 本身未在板上觸發（與 cleanup 同一 forget 路徑）。

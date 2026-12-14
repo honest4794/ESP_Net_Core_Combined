@@ -37,12 +37,14 @@ static uint32_t cnt_kind(uint32_t kind, void *ctx)
     return (kind == 0) ? 2u : 0u;
 }
 
-static char s_note_paths[4][64];
+static char s_note_paths[8][64];
+static bool s_note_present[8];
 static int s_note_n;
-static void test_note_hook(const char *p)
+static void test_note_hook(const char *p, bool present)
 {
-    if (s_note_n < 4) {
+    if (s_note_n < 8) {
         snprintf(s_note_paths[s_note_n], sizeof s_note_paths[0], "%s", p);
+        s_note_present[s_note_n] = present;
     }
     s_note_n++;
 }
@@ -174,13 +176,17 @@ int main(void)
         nc_cache_tbl_note_file("/cache/nope.tmp");     // filter
         nc_cache_tbl_note_file("/cache/manifest.ncst"); // filter
         nc_cache_tbl_note_file("../bad");               // filter
-        nc_cache_tbl_note_file("/data/cache/cfg.ncst"); // pending
+        nc_cache_tbl_note_file("/data/cache/cfg.ncst"); // pending SET
+        nc_cache_tbl_forget_file("/cache/old.ncc");     // pending DEL
         nc_cache_tbl_set_file_hook(test_note_hook);
-        CHECK(s_note_n == 1);
-        CHECK(strcmp(s_note_paths[0], "/cache/cfg.ncst") == 0);
-        nc_cache_tbl_note_file("/cache/modes.ncst");
         CHECK(s_note_n == 2);
-        CHECK(strcmp(s_note_paths[1], "/cache/modes.ncst") == 0);
+        CHECK(strcmp(s_note_paths[0], "/cache/cfg.ncst") == 0 && s_note_present[0] == true);
+        CHECK(strcmp(s_note_paths[1], "/cache/old.ncc") == 0 && s_note_present[1] == false);
+        nc_cache_tbl_note_file("/cache/modes.ncst");
+        nc_cache_tbl_forget_file("/cache/gone.ncc");
+        CHECK(s_note_n == 4);
+        CHECK(strcmp(s_note_paths[2], "/cache/modes.ncst") == 0 && s_note_present[2] == true);
+        CHECK(strcmp(s_note_paths[3], "/cache/gone.ncc") == 0 && s_note_present[3] == false);
         nc_cache_tbl_set_file_hook(NULL);
     }
 
