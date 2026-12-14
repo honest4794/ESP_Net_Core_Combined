@@ -4,7 +4,7 @@
 > 這個專案，**先由頭讀到落尾**，再開始改任何東西。細節文件在 `docs/`，但方向、鐵律、
 > 工作流程、最常踩的坑全部在這一份。
 >
-> **最後更新**：2026-12-14（**旋鈕 PCNT（2026-12-14）**：旋轉編碼器 A/B 改 **PCNT 硬件正交解碼**（`phases` 1/2/4、`filter_ns`、`steps` 除數；冇 PCNT 或開唔到才退回 1 kHz 軟件輪詢、會大聲 warn）＋ `status display.input.src/cnt`／`nc_enc_cfg_t` 新欄位；host **42 支**；**已上板驗**（WebMaster OTA、`src=pcnt`、實體轉格 ±1）；見 §7.769；早前 **TFT S2a**：display backend（stage／submit／背光）搬入 `render_task`＋2 頁 ring；上板滾動頁率 +38%、`fail=0`；`drv_spi` PSRAM→internal DMA bounce；host 41 支；見 §7.743）；**儲存**：NCSTATE ver 2（`file_fp` 快路徑）＋NCSTORE 權威 DB（WiFi 憑證、`.bak` 復原、同值唔寫）；WebMaster **LVGL Studio（設計＋模擬器工具）**（rail view＝`#lvgl`；頂部「設計項目（風格）」下拉選單，切換時左右一齊切；左右都顯示同一份 HTML 設計：左邊 **設計模擬器**（可操作、四操作）、右邊 **HTML 設計目標**（預覽／編輯），大小對齊；JSON 模式保留 ui_design JSON／樹／版本；共用連線狀態／終端 log；未負責 firmware 整合；**2026-12-09：renderdock-glass 9 頁復現由 HTML 稿重畫（`fw/`）、左右一齊切＋四操作導覽、zh_s 字型入 JS canvas；主頁放大成 42 px 滾動選單＋品牌綠選定框（scroll 容器／focus_color）；晚上真 LVGL wasm 重寫（通用 interpreter：9 頁全部 focus／scroll／四操作、左 pane 永遠真 LVGL（冇 JS canvas 切換）、iframe 放大到可用尺寸、控制面板輪式 harness 保留；同日修正字型（LV_USE_FS_MEMFS））**）；UI：11 頁＋items/list／chart＋旋鈕／slider edit＋theme light/dark＋icons／fonts／OSD 熱載入＋亮度／OSD NVS＋六種非阻塞 soak＋NC4 0x1401 HW_CTL（舊 hw_actions 遷移）；總覽見 docs/00_pm/ui-feature-matrix.md、§7.595–§7.704）
+> **最後更新**：2026-12-14（**統一快取 Phase A＋覆核（2026-12-14）**：新 `sys/cache_tbl`（7 slot 狀態表）＋`status cache`，只接 `cfg`／`px_assets`、零讀取路徑改動；host **43 支**；macOS `0x9830` 上板覆核＋PCNT `phases=1／2`、confirm、長按 700 ms 實體驗；見 §7.770／§7.771；**旋鈕 PCNT（2026-12-14）**：旋轉編碼器 A/B 改 **PCNT 硬件正交解碼**（`phases` 1/2/4、`filter_ns`、`steps` 除數；冇 PCNT 或開唔到才退回 1 kHz 軟件輪詢、會大聲 warn）＋ `status display.input.src/cnt`／`nc_enc_cfg_t` 新欄位；host 42 支（當時）；**已上板驗**（WebMaster OTA、`src=pcnt`、實體轉格 ±1）；見 §7.769；早前 **TFT S2a**：display backend（stage／submit／背光）搬入 `render_task`＋2 頁 ring；上板滾動頁率 +38%、`fail=0`；`drv_spi` PSRAM→internal DMA bounce；host 41 支；見 §7.743）；**儲存**：NCSTATE ver 2（`file_fp` 快路徑）＋NCSTORE 權威 DB（WiFi 憑證、`.bak` 復原、同值唔寫）；WebMaster **LVGL Studio（設計＋模擬器工具）**（rail view＝`#lvgl`；頂部「設計項目（風格）」下拉選單，切換時左右一齊切；左右都顯示同一份 HTML 設計：左邊 **設計模擬器**（可操作、四操作）、右邊 **HTML 設計目標**（預覽／編輯），大小對齊；JSON 模式保留 ui_design JSON／樹／版本；共用連線狀態／終端 log；未負責 firmware 整合；**2026-12-09：renderdock-glass 9 頁復現由 HTML 稿重畫（`fw/`）、左右一齊切＋四操作導覽、zh_s 字型入 JS canvas；主頁放大成 42 px 滾動選單＋品牌綠選定框（scroll 容器／focus_color）；晚上真 LVGL wasm 重寫（通用 interpreter：9 頁全部 focus／scroll／四操作、左 pane 永遠真 LVGL（冇 JS canvas 切換）、iframe 放大到可用尺寸、控制面板輪式 harness 保留；同日修正字型（LV_USE_FS_MEMFS））**）；UI：11 頁＋items/list／chart＋旋鈕／slider edit＋theme light/dark＋icons／fonts／OSD 熱載入＋亮度／OSD NVS＋六種非阻塞 soak＋NC4 0x1401 HW_CTL（舊 hw_actions 遷移）；總覽見 docs/00_pm/ui-feature-matrix.md、§7.595–§7.704）
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 
 ---
@@ -121,7 +121,7 @@ python3 tools/nc4.py --port /dev/cu.usbmodemXXXX status tasks
 ### 做測試
 
 ```bash
-# 主機測試（唔需要板；41 支，全部 -Werror）
+# 主機測試（唔需要板；43 支，全部 -Werror）
 bash tools/hosttest/run_all.sh
 
 # 上板 smoke
@@ -251,7 +251,7 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
 bash tools/hosttest/run_all.sh
 ```
 
-- 41 支測試（`cfg_test` … `hw_action_test`；權威清單＝`run_all.sh` 的 `TESTS`），全部 `-Wall -Wextra -Werror`。
+- 43 支測試（`cfg_test` … `hw_action_test`；權威清單＝`run_all.sh` 的 `TESTS`），全部 `-Wall -Wextra -Werror`。
 - 每次跑之前會 `rm -rf <test>/build`，所以 header 改動唔會被舊 binary 遮住。
 - **唔好只跑你改的那一支**；共用 header／codec／config 的影響經常在別處爆。
 - 測試失敗先修，唔好「先 commit 再算」。
@@ -917,11 +917,11 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
 bash tools/hosttest/run_all.sh
 ```
 
-- **41 支**（權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS` 變數；改測試請改那裡，
+- **43 支**（權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS` 變數；改測試請改那裡，
   唔好在此重抄一份）。全部 `-Wall -Wextra -Werror`；失敗先修，唔好選擇性跑。
-- ⚠ 數字要講清楚：`tools/hosttest/*/run.sh` 有 **45 支**，`run_all.sh` 跑 **41 支**；
+- ⚠ 數字要講清楚：`tools/hosttest/*/run.sh` 有 **47 支**，`run_all.sh` 跑 **43 支**；
   其餘 4 支係**量測 bench**（`gamma_bench`、`program_bench`、`pxMap_bench`、`sin_bench`），
-  唔係正確性測試，所以唔入 run_all。講「41/41」係指 run_all；總數係 45 支，兩者唔好混。
+  唔係正確性測試，所以唔入 run_all。講「43/43」係指 run_all；總數係 47 支，兩者唔好混。
 
 ### 12.2 上板 smoke test
 
@@ -1019,7 +1019,7 @@ python3 tools/nc4.py --port <PORT> status mem
 > 先 `python3 tools/tenv.py brief`；plan 說 `blocked`／`unknown` 的 lane **唔可以當驗證過**。
 > 回報時貼 `python3 tools/tenv.py stamp`。
 
-1. `bash tools/hosttest/run_all.sh` → 41/41。
+1. `bash tools/hosttest/run_all.sh` → 43/43。
 2. `make.py build ...` → rc=0。
 3. `tools/ota.py` → 推上板（唔使 BOOT）。
 4. `status sys`／`status tasks`／相關 0xF0xx → 數字＋正確性閘門。
@@ -1038,7 +1038,7 @@ python3 tools/nc4.py --port <PORT> status mem
 ### 14.5 Definition of Done
 
 - [ ] 功能／修正符合原 Task 的驗收條件。
-- [ ] Host tests 全綠（41/41）。
+- [ ] Host tests 全綠（43/43）。
 - [ ] 目標 board／project 建置成功。
 - [ ] 有上板驗證（或明确標示未上板）。
 - [ ] 逐 byte／checksum 類正確性閘門有過。
@@ -1471,3 +1471,5 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-10 | **開機直入重頁**：`nc_ui_load()` 由 `on_start` 延後到 loop 第二個 tick（`nc_ui_init()` 留 on_start；第一版連 init 一齊搬 → `rst=4` panic，已回滾重做）；`NC_LVGL_SCRATCH_LINES` 24→12、`LCD_BAND_SLOTS` 3→2。真機：開機直入 `control_panel`、`h_int 6,959 B`、上傳／旋鈕可用、19.5 頁/s、`drops/fail=0`。status §7.758 | lead（AI） |
 | 2026-12-10 | **WebMaster 重啟按鈕**：頂部 `⟳ 重啟`＋IDE「儲存＋重啟」；共用 `rebootDevice()`（送 `/api/reboot` 後自動 poll 重連 40 s）、`ideSaveReboot()` 儲存失敗唔重啟。實測按鈕→板子重開。status §7.758 | lead（AI） |
 | 2026-12-14 | **旋鈕改 PCNT 硬件正交解碼**：`driver/drv_enc` A/B 交 IDF `esp_driver_pcnt`（unit ±32000＋`accum_count`＋watch point ±32000 做 IDF overflow 補償、phases 4/2/1、`filter_ns` glitch、edge/level 動作跟 IDF rotary_encoder 範例；方向同舊 table 一致）；`steps` 改除數＋餘數（一格 4 edge＝1 步）；冇 PCNT／開唔到 → 1 kHz 軟件輪詢 fallback＋`ESP_LOGE`。config `nc_enc_cfg_t` 加 `phases`／`filter_ns`（parser／ncportgen／board.py 同步；CP-F wiring 明寫）；`status display.input` 加 `src/cnt/phases`。host 42/42（enc_test 20/20、cfgstruct 250/250）；ModeTest `0x193c40`（+8,880 B）、production `0x17ade0`（+9,104 B）；**已上板驗**：WebMaster OTA 30.27 s、`status display.input.src=pcnt`／`phases=4`、實體轉格 log `ENC delta=±1`（`virt=0`）、按鈕 back 正常、0 error。status §7.769 | lead（AI） |
+| 2026-12-14 | **統一快取 Phase A（`sys/cache_tbl`）**：新 component `sys/cache_tbl`（`nc_cache_tbl.{h,c}`）；7 個固定 slot 狀態機（EMPTY／VALID／STALE／DEFAULT）＋`nc_cache_tbl_note/hit/miss`＋`status cache`；只接 `cfg`／`px_assets`（零讀取路徑改動）；改名避開既有 `sys/nc_cache` header 撞名；`cfg` 缺檔／壞檔報 `DEFAULT`；host `cache_test`、run_all **43 支**；WSL2 build／`0xEAB4` OTA（`fw=3baa7a46`）＋macOS build／`0x9830` OTA（`fw=4fc04d17`）。plan：`docs/00_pm/px-cache-plan.md`；status §7.770／§7.771 | lead（AI） |
+| 2026-12-14 | **快取覆核＋PCNT 補驗（`0x9830`）**：macOS `idf=v6.1.1` build `0x193fa0`／1,654,688 B、OTA 29.5 s；`status cache` 7 slot、`cfg=valid`（key 926717265）；壞 `system.json` → `default`；`cfg.key` 只 cover hw+driver；**揭發 `cfg` 漏查 `driver` 層（壞 `driver.json` 仍報 valid，未修）**；`px_assets` 實測 empty→valid→empty（更正「display-only」講法）；`phases=2／1`、confirm、長按 700 ms／短按 back 真機 PASS；第二 encoder／P4／C3 未驗。status §7.771 | lead（AI） |

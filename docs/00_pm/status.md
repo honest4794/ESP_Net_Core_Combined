@@ -23391,9 +23391,9 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
     （nav=10、errors=0、fail=0）。
   - 全程 device log **0 條 error**；PCNT 安裝／watch point／filter 冇失敗。
 
-**未做**
-- `phases=1／2` 未在真機驗（CP-F 用預設 4）；第二粒編碼器（第二個 PCNT unit）未驗。
-- 長按 700 ms／confirm 按鈕喺本輪冇逐項按（只 back 一次），機制同舊版一樣未改。
+**未做**（2026-12-14 晚補驗：`phases=1／2`、confirm、長按 700 ms／短按 back 都已實體驗，
+見 §7.771）
+- 第二粒編碼器（第二個 PCNT unit）未驗。
 - P4 的 PCNT（4 unit）未特別調參；C3 冇 PCNT 只行 fallback。
 
 ### 7.770 2026-12-14（統一快取 Phase A：nc_cache 表 ＋ status cache；零讀取路徑改動）
@@ -23401,13 +23401,14 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
 **背景**：RAM 解析表（`s_maps`／`s_modes`／`s_show`）一直冇 key、冇失效、冇 owner；
 重載只靠 `0xF06F`（測試區指令）。本輪只做第一步「集中表＋診斷」，唔改任何行為。
 
-- 新增 `firmware/components/sys/cache/`：`nc_cache.{h,c}`（CMakeLists 獨立 component）。
+- 新增 `firmware/components/sys/cache_tbl/`：`nc_cache_tbl.{h,c}`（CMakeLists 獨立 component；
+  初版叫 `sys/cache`／`nc_cache.*`，同日撞名修正，見下）。
   - 7 個固定 slot：`cfg`／`ui_pages`／`px_assets`／`px_mode_catalog`／`px_names`／
     `px_layout`／`res_index`，每個有名＋owner（寫死喺 .c，唔可以由呼叫端改）。
-  - 狀態機：`EMPTY`／`VALID`／`STALE`／`DEFAULT`；API：`nc_cache_note/hit/miss`。
-  - `nc_cache_status_json()` 自己寫 `"cache":{...}`（跟 `status_put_*` 契約）。
+  - 狀態機：`EMPTY`／`VALID`／`STALE`／`DEFAULT`；API：`nc_cache_tbl_note/hit/miss`。
+  - `nc_cache_tbl_status_json()` 自己寫 `"cache":{...}`（跟 `status_put_*` 契約）。
 - `main.c`：`status` 加 `cache` block；`ph_storage()` 在 `cfg_fat_hash_sync()` 後
-  `nc_cache_note(NC_CACHE_CFG, VALID, s_cfg_fat_hash, s_cfg_parse_us)`。
+  `nc_cache_tbl_note(NC_CACHE_TBL_CFG, VALID, s_cfg_fat_hash, s_cfg_parse_us)`。
 - `pixel_paint_task`：boot 與 `content_reload()` 的 `nc_px_layer_load_all()` 之後
   登記 `px_assets` 狀態（成功 VALID／失敗 EMPTY）——**只記錄，唔改行為**。
 - Host 測試新增 `tools/hosttest/cache_test/`（狀態機記錄、hit／miss 計數、JSON 契約、
@@ -23416,14 +23417,14 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
   - host：`bash tools/hosttest/run_all.sh` → **全部通過（含 `cache_test OK`）**。
   - build：WSL2 `~/esp/esp-idf` v6.1.1，ModeTest `esp_net_core.bin` = 0x194110（1,655,056 B，app 分區剩 61%）。
   - OTA：`tools/ota.py --port COM11 --addr 0xEAB4` → WRITE ok（28.9 s、55.9 KB/s）、END ok、APPLY；`status sys` `fw=2bf57125`、`app=fa5f7983`、`rst=3`。
-  - 上板：`status cache` 見 7 個 slot；`cfg` = `valid`（key=4159442465、us=25337）；其餘 6 個 = `empty`
-    （CP-F display-only 冇 pixel 任務，`px_assets` 等未登記係預期）。
-    broadcast STATUS_GET 被 FF 政策 DROP，要 `--addr 0xEAB4` 單播。
+  - 上板（`0xEAB4` 第二塊 CP-F、冇旋鈕按鈕）：`status cache` 見 7 個 slot；`cfg` = `valid`
+    （key=4159442465、us=25337）；其餘 6 個 = `empty`（當時判為 display-only；2026-12-14 晚在
+    `0x9830` ModeTest 覆驗更正：ModeTest 其實有 pixel 任務，缺 `/pixel` 時 `px_assets` 會登記
+    `EMPTY`；見 §7.771）。broadcast STATUS_GET 被 FF 政策 DROP，要 `--addr 0xEAB4` 單播。
 - **網頁工具（WebMaster，127.0.0.1:8011）流程實測**：
   - 已連接 `COM11 @ 0xEAB4`；`GET /api/status?keys=cache` 讀到同一份 7-slot 表（`cfg` valid）。
   - `POST /api/firmware`（raw body、`expect_chip=esp32s3`）→ **1,655,056 B／32.02 s／applied**；
     重啟後 `status sys` `fw=2bf57125`、`app=fa5f7983`、`rst=3`、`up_s=9`；`cfg.us=25880`。
-  - 已知缺口：`POST /api/build` 仍失敗 —— `make.py doctor` 的 `idf.py`／`esptool` 檢查走
   - 已知缺口：`POST /api/build` 仍失敗 —— `make.py doctor` 的 `idf.py`／`esptool` 檢查走
     `bash export.sh`（本機 bash 唔通），另 `board.py check` 報錯誤；`canBuild=true` 但實際唔通。
     可行做法：把 `IDF_PATH` 指向 WSL2 的 `~/esp/esp-idf`（Windows 進程見唔到），
@@ -23444,3 +23445,59 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
   `docs/00_pm/px-cache-flow.html`（v4）。
 - **現時未完成**：真正快取行為（`assets_gen`、開機 hash 比對、自動失效、持久化縮小表、
   收走 `nc_px_layer_clear()`、狀態管理員）全部未做；7 個 slot 只接咗 2 個。
+
+### 7.771 2026-12-14（快取 Phase A 覆核＋PCNT phases=1／2 與按鍵實體驗：macOS `0x9830`）
+
+**環境**：macOS 主力、`idf=v6.1.1`、CP-F `0x9830`（有旋鈕）、HEAD `4fc04d17`（clean）。
+ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py build … --no-doctor`
+（doctor 被無關嘅 SuperMini-16lane build dir 擋住）。`tools/ota.py --port /dev/cu.usbmodem11401
+--addr 0x9830`：WRITE **29.5 s／54.7 KB/s**、END ok、APPLY；重開 `fw=4fc04d17`、
+`app=08105c7d`、`rst=3`、`cid=38960`、`idf=v6.1.1`。
+
+**快取 Phase A 覆核（CP-F ModeTest）**
+- host：`bash tools/hosttest/run_all.sh` **43/43**（含 `cache_test OK`）。
+- baseline `status cache`：7 slot 齊；`cfg=valid`、key=`926717265`、us≈25.7 ms；其餘 6 slot
+  `empty`。`status cache` 輸出 1,152 B（pretty），遠低於 2,600 B 頁上限（plan §7 #7）。
+- `cfg` 語義：上傳壞 `system.json`＋reboot → `cfg=default`、`cfg.sys.bad=1`；還原 → `valid`
+  （§7 #2 改嗰段有效）。
+- **新問題：`cfg` 漏查 `driver` 層（未修）**。上傳壞 `driver.json`＋reboot →
+  `status cache` 仍 `cfg=valid`（key 變 `1492204884`），但實際 `cfg.hw.def` 7→6、display
+  消失、`act.run` 只剩 `sdio,spi,usb`。`nc_cfg_layer_bad("driver")` 本身支援
+  （`nc_cfg_stat_of` 有 `s_dev_stat`），main.c 只查 system／tasks／resources／hardware。
+  一行可補；等拍板。
+- `cfg.key` 範圍（§7 #3）：改 `system.json`（加空白）→ key **不變**（`926717265`）、state
+  valid；改 `hardware.json`（`ENC.phases`）→ key 變（`14135861`／`1225352936`）。證實 key
+  只 cover hardware＋driver，未 cover system／tasks／resources。
+- `px_assets`：`/data/pixel` 缺 → `empty`；上傳
+  `tools/hosttest/pxScan_test/fs/effects/effects.json` 到 `/pixel/effects/effects.json`＋reboot
+  → **`px_assets=valid`**；刪檔＋reboot → 回 `empty`。⚠ **更正 §7.770**：ModeTest 有 4 條
+  pixel 任務跑緊（`status rt`：paint／effect／encode／push；`display.pipe.en=1`），唔係
+  display-only；之前 `empty` 係因為 `/data/pixel` 冇有效 effects（`load_all` NOT_FOUND →
+  paint 記 EMPTY）。另 `px_assets` 失敗路徑記 `EMPTY`（唔係 `DEFAULT`），同 plan §2 R3
+  「失敗要明示」有語意出入，待定。
+- `ui_pages`／`res_index`：UI `pages=12`、`errors=0`、`page=control_panel`，cache 仍
+  `empty`（§7 #6 未接線；grep 只有 cfg／px_assets 兩個 note call site）。
+- `hit`／`miss` 全 0（§7 #4；模組外冇 call site）；`status ?` 目錄冇 `cache`。
+- §7 #1 撞名修正：`sys/cache_tbl`＋`sys/nc_cache` 並存、舊 `sys/cache` 已冇；macOS build OK。
+- `cfg.act.match=0` 係 ModeTest 嘅 hardware／driver mirror 同 CP-F preset 唔同（設計如此，
+  舊事，非今日 regression）。
+
+**PCNT 未做項補驗（`status display.input`＋device log；`virt=0`、`raw=15` idle）**
+- `phases=2`（`/config/hardware.json` 加 `"phases":2`，steps 預設跟 phases）：右轉 4 格 →
+  `ENC delta=+1 pos=1..4` ×4、`cnt` 0→2→4→6→8、`edges` 0→8、`pos` 0→4；左轉 4 格 →
+  `delta=-1 pos=3..0` ×4、`cnt` 8→0、`edges` 8→16、`pos` 4→0。→ 每格 2 count＝1 步，
+  方向同 phases=4（右 +1／左 −1）。
+- `phases=1`：右轉 4 格 → `delta=+1 pos=1..4` ×4、`cnt` 0→1→2→3→4、`edges` 0→4、
+  `pos` 0→4；左轉 4 格 → `delta=-1 pos=3..0` ×4、`cnt` 4→0、`edges` 4→8、`pos` 4→0。
+  → 每格 1 count＝1 步；方向同 phases=4，唔使 `invert`（idle 11）。
+- confirm：`BTN confirm down（GPIO 9）`、`CP confirm：section=0 edit=0`、`presses` 0→1
+  （入 edit；之後 back log `edit=1`）。
+- 長按 back：21:27:20 down → 21:27:21 `longs` 0→1、`home → control_panel`、`errors=0`；
+  `ui.json start=control_panel`，返 control_panel 係預期。
+- 短按 back：`CP back（無 history）→ launcher`，`page=launcher`、`nav=10`、`errors=0`。
+- 全段：每次實體動作只有一行 down、`presses`／`longs` 各 +1；冇彈跳重複觸發、冇漏格。
+- 驗完已還原 `/config/hardware.json`（`phases=4`）＋reboot：`input {src:pcnt, phases:4}`、
+  `cfg=valid`（key `926717265`）、UI `errors=0`、`draws=3`、`fail=0`。`/pixel/effects` 留咗個
+  空目錄（`FILE_DELETE` 唔支援刪目錄），唔影響行為。
+- **未做**：第二粒編碼器（第二個 PCNT unit）、P4／C3；`px_layout`／其餘 5 slot、Task B–F；
+  `driver` 層 cfg 漏洞；`steps:0` 文件寫「=1」但 parser 只收 1..4。

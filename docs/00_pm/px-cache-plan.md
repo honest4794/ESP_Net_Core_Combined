@@ -124,6 +124,7 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 | 5 | 跨任務寫入（boot／paint）＋ decode 讀 status，無鎖；整筆 u32 對齊但唔保證一致 | 🟢 低 | 診斷用途可接受；將來要 seqlock |
 | 6 | `ui_pages`／`res_index` 明明有資料（LVGL 12 頁／NCMANIF）卻報 `empty` | 🟡 中 | 未接線；接上表才真實 |
 | 7 | status 每 block 一頁、上限 2600 B；`cache` block ≈640 B | — | 安全，冇需處理 |
+| 8 | `cfg` slot 漏查 `driver` 層：`main.c` 只查 system／tasks／resources／hardware；`driver.json` 壞檔時仍報 `valid`（2026-12-14 晚 `0x9830` 重現：`cfg=valid`、key 變、display 消失、`act.run` 只剩 `sdio,spi,usb`） | 🔴 高 | **未修**；`nc_cfg_layer_bad("driver")` 已支援，一行可補 |
 
 ---
 
@@ -133,33 +134,43 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 
 | 用途 | 做法 |
 |---|---|
-| **Build（唯一可行）** | 在 **WSL2** 用原生 IDF（`~/esp/esp-idf` v6.1.1）：<br>`wsl -e bash -lc 'source ~/esp/esp-idf/export.sh && cd /mnt/c/Users/bl24847/Documents/code/git/esp_Net-Core/firmware && NC_PORT=S3/ESP32-S3-Control-Panel-F NC_PROJECT=S3/ESP32-S3-Control-Panel-F-ModeTest idf.py -B ../artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest -DPORT=S3/ESP32-S3-Control-Panel-F -DPROJECT=S3/ESP32-S3-Control-Panel-F-ModeTest -DIDF_TARGET=esp32s3 -DPROJECT_VER=<hash> -DSDKCONFIG=../artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest/sdkconfig -DNC_ENABLE_TESTS=OFF -DNC_DISPLAY=ON build'` |
+| **Build（WSL2 原生 IDF；下午實測）** | 在 **WSL2** 用原生 IDF（`~/esp/esp-idf` v6.1.1）：<br>`wsl -e bash -lc 'source ~/esp/esp-idf/export.sh && cd /mnt/c/<repo>/firmware && NC_PORT=S3/ESP32-S3-Control-Panel-F NC_PROJECT=S3/ESP32-S3-Control-Panel-F-ModeTest idf.py -B ../artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest -DPORT=S3/ESP32-S3-Control-Panel-F -DPROJECT=S3/ESP32-S3-Control-Panel-F-ModeTest -DIDF_TARGET=esp32s3 -DPROJECT_VER=<hash> -DSDKCONFIG=../artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest/sdkconfig -DNC_ENABLE_TESTS=OFF -DNC_DISPLAY=ON build'` |
+| **Build（macOS；晚實測）** | `IDF_PATH=~/esp/esp-idf python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor` → HEAD `4fc04d17`／`0x193fa0`（1,654,688 B）、分區剩 61%。`--no-doctor` 係因為 doctor 被無關嘅 SuperMini-16lane build dir 擋住 |
 | Build（Windows `make.py`） | ❌ 不通：`bash export.sh`（CRLF）＋ `idf.py`／`esptool` 檢查失敗；WebMaster `/api/build` 同樣卡 doctor |
 | OTA | ✅ `tools/ota.py --port COM11 --addr 0xEAB4 <bin>`；或 WebMaster `POST /api/firmware`（raw body、`expect_chip=esp32s3`） |
 | 讀 status | ✅ `tools/nc4.py --port COM11 --addr 0xEAB4 status cache`（**必須單播**；廣播被 FF 政策 DROP） |
 | WebMaster | `web_tools/webmaster/.venv\Scripts\python.exe run.py --port 8011`；**注意佢會佔住 COM11**，用 `nc4.py` 前要關掉或先 `/api/port/release` |
 
-### 8.2 現時板上狀態
+### 8.2 現時板上狀態（2026-12-14 晚更新）
 
-- `fw=3baa7a46`、`app=061db6a5`、`rst=3`、`cid=0xEAB4`。
-- `status cache`：`cfg=valid`（key=4159442465、us≈25.9 ms）；其餘 6 slot `empty`
-  （CP-F 係 display-only，冇 pixel 任務，`px_assets` 等本來就唔會登記）。
-- 板上 firmware 資料：`/data` 仍係 12-10 seed，冇改過 config。
+- **`0xEAB4`**（第二塊 CP-F、冇旋鈕；Windows/WSL）：`fw=3baa7a46`、`app=061db6a5`、`rst=3`；
+  `status cache`：`cfg=valid`（key=4159442465、us≈25.9 ms）、其餘 6 slot `empty`；`/data` 係
+  12-10 seed。`px_assets` 一直 `empty` 嘅原因未確認（要睇嗰塊板 `/config/tasks.json`；見 §8.4）。
+- **`0x9830`**（第一塊 CP-F、有旋鈕；macOS）：2026-12-14 晚已 OTA HEAD `4fc04d17`
+  （`app=08105c7d`、`rst=3`）；`status cache` baseline `cfg=valid`（key=`926717265`）、其餘
+  `empty`；`px_assets` 缺 `/pixel` 時 `empty`、上傳 effects 後 `valid`；已還原 `phases=4`。
+  詳見 status §7.771。
 
 ### 8.3 下一步（照順序）
 
 1. **Task B**：`sw/pixel` 加 `nc_px_assets_gen()`（`load_all()` 成功才 ++）；
-   `nc_px_layout_cache_key()` 加 gen（5 個呼叫點：paint 1117／1271／1735／1767、
+   `nc_px_layout_cache_key()` 加 gen（5 個呼叫點：paint 1118／1272／1740／1772、
    `pxLayout_test.c:497`）。
 2. **Task F**：開機 hash 比對原型（先 `cfg`）——用 `s_cfg_parse_us` 量 hit 省幾多。
 3. **Task C／D**：自動失效＋收走 `nc_px_layer_clear()`。
 4. **Task E**：狀態管理員（key／值域／寫入權）。
 
-### 8.4 未驗／風險
+### 8.4 未驗／風險（2026-12-14 晚覆驗後更新）
 
-- 所有驗證都只在 **CP-F display-only** 板做過；`px_assets`／`px_layout` 要在**有 pixel
-  任務的板**（Matrix／Show／SuperMini）才驗得到。
+- **已 push／已上板**：Phase A 已推到 `origin/redo/1210-1755`（HEAD `4fc04d17`）；兩塊 CP-F 都
+  上過板：`0xEAB4`（WSL2 build、下午）＋`0x9830`（macOS build、晚，見 status §7.771）。
+- **`px_assets` 已在 CP-F ModeTest 驗到**：ModeTest 有 4 條 pixel 任務（pixel mock＋content），
+  唔係 display-only；`/data/pixel` 缺／冇有效 effects → `px_assets=empty`；上傳一個合法
+  `effects.json` → `valid`；刪走 → `empty`。`px_layout`／`px_mode_catalog`／`px_names`／
+  `ui_pages`／`res_index` 仍未接線（未有任何 note 呼叫），任何板都未會有值。
+- **`driver.json` 漏洞（§7 #8）**：`cfg` slot 漏查 `driver` 層；壞 `driver.json` 仍報 `valid`
+  （`0x9830` 已重現）。Task B／F 之前要補 `nc_cfg_layer_bad("driver")`。
+- `px_assets` 失敗記 `EMPTY`（唔係 `DEFAULT`）同 §2 R3 有語意出入，要拍板。
 - `px_assets` 的 note 放在 paint 任務：如果將來 paint 唔啟動（例如純顯示 project），
   呢個 slot 會永遠 `empty` —— 屬預期，但唔好當 bug。
-- 未 push；本地 commit：`2bf57125`（Phase A）→ `6ce69547`／`bb4de86d`（記錄）→
-  `3baa7a46`（改名＋cfg 語義）。
+- 真正快取行為（Task B–F）全部未做；Phase A 只係「狀態表＋診斷」，`hit`／`miss` 永遠 0。
