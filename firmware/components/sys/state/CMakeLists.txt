@@ -3,5 +3,5 @@
 idf_component_register(
     SRCS "nc_state.c" "nc_boot.c" "nc_state_blob.c" "nc_state_file.c" "nc_state_boot.c" "nc_state_commit.c" "nc_state_store.c" "nc_state_api.c" "nc_state_schema.c" "nc_state_schema_data.c" "nc_state_db.c" "nc_cred.c"
     INCLUDE_DIRS "include"
-    REQUIRES nvs_flash esp_app_format config
+    REQUIRES nvs_flash esp_app_format config cache_tbl
 )

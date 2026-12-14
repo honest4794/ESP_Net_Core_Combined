@@ -300,6 +300,72 @@ bool nc_cache_tbl_kv_key_at(nc_cache_tbl_slot_t slot, uint32_t idx, uint32_t *ke
     return true;
 }
 
+// ── 統一檔案索引 hook ──
+#define NC_CACHE_TBL_NOTE_MAX 4
+#define NC_CACHE_TBL_NOTE_LEN 64
+static nc_cache_tbl_file_hook_t s_file_hook;
+static char s_notes[NC_CACHE_TBL_NOTE_MAX][NC_CACHE_TBL_NOTE_LEN];
+static uint8_t s_note_head, s_note_tail;
+
+static bool note_normalize(const char *path, char *out, size_t cap)
+{
+    if (path == NULL || out == NULL || cap == 0) {
+        return false;
+    }
+    const char *p = path;
+    if (strncmp(p, "/data/", 6) == 0) {
+        p += 5;                       // "/data/cache/x" → "/cache/x"（manifest key 邏輯路徑）
+    }
+    if (p[0] != '/' || p[1] == '\0' || strstr(p, "..") != NULL) {
+        return false;
+    }
+    const size_t n = strlen(p);
+    if (n >= cap) {
+        return false;
+    }
+    const size_t ln = n;
+    if ((ln >= 4 && strcmp(p + ln - 4, ".tmp") == 0) ||
+        (ln >= 4 && strcmp(p + ln - 4, ".bak") == 0) ||
+        (ln >= 5 && strcmp(p + ln - 5, ".part") == 0) ||
+        strcmp(p, "/cache/manifest.ncst") == 0) {
+        return false;                 // 暫存／備份／索引檔自己唔入索引
+    }
+    memcpy(out, p, n + 1);
+    return true;
+}
+
+void nc_cache_tbl_note_file(const char *path)
+{
+    char np[NC_CACHE_TBL_NOTE_LEN];
+    if (!note_normalize(path, np, sizeof np)) {
+        return;
+    }
+    if (s_file_hook != NULL) {
+        s_file_hook(np);
+        return;
+    }
+    const uint8_t next = (uint8_t)((s_note_head + 1u) % NC_CACHE_TBL_NOTE_MAX);
+    if (next == s_note_tail) {
+        s_note_tail = (uint8_t)((s_note_tail + 1u) % NC_CACHE_TBL_NOTE_MAX);
+    }
+    snprintf(s_notes[s_note_head], sizeof s_notes[0], "%s", np);
+    s_note_head = next;
+}
+
+void nc_cache_tbl_set_file_hook(nc_cache_tbl_file_hook_t hook)
+{
+    s_file_hook = hook;
+    if (hook == NULL) {
+        return;
+    }
+    while (s_note_tail != s_note_head) {
+        char p[NC_CACHE_TBL_NOTE_LEN];
+        snprintf(p, sizeof p, "%s", s_notes[s_note_tail]);
+        s_note_tail = (uint8_t)((s_note_tail + 1u) % NC_CACHE_TBL_NOTE_MAX);
+        hook(p);
+    }
+}
+
 const void *nc_cache_tbl_get(nc_cache_tbl_slot_t slot, uint32_t *gen_out)
 {
     if (!slot_ok(slot)) {

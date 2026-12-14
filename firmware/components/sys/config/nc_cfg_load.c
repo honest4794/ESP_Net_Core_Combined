@@ -2966,6 +2966,9 @@ void nc_cfg_cache_tick(void)
     const int64_t t1 = esp_timer_get_time();
     s_cfg_cache_write_us = (uint32_t)(t1 - t0);
     s_cfg_cache_blob_us = s_cfg_cache_load_us + s_cfg_cache_write_us;
+    if (saved) {
+        nc_cache_tbl_note_file("/cache/cfg.ncst");   // 自動入 NCMANIF（file_action hook）
+    }
     ESP_LOGI(TAG, "cfg cache 背景寫：%u us（%s）", (unsigned)s_cfg_cache_write_us,
              saved ? "已寫入" : "寫入失敗");
 }

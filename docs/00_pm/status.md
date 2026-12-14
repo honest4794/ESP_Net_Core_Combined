@@ -23644,3 +23644,34 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - miss 背景寫 ~184–278 ms（boot 後一秒內）；factory reset 後第一次 boot 因 cid／tasks 自動補值，通常要 miss 兩次先穩定 hit。
 - cache codec 只在 ESP_PLATFORM 編譯（板測）；host 測試覆蓋原 parser 同 JSON 輸出，未直接測 blob encode/decode。
 - 舊 `boot-cache-map` 仍係歷史；最新圖更新見 §7.774 後 `state-mgr-map`（已加 Task F）。
+
+### 7.775 2026-12-14（統一檔案索引 auto-index：cache 檔寫完自動入 NCMANIF；新路徑唔使手動重建）
+
+**問題**：Task F 新增 `/data/cache/cfg.ncst` 之後，佢係開機 scan 之後才由 firmware 背景寫；WebMaster Files／`/api/manifest` 見唔到，要手動 FILE_SCAN／重建或重開機先見到新路徑。modes.ncst／names.ncc／layout `.ncc` 亦有同樣問題。
+
+**做法（同一個 cache 框架）**
+- `cache_tbl` 加 **file hook**：`nc_cache_tbl_note_file(path)`（`/cache/...` 或 `/data/cache/...` 自動正規化）；hook 未註冊前最多暫存 4 條，註冊時補送；自動過濾 `.tmp`／`.bak`／`.part`／`manifest.ncst`。
+- `file_action`：
+  - `nc_file_action_init()` 建 note ring＋註冊 hook；
+  - `nc_file_scan_tick()` 冇 scan 時每 tick 處理一條 note：`resolve_path()` → `stat()` → `sha256_of()` → `manq_push(NC_MANIF_REC_SET)` → append manifest → `res_sync()` publish；唔使 `FILE_SCAN`。
+- 各 cache owner 寫檔成功後 note：
+  - config `cfg.ncst`（`cfg_cache_tick()` 背景寫成功）
+  - mode `modes.ncst`（`save_now()` 成功）
+  - UI `ui_registry.ncr`（`save_registry_cache()` 成功）
+  - pixel `names.ncc`（`names_save()` 成功）＋`<key>.ncc`（`layout_cache_save()` 成功）
+  - state `state.ncst`／`store.ncst`（`nc_state_file_save()` 成功）
+- 文件：新增 **[docs/03_notes/cache-files.md](../03_notes/cache-files.md)**——`/data/cache/*` 全部檔案（格式／magic／owner／可重建性／cache_tbl slot／寫入時機／自動入索引）、三層框架圖、查詢入口、新增 cache 檔 checklist、重建／清除方法；docs/README、pixel-storage-layout、AGENTS、visual 已連。
+
+**驗證（CP-F `0x9830`，WebMaster API；fw `1cc42dc7-dirty`／app `b2e173c3`；image 1,666,608 B、sha256 `6f2c6f00…`；OTA 59.3 s）**
+- OTA 後第一次 boot（`/data` reset）：**冇手動 FILE_SCAN／重建**，等 ~12 s，`GET /api/manifest` 已見
+  `/cache/cfg.ncst`（3,956 B、sha `eb89eeb1…`）＋`state.ncst`、`ui_registry.ncr`；`status cfg.cache={hit:0, raw_us:11914, parse_us:12698, load_us:616, write_us:189157, pending:0}`；`t.cfg_us=25585`。
+- 上傳 Matrix-Show assets（WebMaster PUT）後：manifest 自動新增 `/cache/modes.ncst`、`/cache/names.ncc`、
+  `/cache/85d97f19.ncc`、`/cache/c1569d7b.ncc`（25 項）；`res_index={valid, gen22, bytes2153}`；
+  7/7 slot valid；UI `errors=0`、paint `draws 216／fail 0`。
+- 重開機兩次（config 自動補值 → key 穩定）：第 3 次開機
+  `cfg.cache={hit:1, raw_us:11799, parse_us:0, load_us:2812}`、`t={cfg_us:15000, state_us:3495, store_us:5073}`；
+  manifest 27 項仍含 `/cache/cfg.ncst`；7/7 valid（cfg key 1021879242、ui_pages gen1 key1182147690、
+  px_assets gen1 key498490421、mode catalog gen2 key1 bytes2、px_names gen1、layout gen1 n1 key553525081、
+  res_index gen3 bytes2526）。
+- Host：`bash tools/hosttest/run_all.sh` **43/43**（cache_test 加 file note hook；stateFile_test 加 cache_tbl link）。
+- 限制：cache 檔被 firmware 修剪／刪除時，manifest 舊 entry 要等下次 boot／FILE_SCAN 清（上傳／刪除即時）；`schedule.ncc` 未接 hook；file note 只覆蓋 `cache_tbl` 框架內嘅檔。

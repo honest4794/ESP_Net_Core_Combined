@@ -10,7 +10,7 @@
 | **00_pm** 項目管理 | 想知道「做到哪、接下來做什麼」的人 | 現況、路線圖、決策與待辦 | 9 |
 | **01_protocol** 協議層 | 對接方 / 寫 transport / 寫 PC 工具的人 | NC4 在哪些通道上跑、每個通道要自己做什麼 | 3 |
 | **02_guides** 使用教學 | 要 build / 燒錄 / 跑測試 / 選連線 / 改設定 / 改 UI 的人 | 工具怎麼用、測試怎麼跑、**每台機的測試環境怎樣識別**、連線怎麼選、**設定放哪怎樣生效**、**可以設定什麼**、**UI 設計怎樣迭代**、數字怎麼判讀 | 12 |
-| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 81 |
+| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 82 |
 | **04_evolution** 進化日誌 | 想知道「為什麼變快、試過什麼、失敗過什麼」的人 | 時間線、每步數字、負結果、量測點 | 3 |
 
 > **趕時間先看**：[00_pm/status.md](00_pm/status.md) —— 一頁涵蓋「已驗證的數字、已定案的架構、還沒做的事、要測的場景」。
@@ -71,6 +71,7 @@
 
 | 文件 | 內容 |
 |---|---|
+| [cache-files.md](03_notes/cache-files.md) | **統一快取檔案地圖（2026-12-14）**：`/data/cache/*` 全部檔案（cfg.ncst／state.ncst／store.ncst／modes.ncst／manifest.ncst／ui_registry.ncr／names.ncc／`<key>.ncc`／schedule.ncc）嘅格式、owner、可重建性、cache_tbl slot；cache 檔寫完自動入 NCMANIF（唔使手動 FILE_SCAN）；新增 cache 檔 checklist |
 | [driver-layer.md](03_notes/driver-layer.md) | **驅動與匯流排層（`driver/` / `bus/`）**：舊專案 `slave/driver/*_drv.py` 怎麼落地；**`bus/` 是通用匯流排（NC4／LED(SPI)／LCD(I80) 都係它的 personality，唔綁 NC4）**；driver／bus／sys 三層判準、六條 driver 規則、遷移順序 |
 | [ui-style-directions-2026-12-06.md](03_notes/ui-style-directions-2026-12-06.md) | **UI 風格提案（2026-12-06；已選 RenderDock 玻璃膠囊）**：RenderDock／A股 AMOLED／餃子游三系，各 2 頁 320×240 HTML 設計稿（`ui_design/targets/`）＋色板／節奏／LVGL 落地需求 |
 | [hw-ownership.md](03_notes/hw-ownership.md) | **硬體門面 `nc_hw`（owner／command／snapshot）**：中央只做目錄＋命令入口＋最新 snapshot；真正寫硬體的是 owner task；UI／NC4 只讀 snapshot 或送 command；GPIO owner 已上板、`ph_hwcheck` 第一版、claim／保留腳位 |

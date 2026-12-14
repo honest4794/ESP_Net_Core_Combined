@@ -231,6 +231,9 @@ static esp_err_t save_now(void)
     s_dirty = false;
     s_last_save_us = esp_timer_get_time();
     catalog_publish();
+#if defined(ESP_PLATFORM)
+    nc_cache_tbl_note_file("/cache/modes.ncst");     // 自動入 NCMANIF
+#endif
     ESP_LOGI(TAG, "目錄已存：source=%u、%u 筆、%u B", (unsigned)s_src,
              (unsigned)s_n, (unsigned)total);
     return ESP_OK;

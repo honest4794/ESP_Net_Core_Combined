@@ -37,6 +37,16 @@ static uint32_t cnt_kind(uint32_t kind, void *ctx)
     return (kind == 0) ? 2u : 0u;
 }
 
+static char s_note_paths[4][64];
+static int s_note_n;
+static void test_note_hook(const char *p)
+{
+    if (s_note_n < 4) {
+        snprintf(s_note_paths[s_note_n], sizeof s_note_paths[0], "%s", p);
+    }
+    s_note_n++;
+}
+
 int main(void)
 {
     char buf[2048];
@@ -150,6 +160,28 @@ int main(void)
     /* 所有 slot 都有 owner（冇 owner none） */
     for (int s = 0; s < NC_CACHE_TBL_SLOT_N; s++) {
         CHECK(nc_cache_tbl_slot_owner_id((nc_cache_tbl_slot_t)s) != NC_CACHE_TBL_OWNER_NONE);
+    }
+
+    /* 統一檔案索引 hook：note 前暫存、hook 後即時送；非法 path／暫存檔 filter */
+    {
+        static char got[4][64];
+        static int ngot;
+        /* callback 用 file-scope，下面定義 */
+        (void)got; (void)ngot;
+    }
+    {
+        nc_cache_tbl_set_file_hook(NULL);
+        nc_cache_tbl_note_file("/cache/nope.tmp");     // filter
+        nc_cache_tbl_note_file("/cache/manifest.ncst"); // filter
+        nc_cache_tbl_note_file("../bad");               // filter
+        nc_cache_tbl_note_file("/data/cache/cfg.ncst"); // pending
+        nc_cache_tbl_set_file_hook(test_note_hook);
+        CHECK(s_note_n == 1);
+        CHECK(strcmp(s_note_paths[0], "/cache/cfg.ncst") == 0);
+        nc_cache_tbl_note_file("/cache/modes.ncst");
+        CHECK(s_note_n == 2);
+        CHECK(strcmp(s_note_paths[1], "/cache/modes.ncst") == 0);
+        nc_cache_tbl_set_file_hook(NULL);
     }
 
     if (s_fail == 0) {

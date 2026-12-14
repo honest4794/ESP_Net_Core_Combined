@@ -3,11 +3,18 @@
 > 原則：**同一個 lifecycle（來源／編譯產物／cache／暫存）放同一組**；
 > 唔用副檔名去分類 lifecycle，因為同一個 lifecycle 會有唔同格式。
 
+> **2026-12-14 更新**：`/data/cache` 已經唔止 pixel 兩個 `.ncc`；完整 cache 檔地圖
+> （cfg.ncst／state.ncst／store.ncst／modes.ncst／manifest.ncst／ui_registry.ncr／names.ncc／
+> `<key>.ncc`／schedule.ncc）、owner、可重建性、自動入 NCMANIF 機制見
+> [cache-files.md](cache-files.md)。下面只保留 pixel 部分＋副檔名規則。
+
 ## 1. 目錄
 
 ```text
 /data/
-  cache/          names.ncc（名稱字典 cache）
+  cache/          cfg.ncst（Task F：cfg 開機 cache；見 cache-files.md）
+                  state.ncst／store.ncst／modes.ncst／manifest.ncst／ui_registry.ncr
+                  names.ncc（名稱字典 cache）
                   <key>.ncc（layout cache）
                   bench_layout.ncc（只喺跑 layout bench 時出現）
   pixel/

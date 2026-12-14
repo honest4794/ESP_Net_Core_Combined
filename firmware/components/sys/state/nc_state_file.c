@@ -1,4 +1,5 @@
 // NCSTATE 檔案層實作：stdio（ESP-IDF VFS FAT 同 host 都用得）。
+#include "nc_cache_tbl.h"
 #include "nc_state_file.h"
 
 #include <errno.h>
@@ -241,5 +242,6 @@ esp_err_t nc_state_file_save(const char *path, const nc_state_meta_t *meta,
         ESP_LOGW(TAG, "NCSTATE rename 失敗：%s", path);
         return ESP_FAIL;
     }
+    nc_cache_tbl_note_file(path);   // /data/cache/{state,store}.ncst → 自動入 NCMANIF
     return ESP_OK;
 }

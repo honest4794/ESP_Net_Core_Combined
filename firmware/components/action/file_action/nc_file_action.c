@@ -522,6 +522,74 @@ static void manq_push(uint8_t op, const char *path, uint32_t size,
     if (s_manq_mtx != NULL) xSemaphoreGive(s_manq_mtx);
 }
 
+// ── firmware-created cache 檔自動入索引（經 cache_tbl file hook）──
+// 以前 cfg.ncst／modes.ncst／names.ncc／layout .ncc 由 firmware 開機後才寫，
+// 開機那次 FILE_SCAN 未見到 → WebMaster Files 要手動重建／重生才見到路徑。
+// 而家 cache owner 寫完檔叫 nc_cache_tbl_note_file()，hook 只排隊；decode tick
+// 讀檔算 SHA-256 → manq_push(SET) → 下一 tick append manifest → res_sync publish。
+#define FNOTE_MAX 4
+#define FNOTE_LEN 64
+static char s_fnote[FNOTE_MAX][FNOTE_LEN];
+static uint8_t s_fnote_head, s_fnote_tail;
+static SemaphoreHandle_t s_fnote_mtx;
+
+static void file_note_hook(const char *path)
+{
+    if (path == NULL || path[0] != '/' || strstr(path, "..") != NULL) {
+        return;
+    }
+    const size_t n = strlen(path);
+    if (n == 0 || n >= FNOTE_LEN ||
+        strcmp(path, "/cache/manifest.ncst") == 0 ||
+        (n >= 4 && (strcmp(path + n - 4, ".tmp") == 0 ||
+                    strcmp(path + n - 4, ".bak") == 0)) ||
+        (n >= 5 && strcmp(path + n - 5, ".part") == 0)) {
+        return;
+    }
+    if (s_fnote_mtx != NULL && xSemaphoreTake(s_fnote_mtx, 0) != pdTRUE) {
+        return;
+    }
+    const uint8_t next = (uint8_t)((s_fnote_head + 1u) % FNOTE_MAX);
+    if (next == s_fnote_tail) {
+        s_fnote_tail = (uint8_t)((s_fnote_tail + 1u) % FNOTE_MAX);
+    }
+    snprintf(s_fnote[s_fnote_head], FNOTE_LEN, "%s", path);
+    s_fnote_head = next;
+    if (s_fnote_mtx != NULL) {
+        xSemaphoreGive(s_fnote_mtx);
+    }
+}
+
+static void file_note_process_one(void)
+{
+    char path[FNOTE_LEN];
+    bool have = false;
+    if (s_fnote_mtx != NULL && xSemaphoreTake(s_fnote_mtx, 0) == pdTRUE) {
+        if (s_fnote_tail != s_fnote_head) {
+            snprintf(path, sizeof path, "%s", s_fnote[s_fnote_tail]);
+            s_fnote_tail = (uint8_t)((s_fnote_tail + 1u) % FNOTE_MAX);
+            have = true;
+        }
+        (void)xSemaphoreGive(s_fnote_mtx);
+    }
+    if (!have) {
+        return;
+    }
+    char full[FILE_FULL_MAX];
+    struct stat st;
+    if (!resolve_path(path, false, full, sizeof full) ||
+        stat(full, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return;
+    }
+    uint8_t sha[32];
+    bool ok = false;
+    sha256_of(full, sha, &ok);
+    if (!ok) {
+        return;
+    }
+    manq_push(NC_MANIF_REC_SET, path, (uint32_t)st.st_size, sha, 0);
+}
+
 // 套用一筆（在 tick 內、已經攞到 s_lock）。append-only：只寫檔尾，唔重算全檔 CRC。
 static void manq_apply_one(void)
 {
@@ -770,6 +838,8 @@ void nc_file_scan_tick(void)
             }
             return;
         }
+        // firmware-created cache 檔：note → 讀檔算 SHA → manq；再由下面 append。
+        file_note_process_one();
         // manifest 自動記錄：冇 scan 進行時，每輪套用一筆（有 s_lock 保護）。
         // 有 scan 就等它寫完再套用，避免 append 被 rename 蓋走。
         if (s_manq_tail != s_manq_head && lock_try()) {
@@ -1673,5 +1743,9 @@ void nc_file_action_init(void)
     if (s_manq_mtx == NULL) {
         s_manq_mtx = xSemaphoreCreateMutex();
     }
+    if (s_fnote_mtx == NULL) {
+        s_fnote_mtx = xSemaphoreCreateMutex();
+    }
+    nc_cache_tbl_set_file_hook(file_note_hook); // cache 檔寫完自動入索引
     nc4_bus_set_tick_hook(nc_file_scan_tick);   // decode loop 每輪推進一步
 }

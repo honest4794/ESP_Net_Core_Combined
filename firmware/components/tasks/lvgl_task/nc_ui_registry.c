@@ -341,6 +341,7 @@ static bool save_registry_cache(void)
         ESP_LOGW(TAG, "registry cache 儲存失敗：%s", esp_err_to_name(err));
         return false;
     }
+    nc_cache_tbl_note_file("/cache/ui_registry.ncr");   // 自動入 NCMANIF
     return true;
 }
 

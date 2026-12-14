@@ -185,6 +185,7 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - 自動失效：FAT 事件（`manq`）→ mark_stale；paint 1 s 指紋＋STALE 自動 `content_reload()`（單一 writer）；UI tick／res_sync republish；唔靠 `0xF06F`。
 - 未做（Task F 前）：cfg 開機 hash 跳過 parse；**2026-12-14 深夜已補 Task F，見下面 §10**。layout KV hit 統計只有首次 miss（cache_test 有 hit 測試）；`nc_px_layer_clear()` 保留俾 host 測試。
 - 驗證數據（host 43/43、build `0x195b80`／1,661,824 B、OTA 56.7 s、上板全 7 slot valid、自動 reload）見 status §7.773；最新圖 `state-mgr-map.html`／`state-mgr-map.png`。
+- **2026-12-14 深夜補**：Task F、統一檔案索引、cache 檔文件地圖見 §10／§11。
 
 ---
 
@@ -199,3 +200,13 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
   - 相比 Task F 前 24,996–25,187 us：hit 省 **~10.1 ms（~40%）**；parse 12.7 ms 直接跳過；raw 讀 ~11.7 ms 仍要（NCSTATE fast path 都用同一 hash）。
 - **失效**：config 檔內容改動 → raw hash 變 → miss；手動改 whitespace 已驗 miss→重建；改完 key 穩定後下一個 boot hit。
 - **未做／限制**：cache 只覆蓋 cfg；raw 讀仍佔 ~11.7 ms；miss 背景寫 ~250 ms 喺 boot 後；factory reset／第一次 boot 可能因 config 自動補值而 miss 兩次；cache codec 由板上實測（ESP_PLATFORM 分支），host 測試只覆蓋原 config parser。
+
+---
+
+## 11. 2026-12-14 深夜：統一檔案索引（auto-index）＋cache 檔文件地圖
+
+- **問題**：Task F 的 `/data/cache/cfg.ncst`（以及 modes.ncst／names.ncc／layout `.ncc`）係開機 scan 之後先由 firmware 寫；WebMaster Files／manifest 見唔到，要手動 FILE_SCAN／重建或重開機。
+- **框架**：cache owner 寫完檔 → `nc_cache_tbl_note_file(path)`；`cache_tbl` file hook → file_action 排隊 → decode tick 讀檔算 SHA-256 → NCMANIF SET → `res_sync()` publish。未註冊 hook 前暫存 4 條；filter `.tmp/.bak/.part/manifest.ncst`。已接：cfg.ncst、modes.ncst、ui_registry.ncr、names.ncc、`<key>.ncc`、state.ncst、store.ncst。
+- **驗證**：OTA 後第一次 boot，**冇手動 FILE_SCAN**：manifest 已見 `/cache/cfg.ncst`；上傳 assets 後自動新增 modes.ncst／names.ncc／2 個 `.ncc`（25 項）；reboot 後 27 項、cfg hit 15.0 ms、state_us 3.5 ms、7/7 valid。詳見 status §7.775。
+- **文件**：新增 `docs/03_notes/cache-files.md`（全部 `/data/cache/*` 檔案、格式、owner、可重建性、slot、自動入索引、新增 cache checklist）；README／pixel-storage-layout／AGENTS／visual 已連。
+- **限制**：firmware 修剪／刪除 cache 檔時 manifest 舊 entry 等下次 boot／FILE_SCAN；schedule.ncc 未接 hook。

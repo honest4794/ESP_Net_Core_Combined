@@ -112,6 +112,14 @@ uint32_t nc_cache_tbl_kv_count(nc_cache_tbl_slot_t slot);
 bool nc_cache_tbl_kv_clear(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner);
 bool nc_cache_tbl_kv_key_at(nc_cache_tbl_slot_t slot, uint32_t idx, uint32_t *key_out);
 
+// ── 統一檔案索引（cache 檔自動入 NCMANIF，唔使手動 FILE_SCAN）──
+// owner 建立／更新 cache 檔之後叫 nc_cache_tbl_note_file(path)（傳 /cache/... 或
+// /data/cache/... 都得）。file_action 註冊 hook，將路徑排入 NCMANIF SET；
+// hook 未註冊前嘅 note 會暫存（最多 4 條），註冊時補送。
+typedef void (*nc_cache_tbl_file_hook_t)(const char *logical_path);
+void nc_cache_tbl_set_file_hook(nc_cache_tbl_file_hook_t hook);
+void nc_cache_tbl_note_file(const char *path);
+
 // ── 讀取／搜尋（任何組件）──
 // get：回 owner 嘅 data；state VALID → hits++；STALE → misses++（仍回舊 data，
 //      stale-while-revalidate；owner 應該盡快 rebuild）；EMPTY／DEFAULT → misses++、NULL。

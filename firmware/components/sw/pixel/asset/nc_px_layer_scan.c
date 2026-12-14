@@ -535,6 +535,8 @@ static void names_save(const char *base)
     }
     if (nc_px_name_dict_save(d, path) != ESP_OK) {
         ESP_LOGW(TAG, "names cache 儲存失敗（%s）", path);
+    } else {
+        nc_cache_tbl_note_file("/cache/names.ncc");   // 自動入 NCMANIF
     }
 #else
     (void)base;

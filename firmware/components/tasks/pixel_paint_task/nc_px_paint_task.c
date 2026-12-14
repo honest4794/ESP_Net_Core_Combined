@@ -618,7 +618,11 @@ static esp_err_t layout_cache_save(const nc_px_layout_t *l, const char *path, ui
     char cdir[96];
     (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
     (void)mkdir(cdir, 0777);                    // EEXIST 當成功
-    return nc_px_layout_save(l, path, key);
+    const esp_err_t se = nc_px_layout_save(l, path, key);
+    if (se == ESP_OK) {
+        nc_cache_tbl_note_file(path);           // /data/cache/<hex>.ncc → /cache/<hex>.ncc
+    }
+    return se;
 }
 
 // ── 熱／冷分層：只有「當前 mode 的 flat 表」值得放 internal ──
