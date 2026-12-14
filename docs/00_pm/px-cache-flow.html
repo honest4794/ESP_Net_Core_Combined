@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>統一快取 v4 — 開機判斷（有 cache 就用，冇才建立）＋ 狀態管理員</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e;
+    --green:#3DDC97; --blue:#42C2FF; --amber:#F0A500; --red:#FF6B6B; --violet:#B392F0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px 30px 36px;background:var(--bg);color:var(--ink);
+       font-family:system-ui,"Segoe UI","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;}
+  h1{font-size:21px;margin:0 0 4px;letter-spacing:.02em}
+  .sub{color:var(--dim);font-size:12.5px;margin-bottom:18px;line-height:1.65}
+  .sub code{background:#1f262e;padding:1px 5px;border-radius:4px;color:var(--blue);font-size:11.5px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 16px;font-size:12px;color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+        padding:13px 15px 8px;margin:0 0 22px}
+  .card h2{font-size:14.5px;margin:0 0 2px}
+  .card p{color:var(--dim);font-size:12px;margin:2px 0 6px;line-height:1.5}
+  svg{display:block;width:100%;height:auto}
+  .t{font-family:system-ui,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif}
+  .mono{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace}
+  .foot{color:var(--dim);font-size:12px;line-height:1.8}
+  .foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+
+<h1>統一快取 v4：有 cache 就用，冇 cache 才建立</h1>
+<div class="sub">
+  開機：掃描 FAT 下<b>所有</b> <code>*.json</code> → 拿 sha256 → 依次對 cache.hash、對<b>預設 hash</b>。<br>
+  原則：<b style="color:var(--green)">有 cache 就直接用</b>；冇 cache 才建立；<b style="color:var(--amber)">hash 對唔上才重建</b>；<b style="color:var(--red)">損毀／冇檔冇 cache → 預設</b>。
+</div>
+
+<div class="legend">
+  <span><i class="dot" style="background:var(--green)"></i>用 cache（唔讀 JSON）</span>
+  <span><i class="dot" style="background:var(--amber)"></i>重建（parse JSON）</span>
+  <span><i class="dot" style="background:var(--red)"></i>用預設（出廠值）</span>
+  <span><i class="dot" style="background:var(--blue)"></i>建立 cache</span>
+  <span><i class="dot" style="background:var(--violet)"></i>狀態管理員</span>
+</div>
+
+<!-- ═════════ 圖 B ═════════ -->
+<div class="card">
+<h2>圖 B　開機判斷：所有 *.json 一個一個過</h2>
+<p>同預設一樣（從未配置過）嘅分支：<b>有 cache 就照用；冇 cache 才幫佢建立</b>（由預設值寫入，hash = default_hash）。</p>
+
+<svg viewBox="0 0 1120 600" role="img" aria-label="開機判斷規則">
+  <defs>
+    <marker id="g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker>
+    <marker id="g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3DDC97"/></marker>
+    <marker id="g3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#F0A500"/></marker>
+    <marker id="g4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#FF6B6B"/></marker>
+    <marker id="g5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#42C2FF"/></marker>
+  </defs>
+
+  <!-- Row 1：檔案存在 -->
+  <text class="t" x="24" y="34" font-size="11" fill="#6e7681">① 檔案存在</text>
+  <rect x="24" y="44" width="190" height="54" rx="8" fill="#1c232b" stroke="#7d8590"/>
+  <text class="t" x="119" y="66" text-anchor="middle" font-size="11.5" fill="#e6edf3">檔案存在</text>
+  <text class="t" x="119" y="84" text-anchor="middle" font-size="10" fill="#8b949e">掃到 *.json</text>
+
+  <line x1="218" y1="71" x2="258" y2="71" stroke="#8b949e" stroke-width="1.6" marker-end="url(#g1)"/>
+
+  <rect x="262" y="44" width="240" height="54" rx="8" fill="#1c232b" stroke="#7d8590"/>
+  <text class="t" x="382" y="66" text-anchor="middle" font-size="11.5" fill="#e6edf3">file_hash == cache.hash？</text>
+  <text class="mono" x="382" y="84" text-anchor="middle" font-size="10" fill="#8b949e">檔案有冇改過</text>
+
+  <line x1="506" y1="71" x2="546" y2="71" stroke="#3DDC97" stroke-width="1.8" marker-end="url(#g2)"/>
+  <text class="t" x="526" y="62" text-anchor="middle" font-size="10" fill="#3DDC97">是</text>
+
+  <rect x="550" y="44" width="530" height="54" rx="8" fill="#0f2a20" stroke="#3DDC97"/>
+  <text class="t" x="815" y="66" text-anchor="middle" font-size="12" fill="#3DDC97">直接用 cache（唔讀 JSON、唔 parse）</text>
+  <text class="t" x="815" y="84" text-anchor="middle" font-size="10" fill="#9fd9bd">命中：零 IO、零解析</text>
+
+  <!-- 否 → Row 2 -->
+  <line x1="382" y1="102" x2="382" y2="128" stroke="#F0A500" stroke-width="1.6" marker-end="url(#g3)"/>
+  <text class="t" x="392" y="118" font-size="10.5" fill="#F0A500">否（hash 唔同／冇 cache 記錄）</text>
+
+  <!-- Row 2：預設 hash -->
+  <rect x="262" y="132" width="240" height="54" rx="8" fill="#0f2230" stroke="#42C2FF" stroke-dasharray="5 4"/>
+  <text class="t" x="382" y="154" text-anchor="middle" font-size="11" fill="#42C2FF">file_hash == default_hash？</text>
+  <text class="t" x="382" y="172" text-anchor="middle" font-size="10" fill="#8b949e">同出廠預設一模一樣？</text>
+
+  <line x1="506" y1="159" x2="546" y2="159" stroke="#42C2FF" stroke-width="1.8" marker-end="url(#g5)"/>
+  <text class="t" x="526" y="150" text-anchor="middle" font-size="10" fill="#42C2FF">是</text>
+
+  <!-- 是 → cache 有冇 -->
+  <rect x="550" y="132" width="200" height="54" rx="8" fill="#1c232b" stroke="#42C2FF" stroke-dasharray="5 4"/>
+  <text class="t" x="650" y="154" text-anchor="middle" font-size="11" fill="#42C2FF">cache 有記錄？</text>
+  <text class="t" x="650" y="172" text-anchor="middle" font-size="10" fill="#8b949e">已經建立過？</text>
+
+  <line x1="754" y1="159" x2="794" y2="159" stroke="#3DDC97" stroke-width="1.8" marker-end="url(#g2)"/>
+  <text class="t" x="774" y="150" text-anchor="middle" font-size="10" fill="#3DDC97">有</text>
+  <rect x="798" y="132" width="282" height="54" rx="8" fill="#0f2a20" stroke="#3DDC97"/>
+  <text class="t" x="939" y="154" text-anchor="middle" font-size="11.5" fill="#3DDC97">直接用 cache（唔 parse）</text>
+  <text class="t" x="939" y="172" text-anchor="middle" font-size="10" fill="#9fd9bd">有就用，唔重建</text>
+
+  <path d="M650,186 L650,215 L794,215" fill="none" stroke="#42C2FF" stroke-width="1.6" marker-end="url(#g5)"/>
+  <text class="t" x="660" y="208" font-size="10" fill="#42C2FF">冇</text>
+  <rect x="798" y="188" width="282" height="54" rx="8" fill="#0f2230" stroke="#42C2FF"/>
+  <text class="t" x="939" y="210" text-anchor="middle" font-size="11.5" fill="#42C2FF">建立 cache（由預設值寫入）</text>
+  <text class="t" x="939" y="228" text-anchor="middle" font-size="10" fill="#9cc7dd">hash = default_hash → 下次就可以直接 hit</text>
+
+  <!-- 否 → Row 3（重建） -->
+  <line x1="382" y1="186" x2="382" y2="286" stroke="#F0A500" stroke-width="1.6" marker-end="url(#g3)"/>
+  <text class="t" x="392" y="250" font-size="10.5" fill="#F0A500">否（同 cache 同預設都唔同 → 真係改過）</text>
+
+  <rect x="262" y="290" width="240" height="54" rx="8" fill="#241f14" stroke="#F0A500"/>
+  <text class="t" x="382" y="312" text-anchor="middle" font-size="11.5" fill="#F0A500">重建：parse JSON</text>
+  <text class="t" x="382" y="330" text-anchor="middle" font-size="10" fill="#e3d3b0">由檔案重新建立</text>
+
+  <line x1="506" y1="317" x2="546" y2="317" stroke="#3DDC97" stroke-width="1.8" marker-end="url(#g2)"/>
+  <text class="t" x="526" y="308" text-anchor="middle" font-size="10" fill="#3DDC97">成功</text>
+
+  <rect x="550" y="290" width="530" height="54" rx="8" fill="#0f2a20" stroke="#3DDC97"/>
+  <text class="t" x="815" y="312" text-anchor="middle" font-size="12" fill="#3DDC97">寫 cache（記新 hash）→ 用新結果</text>
+  <text class="t" x="815" y="330" text-anchor="middle" font-size="10" fill="#9fd9bd">之後開機就可以直接命中</text>
+
+  <!-- 損毀 → 預設 -->
+  <path d="M382,348 L382,386 L546,386" fill="none" stroke="#FF6B6B" stroke-width="1.6" marker-end="url(#g4)"/>
+  <text class="t" x="392" y="372" font-size="10.5" fill="#FF6B6B">parse 失敗（JSON 損毀）</text>
+  <rect x="550" y="362" width="530" height="52" rx="8" fill="#241a1a" stroke="#FF6B6B"/>
+  <text class="t" x="815" y="384" text-anchor="middle" font-size="12" fill="#FF6B6B">用 預設（出廠值）</text>
+  <text class="t" x="815" y="402" text-anchor="middle" font-size="10" fill="#c9a0a0">安全：系統唔會改 .json；改設定係經系統／恢復備份</text>
+
+  <!-- Row 4：冇檔案 -->
+  <text class="t" x="24" y="446" font-size="11" fill="#6e7681">② 檔案唔存在</text>
+  <rect x="24" y="456" width="190" height="54" rx="8" fill="#1c232b" stroke="#7d8590"/>
+  <text class="t" x="119" y="478" text-anchor="middle" font-size="11.5" fill="#e6edf3">檔案唔存在</text>
+  <text class="t" x="119" y="496" text-anchor="middle" font-size="10" fill="#8b949e">掃唔到 *.json</text>
+
+  <line x1="218" y1="483" x2="258" y2="483" stroke="#8b949e" stroke-width="1.6" marker-end="url(#g1)"/>
+
+  <rect x="262" y="456" width="240" height="54" rx="8" fill="#1c232b" stroke="#7d8590"/>
+  <text class="t" x="382" y="478" text-anchor="middle" font-size="11.5" fill="#e6edf3">cache 有記錄？</text>
+  <text class="t" x="382" y="496" text-anchor="middle" font-size="10" fill="#8b949e">上次建立過嘅值</text>
+
+  <line x1="506" y1="473" x2="546" y2="473" stroke="#3DDC97" stroke-width="1.8" marker-end="url(#g2)"/>
+  <text class="t" x="526" y="464" text-anchor="middle" font-size="10" fill="#3DDC97">有</text>
+
+  <rect x="550" y="456" width="530" height="54" rx="8" fill="#0f2a20" stroke="#3DDC97"/>
+  <text class="t" x="815" y="478" text-anchor="middle" font-size="12" fill="#3DDC97">直接用 cache（內容係空都當有效）</text>
+  <text class="t" x="815" y="496" text-anchor="middle" font-size="10" fill="#9fd9bd">缺檔唔係損毀、唔應該清走已建立嘅值</text>
+
+  <line x1="382" y1="514" x2="382" y2="540" stroke="#FF6B6B" stroke-width="1.6"/>
+  <line x1="382" y1="540" x2="546" y2="540" stroke="#FF6B6B" stroke-width="1.6" marker-end="url(#g4)"/>
+  <text class="t" x="392" y="532" font-size="10.5" fill="#FF6B6B">冇（第一次開機）</text>
+  <rect x="550" y="516" width="530" height="48" rx="8" fill="#241a1a" stroke="#FF6B6B"/>
+  <text class="t" x="815" y="544" text-anchor="middle" font-size="11.5" fill="#FF6B6B">用 預設（出廠值）</text>
+</svg>
+</div>
+
+<!-- ═════════ 圖 A ═════════ -->
+<div class="card">
+<h2>圖 A　狀態管理員 = 唯一參數入口</h2>
+<p>所有組件都係「搵狀態管理員攞參數」；冇任何組件自己讀 JSON、自己揸一份值。</p>
+
+<svg viewBox="0 0 1120 560" role="img" aria-label="狀態管理員單一入口">
+  <defs>
+    <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker>
+    <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#42C2FF"/></marker>
+    <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#B392F0"/></marker>
+  </defs>
+
+  <rect x="30" y="34" width="300" height="82" rx="9" fill="#1c232b" stroke="#7d8590"/>
+  <text class="t" x="180" y="58" text-anchor="middle" font-size="12.5" fill="#e6edf3">/data 下所有 *.json</text>
+  <text class="mono" x="180" y="78" text-anchor="middle" font-size="10.5" fill="#8b949e">config/*.json · ui/*.json</text>
+  <text class="mono" x="180" y="96" text-anchor="middle" font-size="10.5" fill="#8b949e">pixel/**/*.json · tasks/*.json</text>
+
+  <rect x="360" y="34" width="360" height="82" rx="9" fill="#241f14" stroke="#F0A500"/>
+  <text class="t" x="540" y="58" text-anchor="middle" font-size="12.5" fill="#F0A500">開機：逐個 *.json 拿 sha256</text>
+  <text class="t" x="540" y="78" text-anchor="middle" font-size="11" fill="#e3d3b0">對 cache.hash → 對 default_hash</text>
+  <text class="t" x="540" y="98" text-anchor="middle" font-size="10.5" fill="#8b949e">結果：cache ／ 預設 ／ 重建（見圖 B）</text>
+
+  <line x1="334" y1="75" x2="356" y2="75" stroke="#8b949e" stroke-width="1.6" marker-end="url(#m1)"/>
+
+  <rect x="240" y="170" width="640" height="132" rx="12" fill="#1a1526" stroke="#B392F0" stroke-width="2"/>
+  <text class="t" x="560" y="198" text-anchor="middle" font-size="15" fill="#B392F0">狀態管理員　（唯一參數入口）</text>
+  <text class="mono" x="560" y="224" text-anchor="middle" font-size="12" fill="#e6edf3">nc_state_get(key) / nc_cache_get(slot)</text>
+  <text class="t" x="560" y="246" text-anchor="middle" font-size="11.5" fill="#c9d1d9">回傳 typed 值 ＋ 來源（cache／重建／預設）</text>
+  <text class="t" x="560" y="268" text-anchor="middle" font-size="11" fill="#8b949e">內部：cache（值＋輸入 hash）　＋　出廠預設（含 hash）　＋　生命週期</text>
+  <text class="t" x="560" y="290" text-anchor="middle" font-size="10.5" fill="#7d6f9c">任何人要參數都要經呢度；冇人自己 hold 一份、冇人自己讀 JSON</text>
+
+  <line x1="540" y1="118" x2="560" y2="166" stroke="#B392F0" stroke-width="1.8" marker-end="url(#m3)"/>
+
+  <text class="t" x="30" y="356" font-size="11.5" fill="#8b949e">使用方（全部只讀）</text>
+
+  <g font-size="11">
+    <rect x="30" y="372" width="200" height="64" rx="8" fill="#0f2230" stroke="#42C2FF"/>
+    <text class="t" x="130" y="396" text-anchor="middle" fill="#42C2FF">pixel_effect_task</text>
+    <text class="t" x="130" y="416" text-anchor="middle" fill="#9cc7dd" font-size="10">模式表／目錄／名字</text>
+
+    <rect x="246" y="372" width="200" height="64" rx="8" fill="#0f2230" stroke="#42C2FF"/>
+    <text class="t" x="346" y="396" text-anchor="middle" fill="#42C2FF">pixel_paint_task</text>
+    <text class="t" x="346" y="416" text-anchor="middle" fill="#9cc7dd" font-size="10">layout 用嘅模式／映射</text>
+
+    <rect x="462" y="372" width="200" height="64" rx="8" fill="#0f2230" stroke="#42C2FF"/>
+    <text class="t" x="562" y="396" text-anchor="middle" fill="#42C2FF">lvgl_task</text>
+    <text class="t" x="562" y="416" text-anchor="middle" fill="#9cc7dd" font-size="10">UI 頁面／字型／主題</text>
+
+    <rect x="678" y="372" width="200" height="64" rx="8" fill="#0f2230" stroke="#42C2FF"/>
+    <text class="t" x="778" y="396" text-anchor="middle" fill="#42C2FF">driver／net</text>
+    <text class="t" x="778" y="416" text-anchor="middle" fill="#9cc7dd" font-size="10">hardware／driver／network</text>
+
+    <rect x="894" y="372" width="196" height="64" rx="8" fill="#0f2230" stroke="#42C2FF"/>
+    <text class="t" x="992" y="396" text-anchor="middle" fill="#42C2FF">NC4／HTTP</text>
+    <text class="t" x="992" y="416" text-anchor="middle" fill="#9cc7dd" font-size="10">查詢／狀態</text>
+  </g>
+
+  <line x1="130" y1="372" x2="330" y2="306" stroke="#42C2FF" stroke-width="1.4" marker-end="url(#m2)"/>
+  <line x1="346" y1="372" x2="420" y2="306" stroke="#42C2FF" stroke-width="1.4" marker-end="url(#m2)"/>
+  <line x1="562" y1="372" x2="562" y2="308" stroke="#42C2FF" stroke-width="1.4" marker-end="url(#m2)"/>
+  <line x1="778" y1="372" x2="704" y2="306" stroke="#42C2FF" stroke-width="1.4" marker-end="url(#m2)"/>
+  <line x1="992" y1="372" x2="794" y2="306" stroke="#42C2FF" stroke-width="1.4" marker-end="url(#m2)"/>
+
+  <text class="t" x="30" y="484" font-size="12" fill="#3DDC97">① 讀取：file_hash == cache.hash → 直接用 cache；冇檔但有 cache → 都直接用 cache（內容空都算有效）</text>
+  <text class="t" x="30" y="508" font-size="11.5" fill="#42C2FF">② 從未配置：file_hash == default_hash → 有 cache 就照用；冇 cache 才建立（hash=default_hash）</text>
+  <text class="t" x="30" y="532" font-size="12" fill="#F0A500">③ 重建：hash 同 cache 同預設都唔同 → parse JSON；成功就寫 cache（記新 hash）</text>
+  <text class="t" x="30" y="556" font-size="12" fill="#FF6B6B">④ 預設：JSON 損毀（parse 失敗）／冇檔又冇 cache</text>
+</svg>
+</div>
+
+<!-- ═════════ 圖 C ═════════ -->
+<div class="card">
+<h2>圖 C　生命週期狀態（對應圖 B）</h2>
+
+<svg viewBox="0 0 1120 420" role="img" aria-label="生命週期狀態機">
+  <defs>
+    <marker id="sG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3DDC97"/></marker>
+    <marker id="sA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#F0A500"/></marker>
+    <marker id="sR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#FF6B6B"/></marker>
+    <marker id="sD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6e7681"/></marker>
+  </defs>
+
+  <rect x="40" y="140" width="170" height="78" rx="10" fill="#12181f" stroke="#6e7681"/>
+  <text class="mono" x="125" y="170" text-anchor="middle" font-size="13" fill="#e6edf3">EMPTY</text>
+  <text class="t" x="125" y="192" text-anchor="middle" font-size="10.5" fill="#8b949e">未建立（開機）</text>
+
+  <rect x="300" y="140" width="220" height="78" rx="10" fill="#0f2a20" stroke="#3DDC97" stroke-width="2"/>
+  <text class="mono" x="410" y="170" text-anchor="middle" font-size="13" fill="#3DDC97">VALID</text>
+  <text class="t" x="410" y="192" text-anchor="middle" font-size="10.5" fill="#9fd9bd">可用（hash 對得上／缺檔但有 cache）</text>
+
+  <rect x="620" y="140" width="200" height="78" rx="10" fill="#241f14" stroke="#F0A500" stroke-width="2"/>
+  <text class="mono" x="720" y="170" text-anchor="middle" font-size="13" fill="#F0A500">STALE</text>
+  <text class="t" x="720" y="192" text-anchor="middle" font-size="10.5" fill="#e3d3b0">hash 同 cache 同預設都唔同</text>
+
+  <rect x="880" y="140" width="200" height="78" rx="10" fill="#241a1a" stroke="#FF6B6B" stroke-width="2"/>
+  <text class="mono" x="980" y="170" text-anchor="middle" font-size="13" fill="#FF6B6B">DEFAULT</text>
+  <text class="t" x="980" y="192" text-anchor="middle" font-size="10.5" fill="#c9a0a0">用出廠預設</text>
+
+  <line x1="214" y1="179" x2="294" y2="179" stroke="#3DDC97" stroke-width="2" marker-end="url(#sG)"/>
+  <text class="t" x="254" y="168" text-anchor="middle" font-size="10.5" fill="#3DDC97">① 建立</text>
+  <text class="t" x="254" y="200" text-anchor="middle" font-size="9.5" fill="#8b949e">parse OK 或</text>
+  <text class="t" x="254" y="214" text-anchor="middle" font-size="9.5" fill="#8b949e">有 cache</text>
+
+  <line x1="524" y1="170" x2="614" y2="170" stroke="#F0A500" stroke-width="2" marker-end="url(#sA)"/>
+  <text class="t" x="569" y="160" text-anchor="middle" font-size="10.5" fill="#F0A500">② hash 變</text>
+
+  <path d="M620,198 L524,198" fill="none" stroke="#3DDC97" stroke-width="2" marker-end="url(#sG)"/>
+  <text class="t" x="572" y="190" text-anchor="middle" font-size="10.5" fill="#3DDC97">③ 重建成功</text>
+
+  <line x1="824" y1="170" x2="874" y2="170" stroke="#FF6B6B" stroke-width="2" marker-end="url(#sR)"/>
+  <text class="t" x="849" y="160" text-anchor="middle" font-size="10" fill="#FF6B6B">④ 損毀</text>
+
+  <line x1="880" y1="198" x2="826" y2="198" stroke="#6e7681" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#sD)"/>
+  <text class="t" x="852" y="213" text-anchor="middle" font-size="9.5" fill="#8b949e">⑤ 重試</text>
+
+  <path d="M125,222 L125,330 L980,330 L980,224" fill="none" stroke="#FF6B6B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#sR)"/>
+  <text class="t" x="552" y="348" text-anchor="middle" font-size="11" fill="#FF6B6B">⑥ 冇檔又冇 cache → 用預設</text>
+
+  <path d="M360,136 C 360,86 460,86 460,136" fill="none" stroke="#3DDC97" stroke-width="2" marker-end="url(#sG)"/>
+  <text class="t" x="410" y="76" text-anchor="middle" font-size="11.5" fill="#3DDC97">⑦ 讀取：直接讀，0 成本</text>
+
+  <path d="M1060,222 L1060,260 L410,260 L410,224" fill="none" stroke="#3DDC97" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#sG)"/>
+  <text class="t" x="740" y="252" text-anchor="middle" font-size="10" fill="#3DDC97">⑧ 之後補到檔／修好 JSON → 重建成功</text>
+
+  <text class="t" x="40" y="392" font-size="11.5" fill="#c9d1d9">讀取 = ⑦　·　建立 = ①　·　重建 = ③（成功）／④（損毀→預設）　·　同預設一樣：有 cache 照用、冇才建立</text>
+</svg>
+</div>
+
+<div class="foot">
+  <b>已確認：</b>缺檔有 cache → 保留 cache；損毀 → 預設（安全，因為系統唔改 .json，改設定經系統／恢復備份）。<br>
+  <b>最新：</b><code>file_hash == default_hash</code>（從未配置過）→ <b>有 cache 就直接用；冇 cache 才建立</b>（由預設值寫入，hash = default_hash）。<br>
+  <b>下一步：</b>狀態管理員嘅 key 命名、值域、誰可以寫（driver init／UI 設定／0x2xxx 設定指令）。
+</div>
+
+</body>
+</html>

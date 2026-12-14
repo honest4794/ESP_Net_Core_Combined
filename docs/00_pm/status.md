@@ -23395,3 +23395,25 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
 - `phases=1／2` 未在真機驗（CP-F 用預設 4）；第二粒編碼器（第二個 PCNT unit）未驗。
 - 長按 700 ms／confirm 按鈕喺本輪冇逐項按（只 back 一次），機制同舊版一樣未改。
 - P4 的 PCNT（4 unit）未特別調參；C3 冇 PCNT 只行 fallback。
+
+### 7.770 2026-12-14（統一快取 Phase A：nc_cache 表 ＋ status cache；零讀取路徑改動）
+
+**背景**：RAM 解析表（`s_maps`／`s_modes`／`s_show`）一直冇 key、冇失效、冇 owner；
+重載只靠 `0xF06F`（測試區指令）。本輪只做第一步「集中表＋診斷」，唔改任何行為。
+
+- 新增 `firmware/components/sys/cache/`：`nc_cache.{h,c}`（CMakeLists 獨立 component）。
+  - 7 個固定 slot：`cfg`／`ui_pages`／`px_assets`／`px_mode_catalog`／`px_names`／
+    `px_layout`／`res_index`，每個有名＋owner（寫死喺 .c，唔可以由呼叫端改）。
+  - 狀態機：`EMPTY`／`VALID`／`STALE`／`DEFAULT`；API：`nc_cache_note/hit/miss`。
+  - `nc_cache_status_json()` 自己寫 `"cache":{...}`（跟 `status_put_*` 契約）。
+- `main.c`：`status` 加 `cache` block；`ph_storage()` 在 `cfg_fat_hash_sync()` 後
+  `nc_cache_note(NC_CACHE_CFG, VALID, s_cfg_fat_hash, s_cfg_parse_us)`。
+- `pixel_paint_task`：boot 與 `content_reload()` 的 `nc_px_layer_load_all()` 之後
+  登記 `px_assets` 狀態（成功 VALID／失敗 EMPTY）——**只記錄，唔改行為**。
+- Host 測試新增 `tools/hosttest/cache_test/`（狀態機記錄、hit／miss 計數、JSON 契約、
+  cap 不夠回 0、非法 slot 安全），已加入 `run_all.sh` 的 TESTS。
+- **未驗**：本機沙箱 bash 被封（E_ACCESSDENIED）、`gcc` 缺 cc1 → `run_all.sh`
+  同 `make.py build` 都跑唔到；需要喺可跑 bash／IDF 的環境補跑：
+  `bash tools/hosttest/run_all.sh`、`python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest`。
+  亦未上板。**不要當成已驗收。**
+- 計劃與圖：`docs/00_pm/px-cache-plan.md`、`docs/00_pm/px-cache-flow.html`（v4）。

@@ -150,6 +150,7 @@ static uint8_t (*const s_usb_kind_lookup)(uint8_t) = nc_port_usb_kind;
 #include "nc_state_boot.h"
 #include "nc_cred.h"        // 權威 DB：WiFi 憑證（多組 SSID），開機一定讀
 #include "nc_state_db.h"    // NCSTORE：權威 DB 的記錄數／generation（status cfg.db）
+#include "nc_cache.h"       // 統一快取表：Phase A 只登記狀態＋status cache
 #include "nc_mode_catalog.h" // 模式目錄（NCMODES）：全板唯一一本模式清單
 #include "nc_state_file.h"
 #include "nc_state_schema.h"
@@ -2177,10 +2178,16 @@ static size_t status_put_display(char *buf, size_t cap)
     return (n > 0 && (size_t)n < cap) ? (size_t)n : 0;
 }
 
+static size_t status_put_cache(char *buf, size_t cap)
+{
+    return nc_cache_status_json(buf, cap);
+}
+
 static const status_block_t k_status_blocks[] = {
     { "sys", status_put_sys, 0 },
     { "storage", status_put_storage, 0 },
     { "cfg", status_put_cfg, 0 },
+    { "cache", status_put_cache, 0 },
     { "log", status_put_log, 0 },
 #if CONFIG_FREERTOS_USE_TRACE_FACILITY
     { "rt", status_put_rt, 0 },
@@ -4175,6 +4182,8 @@ static esp_err_t ph_storage(void)
     s_state_apply_n = nc_state_apply_to_cfg();
     ESP_LOGI(TAG, "state→cfg：套用 %u 筆 override（B05 之前）", (unsigned)s_state_apply_n);
     cfg_fat_hash_sync();
+    // Phase A：只登記（零行為改動）。CFG 快取 = config 已 parse 完；key 用現成 hash。
+    nc_cache_note(NC_CACHE_CFG, NC_CACHE_VALID, s_cfg_fat_hash, s_cfg_parse_us);
     // system.json 的 "log_debug_mode"：
     //   0 = 正常（INFO、2 KB、USB 起來之後開始記 → 看到服務/bus 啟動）
     //   1 = 除錯（全部等級、8 KB、第一行開始）
