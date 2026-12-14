@@ -71,7 +71,7 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 
 ## 4. Task 進度
 
-- [x] **Task A（Phase A）**：新增 `firmware/components/sys/cache/`（`nc_cache.{h,c}`），
+- [x] **Task A（Phase A）**：新增 `firmware/components/sys/cache_tbl/`（`nc_cache_tbl.{h,c}`；原本叫 `sys/cache`／`nc_cache.h`，因同既有 `sys/nc_cache` 撞名而改名），
       slot 表 7 個＋狀態機記錄 API＋`status cache`；`main.c` 登記 `cfg`、`pixel_paint_task` 登記 `px_assets`；
       host 測試 `tools/hosttest/cache_test/` 加入 `run_all.sh`。**零讀取路徑改動**。
       （已驗：host 全綠含 cache_test；WSL2 IDF v6.1.1 build OK；OTA fw=2bf57125；status cache 7 slot、cfg=valid。）

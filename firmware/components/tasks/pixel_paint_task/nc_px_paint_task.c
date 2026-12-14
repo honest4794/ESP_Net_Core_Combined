@@ -66,7 +66,7 @@
 #include "nc_px_effect_hook.h"   // mode params → 效果（2026-12-03）
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
-#include "nc_cache.h"        // 統一快取表（Phase A：只登記 PX_ASSETS 狀態）
+#include "nc_cache_tbl.h"    // 統一快取狀態表（Phase A：只登記 PX_ASSETS）
 #include "nc_mode_catalog.h"   // 模式目錄：local 掃描嘅結果餵返唯一一本
 #include "nc_px_paint_api.h"
 #include "nc_px_content.h"   // 效果層（模式生命週期）
@@ -1400,8 +1400,8 @@ static esp_err_t content_reload(void)
     const esp_err_t le = nc_px_layer_load_all(s_content.pixel_dir);
     log_tree(s_content.pixel_dir);
     xSemaphoreGive(s_plan_mtx);
-    nc_cache_note(NC_CACHE_PX_ASSETS,
-                  (le == ESP_OK) ? NC_CACHE_VALID : NC_CACHE_EMPTY, 0, 0);
+    nc_cache_tbl_note(NC_CACHE_TBL_PX_ASSETS,
+                      (le == ESP_OK) ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_EMPTY, 0, 0);
     nc_content_on_scan_done(le == ESP_OK);
     if (le != ESP_OK) {
         content_set_fallback("reload：四層載入失敗");
@@ -1582,11 +1582,11 @@ static void content_start_pipeline(void)
     const esp_err_t le = nc_px_layer_load_all(pixel_dir);
     log_tree(pixel_dir);
     if (le != ESP_OK) {
-        nc_cache_note(NC_CACHE_PX_ASSETS, NC_CACHE_EMPTY, 0, 0);
+        nc_cache_tbl_note(NC_CACHE_TBL_PX_ASSETS, NC_CACHE_TBL_EMPTY, 0, 0);
         content_set_fallback("四層載入失敗（/data/pixel 缺失或 effects 全壞）");
         return;
     }
-    nc_cache_note(NC_CACHE_PX_ASSETS, NC_CACHE_VALID, 0, 0);
+    nc_cache_tbl_note(NC_CACHE_TBL_PX_ASSETS, NC_CACHE_TBL_VALID, 0, 0);
     (void)nc_content_boot_after_scan(pixel_dir);
 
     // ③ 起播 mode：先 (a) NCSTORE 上次選擇（跨重開機；UI confirm 寫）→
