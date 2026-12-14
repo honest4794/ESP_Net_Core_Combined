@@ -1743,7 +1743,7 @@ static uint32_t s_state_apply_n;   // nc_state_apply_to_cfg()：套用幾多筆 
 static size_t status_put_cfg(char *buf, size_t cap)
 {
     size_t off = 0;
-    char cj[288];
+    char cj[512];
     nc_cfg_json(cj, sizeof(cj));
     jappend(buf, cap, &off, "\"cfg\":%s", cj);
     {
@@ -5175,6 +5175,8 @@ void app_main(void)
 
     for (;;) {
         vTaskDelayUntil(&last_wake, period);
+
+        nc_cfg_cache_tick();          // Task F：cfg cache 背景寫入（miss 後一秒內完成）
 
         int64_t now_us = esp_timer_get_time();
         int64_t dt_us = now_us - prev_us;

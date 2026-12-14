@@ -89,7 +89,7 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - [x] **Task C**：自動失效：FAT 事件→mark_stale；paint 1 s 指紋＋STALE→`content_reload()`；UI tick／res_sync republish；唔靠 `0xF06F`。
 - [x] **Task D**：單一 writer＝owner 閘（publish 錯 owner → denied）；firmware 只剩 `nc_px_layer_load_all()` 內部 clear（host 測試仍可 call）；paint apply 用當前 gen 砌 layout key＋KV。
 - [x] **Task E**：狀態管理器＝`sys/cache_tbl` 擴充：owner 寫入權、publish／get／peek、state／key／gen／bytes、mark_stale／needs_rebuild、keyed-set KV、lookup ops（find／at／count）、路徑事件失效；**7／7 slot 已接線**，各 domain public 查詢入口全部經 manager ops。
-- [ ] **Task F**：開機 hash 比對原型（先 `cfg`；而家仲係每次 parse JSON 25.2 ms；下一步）。
+- [x] **Task F**：cfg 開機 cache 原型（`/data/cache/cfg.ncst`）：raw prefetch+hash（key=all/hw_drv/n_files）→ 對得上就還原 typed struct＋stats（跳過 5 份 JSON 的 cJSON parse）；唔夾／CRC／version／size 錯 → parse snapshot 再重建。cache 寫入排隊由主任務每秒 heartbeat 做（miss boot 唔受阻；冇 fsync，cache 可重建）。hit：raw 11.7 ms＋load 2.8 ms＝**cfg_us 14.9 ms**；miss：raw 11.8＋parse 12.7＋load 0.6＝**25.5 ms**（parse 省 12.7 ms；總共省 ~10.1 ms／~40%）；背景寫 184–278 ms。詳見 status §7.774。
 
 ---
 
@@ -183,5 +183,19 @@ EMPTY ──①建立──▶ VALID ◀──③重建成功── STALE ◀─
 - `sys/cache_tbl` 由 Phase A 狀態表擴充成**狀態管理器核心**（owner 寫入權／gen／publish／get／stale／KV／lookup ops／路徑事件）；7 個 slot 全部接線，owner＝實際唯一寫入者（見 §3）。
 - 各 domain 公開查詢入口經 manager：config getters、pixel map/mode/show/find、name dict `global_str`、mode catalog count/at/find、UI registry count/at/find、`nc_file_index_find`（NCMANIF）；layout 用 keyed-set＋gen key。
 - 自動失效：FAT 事件（`manq`）→ mark_stale；paint 1 s 指紋＋STALE 自動 `content_reload()`（單一 writer）；UI tick／res_sync republish；唔靠 `0xF06F`。
-- 未做：**Task F**（cfg 開機 hash 跳過 parse；而家 25.2 ms）；layout KV hit 統計只有首次 miss（cache_test 有 hit 測試）；`nc_px_layer_clear()` 保留俾 host 測試。
+- 未做（Task F 前）：cfg 開機 hash 跳過 parse；**2026-12-14 深夜已補 Task F，見下面 §10**。layout KV hit 統計只有首次 miss（cache_test 有 hit 測試）；`nc_px_layer_clear()` 保留俾 host 測試。
 - 驗證數據（host 43/43、build `0x195b80`／1,661,824 B、OTA 56.7 s、上板全 7 slot valid、自動 reload）見 status §7.773；最新圖 `state-mgr-map.html`／`state-mgr-map.png`。
+
+---
+
+## 10. 2026-12-14 深夜：Task F（cfg 開機 cache）落地
+
+- **做法**：`nc_cfg_boot()` 先 `nc_cfg_raw_prefetch()` 一次過讀 5 個 layer（system／hardware／tasks／resources／driver→devices fallback）＋feed raw hash（NCSTATE FILE_FP 照用）；`/data/cache/cfg.ncst` header 有 magic／ver／`key_all`／`key_hw_drv`／`n_files`／struct sizes／CRC。key 對得上 → memcpy 還原 struct＋stats；唔夾／CRC 錯 → miss，由 snapshot parse（唔重開檔）再建 cache。
+- **寫入唔阻開機**：實測 FAT 寫 4 KB cache 要 184–278 ms；所以 miss 只排隊，主任務每秒 heartbeat 叫 `nc_cfg_cache_tick()` 背景寫（冇 fsync；斷電只會令下次 miss）。`status cfg.cache` 見 `hit/raw_us/parse_us/load_us/write_us/pending/wstep[]`。
+- **量度（CP-F 0x9830，WebMaster API；fw 22ff68cf-dirty／app 088250de）**：
+  - miss boot（OTA 後第一次）：raw 11,809 us、parse 12,718 us、load 607 us → **cfg_us 25,486 us**；背景寫 183,920 us（`pending` 1 秒內清）。
+  - 第 2 次 boot（config 被 cid／tasks 自動補值，key 變）：raw 11,684、parse 12,766、load 1,898 → **cfg_us 26,702 us**；背景寫 277,873 us；key 1182155721→1021879242。
+  - 第 3 次 boot（key 穩定）：raw 11,684、parse **0**、load 2,803 → **cfg_us 14,890 us**（hit=1）。
+  - 相比 Task F 前 24,996–25,187 us：hit 省 **~10.1 ms（~40%）**；parse 12.7 ms 直接跳過；raw 讀 ~11.7 ms 仍要（NCSTATE fast path 都用同一 hash）。
+- **失效**：config 檔內容改動 → raw hash 變 → miss；手動改 whitespace 已驗 miss→重建；改完 key 穩定後下一個 boot hit。
+- **未做／限制**：cache 只覆蓋 cfg；raw 讀仍佔 ~11.7 ms；miss 背景寫 ~250 ms 喺 boot 後；factory reset／第一次 boot 可能因 config 自動補值而 miss 兩次；cache codec 由板上實測（ESP_PLATFORM 分支），host 測試只覆蓋原 config parser。

@@ -18,6 +18,13 @@
 #include <string.h>
 #include <strings.h>
 
+#if defined(ESP_PLATFORM)
+#include <errno.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "esp_timer.h"
+#endif
+
 // host test（cfgstruct_test）直接編這個檔，冇 sdkconfig.h：要有 guard。
 #if __has_include("sdkconfig.h")
 #include "sdkconfig.h"
@@ -42,6 +49,22 @@ static nc_devices_cfg_t s_dev;
 static void cfg_ops_ensure(void);
 static nc_cfg_stat_t   s_dev_stat;
 static bool s_loaded;
+
+// ── Task F：cfg 開機 cache 統計（status cfg.cache／log）──
+static uint32_t s_cfg_cache_hit;
+static uint32_t s_cfg_cache_raw_us;
+static uint32_t s_cfg_cache_parse_us;
+static uint32_t s_cfg_cache_blob_us;
+static uint32_t s_cfg_cache_load_us;
+static uint32_t s_cfg_cache_write_us;
+static uint32_t s_cfg_cache_wstep[8];
+static uint8_t  s_cfg_cache_pending;
+#if defined(ESP_PLATFORM)
+static uint32_t s_cfg_cache_save_key_all;
+static uint32_t s_cfg_cache_save_key_hw;
+static uint32_t s_cfg_cache_save_nfiles;
+static esp_err_t cfg_boot_cached(void);
+#endif
 
 // ───────────────────────── 小工具 ─────────────────────────
 
@@ -2217,7 +2240,11 @@ esp_err_t nc_cfg_boot(void)
 {
     cfg_ops_ensure();
     nc_cfg_raw_hash_begin();
+#if defined(ESP_PLATFORM)
+    const esp_err_t e = cfg_boot_cached();
+#else
     const esp_err_t e = nc_cfg_boot_ex(NULL, 0);
+#endif
     nc_cfg_raw_hash_end();
     return e;
 }
@@ -2653,16 +2680,321 @@ esp_err_t nc_cfg_boot_ex(const char *hw_base_json, size_t hw_base_len)
     return ESP_OK;
 }
 
+// ── Task F：cfg 開機 cache（/data/cache/cfg.ncst）────────────────────
+// 原型範圍：只 cache cfg 一個 domain。raw hash 照舊喺 nc_cfg_raw_hash_begin/end
+// 之間由 prefetch feed（NCSTATE 的 FILE_FP 照用）；key 對得上就跳過 5 份 JSON 的
+// cJSON parse，直接還原 typed struct＋stats；key 唔夾／檔案壞／version 唔同 → miss
+// （照舊 parse，然後覆寫 cache）。cache 只係加速，冇 cache 都完全正常。
+#if defined(ESP_PLATFORM)
+#define CFG_CACHE_PATH "/data/cache/cfg.ncst"
+#define CFG_CACHE_TMP  CFG_CACHE_PATH ".tmp"
+#define CFG_CACHE_VER  1u
+#define CFG_CACHE_NF   10           // 5 structs + 5 stats
+
+typedef struct {
+    uint8_t  magic[8];
+    uint16_t ver;
+    uint16_t hdr_size;
+    uint32_t key_all;
+    uint32_t key_hw_drv;
+    uint32_t n_files;
+    uint32_t payload_bytes;
+    uint32_t total_bytes;
+    uint32_t crc;
+    uint32_t sizes[CFG_CACHE_NF];
+} cfg_cache_hdr_t;
+
+static const uint8_t k_cfg_cache_magic[8] = { 'N', 'C', 'C', 'F', 'G', 'C', 0, 0 };
+
+static uint32_t cfg_cache_crc32(const void *data, size_t n)
+{
+    const uint8_t *p = (const uint8_t *)data;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; i++) {
+        crc ^= p[i];
+        for (int b = 0; b < 8; b++) {
+            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(crc & 1u)));
+        }
+    }
+    return ~crc;
+}
+
+static void cfg_cache_sizes(uint32_t out[CFG_CACHE_NF])
+{
+    out[0] = (uint32_t)sizeof(nc_system_cfg_t);
+    out[1] = (uint32_t)sizeof(nc_tasks_cfg_t);
+    out[2] = (uint32_t)sizeof(nc_resources_cfg_t);
+    out[3] = (uint32_t)sizeof(nc_hardware_cfg_t);
+    out[4] = (uint32_t)sizeof(nc_devices_cfg_t);
+    for (int i = 5; i < CFG_CACHE_NF; i++) {
+        out[i] = (uint32_t)sizeof(nc_cfg_stat_t);
+    }
+}
+
+static void cfg_cache_pack(uint8_t *p, size_t *off, const void *src, size_t n)
+{
+    memcpy(p + *off, src, n);
+    *off += n;
+}
+
+static void cfg_cache_unpack(const uint8_t *p, size_t *off, void *dst, size_t n)
+{
+    memcpy(dst, p + *off, n);
+    *off += n;
+}
+
+static bool cfg_cache_load(void)
+{
+    FILE *f = fopen(CFG_CACHE_PATH, "rb");
+    if (f == NULL) {
+        return false;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return false;
+    }
+    const long fsz = ftell(f);
+    if (fsz < (long)sizeof(cfg_cache_hdr_t) || fsz > 64 * 1024) {
+        fclose(f);
+        return false;
+    }
+    rewind(f);
+    cfg_cache_hdr_t h;
+    if (fread(&h, 1, sizeof h, f) != sizeof h) {
+        fclose(f);
+        return false;
+    }
+    uint32_t want_sizes[CFG_CACHE_NF];
+    cfg_cache_sizes(want_sizes);
+    uint64_t sum = 0;
+    for (int i = 0; i < CFG_CACHE_NF; i++) {
+        sum += want_sizes[i];
+    }
+    bool ok = (memcmp(h.magic, k_cfg_cache_magic, 8) == 0) &&
+              (h.ver == CFG_CACHE_VER) && (h.hdr_size == sizeof h) &&
+              (h.total_bytes == (uint32_t)fsz) &&
+              (h.payload_bytes == (uint32_t)(h.total_bytes - sizeof h)) &&
+              (sum == h.payload_bytes) &&
+              (h.key_all == nc_cfg_raw_hash()) &&
+              (h.key_hw_drv == nc_cfg_raw_hash_hw_drv()) &&
+              (h.n_files == nc_cfg_raw_hash_files());
+    for (int i = 0; ok && i < CFG_CACHE_NF; i++) {
+        ok = (h.sizes[i] == want_sizes[i]);
+    }
+    if (!ok) {
+        fclose(f);
+        return false;
+    }
+    uint8_t *buf = malloc(h.payload_bytes);
+    if (buf == NULL || fread(buf, 1, h.payload_bytes, f) != h.payload_bytes) {
+        free(buf);
+        fclose(f);
+        return false;
+    }
+    fclose(f);
+    if (cfg_cache_crc32(buf, h.payload_bytes) != h.crc) {
+        free(buf);
+        ESP_LOGW(TAG, "cfg cache CRC 唔夾 → 忽略並重建");
+        return false;
+    }
+    size_t off = 0;
+    cfg_cache_unpack(buf, &off, &s_sys, sizeof s_sys);
+    cfg_cache_unpack(buf, &off, &s_tasks, sizeof s_tasks);
+    cfg_cache_unpack(buf, &off, &s_resources, sizeof s_resources);
+    cfg_cache_unpack(buf, &off, &s_hw, sizeof s_hw);
+    cfg_cache_unpack(buf, &off, &s_dev, sizeof s_dev);
+    cfg_cache_unpack(buf, &off, &s_sys_stat, sizeof s_sys_stat);
+    cfg_cache_unpack(buf, &off, &s_tasks_stat, sizeof s_tasks_stat);
+    cfg_cache_unpack(buf, &off, &s_resources_stat, sizeof s_resources_stat);
+    cfg_cache_unpack(buf, &off, &s_hw_stat, sizeof s_hw_stat);
+    cfg_cache_unpack(buf, &off, &s_dev_stat, sizeof s_dev_stat);
+    free(buf);
+    return (off == h.payload_bytes);
+}
+
+static bool cfg_cache_save(void)
+{
+    uint32_t sz[CFG_CACHE_NF];
+    cfg_cache_sizes(sz);
+    uint64_t sum = 0;
+    for (int i = 0; i < CFG_CACHE_NF; i++) {
+        sum += sz[i];
+    }
+    if (sum > 32 * 1024) {
+        return false;
+    }
+    uint8_t *payload = malloc((size_t)sum);
+    if (payload == NULL) {
+        return false;
+    }
+    size_t off = 0;
+    cfg_cache_pack(payload, &off, &s_sys, sizeof s_sys);
+    cfg_cache_pack(payload, &off, &s_tasks, sizeof s_tasks);
+    cfg_cache_pack(payload, &off, &s_resources, sizeof s_resources);
+    cfg_cache_pack(payload, &off, &s_hw, sizeof s_hw);
+    cfg_cache_pack(payload, &off, &s_dev, sizeof s_dev);
+    cfg_cache_pack(payload, &off, &s_sys_stat, sizeof s_sys_stat);
+    cfg_cache_pack(payload, &off, &s_tasks_stat, sizeof s_tasks_stat);
+    cfg_cache_pack(payload, &off, &s_resources_stat, sizeof s_resources_stat);
+    cfg_cache_pack(payload, &off, &s_hw_stat, sizeof s_hw_stat);
+    cfg_cache_pack(payload, &off, &s_dev_stat, sizeof s_dev_stat);
+
+    cfg_cache_hdr_t h;
+    memset(&h, 0, sizeof h);
+    memcpy(h.magic, k_cfg_cache_magic, 8);
+    h.ver = CFG_CACHE_VER;
+    h.hdr_size = (uint16_t)sizeof h;
+    h.key_all = s_cfg_cache_save_key_all;
+    h.key_hw_drv = s_cfg_cache_save_key_hw;
+    h.n_files = s_cfg_cache_save_nfiles;
+    h.payload_bytes = (uint32_t)sum;
+    h.total_bytes = (uint32_t)(sizeof h + sum);
+    h.crc = cfg_cache_crc32(payload, (size_t)sum);
+    for (int i = 0; i < CFG_CACHE_NF; i++) {
+        h.sizes[i] = sz[i];
+    }
+
+    const int64_t s0 = esp_timer_get_time();
+    (void)mkdir("/data/cache", 0777);
+    const int64_t s1 = esp_timer_get_time();
+    bool ok = false;
+    FILE *f = fopen(CFG_CACHE_TMP, "wb");
+    const int64_t s2 = esp_timer_get_time();
+    int64_t s3 = s2, s4 = s2, s5 = s2, s6 = s2, s7 = s2, s8 = s2, s9 = s2;
+    if (f != NULL) {
+        // cache 係可重建（非權威）；唔做 fsync，避免 FAT flush 令 miss boot 慢。
+        // 寫到一半斷電 → header/CRC 驗證失敗 → 下次當 miss 重建，唔影響 config 本身。
+        ok = (fwrite(&h, 1, sizeof h, f) == sizeof h);
+        s3 = esp_timer_get_time();
+        ok = ok && (fwrite(payload, 1, (size_t)sum, f) == (size_t)sum);
+        s4 = esp_timer_get_time();
+        ok = ok && (fflush(f) == 0);
+        s5 = esp_timer_get_time();
+        if (fclose(f) != 0) {
+            ok = false;
+        }
+        s6 = esp_timer_get_time();
+        if (ok) {
+            (void)remove(CFG_CACHE_PATH);
+            s7 = esp_timer_get_time();
+            if (rename(CFG_CACHE_TMP, CFG_CACHE_PATH) != 0) {
+                ok = false;
+            }
+            s8 = esp_timer_get_time();
+        }
+        if (!ok) {
+            (void)remove(CFG_CACHE_TMP);
+            s9 = esp_timer_get_time();
+        }
+    }
+    free(payload);
+    s_cfg_cache_wstep[0] = (uint32_t)(s1 - s0);
+    s_cfg_cache_wstep[1] = (uint32_t)(s2 - s1);
+    s_cfg_cache_wstep[2] = (uint32_t)(s3 - s2);
+    s_cfg_cache_wstep[3] = (uint32_t)(s4 - s3);
+    s_cfg_cache_wstep[4] = (uint32_t)(s5 - s4);
+    s_cfg_cache_wstep[5] = (uint32_t)(s6 - s5);
+    s_cfg_cache_wstep[6] = (uint32_t)(s7 - s6);
+    s_cfg_cache_wstep[7] = (uint32_t)(s8 - s7);
+    ESP_LOGI(TAG, "cfg cache write：mkdir=%u open=%u hdr=%u data=%u flush=%u close=%u rm=%u rename=%u fail=%u（total=%u us，%s）",
+             (unsigned)(s1 - s0), (unsigned)(s2 - s1), (unsigned)(s3 - s2),
+             (unsigned)(s4 - s3), (unsigned)(s5 - s4), (unsigned)(s6 - s5),
+             (unsigned)(s7 - s6), (unsigned)(s8 - s7), (unsigned)(s9 - s8),
+             (unsigned)(esp_timer_get_time() - s0), ok ? "ok" : "FAIL");
+    return ok;
+}
+
+static esp_err_t cfg_boot_cached(void)
+{
+    s_cfg_cache_hit = 0;
+    s_cfg_cache_raw_us = 0;
+    s_cfg_cache_parse_us = 0;
+    s_cfg_cache_blob_us = 0;
+    s_cfg_cache_load_us = 0;
+    s_cfg_cache_write_us = 0;
+    s_cfg_cache_pending = 0;
+    memset(s_cfg_cache_wstep, 0, sizeof s_cfg_cache_wstep);
+
+    const int64_t t0 = esp_timer_get_time();
+    (void)nc_cfg_raw_prefetch();
+    const int64_t t1 = esp_timer_get_time();
+    s_cfg_cache_raw_us = (uint32_t)(t1 - t0);
+    // 記住今次開機 raw hash：miss 之後背景寫 cache 要用返同一組（config 檔案可能
+    // 喺 boot 之後被 cid／tasks 自動補值改動，背景寫嘅 key 必須係 parse 時嗰組）。
+    s_cfg_cache_save_key_all = nc_cfg_raw_hash();
+    s_cfg_cache_save_key_hw = nc_cfg_raw_hash_hw_drv();
+    s_cfg_cache_save_nfiles = nc_cfg_raw_hash_files();
+
+    const bool hit = cfg_cache_load();
+    const int64_t t2 = esp_timer_get_time();
+    if (hit) {
+        s_cfg_cache_hit = 1;
+        s_cfg_cache_load_us = (uint32_t)(t2 - t1);
+        s_cfg_cache_blob_us = s_cfg_cache_load_us;
+        s_loaded = true;
+        nc_cfg_raw_prefetch_release();
+        ESP_LOGI(TAG, "cfg cache HIT：raw=%u us、blob=%u us、合計≈%u us（跳過 cJSON parse；key=0x%08x）",
+                 (unsigned)s_cfg_cache_raw_us, (unsigned)s_cfg_cache_blob_us,
+                 (unsigned)(esp_timer_get_time() - t0), (unsigned)nc_cfg_raw_hash());
+        return ESP_OK;
+    }
+
+    const int64_t t3 = esp_timer_get_time();
+    const esp_err_t e = nc_cfg_boot_ex(NULL, 0);
+    const int64_t t4 = esp_timer_get_time();
+    s_cfg_cache_parse_us = (uint32_t)(t4 - t3);
+    nc_cfg_raw_prefetch_release();
+
+    s_cfg_cache_load_us = (uint32_t)(t2 - t1);
+    s_cfg_cache_blob_us = s_cfg_cache_load_us;
+    s_cfg_cache_pending = 1;        // 背景寫（nc_cfg_cache_tick）；唔阻開機
+    ESP_LOGI(TAG, "cfg cache MISS：raw=%u us、parse=%u us、load=%u us（cache 排隊背景寫；key=0x%08x）",
+             (unsigned)s_cfg_cache_raw_us, (unsigned)s_cfg_cache_parse_us,
+             (unsigned)s_cfg_cache_load_us, (unsigned)nc_cfg_raw_hash());
+    return e;
+}
+
+// main 每秒 heartbeat 叫：miss 之後寫 cache（~250 ms FAT 寫，唔放喺開機路徑）。
+void nc_cfg_cache_tick(void)
+{
+    if (!s_cfg_cache_pending) {
+        return;
+    }
+    s_cfg_cache_pending = 0;
+    const int64_t t0 = esp_timer_get_time();
+    const bool saved = cfg_cache_save();
+    const int64_t t1 = esp_timer_get_time();
+    s_cfg_cache_write_us = (uint32_t)(t1 - t0);
+    s_cfg_cache_blob_us = s_cfg_cache_load_us + s_cfg_cache_write_us;
+    ESP_LOGI(TAG, "cfg cache 背景寫：%u us（%s）", (unsigned)s_cfg_cache_write_us,
+             saved ? "已寫入" : "寫入失敗");
+}
+#else
+void nc_cfg_cache_tick(void) { }
+#endif  // ESP_PLATFORM
+
+void nc_cfg_cache_info(uint32_t *hit, uint32_t *raw_us, uint32_t *parse_us, uint32_t *blob_us)
+{
+    if (hit != NULL) *hit = s_cfg_cache_hit;
+    if (raw_us != NULL) *raw_us = s_cfg_cache_raw_us;
+    if (parse_us != NULL) *parse_us = s_cfg_cache_parse_us;
+    if (blob_us != NULL) *blob_us = s_cfg_cache_blob_us;
+}
+
 void nc_cfg_json(char *buf, size_t cap)
 {
     if (buf == NULL || cap == 0) {
         return;
     }
+    uint32_t chit = 0, craw = 0, cparse = 0, cblob = 0;
+    nc_cfg_cache_info(&chit, &craw, &cparse, &cblob);
     snprintf(buf, cap,
              "{\"sys\":{\"miss\":%u,\"bad\":%u,\"ver\":%u,\"def\":%u,\"inv\":%u,\"unk\":%u},"
              "\"tasks\":{\"miss\":%u,\"bad\":%u,\"ver\":%u,\"def\":%u,\"inv\":%u,\"unk\":%u},"
              "\"res\":{\"miss\":%u,\"bad\":%u,\"ver\":%u,\"def\":%u,\"inv\":%u,\"unk\":%u},"
-             "\"hw\":{\"miss\":%u,\"bad\":%u,\"ver\":%u,\"def\":%u,\"inv\":%u,\"unk\":%u}}",
+             "\"hw\":{\"miss\":%u,\"bad\":%u,\"ver\":%u,\"def\":%u,\"inv\":%u,\"unk\":%u},"
+             "\"cache\":{\"hit\":%u,\"raw_us\":%u,\"parse_us\":%u,\"load_us\":%u,\"write_us\":%u,"
+             "\"pending\":%u,\"wstep\":[%u,%u,%u,%u,%u,%u,%u,%u]}}",
              (unsigned)s_sys_stat.missing, (unsigned)s_sys_stat.bad_json,
              (unsigned)s_sys_stat.bad_version, (unsigned)s_sys_stat.defaulted,
              (unsigned)s_sys_stat.invalid, (unsigned)s_sys_stat.unknown,
@@ -2674,5 +3006,12 @@ void nc_cfg_json(char *buf, size_t cap)
              (unsigned)s_resources_stat.invalid, (unsigned)s_resources_stat.unknown,
              (unsigned)s_hw_stat.missing, (unsigned)s_hw_stat.bad_json,
              (unsigned)s_hw_stat.bad_version, (unsigned)s_hw_stat.defaulted,
-             (unsigned)s_hw_stat.invalid, (unsigned)s_hw_stat.unknown);
+             (unsigned)s_hw_stat.invalid, (unsigned)s_hw_stat.unknown,
+             (unsigned)chit, (unsigned)craw, (unsigned)cparse,
+             (unsigned)s_cfg_cache_load_us, (unsigned)s_cfg_cache_write_us,
+             (unsigned)s_cfg_cache_pending,
+             (unsigned)s_cfg_cache_wstep[0], (unsigned)s_cfg_cache_wstep[1],
+             (unsigned)s_cfg_cache_wstep[2], (unsigned)s_cfg_cache_wstep[3],
+             (unsigned)s_cfg_cache_wstep[4], (unsigned)s_cfg_cache_wstep[5],
+             (unsigned)s_cfg_cache_wstep[6], (unsigned)s_cfg_cache_wstep[7]);
 }

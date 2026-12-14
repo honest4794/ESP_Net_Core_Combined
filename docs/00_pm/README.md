@@ -31,7 +31,7 @@
 | [goal-hardware-acceleration.md](goal-hardware-acceleration.md) | **終極目標**：L3 硬件加速的定義、S3/P4 能力表、里程碑 M1–M5、量測方法 | 里程碑推進時 |
 | [briefing-2026-11-22-sdio-nc4.html](briefing-2026-11-22-sdio-nc4.html) | **對外彙報（17 頁，單檔可離線）**：SDIO 1-bit／4-bit、chunk、buffer 三組實測＋判讀；NC4 四個機制、域↔零件對照、兩條控制路徑、易錯點。← → 換頁、F 全螢幕、可印 PDF | 有新量測或新零件時 |
 | [px-cache-plan.md](px-cache-plan.md) | **統一快取計劃**：Phase A（狀態表＋診斷）已做；Task B–F 待做；§7 覆核發現、§8 接手狀態 | 每完成一個 Task |
-| [state-mgr-map.html](state-mgr-map.html)（PNG：[state-mgr-map.png](state-mgr-map.png)） | **統一狀態管理器最新圖**：7／7 slot 已接線、owner／gen／hit／miss、來源→manager→消費者、FAT 事件＋1 s 指紋自動失效、上板驗證數據；Task F 未做 | 每次狀態管理器更新 |
+| [state-mgr-map.html](state-mgr-map.html)（PNG：[state-mgr-map.png](state-mgr-map.png)） | **統一狀態管理器最新圖**：7／7 slot 已接線、owner／gen／hit／miss、來源→manager→消費者、FAT 事件＋1 s 指紋自動失效、Task F（cfg cache hit 14.9 ms）、上板驗證數據 | 每次狀態管理器更新 |
 | [boot-cache-map.html](boot-cache-map.html)（PNG：[boot-cache-map.png](boot-cache-map.png)／GIF：[boot-cache-map.gif](boot-cache-map.gif)） | **Phase A 歷史快照（已過時）**：B01–B11 開機時間線、當時 actual cache ⇄ `cache_tbl` 2／7 接線；睇最新請用 state-mgr-map | 歷史參考 |
 
 ### 圖（由 `tools/*_diagram.py` 產生，唔好手改）

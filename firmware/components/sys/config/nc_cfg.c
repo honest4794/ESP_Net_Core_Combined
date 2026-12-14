@@ -118,6 +118,103 @@ static bool path_of(const char *layer, char *out, size_t cap, const char *suffix
     return n > 0 && (size_t)n < cap;
 }
 
+// ── Task F：cfg 開機 cache raw snapshot ───────────────────────────
+// prefetch 一次過讀 5 個 layer（system、hardware、tasks、resources、driver；
+// driver 唔存在就讀 devices），按原本次序 feed raw hash，並保留 raw bytes。
+// 咁樣 cache hit 可以直接還原 struct（零 cJSON）；miss 就由 snapshot parse，
+// 唔使再開檔。boot 完成後一定要 nc_cfg_raw_prefetch_release()。
+typedef struct {
+    const char *layer;
+    char       *buf;
+    size_t      len;
+    bool        exists;
+} cfg_rb_ent_t;
+
+#define CFG_RB_MAX 6
+static cfg_rb_ent_t s_rb[CFG_RB_MAX];
+static int          s_rb_n;
+
+static cfg_rb_ent_t *rb_find(const char *layer)
+{
+    if (layer == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < s_rb_n; i++) {
+        if (strcmp(s_rb[i].layer, layer) == 0) {
+            return &s_rb[i];
+        }
+    }
+    return NULL;
+}
+
+void nc_cfg_raw_prefetch_release(void)
+{
+    for (int i = 0; i < s_rb_n; i++) {
+        free(s_rb[i].buf);
+    }
+    memset(s_rb, 0, sizeof s_rb);
+    s_rb_n = 0;
+}
+
+static bool rb_read_one(const char *layer)
+{
+    if (layer == NULL || s_rb_n >= CFG_RB_MAX) {
+        return false;
+    }
+    cfg_rb_ent_t *e = &s_rb[s_rb_n];
+    memset(e, 0, sizeof(*e));
+    e->layer = layer;
+    char path[64];
+    if (!path_of(layer, path, sizeof(path), NULL)) {
+        s_rb_n++;
+        return false;
+    }
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        s_rb_n++;
+        return false;
+    }
+    e->exists = true;
+    s_rb_n++;
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return true;
+    }
+    const long sz = ftell(f);
+    if (sz <= 0 || sz >= CFG_MAX) {
+        fclose(f);
+        ESP_LOGW(TAG, "%s 大小 %ld 不合理（上限 %d）", path, sz, CFG_MAX);
+        return true;
+    }
+    rewind(f);
+    char *buf = malloc((size_t)sz + 1);
+    if (buf == NULL) {
+        fclose(f);
+        ESP_LOGW(TAG, "%s 配置 %ld B 失敗（heap 不足）", path, sz);
+        return true;
+    }
+    const size_t n = fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    buf[n] = '\0';
+    raw_hash_feed(layer, buf, n);
+    e->buf = buf;
+    e->len = n;
+    return true;
+}
+
+bool nc_cfg_raw_prefetch(void)
+{
+    nc_cfg_raw_prefetch_release();
+    (void)rb_read_one("system");
+    (void)rb_read_one("hardware");
+    (void)rb_read_one("tasks");
+    (void)rb_read_one("resources");
+    if (!rb_read_one("driver")) {
+        (void)rb_read_one("devices");      // 舊名 fallback（同 boot_ex 一樣）
+    }
+    return s_rb_n > 0;
+}
+
 cfg_file_t *nc_cfg_open_ex(const char *layer, bool *exists)
 {
     if (exists != NULL) {
@@ -128,39 +225,58 @@ cfg_file_t *nc_cfg_open_ex(const char *layer, bool *exists)
         return NULL;
     }
 
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
-        return NULL;    // 缺檔 = 用預設（exists 保持 false）
-    }
-    if (exists != NULL) {
-        *exists = true;   // 檔案在：之後失敗就係「壞檔」而不是「缺檔」
-    }
-    // 只配置「檔案實際大小 + 1」：以前無條件要 16 KB，喺內部 RAM 碎片化時
-    // 會無聲失敗（回 NULL → 上層以為「冇 config」而靜靜用預設）。
-    if (fseek(f, 0, SEEK_END) != 0) {
+    // Task F：有 snapshot 就用 snapshot（raw hash 已喺 prefetch feed 過）。
+    cfg_rb_ent_t *rb = rb_find(layer);
+    char *buf = NULL;
+    size_t n = 0;
+    bool from_rb = false;
+    if (rb != NULL) {
+        if (exists != NULL) {
+            *exists = rb->exists;
+        }
+        if (!rb->exists || rb->buf == NULL) {
+            return NULL;       // 缺檔／讀唔到（prefetch 已 log）
+        }
+        buf = rb->buf;
+        n = rb->len;
+        from_rb = true;
+    } else {
+        FILE *f = fopen(path, "rb");
+        if (f == NULL) {
+            return NULL;    // 缺檔 = 用預設（exists 保持 false）
+        }
+        if (exists != NULL) {
+            *exists = true;   // 檔案在：之後失敗就係「壞檔」而不是「缺檔」
+        }
+        // 只配置「檔案實際大小 + 1」：以前無條件要 16 KB，喺內部 RAM 碎片化時
+        // 會無聲失敗（回 NULL → 上層以為「冇 config」而靜靜用預設）。
+        if (fseek(f, 0, SEEK_END) != 0) {
+            fclose(f);
+            return NULL;
+        }
+        const long sz = ftell(f);
+        if (sz <= 0 || sz >= CFG_MAX) {
+            fclose(f);
+            ESP_LOGW(TAG, "%s 大小 %ld 不合理（上限 %d）", path, sz, CFG_MAX);
+            return NULL;
+        }
+        rewind(f);
+        buf = malloc((size_t)sz + 1);
+        if (buf == NULL) {
+            fclose(f);
+            ESP_LOGW(TAG, "%s 配置 %ld B 失敗（heap 不足）", path, sz);
+            return NULL;
+        }
+        n = fread(buf, 1, (size_t)sz, f);
         fclose(f);
-        return NULL;
+        buf[n] = '\0';
+        raw_hash_feed(layer, buf, n);
     }
-    const long sz = ftell(f);
-    if (sz <= 0 || sz >= CFG_MAX) {
-        fclose(f);
-        ESP_LOGW(TAG, "%s 大小 %ld 不合理（上限 %d）", path, sz, CFG_MAX);
-        return NULL;
-    }
-    rewind(f);
-    char *buf = malloc((size_t)sz + 1);
-    if (buf == NULL) {
-        fclose(f);
-        ESP_LOGW(TAG, "%s 配置 %ld B 失敗（heap 不足）", path, sz);
-        return NULL;
-    }
-    const size_t n = fread(buf, 1, (size_t)sz, f);
-    fclose(f);
-    buf[n] = '\0';
-    raw_hash_feed(layer, buf, n);
 
     cJSON *root = cJSON_Parse(buf);
-    free(buf);
+    if (!from_rb) {
+        free(buf);
+    }
     if (root == NULL) {
         ESP_LOGW(TAG, "%s 不是合法 JSON → 用預設", path);
         return NULL;
@@ -174,7 +290,6 @@ cfg_file_t *nc_cfg_open_ex(const char *layer, bool *exists)
     cfg->root = root;
     return cfg;
 }
-
 cfg_file_t *nc_cfg_open(const char *layer)
 {
     return nc_cfg_open_ex(layer, NULL);

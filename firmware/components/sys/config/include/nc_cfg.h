@@ -76,6 +76,11 @@ uint32_t nc_cfg_raw_hash(void);         // 全部 layer（state.ncst 的 src_has
 uint32_t nc_cfg_raw_hash_hw_drv(void);  // 只 hardware+driver（同 ncportgen cfg hash 對）
 uint16_t nc_cfg_raw_hash_files(void);   // 累計到幾個檔
 
+// Task F：cfg 開機 cache 用——一次過讀 5 個 layer（原次序），順便 feed raw hash；
+// 之後 nc_cfg_open_ex 直接用 snapshot，唔再開檔／重複 feed。用完必須 release。
+bool     nc_cfg_raw_prefetch(void);
+void     nc_cfg_raw_prefetch_release(void);
+
 // 單核板唔砌 decode1。**要在 nc_cfg_boot() 之前呼叫**（main 在 app_main 最前面做）。
 // chip = NULL 或未知 → 保守用「CDC + 2 核」（跟舊行為一致）。
 // 已載入的 config 不受影響：這只改「缺檔／缺欄位時」的預設。
@@ -157,6 +162,10 @@ bool nc_cfg_layer_bad(const char *layer);
 
 // STATUS 用：{"sys":{"miss":0,"bad":0,"def":0,"inv":0,"unk":0},"tasks":{...}}
 void nc_cfg_json(char *buf, size_t cap);
+// Task F：cfg 開機 cache 統計（hit=1／raw_us／parse_us／blob_us）；冇 cache 時全 0。
+void nc_cfg_cache_info(uint32_t *hit, uint32_t *raw_us, uint32_t *parse_us, uint32_t *blob_us);
+// Task F：miss 之後 cache 寫入排隊，由主任務每秒 heartbeat 叫（唔阻開機）。
+void nc_cfg_cache_tick(void);
 
 #ifdef __cplusplus
 }

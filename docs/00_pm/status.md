@@ -23596,3 +23596,43 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   覆蓋（板上冇 NC4 指令直接 call）；`nc_px_layer_clear()` 保留俾 host 測試。
 - 圖：最新 [state-mgr-map.html](state-mgr-map.html)／[state-mgr-map.png](state-mgr-map.png)；舊 [boot-cache-map.html](boot-cache-map.html) 已標為 Phase A 歷史快照。
 - 本地 commit：`3e855a46`（未 push；image 由 commit 前 dirty tree 建，fw 顯示 `c330cfc9-dirty`）。
+
+### 7.774 2026-12-14（Task F 落地：cfg 開機 cache；hit 跳過 parse，cfg_us 25.5→14.9 ms）
+
+**目標**：Task F 原型——cfg 一個 domain 做開機 hash 比對、hit 跳過 JSON parse，量省幾多。
+
+**做法**
+- 新 `nc_cfg_raw_prefetch()`（`nc_cfg.c`）：一次過讀 5 個 layer（system／hardware／tasks／resources／driver，driver 唔存在 fallback devices），按原次序 feed raw hash；raw bytes 留 snapshot。`nc_cfg_open_ex()` 有 snapshot 就唔再開檔／唔重複 feed。
+- `/data/cache/cfg.ncst`：header（magic `NCCFGC`／ver 1／`key_all`／`key_hw_drv`／`n_files`／struct sizes ×10／payload bytes／total／CRC）；payload＝`s_sys,s_tasks,s_resources,s_hw,s_dev` ＋ 5 個 `nc_cfg_stat_t`。key／ver／size／CRC 全部對得上 → memcpy 還原、`s_loaded=true`、跳過 `nc_cfg_boot_ex()` 的 cJSON parse。
+- miss：由 snapshot parse（`nc_cfg_boot_ex` 照行）→ 排隊背景寫 cache；**唔喺開機路徑寫**。實測 FAT 寫 4 KB 要 184–278 ms，所以由主任務每秒 heartbeat 叫 `nc_cfg_cache_tick()` 寫（冇 fsync；斷電只會令下次 miss，header/CRC 擋壞檔）。`nc_cfg_boot()` 仍然 `raw_hash_begin/end`，NCSTATE FILE_FP 不受影響。
+- `status cfg.cache` 新增：`hit`／`raw_us`／`parse_us`／`load_us`／`write_us`／`pending`／`wstep[8]`；`cj` buffer 288→512。
+- 不變量：cfg cache 只係加速；key 唔夾、檔壞、version/size 錯、CRC 錯 → 照舊 parse 並重建，行為同 Task F 前一樣。
+
+**量度（CP-F `0x9830`，經 WebMaster API；fw `22ff68cf-dirty`／app `088250de`；image 1,665,552 B、sha256 `d3d484f9…`；OTA 58.5 s）**
+| 開機 | 情況 | raw_us | parse_us | load_us | cfg_us | 背景 write_us | key |
+|---|---|---|---|---|---|---|---|
+| boot 1（OTA 後） | miss | 11,809 | 12,718 | 607 | **25,486** | 183,920 | 1182155721 |
+| boot 2 | miss（config 自動補值） | 11,684 | 12,766 | 1,898 | **26,702** | 277,873 | 1021879242 |
+| boot 3 | **hit** | 11,684 | **0** | 2,803 | **14,890** | 0 | 1021879242 |
+- 對比 Task F 前：`cfg_us` 24,996–25,187 us → **hit 14,890 us（省 ~10.1 ms／~40%）**；parse 12.7 ms 直接跳過；raw 讀 11.7 ms 仍要（NCSTATE fast path 用同一 hash）；load 2.8 ms。
+- 手動失效：改 `/config/system.json` 加一個 newline → raw hash 變、key 4205606702、miss（parse 12,813 us）；build 後 key 穩定即 hit。
+- `cfg cache write` 拆解（boot2）：mkdir 1.2 ms、open 1.4、hdr 0.1、data 76.7、flush 0.03、close 65.8、rm 97.6、rename 33.7 ms → 合共 277.9 ms；off boot path 所以唔影響 cfg_us。
+
+**WebMaster 驗證（`http://127.0.0.1:8011/`，連 `/dev/cu.usbmodem11401` @ `0x9830`）**
+- OTA 用 `POST /api/firmware?apply=1&expect_chip=esp32s3`（58.5 s）；reboot 用 `POST /api/reboot`；上傳用 `PUT /api/file`；狀態用 `GET /api/status?keys=cfg|cache|display`。
+- 重新上傳 Matrix-Show 64px assets（effects／map／2 modes／registry）後，**7/7 slot valid**：
+  - `cfg` valid（key 1021879242、hit 40、miss 2；hit boot cfg_us 14.9 ms）
+  - `ui_pages` valid（gen 2、key 3325313590、bytes 12；上傳 `/ui/pages/settings.json` 後 gen1→2、key 變、errors 0）
+  - `px_assets` valid（gen 3、key 498490421、hit 28／miss 6）
+  - `px_mode_catalog` valid（gen 4、key 2、bytes 2、hit 888／miss 12）
+  - `px_names` valid（gen 3、bytes 4、hit 6／miss 18）
+  - `px_layout` valid（gen 1、key 3243679099、KV n 1）
+  - `res_index` valid（gen 10、bytes 1507）
+  - paint `draws 251／fail 0`、UI `pages 12／errors 0`。
+- Host：`bash tools/hosttest/run_all.sh` **43/43**（cfgstruct_test 250/250；cache_test 等全綠）。
+
+**限制**
+- cache 只覆蓋 cfg；raw 讀 ~11.7 ms 仍在（要同 NCSTATE 一齊做 stat/hash 快路徑先再省）。
+- miss 背景寫 ~184–278 ms（boot 後一秒內）；factory reset 後第一次 boot 因 cid／tasks 自動補值，通常要 miss 兩次先穩定 hit。
+- cache codec 只在 ESP_PLATFORM 編譯（板測）；host 測試覆蓋原 parser 同 JSON 輸出，未直接測 blob encode/decode。
+- 舊 `boot-cache-map` 仍係歷史；最新圖更新見 §7.774 後 `state-mgr-map`（已加 Task F）。
