@@ -23574,7 +23574,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - host：`bash tools/hosttest/run_all.sh` **43/43**。
 - build：ModeTest `0x195b80`（**1,661,824 B**、分區剩 60%、`git_dirty=true`）；
   OTA `tools/ota.py --port /dev/cu.usbmodem11401 --addr 0x9830` → WRITE **56.7 s／28.6 KB/s**、
-  END ok、APPLY（該次較慢；前一次同大小 29.7 s）。
+  END ok、APPLY（該次較慢；前一次 1,661,344 B 為 29.7 s；image sha256 `a8ed6927…`）。
 - 重開：`fw=c330cfc9-dirty`、`app=e4203f2a`、`rst=3`、`cid=38960`。
 - baseline（未有 `/pixel` assets）：`cfg=valid`（key 1182155721、hit 32+）、`ui_pages=valid`
   （key 442998746、bytes 12、hit 2）、`px_assets=default`（gen1、miss 3）、
@@ -23595,3 +23595,4 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   見 miss（首次 build；cache_test 有 hit 測試）；`res_index` find 由 `nc_manif_find` host 測試
   覆蓋（板上冇 NC4 指令直接 call）；`nc_px_layer_clear()` 保留俾 host 測試。
 - 圖：最新 [state-mgr-map.html](state-mgr-map.html)／[state-mgr-map.png](state-mgr-map.png)；舊 [boot-cache-map.html](boot-cache-map.html) 已標為 Phase A 歷史快照。
+- 本地 commit：`3e855a46`（未 push；image 由 commit 前 dirty tree 建，fw 顯示 `c330cfc9-dirty`）。
