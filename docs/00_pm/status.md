@@ -23630,6 +23630,14 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
   - `res_index` valid（gen 10、bytes 1507）
   - paint `draws 251／fail 0`、UI `pages 12／errors 0`。
 - Host：`bash tools/hosttest/run_all.sh` **43/43**（cfgstruct_test 250/250；cache_test 等全綠）。
+- **最終工具檢查**（WebMaster `GET /api/status?keys=...`，fw `22ff68cf-dirty`／app `088250de`，up_s≈198）：
+  - `status ?` 17 keys 正常；`cfg.cache={hit:1, raw_us:11684, parse_us:0, load_us:2803, write_us:0, pending:0}`；
+    `t={cfg_us:14890, state_us:3466, store_us:4995}` → NCSTATE fast path 亦 hit（3.5 ms）。
+  - 7/7 slot valid：`cfg` key 1021879242（hit 47）、`ui_pages` gen2 key 3325313590 bytes12、
+    `px_assets` gen3 key 498490421、`px_mode_catalog` gen4 key2 bytes2（n=2，hit 1510）、
+    `px_names` gen3 bytes4、`px_layout` gen1 key 3243679099 n1、`res_index` gen10 bytes1507。
+  - `modes {src:1,n:2}`；display `mode steps 256／total 256／elapsed 5120`、`draws 251／fail 0`、UI `pages 12／errors 0`。
+- 本地 commit：`faf8d11f`（未 push）。
 
 **限制**
 - cache 只覆蓋 cfg；raw 讀 ~11.7 ms 仍在（要同 NCSTATE 一齊做 stat/hash 快路徑先再省）。
