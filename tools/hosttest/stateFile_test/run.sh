@@ -14,5 +14,6 @@ cc -std=c17 -Wall -Wextra -Werror -O2 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOUR
    "$ROOT/firmware/components/sys/state/nc_state_blob.c" \
    "$ROOT/firmware/components/sys/state/nc_state_file.c" \
    "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
+   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_dict.c" \
    "$T/stateFile_test.c" -o "$OUT/stateFile_test"
 "$OUT/stateFile_test"

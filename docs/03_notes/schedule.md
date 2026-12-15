@@ -67,20 +67,24 @@ schedule task ──push 整幀──► nc4_bus("nctx") ──► decodeN（本
 - 好處：廣播政策、ADDR 過濾、echo 抑制、轉寄統計**全部沿用**現有路徑，
   排程唔會變成第二套規則。
 
-## 4. 快取：`NCSCHED`（`/data/cache/schedule.ncc`）
+## 4. 快取：`NCSCHED`（`/data/cache/schedule.ncst`）
 
 用家指定（2026-12-01）：「json 的壓縮快存方法，用最小的體積來儲存；開機先掃描，
 文件冇更新就直接用快存，放進 PSRAM 需要時讀取。」
 
-做法同 `state.ncst`／`<key>.ncc` 完全一致：
+做法同 `state.ncst`／其他 fixed `.ncst` 完全一致：
 
 1. 開機 `stat("/data/schedule.json")` → `(size, mtime)`。
 2. 同 cache header 的 `(src_size, src_mtime)` 對得上 → **直接用 cache**（放 PSRAM）。
 3. 對唔上（改過／冇 cache／壞／版本唔夾）→ parse JSON → 重新 encode → 原子寫
    （tmp → rename；舊檔留 `.bak`）。壞 cache **唔會靜默生效**：CRC 或結構唔對就重建。
-4. 寫入成功後 `nc_cache_tbl_note_file("/cache/schedule.ncc")` → 自動入 NCMANIF（final v2；
-   失敗／`.tmp`／`.bak` 唔 note）。layout cleanup／trim 只認 strict 8-hex `<key>.ncc`，
-   **一定唔會**把 `schedule.ncc` 當 layout 刪或計入 layout bytes。
+4. 寫入成功後 `nc_cache_tbl_note_file("/cache/schedule.ncst")` → 自動入 NCMANIF；
+   同時 `nc_cache_dict_touch(SCHEDULE, 0, source_fp=FNV-1a(size,mtime), ver=1, VALID, 0)`；
+   失敗／`.tmp`／`.bak` 唔 note。layout cleanup／trim 只認 `layout_<mode_id>.ncst`
+   （migration 清舊 `<8hex>.ncc`／`.layout`），**一定唔會**把 `schedule.ncst` 當 layout 刪或
+   計入 layout bytes。
+5. 舊 `schedule.ncc`（＋`.ncc.bak`／`schedule.tmp`）開機清走＋`forget_file("/cache/schedule.ncc")`；
+   新 `.ncst` 寫好／讀到後亦會再清一次（defense in depth）。
 
 格式（詳見 `firmware/components/tasks/schedule/include/nc_sched_fmt.h`）：
 

@@ -6,10 +6,11 @@
 //   ③ 要留 trace：USB log 串流唔可靠，但呢個版本先集中喺 `status sched.status`
 //      （RTT 穩定、唔會寫爆 FAT）；`/data/schedule_trace.log` 留待下一版。
 //
-// 快取：`/data/cache/schedule.ncc`（NCSCHED）。開機只 stat JSON（size＋mtime），
+// 快取：`/data/cache/schedule.ncst`（NCSCHED）。開機只 stat JSON（size＋mtime），
 // 同 cache header 對得上就直接用 cache（PSRAM）；唔中才 parse JSON 重建。
-// 同 `state.ncst`／`<key>.ncc` 同一套規矩：cache 係 derived，壞／舊都要自動重建，
-// 而且**唔可以靜默生效**。
+// 同 `state.ncst` 等其他 fixed `.ncst` 同一套規矩：cache 係 derived，壞／舊都要自動
+// 重建，而且**唔可以靜默生效**。舊版 `schedule.ncc`／`.ncc.bak` 喺新 cache 寫入／
+// 讀到之後清走＋forget（舊 logical path 唔留 manifest ghost）。
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,7 @@
 #include "nc4.h"
 #include "nc4_bus.h"
 #include "nc_cache_tbl.h"       // 成功寫 cache 後自動入 NCMANIF（file index）
+#include "nc_cache_dict.h"      // 統一字典 fixed SCHEDULE：write_cache／load 成功 → touch
 #include "nc_prio.h"
 #include "nc_sched_fmt.h"
 #include "nc_schedule.h"
@@ -32,9 +34,13 @@
 static const char *TAG = "schedule";
 
 #define NC_SCHED_JSON_PATH  "/data/schedule.json"
-#define NC_SCHED_CACHE_PATH "/data/cache/schedule.ncc"
-#define NC_SCHED_TMP_PATH   "/data/cache/schedule.tmp"
-#define NC_SCHED_BAK_PATH   "/data/cache/schedule.ncc.bak"
+#define NC_SCHED_CACHE_PATH "/data/cache/schedule.ncst"
+#define NC_SCHED_TMP_PATH   "/data/cache/schedule.ncst.tmp"
+#define NC_SCHED_BAK_PATH   "/data/cache/schedule.ncst.bak"
+// 舊版檔名（`.ncc`）：新 `.ncst` 成功寫入／讀到後清走；舊 logical path 要 forget。
+#define NC_SCHED_LEGACY_PATH "/data/cache/schedule.ncc"
+#define NC_SCHED_LEGACY_BAK  "/data/cache/schedule.ncc.bak"
+#define NC_SCHED_LEGACY_TMP  "/data/cache/schedule.tmp"   // 舊版寫入用嘅 tmp
 
 // /schedule.json 係人手寫：2 KB 已經好誇張（64 筆 × 約 60 B）。
 #define NC_SCHED_JSON_MAX   2048
@@ -116,8 +122,35 @@ static void ensure_parent_dir(const char *path)
     }
 }
 
+// 字典 fixed SCHEDULE 的 source_fp：JSON 來源指紋（size＋mtime 混合；0 留畀未知）。
+static uint32_t sched_source_fp(uint32_t size, uint32_t mtime)
+{
+    uint32_t h = 2166136261u;              // FNV-1a（同 UI registry 指紋同一風格）
+    h = (h ^ size) * 16777619u;
+    h = (h ^ mtime) * 16777619u;
+    return (h != 0u) ? h : 1u;
+}
+
+// 清舊 `.ncc`（+`.ncc.bak`、舊 tmp）：只喺新 `.ncst` 成功寫入／讀到之後叫。
+// `.ncc` 之前有 note 入 NCMANIF → 刪成功先 forget；`.bak`／`.tmp` 被索引 filter 排除，
+// 靜默刪走就得（唔會累積）。
+static void cleanup_legacy_cache(void)
+{
+    struct stat st;
+    if (stat(NC_SCHED_LEGACY_PATH, &st) == 0) {
+        if (remove(NC_SCHED_LEGACY_PATH) == 0) {
+            nc_cache_tbl_forget_file("/cache/schedule.ncc");
+        } else {
+            ESP_LOGW(TAG, "舊 schedule cache 刪唔到：%s（errno=%d）",
+                     NC_SCHED_LEGACY_PATH, errno);
+        }
+    }
+    (void)remove(NC_SCHED_LEGACY_BAK);
+    (void)remove(NC_SCHED_LEGACY_TMP);
+}
+
 // 成功先回 true；冇寫入／寫唔完整／rename 失敗都回 false（caller 唔可以當成功）。
-static bool write_cache(const uint8_t *blob, size_t len)
+static bool write_cache(const uint8_t *blob, size_t len, uint32_t source_fp)
 {
     ensure_parent_dir(NC_SCHED_CACHE_PATH);
     FILE *f = fopen(NC_SCHED_TMP_PATH, "wb");
@@ -141,12 +174,16 @@ static bool write_cache(const uint8_t *blob, size_t len)
         // 舊 cache 已搬去 .bak、新檔又 rename 唔到 → 主檔消失；唔好留 manifest ghost。
         struct stat st;
         if (stat(NC_SCHED_CACHE_PATH, &st) != 0) {
-            nc_cache_tbl_forget_file("/cache/schedule.ncc");
+            nc_cache_tbl_forget_file("/cache/schedule.ncst");
         }
         return false;
     }
     // 成功 rename 之後才 note：manifest SET 會指住新檔（SHA 由 file_action 計）。
-    nc_cache_tbl_note_file("/cache/schedule.ncc");
+    nc_cache_tbl_note_file("/cache/schedule.ncst");
+    // 統一字典 fixed SCHEDULE：新 cache 寫好 → touch（src_fp = JSON size/mtime）。
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_SCHEDULE, 0, source_fp, 1u,
+                              NC_CACHE_TBL_VALID, 0);
+    cleanup_legacy_cache();   // 新 .ncst 已寫好 → 舊 .ncc 可以清（連 manifest forget）
     ESP_LOGI(TAG, "cache 已更新：%s（%u B）", NC_SCHED_CACHE_PATH, (unsigned)len);
     return true;
 }
@@ -419,6 +456,9 @@ static void schedule_load(void)
     s.sent = 0;
     s.drops = 0;
     s.cache_state = "none";
+    // 舊 `schedule.ncc` 已經唔會再讀：一開機就清走（連 manifest forget），
+    // 即使 JSON 未建立／解析失敗都唔應該留低舊格式檔（唔會累積）。
+    cleanup_legacy_cache();
 
     uint32_t jsize = 0, jmtime = 0;
     if (!stat_of(NC_SCHED_JSON_PATH, &jsize, &jmtime)) {
@@ -475,7 +515,7 @@ static void schedule_load(void)
             ESP_LOGW(TAG, "NCSCHED 自檢失敗（encode 完 decode 唔過）→ idle");
             return;
         }
-        if (write_cache(s.blob, blob)) {
+        if (write_cache(s.blob, blob, sched_source_fp(jsize, jmtime))) {
             s.cache_state = "rebuilt";
         } else {
             // 建得成但落唔到盤：排程照用 RAM 嘅結果，但 status 唔可以扮 cache 已更新。
@@ -484,6 +524,10 @@ static void schedule_load(void)
         }
     } else {
         s.cache_state = "hit";
+        // 統一字典 fixed SCHEDULE：cache 命中（來源 size/mtime 對得上、decode 成功）→ touch。
+        (void)nc_cache_dict_touch(NC_CACHE_KIND_SCHEDULE, 0, sched_source_fp(jsize, jmtime),
+                                  1u, NC_CACHE_TBL_VALID, 0);
+        cleanup_legacy_cache();
     }
 
     s.repeat = s.view.meta.repeat;

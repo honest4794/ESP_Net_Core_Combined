@@ -20,5 +20,6 @@ cc -std=c17 -Wall -Wextra -Werror -O2 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOUR
    -DNC_MODE_PATH="\"$DATA/modes.ncst\"" \
    "$ROOT/firmware/components/sys/mode/nc_mode_catalog.c" \
    "$T/host_esp_timer.c" \
-   "$T/modecat_test.c" "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" -o "$OUT/modecat_test"
+   "$T/modecat_test.c" "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
+   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_dict.c" -o "$OUT/modecat_test"
 "$OUT/modecat_test"

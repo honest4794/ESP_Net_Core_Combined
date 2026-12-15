@@ -1,8 +1,10 @@
 // nc_ui_registry.c — page 自動登記（embedded＋FAT），同 ui.json 全域設定。
 #include "nc_cache_tbl.h"
+#include "nc_cache_dict.h"
 #include "nc_ui_registry.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,7 +25,12 @@ static const char *TAG = "ui_reg";
 #define UI_PAGES_DIR  "/data/ui/pages"
 #define UI_REG_SCAN_MS 1000u
 #define UI_PAGE_JSON_MAX (24u * 1024u)
-#define UI_REG_CACHE_PATH "/data/cache/ui_registry.ncr"
+#define UI_REG_CACHE_PATH "/data/cache/ui_registry.ncst"
+// 舊版 UI registry cache（NCRED payload／magic 不變，只係檔名 `.ncr` → `.ncst`）：
+// 新 `.ncst` 成功寫入／讀到之後清走；`.ncr` 之前有 note 入 NCMANIF，刪成功要 forget。
+#define UI_REG_CACHE_LEGACY     "/data/cache/ui_registry.ncr"
+#define UI_REG_CACHE_LEGACY_BAK UI_REG_CACHE_LEGACY ".bak"
+#define UI_REG_CACHE_LEGACY_TMP UI_REG_CACHE_LEGACY ".tmp"
 // payload 版本（同時係 nc_cache key->version）：nc_cache_load 用 key->version 比對
 // header version，唔會硬 compare NC_CACHE_VERSION（舊 bug 令 ver 2 cache 永遠 miss
 // 而且每次開機都被當 header 壞刪檔）。版本唔夾只會 miss→rebuild 覆寫，唔會刪檔。
@@ -301,6 +308,24 @@ static size_t cache_payload_size(void)
     return 4u + (size_t)s_n * UI_REG_REC_BYTES + 0u;
 }
 
+// 清舊 `.ncr`（連 `.ncr.bak`／殘留 `.ncr.tmp`）：只喺新 `.ncst` 成功寫入或讀到之後叫。
+//   · `.ncr` 之前有入 NCMANIF → 刪成功先 forget，令 manifest 推 DEL（唔留 ghost）；
+//   · `.bak`／`.tmp` 本身被索引 filter 排除，靜默刪走，唔會累積。
+static void cleanup_legacy_cache(void)
+{
+    struct stat st;
+    if (stat(UI_REG_CACHE_LEGACY, &st) == 0) {
+        if (remove(UI_REG_CACHE_LEGACY) == 0) {
+            nc_cache_tbl_forget_file("/cache/ui_registry.ncr");
+        } else {
+            ESP_LOGW(TAG, "舊 registry cache 刪唔到：%s（errno=%d）",
+                     UI_REG_CACHE_LEGACY, errno);
+        }
+    }
+    (void)remove(UI_REG_CACHE_LEGACY_BAK);
+    (void)remove(UI_REG_CACHE_LEGACY_TMP);
+}
+
 static bool save_registry_cache(void)
 {
     if (s_n <= 0) {
@@ -344,12 +369,16 @@ static bool save_registry_cache(void)
         // 寫入失敗如果連主檔都冇（舊檔被移走／rename 失敗），manifest 唔可以留 ghost。
         struct stat st;
         if (stat(UI_REG_CACHE_PATH, &st) != 0) {
-            nc_cache_tbl_forget_file("/cache/ui_registry.ncr");
+            nc_cache_tbl_forget_file("/cache/ui_registry.ncst");
         }
         ESP_LOGW(TAG, "registry cache 儲存失敗：%s", esp_err_to_name(err));
         return false;
     }
-    nc_cache_tbl_note_file("/cache/ui_registry.ncr");   // 自動入 NCMANIF
+    nc_cache_tbl_note_file("/cache/ui_registry.ncst");  // 新路徑自動入 NCMANIF
+    // 統一字典 fixed UI_REGISTRY：寫入成功 → touch（source_fp = 來源指紋 s_src_hash）。
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_UI_REGISTRY, 0, s_src_hash,
+                              (uint8_t)UI_REG_CACHE_VER, NC_CACHE_TBL_VALID, 0);
+    cleanup_legacy_cache();   // 新 .ncst 已寫好 → 舊 .ncr 可以清（連 manifest forget）
     return true;
 }
 
@@ -372,7 +401,7 @@ static bool load_registry_cache(void)
         if (err == ESP_ERR_INVALID_STATE) {
             struct stat st;
             if (stat(UI_REG_CACHE_PATH, &st) != 0) {
-                nc_cache_tbl_forget_file("/cache/ui_registry.ncr");
+                nc_cache_tbl_forget_file("/cache/ui_registry.ncst");
             }
         }
         return false;
@@ -419,7 +448,14 @@ static bool load_registry_cache(void)
         }
     }
     free(buf);
-    return s_n > 0;
+    if (s_n <= 0) {
+        return false;
+    }
+    // 新 `.ncst` 讀到（NCRED payload 不變）→ 記字典 fixed 項，並清走舊 `.ncr`。
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_UI_REGISTRY, 0, s_src_hash,
+                              (uint8_t)UI_REG_CACHE_VER, NC_CACHE_TBL_VALID, 0);
+    cleanup_legacy_cache();
+    return true;
 }
 
 static nc_ui_reg_entry_t *find_mut(const char *id)
@@ -667,6 +703,9 @@ void nc_ui_registry_init(void)
         return;
     }
     ui_ops_ensure();
+    // 舊 `.ncr` 已經唔會再讀：一開機就清走（連 manifest forget），唔好等新 cache
+    // 成功寫入；新 cache 寫唔到都冇理由留低一個冇人讀嘅舊格式檔。
+    cleanup_legacy_cache();
     s_n = 0;
     s_ncat = 0;
     s_gen = 1;

@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "nc_cache_tbl.h"
+#include "nc_cache_dict.h"
 
 static const char *TAG = "modecat";
 
@@ -92,6 +93,26 @@ static void catalog_publish(void)
     (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_MODE_CATALOG, NC_CACHE_TBL_OWNER_MODE,
                                NC_CACHE_TBL_VALID, s_gen ? s_gen : 1u, 0, 0,
                                (size_t)s_n);
+}
+
+// 統一字典 fixed MODE_CATALOG（payload = modes.ncst；payload_ver = NC_MODE_VER）：
+//   · source_fp：內容版本 s_gen（每次寫入 +1）；開機剛載入未寫過就用來源 s_src
+//     （兩者都係「呢份目錄從邊個來源／版本嚟」嘅指紋；兩個都 0 先至=未知）。
+//   · 主檔唔存在（例如只由 .bak 救返）就唔 touch：字典 refresh_fixed 會當 EMPTY，
+//     等下次成功 save 寫返主檔先 touch，唔好 stat 唔到都扮 VALID。
+static uint32_t catalog_source_fp(void)
+{
+    return (s_gen != 0u) ? s_gen : (uint32_t)s_src;
+}
+
+static void catalog_dict_touch(void)
+{
+    struct stat st;
+    if (stat(NC_MODE_PATH, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return;
+    }
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_MODE_CATALOG, 0, catalog_source_fp(),
+                              (uint8_t)NC_MODE_VER, NC_CACHE_TBL_VALID, 0);
 }
 
 // ── CRC32（同 Python zlib.crc32 一致）────────────────────────────
@@ -234,6 +255,7 @@ static esp_err_t save_now(void)
 #if defined(ESP_PLATFORM)
     nc_cache_tbl_note_file("/cache/modes.ncst");     // 自動入 NCMANIF
 #endif
+    catalog_dict_touch();                            // 統一字典 fixed MODE_CATALOG：寫入成功 → touch
     ESP_LOGI(TAG, "目錄已存：source=%u、%u 筆、%u B", (unsigned)s_src,
              (unsigned)s_n, (unsigned)total);
     return ESP_OK;
@@ -379,6 +401,7 @@ esp_err_t nc_mode_catalog_boot(void)
     }
     ESP_LOGI(TAG, "目錄：source=%u、%u 筆", (unsigned)s_src, (unsigned)s_n);
     catalog_publish();
+    catalog_dict_touch();       // 統一字典 fixed MODE_CATALOG：load 成功 → touch
     return ESP_OK;
 }
 

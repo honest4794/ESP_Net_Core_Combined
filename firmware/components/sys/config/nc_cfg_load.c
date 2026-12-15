@@ -12,6 +12,7 @@
 //   檔案不存在      → 整層用預設     （missing=1）
 // 以上全部**不會寫回用戶的檔**。
 #include "nc_cache_tbl.h"
+#include "nc_cache_dict.h"
 #include "nc_cfg.h"
 
 #include <stdio.h>
@@ -2694,6 +2695,8 @@ esp_err_t nc_cfg_boot_ex(const char *hw_base_json, size_t hw_base_len)
 //   下次開機再套一次（或者換核數／改 state 後結果錯）。所以喺 cfg_boot_cached()
 //   parse 成功後即刻 serialize 一份 snapshot，tick 只寫 snapshot，唔再摸 s_*。
 //   CFG_CACHE_VER 1→2：舊 v1 可能含污染 payload，自動 miss 重建。
+//   統一字典 fixed CFG：背景寫成功／開機 cache HIT（load 驗證過）之後 touch
+//   （source_fp = key_all、payload_ver = CFG_CACHE_VER、payload_crc = header payload CRC）。
 #if defined(ESP_PLATFORM)
 #define CFG_CACHE_PATH "/data/cache/cfg.ncst"
 #define CFG_CACHE_TMP  CFG_CACHE_PATH ".tmp"
@@ -2885,7 +2888,13 @@ static bool cfg_cache_load(void)
     cfg_cache_unpack(buf, &off, &s_hw_stat, sizeof s_hw_stat);
     cfg_cache_unpack(buf, &off, &s_dev_stat, sizeof s_dev_stat);
     free(buf);
-    return (off == h.payload_bytes);
+    if (off != h.payload_bytes) {
+        return false;
+    }
+    // 統一字典 fixed CFG：cache HIT（header key／size／CRC 全部驗過）→ touch。
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_CFG, 0, h.key_all, (uint8_t)CFG_CACHE_VER,
+                              NC_CACHE_TBL_VALID, h.crc);
+    return true;
 }
 
 static bool cfg_cache_save(const cfg_cache_snap_t *snap)
@@ -3065,8 +3074,12 @@ void nc_cfg_cache_tick(void)
     s_cfg_cache_write_us = (uint32_t)(t1 - t0);
     s_cfg_cache_blob_us = s_cfg_cache_load_us + s_cfg_cache_write_us;
     if (saved) {
+        const uint32_t crc = cfg_cache_crc32(s_cfg_cache_snap.buf, s_cfg_cache_snap.len);
         s_cfg_cache_pending = 0;
         nc_cache_tbl_note_file("/cache/cfg.ncst");   // 成功寫入才 note（自動入 NCMANIF）
+        // 統一字典 fixed CFG：背景寫成功 → touch（同 header 一樣嘅 payload CRC）。
+        (void)nc_cache_dict_touch(NC_CACHE_KIND_CFG, 0, s_cfg_cache_snap.key_all,
+                                  (uint8_t)CFG_CACHE_VER, NC_CACHE_TBL_VALID, crc);
         cfg_cache_snapshot_clear();
         ESP_LOGI(TAG, "cfg cache 背景寫：%u us（已寫入）", (unsigned)s_cfg_cache_write_us);
         return;

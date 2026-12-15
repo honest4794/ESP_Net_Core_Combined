@@ -25,7 +25,7 @@ async function init() {
 
   // deep link：`#view`，可以帶參數（例 `#lvgl?t=ashare-amoled&p=home`）→ 只取 `?` 之前那段
   const deep = (location.hash.replace("#", "").split("?")[0] || "");
-  const deepOk = ["device", "files", "drive", "flash", "monitor", "test", "ide", "env", "wave", "mode", "lvgl"].includes(deep);
+  const deepOk = ["device", "files", "drive", "flash", "monitor", "test", "ide", "env", "wave", "mode", "lvgl", "cache"].includes(deep);
   if (deepOk) {
     switchView(deep);
   } else {

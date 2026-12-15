@@ -27,6 +27,7 @@ EXPECTED = [
     "20-terminal.js",
     "30-status.js",
     "40-files.js",
+    "45-cache.js",
     "50-drive.js",
     "60-flash.js",
     "61-build.js",

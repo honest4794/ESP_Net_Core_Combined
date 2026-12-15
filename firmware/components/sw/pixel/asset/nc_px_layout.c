@@ -1554,15 +1554,52 @@ uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t)
     return h;
 }
 
-// 只認 strict 8-hex <key>.ncc：schedule.ncc／names.ncc／*.tmp／*.bak／*.layout
-// 都唔係 layout cache（cleanup／trim／drop 共用同一條規則，避免一處認錯就誤刪）。
+// 新 layout payload：`layout_<mode_id>.ncst`（id 用十進位；字典 key = (LAYOUT, mode_id)）。
+bool nc_px_layout_cache_payload_name(uint32_t mode_id, char *out, size_t cap)
+{
+    if (out == NULL || cap == 0) {
+        return false;
+    }
+    const int n = snprintf(out, cap, "layout_%u.ncst", (unsigned)mode_id);
+    return n > 0 && (size_t)n < cap;
+}
+
+bool nc_px_layout_cache_payload_mode(const char *name, uint32_t *mode_id_out)
+{
+    if (name == NULL || strncmp(name, "layout_", 7) != 0) {
+        return false;
+    }
+    const char *p = name + 7;
+    if (*p < '0' || *p > '9') {
+        return false;
+    }
+    uint32_t v = 0;
+    while (*p >= '0' && *p <= '9') {
+        if (v > 429496729u) {
+            return false;
+        }
+        v = v * 10u + (uint32_t)(*p - '0');
+        p++;
+    }
+    if (strcmp(p, ".ncst") != 0) {
+        return false;
+    }
+    if (mode_id_out != NULL) {
+        *mode_id_out = v;
+    }
+    return true;
+}
+
+// 舊 content-key layout：strict 8-hex `<key>.ncc`（只作 migration 清理辨認；
+// 新 layout 係 layout_<mode_id>.ncst；舊 schedule.ncc／names.ncc／*.tmp／*.bak／
+// *.layout 一律唔認）。
 bool nc_px_layout_cache_file_key(const char *name, uint32_t *key_out)
 {
     if (name == NULL) {
         return false;
     }
-    const size_t sl = sizeof(NC_PX_CACHE_EXT) - 1u;
-    if (strlen(name) != 8u + sl || strcmp(name + 8u, NC_PX_CACHE_EXT) != 0) {
+    const size_t sl = sizeof(NC_PX_CACHE_OLD_EXT) - 1u;
+    if (strlen(name) != 8u + sl || strcmp(name + 8u, NC_PX_CACHE_OLD_EXT) != 0) {
         return false;
     }
     uint32_t v = 0;

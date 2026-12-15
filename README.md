@@ -234,10 +234,13 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
   ESP32-P4-ETH／C3 port。IDF **v6.1.1** 三環境統一；OTA＝factory reset（換版抹 `/data`）。
 - **NC4／網絡**：USB composite（MSC＋CDC）、解碼器／通道框架／OTA／記憶體原語、UI（LVGL
   Studio＋真 LVGL wasm）、TFT／pixel 管線已落地；詳細現況與量測見 status。
-- **快取系統 final v2**：`/data/cache` 派生快取＋`store.ncst` 權威 DB、`sys/cache_tbl`
-  registry／diagnostics（7 slots）、NCLAYOUT ver 4 內容 key、NCMANIF CRC／validate／reconcile、
-  cache 檔自動入索引（SET／DEL）、cfg snapshot ver 2、UI NCRED ver 2；host 44 支
-（權威＝`tools/hosttest/run_all.sh`）。最終 build／上板數字見 status §7.778–§7.779（2026-12-15 已填）。
+- **快取系統（Option A，2026-12-15）**：所有 cache 一律 `.ncst`；共用 key 字典
+  `/data/cache/keys.ncst`（NCDICT v1）＋ID-addressed payload（fixed 8：cfg／state／store／
+  ui_registry／schedule／modes／names／manifest；dynamic：MODE metadata＋`layout_<mode_id>.ncst`、
+  NCLAYOUT ver 5、same-mode_id 覆寫唔再累積）。`store.ncst` 權威 DB／pinned；`sys/cache_tbl`
+  registry／diagnostics（7 slots）；NCMANIF CRC／validate／reconcile；cache 檔自動入索引（SET／DEL）；
+  cfg snapshot ver 2、UI NCRED ver 2；host 45 支（權威＝`tools/hosttest/run_all.sh`）。
+  WebMaster 快取頁＋`/api/cache*` 配套工具；最終 build／上板數字見 status §7.780。
 
 **歷史基準（唔係現況）**：ESP32-P4 乙太網早期量測（2026-11）純 TCP 7.4／7.1 MB/s；
 NC4 over TCP PUSH 收斂模式 **6.0–6.4 MB/s**（1K/4K/8K 差距 <3%），跨核 hub 交換 2.0 µs/次、

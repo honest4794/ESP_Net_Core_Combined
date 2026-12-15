@@ -18,6 +18,7 @@
 #include "nc_state_blob.h"
 #ifdef ESP_PLATFORM
 #include "nc_cache_tbl.h"     // 成功寫入／migration → 通知 NCMANIF 檔案索引
+#include "nc_cache_dict.h"    // 統一字典 fixed STORE：flush／load 成功 → touch
 #endif
 
 static const char *TAG = "ncstore";
@@ -36,6 +37,13 @@ static void store_index_forget(const char *path)
 {
     nc_cache_tbl_forget_file(path);
 }
+
+// 統一字典 fixed STORE（PINNED／AUTHORITATIVE；字典唔會 remove）：flush／load 成功
+// 之後 touch。source_fp 用 store generation（NCSTORE header flags 存嘅 gen）。
+static void store_dict_touch(uint32_t gen)
+{
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_STORE, 0, gen, 2u, NC_CACHE_TBL_VALID, 0);
+}
 #else
 static void store_index_note(void)
 {
@@ -44,6 +52,11 @@ static void store_index_note(void)
 static void store_index_forget(const char *path)
 {
     (void)path;
+}
+
+static void store_dict_touch(uint32_t gen)
+{
+    (void)gen;
 }
 #endif
 
@@ -245,6 +258,7 @@ esp_err_t nc_db_load(const char *path)
     if (e == ESP_OK) {
         ESP_LOGI(TAG, "NCSTORE：%s 讀到 %u 筆、gen=%u", read_path, (unsigned)s_n,
                  (unsigned)s_gen);
+        store_dict_touch(s_gen);
         return ESP_OK;
     }
 
@@ -259,6 +273,12 @@ esp_err_t nc_db_load(const char *path)
         // 由 .bak 救返：主檔而家可能仲係壞／唔存在 → note 令 manifest 同現實一致
         // （存在就 index 現狀；唔存在 → file_action 會 DEL）；下次成功 flush 再 note 修好嘅主檔。
         store_index_note();
+        // 由 .bak 救返：主檔可能係壞／唔存在。字典 touch 只喺主檔存在時做；
+        // 唔存在就留 EMPTY，等下次成功 flush 寫返主檔再 touch（唔好 stat 唔到都扮 VALID）。
+        struct stat mst;
+        if (stat(s_path, &mst) == 0) {
+            store_dict_touch(s_gen);
+        }
         return ESP_OK;
     }
     if (e == ESP_ERR_NOT_FOUND && be == ESP_ERR_NOT_FOUND) {
@@ -520,6 +540,7 @@ esp_err_t nc_db_flush(void)
     // 成功 rename 之後才 note（唔可以早過 rename，否則 manifest 指住舊檔／唔存在檔）。
     // 呢度包埋 s_from_bak 修復路徑（上面已 remove 壞主檔 → rename tmp→主檔）。
     store_index_note();
+    store_dict_touch(s_gen);   // 統一字典 fixed STORE：flush 成功 → touch（gen 已遞增）
     ESP_LOGI(TAG, "NCSTORE：寫入 %u 筆、%u B、gen=%u", (unsigned)s_n, (unsigned)n,
              (unsigned)s_gen);
     return rc;

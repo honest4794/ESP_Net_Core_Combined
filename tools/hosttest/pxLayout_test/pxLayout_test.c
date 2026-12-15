@@ -630,8 +630,8 @@ static uint32_t test_nce_fn(void)
 
 static void test_cache_key(void)
 {
-    printf("[14] cache key：內容輸入敏感度（ver=4）\n");
-    check(NC_PX_LAYOUT_CACHE_VER == 4u, "NC_PX_LAYOUT_CACHE_VER == 4（舊 ver 3 cache 自動失效）");
+    printf("[14] cache key：內容輸入敏感度（ver=5）\n");
+    check(NC_PX_LAYOUT_CACHE_VER == 5u, "NC_PX_LAYOUT_CACHE_VER == 5（舊 content-key cache 自動失效）");
 
     nc_px_asset_t base;
     make_asset(&base, "keyA", 64);
@@ -739,13 +739,31 @@ static void test_cache_key(void)
 }
 
 
-// ── [15] layout cache 檔名規則：只認 strict 8-hex <key>.ncc ──
+// ── [15] layout cache 檔名規則：新 layout_<mode_id>.ncst；legacy <8hex>.ncc 只作 migration ──
 static void test_cache_file_key(void)
 {
-    printf("[15] layout cache 檔名（strict 8-hex <key>.ncc）\n");
+    printf("[15] layout cache 檔名（layout_<mode_id>.ncst；legacy <8hex>.ncc migration）\n");
+    char nm[64];
+    uint32_t mid = 0;
+    check(nc_px_layout_cache_payload_name(7, nm, sizeof nm) && strcmp(nm, "layout_7.ncst") == 0,
+          "payload name = layout_7.ncst");
+    check(nc_px_layout_cache_payload_name(65535, nm, sizeof nm) && strcmp(nm, "layout_65535.ncst") == 0,
+          "payload name = layout_65535.ncst");
+    check(nc_px_layout_cache_payload_mode("layout_7.ncst", &mid) && mid == 7u,
+          "layout_7.ncst → mode 7");
+    check(nc_px_layout_cache_payload_mode("layout_65535.ncst", &mid) && mid == 65535u,
+          "layout_65535.ncst → mode 65535");
+    check(!nc_px_layout_cache_payload_mode("schedule.ncst", NULL), "schedule.ncst 唔當 layout");
+    check(!nc_px_layout_cache_payload_mode("layout_.ncst", NULL), "冇 id 唔收");
+    check(!nc_px_layout_cache_payload_mode("layout_7.ncc", NULL), "舊 .ncc 唔當新 layout");
+    check(!nc_px_layout_cache_payload_mode("layout_7.ncst.bak", NULL), ".bak 唔收");
+    check(!nc_px_layout_cache_payload_mode("layout_x.ncst", NULL), "非數字 id 唔收");
+    check(!nc_px_layout_cache_payload_mode(NULL, NULL), "NULL 唔收");
+    check(!nc_px_layout_cache_payload_name(7, NULL, 0), "cap 0 回 false");
+    /* legacy content-key recognizer（migration 清理用） */
     uint32_t k = 0;
     check(nc_px_layout_cache_file_key("deadbeef.ncc", &k) && k == 0xdeadbeefu,
-          "deadbeef.ncc → key 0xdeadbeef");
+          "legacy deadbeef.ncc → key 0xdeadbeef");
     check(nc_px_layout_cache_file_key("DEADBEEF.ncc", &k) && k == 0xdeadbeefu,
           "大寫 hex 都得");
     check(!nc_px_layout_cache_file_key("schedule.ncc", NULL), "schedule.ncc 唔當 layout");
@@ -756,6 +774,7 @@ static void test_cache_file_key(void)
     check(!nc_px_layout_cache_file_key("deadbeef.layout", NULL), "舊 .layout 唔當 layout cache");
     check(!nc_px_layout_cache_file_key("deadbeef.ncc.bak", NULL), ".bak 唔收");
     check(!nc_px_layout_cache_file_key("deadbeef.ncc.tmp", NULL), ".tmp 唔收");
+    check(!nc_px_layout_cache_file_key("deadbeef.ncst", NULL), "legacy 唔收 .ncst");
     check(!nc_px_layout_cache_file_key("", NULL), "空字串唔收");
     check(!nc_px_layout_cache_file_key(NULL, NULL), "NULL 唔收");
 }

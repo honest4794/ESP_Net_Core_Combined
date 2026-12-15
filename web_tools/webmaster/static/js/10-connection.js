@@ -40,6 +40,10 @@ function setConnected(ok, port = null, sim = false) {
   if (window.LvglStudio && window.LvglStudio.syncConnection) {
     try { window.LvglStudio.syncConnection(); } catch (_) { /* view 未載入時忽略 */ }
   }
+  // 快取頁：連上／斷線時跟住更新（deep link #cache、reboot 後自動重連都會 refresh）
+  if (state.view === "cache" && typeof CachePage !== "undefined" && CachePage.onConn) {
+    try { CachePage.onConn(ok); } catch (_) { /* 快取頁未載入時忽略 */ }
+  }
 }
 
 async function refreshPorts() {

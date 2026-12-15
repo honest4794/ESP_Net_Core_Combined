@@ -39,7 +39,8 @@ static const nc_cache_tbl_owner_t k_owner_id[NC_CACHE_TBL_SLOT_N] = {
 };
 
 static const char *const k_owner_name[] = {
-    "none", "boot", "lvgl", "pixel_paint", "pixel_effect", "mode", "file_action", "test",
+    "none", "boot", "lvgl", "pixel_paint", "pixel_effect", "mode", "file_action",
+    "state", "sched", "test",
 };
 
 const char *nc_cache_tbl_slot_name(nc_cache_tbl_slot_t slot)
@@ -216,7 +217,8 @@ static bool note_normalize(const char *path, char *out, size_t cap)
     if ((ln >= 4 && strcmp(p + ln - 4, ".tmp") == 0) ||
         (ln >= 4 && strcmp(p + ln - 4, ".bak") == 0) ||
         (ln >= 5 && strcmp(p + ln - 5, ".part") == 0) ||
-        strcmp(p, "/cache/manifest.ncst") == 0) {
+        strcmp(p, "/cache/manifest.ncst") == 0 ||
+        strcmp(p, "/cache/keys.ncst") == 0) {
         return false;                 // 暫存／備份／索引檔自己唔入索引
     }
     memcpy(out, p, n + 1);

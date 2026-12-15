@@ -1,4 +1,5 @@
 #include "nc_cache_tbl.h"
+#include "nc_cache_dict.h"
 #include "nc_file_action.h"
 #include "nc_action.h"
 
@@ -396,7 +397,8 @@ static void sess_abort(void)
 
 // ───────── manifest（0x200B FILE_SCAN；格式跟 mp：{path:{"s","h","p"}}）─────────
 // 為什麼要有：schema 冇 directory listing；mp 版靠 /manifest.json 一次過交清單。
-// C 版照抄呢個模型：scan 一次寫 /data/manifest.json，UI 讀一次就砌到樹。
+// C 版照抄呢個模型（索引格式已升級做 NCMANIF）：scan 一次寫
+// /data/cache/manifest.ncst，UI 讀一次就砌到樹。
 
 // manifest 路徑放 static：decode 任務棧只有 4 KB，nested 208+224 B 會爆。
 // 所有 file handler 都由同一把 s_lock 序列化，所以 static 安全。
@@ -455,8 +457,12 @@ static const char *path_basename(const char *path)
 
 static bool manif_name_filtered(const char *name)
 {
+    // 索引檔自己（manifest.ncst）同字典索引（keys.ncst）都唔入索引：佢哋係「索引」
+    // 唔係「被索引嘅內容」（NCMANIF 列自己冇意義；keys.ncst 係 dictionary index）；
+    // 其他 `.ncst` cache 檔照入。`manifest.json` 係舊版索引名，亦要 skip。
     if (name == NULL || strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
-        strcmp(name, "manifest.json") == 0 || strcmp(name, "manifest.ncst") == 0) {
+        strcmp(name, "manifest.json") == 0 || strcmp(name, "manifest.ncst") == 0 ||
+        strcmp(name, "keys.ncst") == 0) {
         return true;
     }
     const size_t n = strlen(name);
@@ -805,6 +811,20 @@ static void res_sync(void)
                                key, 0, 0, ok ? fsize : 0u);
 }
 
+// 統一字典 fixed FILE_INDEX（payload = manifest.ncst；payload_ver = 1）：
+// manifest 由 scan 重建／append 成功／開機驗證 OK 之後 touch。source_fp 用同
+// res_index publish 一樣嘅 mtime ^ size 指紋；NCMANIF 自己逐筆 CRC，payload_crc 留 0。
+static void file_index_touch(void)
+{
+    struct stat st;
+    if (stat(s_m_path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return;
+    }
+    const uint32_t key = (uint32_t)st.st_mtime ^ (uint32_t)st.st_size;
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_FILE_INDEX, 0, key, 1u,
+                              NC_CACHE_TBL_VALID, 0);
+}
+
 bool nc_file_index_find(const char *path, nc_file_index_ent_t *out)
 {
     if (path == NULL || out == NULL) {
@@ -930,8 +950,9 @@ static bool manq_push(uint8_t op, const char *path_raw, uint32_t size,
 }
 
 // ── firmware-created cache 檔自動入索引（經 cache_tbl file hook）──
-// 以前 cfg.ncst／modes.ncst／names.ncc／layout .ncc 由 firmware 開機後才寫，
+// 以前 cfg.ncst／modes.ncst／names.ncst／layout_<mode_id>.ncst 由 firmware 開機後才寫，
 // 開機那次 FILE_SCAN 未見到 → WebMaster Files 要手動重建／重生才見到路徑。
+// （舊版 names.ncc／layout `.ncc` 已淘汰；legacy 檔由 owner 清走＋forget，唔再由索引處理。）
 // 而家 cache owner 寫完檔叫 nc_cache_tbl_note_file()，hook 只排隊；decode tick
 // 讀檔算 SHA-256 → manq_push(SET) → 下一 tick append manifest → res_sync publish。
 static void file_note_hook(const char *path, bool present)
@@ -1132,6 +1153,9 @@ done:
     if (io_locked) {
         manif_io_give();
     }
+    if (ok) {
+        file_index_touch();     // manifest append 成功 → 字典 fixed FILE_INDEX touch
+    }
     if (!ok) {
         ESP_LOGW(TAG, "manifest：append／套用失敗（%s；op=%u path=%s）→ 排 reconcile",
                  (why != NULL) ? why : "?", (unsigned)e.op, e.path);
@@ -1187,7 +1211,7 @@ static void queues_reset_for_scan(void)
 //   · 時間：27 個檔實測 2.1 s，全程 block 住 decode（檔案多／大就再爆）
 //   · heap：成棵 cJSON 樹
 // 做法：FILE_SCAN 只「開始」；狀態（open DIR×7、路徑、輸出 FILE*）放 **PSRAM**，
-// 由 decode loop 每輪 tick 做「最多一個檔」，邊行邊寫 manifest.json.tmp；
+// 由 decode loop 每輪 tick 做「最多一個檔」，邊行邊寫 manifest.ncst.tmp；
 // 完成先 rename → 舊 manifest 一直有效（atomic），decode 期間照收指令。
 #define SCAN_DEPTH_MAX (MANIFEST_MAX_DEPTH + 1)
 
@@ -1292,6 +1316,7 @@ static void scan_finish(bool ok)
         s_manif_boot_done = true;
         reconcile_ack(scan_req);
         reconcile_reset_backoff();
+        file_index_touch();     // scan 重建成功 → 字典 fixed FILE_INDEX touch
     } else {
         reconcile_request("FILE_SCAN 失敗（舊 manifest 保留）");
         reconcile_backoff(esp_timer_get_time());
@@ -1420,6 +1445,7 @@ void nc_file_scan_tick(void)
             }
             if (ms == MANIF_OK && fsize > NC_MANIF_HDR) {
                 s_manif_boot_done = true;
+                file_index_touch();     // 開機驗證 OK（load 到現成 manifest）→ 字典 touch
                 res_mark_dirty();
                 res_sync();
                 ESP_LOGI(TAG, "NCMANIF 開機驗證 OK：%s（%u B）", s_m_path, (unsigned)fsize);
@@ -2443,5 +2469,10 @@ void nc_file_action_init(void)
                  (unsigned)FNOTE_MAX, (unsigned)sizeof(fnote_t));
     }
     nc_cache_tbl_set_file_hook(file_note_hook); // cache 檔寫完／刪除自動更新索引
+    // 早期 boot（dict legacy migration 等）嘅 note 如果多過 cache_tbl ring 容量會被丟；
+    // 有 drop 就要求一次 reconcile scan，避免 manifest 留低已刪舊檔嘅 ghost。
+    if (nc_cache_tbl_note_drops() > 0) {
+        reconcile_request("boot cache note dropped");
+    }
     nc4_bus_set_tick_hook(nc_file_scan_tick);   // decode loop 每輪推進一步
 }

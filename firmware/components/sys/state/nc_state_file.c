@@ -1,5 +1,6 @@
 // NCSTATE 檔案層實作：stdio（ESP-IDF VFS FAT 同 host 都用得）。
 #include "nc_cache_tbl.h"
+#include "nc_cache_dict.h"
 #include "nc_state_file.h"
 
 #include <errno.h>
@@ -14,6 +15,14 @@
 static const char *TAG = "state";
 
 #define NC_STATE_FILE_MAX (64u * 1024u)   // 狀態檔上限（實際 ~3 KB 以內）
+
+// 統一字典 fixed STATE：payload 就係 state.ncst（source_fp = 值集 CRC src_hash）。
+// save／load 成功後 touch；字典未 init（早期 boot／host test）回 false，係安全 no-op。
+static void state_dict_touch(uint32_t src_hash)
+{
+    (void)nc_cache_dict_touch(NC_CACHE_KIND_STATE, 0, src_hash,
+                              (uint8_t)NC_STATE_BLOB_VER, NC_CACHE_TBL_VALID, 0);
+}
 
 // 鏈式 CRC：crc 傳「未做最終 XOR」的狀態（第一次用 0xFFFFFFFF，最後 ~）。
 static uint32_t crc32_update(uint32_t crc, const void *data, size_t n)
@@ -149,6 +158,12 @@ esp_err_t nc_state_file_read(const char *path, uint8_t **out_buf, size_t *out_le
     }
     *out_buf = buf;
     *out_len = len;
+    // 開機快路徑（nc_state_boot 用 read＋peek/decode）：header 正常就當讀到 cache，
+    // 先 touch 字典；payload 真壞會由 caller 重建，save 成功後再 touch 覆寫。
+    nc_state_info_t info;
+    if (nc_state_blob_peek_hdr(buf, len, &info) == ESP_OK) {
+        state_dict_touch(info.src_hash);
+    }
     return ESP_OK;
 }
 
@@ -163,8 +178,13 @@ esp_err_t nc_state_file_load(const char *path, nc_state_rec_cb_t cb, void *ud,
     if (buf == NULL) {
         return ESP_ERR_NOT_FOUND;
     }
-    const esp_err_t e = nc_state_blob_decode(buf, len, cb, ud, info);
+    nc_state_info_t li;
+    nc_state_info_t *pi = (info != NULL) ? info : &li;
+    const esp_err_t e = nc_state_blob_decode(buf, len, cb, ud, pi);
     free(buf);
+    if (e == ESP_OK) {
+        state_dict_touch(pi->src_hash);
+    }
     return e;
 }
 
@@ -243,5 +263,6 @@ esp_err_t nc_state_file_save(const char *path, const nc_state_meta_t *meta,
         return ESP_FAIL;
     }
     nc_cache_tbl_note_file(path);   // state.ncst → 自動入 NCMANIF（store.ncst 由 nc_state_db.c 自己 note）
+    state_dict_touch(meta->src_hash);   // 統一字典 fixed STATE：save 成功 → touch
     return ESP_OK;
 }

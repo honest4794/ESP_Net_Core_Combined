@@ -20,6 +20,7 @@
 
 #include "esp_log.h"
 #include "nc_cache_tbl.h"
+#include "nc_cache_dict.h"
 
 #if defined(ESP_PLATFORM)
 #include "esp_heap_caps.h"
@@ -176,7 +177,7 @@ static char *read_all(const char *path, size_t *len)
 
 void nc_px_layer_clear(void)
 {
-    // 字典亦要 reset：load_all 之後會由 names.ncc 重新載入（或重建）。
+// 字典亦要 reset：load_all 之後會由 names.ncst 重新載入（或重建）。
     nc_px_name_dict_global_reset();
     // ★ 效果表都要清：唔清就係「reload 之後仍然用舊效果」——
     //   nc_px_asset_scan() 會把同名效果當重複丟掉（log「撞名：…（保留第一個）」），
@@ -460,10 +461,27 @@ static bool join_path(char *out, size_t cap, const char *a, const char *b)
 }
 
 // 字典壞檔重建（ID 可能重排）時清走 layout cache，避免舊 name_id 對錯。
-// 只認 strict 8-hex <key>.ncc 同舊 .layout；schedule.ncc／names.ncc 一定唔碰。
+// Option A：dictionary 的 LAYOUT／MODE entries（payload = layout_<mode_id>.ncst）
+// 一齊清；另外掃走舊 <8hex>.ncc／*.layout migration 殘留。
 #if defined(ESP_PLATFORM)
 static void drop_layout_cache(void)
 {
+    if (nc_cache_dict_ready()) {
+        while (nc_cache_dict_count_kind(NC_CACHE_KIND_LAYOUT) > 0) {
+            const nc_cache_dict_entry_t *e =
+                nc_cache_dict_at_kind(NC_CACHE_KIND_LAYOUT, 0);
+            if (e == NULL || !nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, e->id, true)) {
+                break;
+            }
+        }
+        while (nc_cache_dict_count_kind(NC_CACHE_KIND_MODE) > 0) {
+            const nc_cache_dict_entry_t *e =
+                nc_cache_dict_at_kind(NC_CACHE_KIND_MODE, 0);
+            if (e == NULL || !nc_cache_dict_remove(NC_CACHE_KIND_MODE, e->id, false)) {
+                break;
+            }
+        }
+    }
     char cdir[SCAN_PATH_LEN];
     (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
     DIR *d = opendir(cdir);
@@ -477,7 +495,8 @@ static void drop_layout_cache(void)
         const size_t nl = strlen(fn);
         const size_t ol = sizeof(NC_PX_CACHE_OLD_LAYOUT) - 1;
         const bool legacy = (nl > ol && strcmp(fn + nl - ol, NC_PX_CACHE_OLD_LAYOUT) == 0);
-        if (!legacy && !nc_px_layout_cache_file_key(fn, NULL)) {
+        const bool new_layout = nc_px_layout_cache_payload_mode(fn, NULL);
+        if (!legacy && !new_layout && !nc_px_layout_cache_file_key(fn, NULL)) {
             continue;
         }
         char path[SCAN_PATH_LEN];
@@ -488,7 +507,7 @@ static void drop_layout_cache(void)
     }
     closedir(d);
     if (removed > 0) {
-        ESP_LOGW(TAG, "字典重建：清走 %u 個舊 layout cache", (unsigned)removed);
+        ESP_LOGW(TAG, "字典重建：清走 %u 個 layout cache", (unsigned)removed);
     }
 }
 #endif
@@ -523,10 +542,22 @@ static void names_load(const char *base)
             }
             nc_px_name_dict_global_reset();
         }
-        // 舊 names.ncd：migration 清走，並通知 manifest DEL。
-        if (join_path(path, sizeof(path), cdir, NC_PX_CACHE_OLD_NAMES)) {
-            if (unlink(path) == 0) {
-                nc_cache_tbl_forget_file(path);
+    } else {
+        (void)nc_cache_dict_touch(NC_CACHE_KIND_NAME_DICT, 0,
+                                  (uint32_t)nc_px_name_dict_count(nc_px_name_dict_global()),
+                                  NC_PX_NAMES_VER_HINT, NC_CACHE_TBL_VALID, 0);
+    }
+    // 舊 names.ncd／names.ncc：migration 清走，並通知 manifest DEL。
+    {
+        char oldp[SCAN_PATH_LEN];
+        if (join_path(oldp, sizeof(oldp), cdir, NC_PX_CACHE_OLD_NAMES)) {
+            if (unlink(oldp) == 0) {
+                nc_cache_tbl_forget_file(oldp);
+            }
+        }
+        if (join_path(oldp, sizeof(oldp), cdir, NC_PX_CACHE_OLD_NAMES_NCC)) {
+            if (unlink(oldp) == 0) {
+                nc_cache_tbl_forget_file(oldp);
             }
         }
     }
@@ -552,7 +583,10 @@ static void names_save(const char *base)
     if (nc_px_name_dict_save(d, path) != ESP_OK) {
         ESP_LOGW(TAG, "names cache 儲存失敗（%s）", path);
     } else {
-        nc_cache_tbl_note_file("/cache/names.ncc");   // 自動入 NCMANIF
+        nc_cache_tbl_note_file("/cache/names.ncst");  // 自動入 NCMANIF
+        (void)nc_cache_dict_touch(NC_CACHE_KIND_NAME_DICT, 0,
+                                  (uint32_t)nc_px_name_dict_count(d),
+                                  NC_PX_NAMES_VER_HINT, NC_CACHE_TBL_VALID, 0);
     }
 #else
     (void)base;

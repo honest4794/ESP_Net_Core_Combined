@@ -67,6 +67,7 @@
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
 #include "nc_cache_tbl.h"    // 統一快取狀態表（Phase A：只登記 PX_ASSETS）
+#include "nc_cache_dict.h"   // 統一 cache key 字典（Option A：.ncst ID-addressed）
 #include "nc_mode_catalog.h"   // 模式目錄：local 掃描嘅結果餵返唯一一本
 #include "nc_px_paint_api.h"
 #include "nc_px_content.h"   // 效果層（模式生命週期）
@@ -422,10 +423,9 @@ static bool cache_join(char *out, size_t cap, const char *dir, const char *name)
     return true;
 }
 
-// 掃 cache 目錄：files／bytes（只計 layout cache 本體）；oldest 回最舊的檔名（可選）。
-// 只認 strict 8-hex <key>.ncc：schedule.ncc／names.ncc／manifest／*.tmp／*.bak
-// 一律唔計、唔碰（schedule.ncc 唔可以被計入 layout bytes 或刪）。
-// 舊 .layout（migration）順手清走，並通知 manifest DEL。
+// 掃 cache 目錄：files／bytes（只計 layout_<mode_id>.ncst 本體）；oldest 回最舊檔名。
+// 其他 .ncst（cfg／state／store／modes／names／schedule／manifest）／*.tmp／*.bak
+// 一律唔計、唔碰。
 static void layout_cache_scan(uint32_t *files, uint32_t *bytes,
                               char *oldest, size_t oldest_cap, const char *skip)
 {
@@ -442,19 +442,11 @@ static void layout_cache_scan(uint32_t *files, uint32_t *bytes,
     struct dirent *de;
     while ((de = readdir(d)) != NULL) {
         const char *fn = de->d_name;
-        const size_t nl = strlen(fn);
-        const size_t ol = sizeof(LAYOUT_CACHE_OLD) - 1;
         char path[192];
         if (!cache_join(path, sizeof(path), cdir, fn)) {
             continue;
         }
-        if (nl > ol && strcmp(fn + nl - ol, LAYOUT_CACHE_OLD) == 0) {
-            if (unlink(path) == 0) {
-                nc_cache_tbl_forget_file(path);   // manifest DEL（舊格式 migration）
-            }
-            continue;
-        }
-        if (!nc_px_layout_cache_file_key(fn, NULL)) {
+        if (!nc_px_layout_cache_payload_mode(fn, NULL)) {
             continue;
         }
         struct stat st;
@@ -509,76 +501,18 @@ static bool layout_cache_trim(size_t need, const char *skip)
         if (unlink(oldest) == 0) {
             s_cache_trimmed++;
             nc_cache_tbl_forget_file(oldest);   // manifest DEL（唔留 ghost entry）
+            const char *bn = strrchr(oldest, '/');
+            uint32_t mid = 0;
+            if (nc_px_layout_cache_payload_mode((bn != NULL) ? bn + 1 : oldest, &mid) &&
+                nc_cache_dict_ready()) {
+                (void)nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, mid, false);
+            }
             ESP_LOGI(TAG, "快取超預算（%u + %u > %u）→ 刪最舊 %s",
                      (unsigned)bytes, (unsigned)need, (unsigned)budget, oldest);
         } else {
             ESP_LOGW(TAG, "快取超預算但刪唔到 %s（errno %d）", oldest, errno);
             return false;
         }
-    }
-}
-
-// 存一張 layout cache；need 已含 header overhead。回 ESP_ERR_NO_MEM = 超預算唔存。
-// 掃描 cache 目錄，刪走「唔屬於目前任何 mode」的舊 .ncc（effects／map／mode
-// 一改，key 就變；舊 key 唔應該繼續佔 FAT 預算）。keys 係目前所有 mode 的 key。
-// 只認 strict 8-hex <key>.ncc；schedule.ncc／names.ncc 一定唔碰。
-// 舊 .layout（migration）順手清走，並通知 manifest DEL。
-// 清走唔喺 valid keys 入面嘅 layout cache（同舊 `.layout`）。
-// nkeys==0 係合法：「目前冇任何有效 key」→ 全部 layout cache 都係 stale（例如
-// modes=0／px=0／四層載入失敗）。以前呢度直接 return，令呢啲情況永遠唔清、
-// `.ncc` 一路累積；呼叫端一定要連 early-return 路徑都叫到。
-// keep_key：剛寫入／即將用嘅 key；唔好因 NCE 值流並發變更而誤刪。
-static void cache_cleanup_stale(const uint32_t *keys, uint32_t nkeys, uint32_t keep_key)
-{
-    if (keys == NULL && nkeys > 0) {
-        return;
-    }
-    char cdir[96];
-    (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
-    DIR *d = opendir(cdir);
-    if (d == NULL) {
-        return;
-    }
-    uint32_t removed = 0;
-    struct dirent *de;
-    while ((de = readdir(d)) != NULL) {
-        const char *fn = de->d_name;
-        const size_t nl = strlen(fn);
-        const size_t ol = sizeof(LAYOUT_CACHE_OLD) - 1;
-        char path[192];
-        if (!cache_join(path, sizeof(path), cdir, fn)) {
-            continue;
-        }
-        if (nl > ol && strcmp(fn + nl - ol, LAYOUT_CACHE_OLD) == 0) {
-            if (unlink(path) == 0) {
-                nc_cache_tbl_forget_file(path);   // manifest DEL（舊格式 migration）
-            }
-            continue;
-        }
-        uint32_t v = 0;
-        if (!nc_px_layout_cache_file_key(fn, &v)) {
-            continue;
-        }
-        bool valid = (keep_key != 0 && v == keep_key);
-        for (uint32_t i = 0; i < nkeys; i++) {
-            if (v == keys[i]) {
-                valid = true;
-                break;
-            }
-        }
-        if (!valid) {
-            if (unlink(path) == 0) {
-                nc_cache_tbl_forget_file(path);   // manifest DEL
-                removed++;
-            } else {
-                ESP_LOGW(TAG, "cache 清理：刪唔到 %s（errno %d）", path, errno);
-            }
-        }
-    }
-    closedir(d);
-    if (removed > 0) {
-        ESP_LOGI(TAG, "cache 清理：刪走 %u 個無效 key（有效 key=%u、keep=%08lx）",
-                 (unsigned)removed, (unsigned)nkeys, (unsigned long)keep_key);
     }
 }
 
@@ -597,7 +531,7 @@ static esp_err_t layout_cache_save(const nc_px_layout_t *l, const char *path, ui
     const bool existed = (stat(path, &st) == 0);
     const esp_err_t se = nc_px_layout_save(l, path, key);   // atomic：tmp → rename（失敗清 tmp）
     if (se == ESP_OK) {
-        nc_cache_tbl_note_file(path);           // 成功先 note：/data/cache/<hex>.ncc → /cache/<hex>.ncc
+        nc_cache_tbl_note_file(path);           // 成功先 note：/data/cache/layout_<id>.ncst → /cache/...
     } else if (existed && stat(path, &st) != 0) {
         // remove 舊檔之後 rename 失敗：舊檔已冇，manifest 唔好留 ghost entry。
         nc_cache_tbl_forget_file(path);
@@ -1019,59 +953,274 @@ static esp_err_t build_asset_tbl_into(nc_px_asset_tbl_t *dst, const nc_px_mode_t
     return ESP_OK;
 }
 
-// 按「目前所有 mode 的內容 key」清走無效 layout cache；modes==0／px==0 時
-// 全部 layout cache 都已經冇用 → 全部清（呢個就係之前刪晒 mode 後舊 `.ncc`
-// 一路累積嘅漏洞：cache_prebuild_missing 喺 modes==0 時 early-return，
-// 而 content_reload 喺冇 mode 時亦未行到 prebuild）。
-// keep_key：剛寫入／即將用嘅 key（NCE 值流並發變更時唔好誤刪）。
-static void layout_cache_cleanup_current(uint32_t keep_key)
+// ── 統一 cache dictionary：layout/mode entry 管理 ───────────────────────
+static const nc_px_mode_t *layout_mode_by_id(uint32_t id)
 {
-    const nc_px_mode_tbl_t *modes = nc_px_mode_table();
-    if (modes == NULL || modes->n == 0 || s_content.px == 0) {
-        cache_cleanup_stale(NULL, 0, keep_key);
+    const nc_px_mode_tbl_t *t = nc_px_mode_table();
+    if (t == NULL) {
+        return NULL;
+    }
+    for (uint32_t i = 0; i < t->n; i++) {
+        if ((uint32_t)t->item[i].id == id) {
+            return &t->item[i];
+        }
+    }
+    return NULL;
+}
+
+// MODE entry：mode_id → name_id／mapping_id／assets_hash／layout content key。
+// 屬性冇變就唔重寫字典（incremental）。
+static bool layout_dict_mode_upsert(const nc_px_mode_t *m, uint32_t assets_fp,
+                                    uint32_t layout_key)
+{
+    if (!nc_cache_dict_ready() || m == NULL) {
+        return false;
+    }
+    const nc_cache_dict_entry_t *cur = nc_cache_dict_find(NC_CACHE_KIND_MODE, (uint32_t)m->id);
+    if (cur != NULL && cur->source_fp == m->hash && cur->state == NC_CACHE_TBL_VALID &&
+        cur->owner == NC_CACHE_TBL_OWNER_MODE &&
+        cur->attr[NC_CACHE_MODE_ATTR_NAME_ID] == m->name_id &&
+        cur->attr[NC_CACHE_MODE_ATTR_MAPPING_ID] == m->mapping_id &&
+        cur->attr[NC_CACHE_MODE_ATTR_ASSETS_FP] == assets_fp &&
+        cur->attr[NC_CACHE_MODE_ATTR_LAYOUT_KEY] == layout_key &&
+        cur->payload[0] == '\0') {
+        return true;
+    }
+    nc_cache_dict_entry_t e;
+    memset(&e, 0, sizeof e);
+    e.kind = NC_CACHE_KIND_MODE;
+    e.id = (uint32_t)m->id;
+    e.owner = NC_CACHE_TBL_OWNER_MODE;
+    e.flags = NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED;
+    e.state = NC_CACHE_TBL_VALID;
+    e.source_fp = m->hash;
+    e.attr[NC_CACHE_MODE_ATTR_NAME_ID] = m->name_id;
+    e.attr[NC_CACHE_MODE_ATTR_MAPPING_ID] = m->mapping_id;
+    e.attr[NC_CACHE_MODE_ATTR_ASSETS_FP] = assets_fp;
+    e.attr[NC_CACHE_MODE_ATTR_LAYOUT_KEY] = layout_key;
+    return nc_cache_dict_upsert(&e);
+}
+
+// LAYOUT entry：mode_id → layout_<id>.ncst（content key 存 source_fp／header）。
+static bool layout_dict_layout_upsert(uint32_t mode_id, uint32_t key, const char *payload)
+{
+    if (!nc_cache_dict_ready()) {
+        return false;
+    }
+    char def[NC_CACHE_DICT_PAYLOAD_MAX];
+    if (payload == NULL || payload[0] == '\0') {
+        if (!nc_px_layout_cache_payload_name(mode_id, def, sizeof def)) {
+            return false;
+        }
+        payload = def;
+    }
+    const nc_cache_dict_entry_t *cur = nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, mode_id);
+    if (cur != NULL && cur->source_fp == key && cur->state == NC_CACHE_TBL_VALID &&
+        cur->payload_ver == NC_PX_LAYOUT_CACHE_VER && strcmp(cur->payload, payload) == 0) {
+        return true;
+    }
+    nc_cache_dict_entry_t e;
+    memset(&e, 0, sizeof e);
+    e.kind = NC_CACHE_KIND_LAYOUT;
+    e.id = mode_id;
+    e.owner = NC_CACHE_TBL_OWNER_PIXEL_PAINT;
+    e.flags = NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED | NC_CACHE_F_EVICTABLE;
+    e.state = NC_CACHE_TBL_VALID;
+    e.payload_ver = (uint8_t)NC_PX_LAYOUT_CACHE_VER;
+    e.source_fp = key;
+    snprintf(e.payload, sizeof e.payload, "%s", payload);
+    return nc_cache_dict_upsert(&e);
+}
+
+// 新 layout cache full path：/data/cache/layout_<mode_id>.ncst。
+static bool layout_cache_path(uint32_t mode_id, char *out, size_t cap)
+{
+    char name[NC_CACHE_DICT_PAYLOAD_MAX];
+    if (!nc_px_layout_cache_payload_name(mode_id, name, sizeof name)) {
+        return false;
+    }
+    return cache_join(out, cap, NC_CACHE_ROOT, name);
+}
+
+static void layout_cache_legacy_sweep(void)
+{
+    char cdir[96];
+    (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
+    DIR *d = opendir(cdir);
+    if (d == NULL) {
         return;
     }
-    nc_px_asset_tbl_t *tmp = nc_px_asset_tbl_alloc(0);
-    if (tmp == NULL) {
-        ESP_LOGW(TAG, "cache 清理：臨時 asset 表配置失敗 → 今次唔清舊 key");
-        return;
-    }
-    uint32_t *valid_keys = (uint32_t *)malloc((size_t)modes->n * sizeof(*valid_keys));
-    if (valid_keys == NULL) {
-        ESP_LOGW(TAG, "cache 清理：valid_keys 配置失敗 → 今次唔清舊 key");
-        nc_px_asset_tbl_free(tmp);
-        return;
-    }
-    uint32_t nkeys = 0;
-    uint32_t key_skipped = 0;
-    for (uint32_t mi = 0; mi < modes->n; mi++) {
-        const nc_px_mode_t *m = &modes->item[mi];
-        const nc_px_map_t *map = select_map(m);
-        if (map == NULL || build_asset_tbl_into(tmp, m) != ESP_OK) {
-            key_skipped++;
-            ESP_LOGW(TAG, "cache 清理：mode %s 計唔到 key（%s）→ 保守跳過",
-                     (m->name != NULL) ? m->name : "?",
-                     (map == NULL) ? "冇 map" : "asset 表建唔起");
+    struct dirent *de;
+    uint32_t removed = 0;
+    while ((de = readdir(d)) != NULL) {
+        const char *fn = de->d_name;
+        const size_t nl = strlen(fn);
+        const size_t ol = sizeof(LAYOUT_CACHE_OLD) - 1;
+        const bool legacy_ext = (nl > ol && strcmp(fn + nl - ol, LAYOUT_CACHE_OLD) == 0);
+        const bool legacy_key = nc_px_layout_cache_file_key(fn, NULL);
+        if (!legacy_ext && !legacy_key) {
             continue;
         }
-        valid_keys[nkeys++] = nc_px_layout_cache_key(
-            m->hash, map->hash, s_content.px, nc_px_layout_assets_hash(tmp));
-    }
-    if (nkeys > 0) {
-        cache_cleanup_stale(valid_keys, nkeys, keep_key);
-        if (key_skipped > 0) {
-            ESP_LOGW(TAG, "cache 清理：%u 個 mode 計唔到 key（跳過），其餘 %u 個照清",
-                     (unsigned)key_skipped, (unsigned)nkeys);
+        char path[192];
+        if (cache_join(path, sizeof(path), cdir, fn) && unlink(path) == 0) {
+            nc_cache_tbl_forget_file(path);
+            removed++;
         }
-    } else if (keep_key != 0) {
-        // 只保留剛寫入嘅 key；其餘（包括計唔到 key 嘅 mode 舊檔）都唔再有效。
-        cache_cleanup_stale(NULL, 0, keep_key);
-    } else {
-        ESP_LOGW(TAG, "cache 清理：冇任何有效 key（%u 個 mode 失敗）→ 保留現有 cache",
-                 (unsigned)key_skipped);
     }
+    closedir(d);
+    if (removed > 0) {
+        ESP_LOGI(TAG, "cache 清理：刪走 %u 個舊 .ncc／.layout", (unsigned)removed);
+    }
+}
+
+// 按 dictionary  reconcile 目前 mode 的 MODE／LAYOUT entries，並掃走 orphan／legacy：
+//   · modes==0／px==0 → 全部 LAYOUT／MODE entries＋layout payload 清走；
+//   · mode 刪除／內容 key 變 → 對應 entry 移除（payload 用同一個 mode_id 路徑，
+//     唔會再出現多個 content-key 檔）；
+//   · layout_*.ncst 唔屬於任何有效 entry → 刪走；舊 <8hex>.ncc／*.layout → 刪走。
+// 呼叫時機：content_start／content_reload（所有 early-return 前）／prebuild。
+static void layout_cache_cleanup_current(void)
+{
+    if (!nc_cache_dict_ready()) {
+        layout_cache_legacy_sweep();
+        return;
+    }
+    const nc_px_mode_tbl_t *modes = nc_px_mode_table();
+    const bool any = (modes != NULL && modes->n > 0 && s_content.px != 0);
+
+    uint32_t *valid_ids = NULL;
+    uint32_t *valid_keys = NULL;
+    uint32_t nvalid = 0;
+    nc_px_asset_tbl_t *tmp = NULL;
+    if (any) {
+        if (modes->n > 0) {
+            valid_ids = (uint32_t *)malloc((size_t)modes->n * sizeof(*valid_ids));
+            valid_keys = (uint32_t *)malloc((size_t)modes->n * sizeof(*valid_keys));
+        }
+        tmp = nc_px_asset_tbl_alloc(0);
+        for (uint32_t mi = 0; mi < modes->n; mi++) {
+            const nc_px_mode_t *m = &modes->item[mi];
+            const nc_px_map_t *map = select_map(m);
+            uint32_t assets_fp = 0;
+            uint32_t key = 0;
+            if (map != NULL && tmp != NULL && build_asset_tbl_into(tmp, m) == ESP_OK) {
+                assets_fp = nc_px_layout_assets_hash(tmp);
+                key = nc_px_layout_cache_key(m->hash, map->hash, s_content.px, assets_fp);
+            } else {
+                ESP_LOGW(TAG, "cache 清理：mode %s 計唔到 layout key（%s）",
+                         (m->name != NULL) ? m->name : "?",
+                         (map == NULL) ? "冇 map" : "asset 表建唔起");
+            }
+            (void)layout_dict_mode_upsert(m, assets_fp, key);
+            if (key != 0 && valid_ids != NULL && valid_keys != NULL) {
+                valid_ids[nvalid] = (uint32_t)m->id;
+                valid_keys[nvalid] = key;
+                nvalid++;
+            }
+        }
+    }
+
+    /* MODE entries：刪走已經唔存在嘅 mode id。 */
+    for (uint32_t i = 0; i < nc_cache_dict_count_kind(NC_CACHE_KIND_MODE); ) {
+        const nc_cache_dict_entry_t *e = nc_cache_dict_at_kind(NC_CACHE_KIND_MODE, i);
+        if (e == NULL) {
+            break;
+        }
+        if (layout_mode_by_id(e->id) == NULL) {
+            if (!nc_cache_dict_remove(NC_CACHE_KIND_MODE, e->id, false)) {
+                ESP_LOGW(TAG, "cache 清理：刪 MODE/%u 失敗", (unsigned)e->id);
+                i++;
+            }
+        } else {
+            i++;
+        }
+    }
+
+    /* LAYOUT entries：只保留「mode 仍在 + content key 對得上 + payload 存在」。 */
+    uint32_t removed = 0;
+    for (uint32_t i = 0; i < nc_cache_dict_count_kind(NC_CACHE_KIND_LAYOUT); ) {
+        const nc_cache_dict_entry_t *e = nc_cache_dict_at_kind(NC_CACHE_KIND_LAYOUT, i);
+        if (e == NULL) {
+            break;
+        }
+        bool keep = false;
+        uint32_t mid = e->id;
+        char expect[NC_CACHE_DICT_PAYLOAD_MAX];
+        if (nc_px_layout_cache_payload_name(mid, expect, sizeof expect)) {
+            for (uint32_t k = 0; k < nvalid; k++) {
+                if (valid_ids[k] == mid && valid_keys[k] == e->source_fp &&
+                    strcmp(e->payload, expect) == 0) {
+                    char full[192];
+                    struct stat st;
+                    if (cache_join(full, sizeof(full), NC_CACHE_ROOT, expect) &&
+                        stat(full, &st) == 0 && S_ISREG(st.st_mode)) {
+                        keep = true;
+                    }
+                    break;
+                }
+            }
+        }
+        if (keep) {
+            i++;
+        } else {
+            if (nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, mid, true)) {
+                removed++;
+            } else {
+                ESP_LOGW(TAG, "cache 清理：刪 LAYOUT/%u 失敗", (unsigned)mid);
+                i++;
+            }
+        }
+    }
+
+    /* 掃目錄：legacy <8hex>.ncc／*.layout；唔屬於有效 dictionary entry 嘅 layout_*.ncst。 */
+    {
+        char cdir[96];
+        (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
+        DIR *d = opendir(cdir);
+        if (d != NULL) {
+            struct dirent *de;
+            while ((de = readdir(d)) != NULL) {
+                const char *fn = de->d_name;
+                const size_t nl = strlen(fn);
+                const size_t ol = sizeof(LAYOUT_CACHE_OLD) - 1;
+                const bool legacy_ext = (nl > ol && strcmp(fn + nl - ol, LAYOUT_CACHE_OLD) == 0);
+                const bool legacy_key = nc_px_layout_cache_file_key(fn, NULL);
+                uint32_t mid = 0;
+                const bool new_layout = nc_px_layout_cache_payload_mode(fn, &mid);
+                if (!legacy_ext && !legacy_key && !new_layout) {
+                    continue;
+                }
+                bool keep = false;
+                if (new_layout) {
+                    const nc_cache_dict_entry_t *e =
+                        nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, mid);
+                    if (e != NULL && strcmp(e->payload, fn) == 0 && layout_mode_by_id(mid) != NULL) {
+                        keep = true;
+                    }
+                }
+                if (keep) {
+                    continue;
+                }
+                char path[192];
+                if (cache_join(path, sizeof(path), cdir, fn) && unlink(path) == 0) {
+                    nc_cache_tbl_forget_file(path);
+                    removed++;
+                }
+            }
+            closedir(d);
+        }
+    }
+    free(valid_ids);
     free(valid_keys);
-    nc_px_asset_tbl_free(tmp);
+    if (tmp != NULL) {
+        nc_px_asset_tbl_free(tmp);
+    }
+    if (removed > 0 || !any) {
+        ESP_LOGI(TAG, "cache 清理：layout 刪走 %u 個檔（有效 mode=%u、MODE=%u、LAYOUT=%u）",
+                 (unsigned)removed, (unsigned)nvalid,
+                 (unsigned)nc_cache_dict_count_kind(NC_CACHE_KIND_MODE),
+                 (unsigned)nc_cache_dict_count_kind(NC_CACHE_KIND_LAYOUT));
+    }
 }
 
 #if CONFIG_NETCORE_PIXEL_APPLY_PIPE
@@ -1250,11 +1399,13 @@ static void content_prepare_next(void)
                                                    nc_px_layout_assets_hash(
                                                        s_content.next_assets));
     char cpath[96];
-    (void)snprintf(cpath, sizeof(cpath), "%s/%08lx.ncc", NC_CACHE_ROOT,
-                   (unsigned long)ckey);
+    (void)layout_cache_path((uint32_t)m->id, cpath, sizeof(cpath));
     esp_err_t e = nc_px_layout_load(&s_content.next_layout, cpath, ckey,
                                     s_content.next_assets);
     bool next_from_build = false;
+    if (e == ESP_OK && s_content.next_layout.njobs > 0) {
+        (void)layout_dict_layout_upsert((uint32_t)m->id, ckey, NULL);
+    }
     if (e != ESP_OK || s_content.next_layout.njobs == 0) {
         if (e == ESP_OK) {
             nc_px_layout_free(&s_content.next_layout);
@@ -1404,19 +1555,19 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
     };
     nc_px_layout_free(&s_content.layout);
 
-    // 組合的快取：同一份 mode／map／px／assets 內容 → 直接讀已編譯結果（固定時間）。
-    // 內容一改（hash 變，包括 effect 的 pixel_hint／kind／seg）或 px／NCE 值數改，
-    // key 就唔夾 → 當失效，重建並覆寫。
-    // 每個組合一個檔案（key 由完整內容輸入決定）：切返之前用過的組合可以即刻讀。
+    // 組合快取（Option A）：每個 mode_id 一個 payload `layout_<mode_id>.ncst`，
+    // 字典 key=(LAYOUT, mode_id)。header 仍然存 content key；
+    // 內容一改（hash 變）或 px／NCE 值數改 → header key 唔夾 → 重建並**覆寫同一個**
+    // mode_id 檔（唔會再有多個 content-key `.ncc` 累積）。
     const uint32_t ckey = nc_px_layout_cache_key(mode->hash, map->hash, s_content.px,
                                                  nc_px_layout_assets_hash(s_content.assets));
     char cpath[96];
-    (void)snprintf(cpath, sizeof(cpath), "%s/%08lx.ncc", NC_CACHE_ROOT,
-                   (unsigned long)ckey);
+    (void)layout_cache_path((uint32_t)mode->id, cpath, sizeof(cpath));
     const int64_t t_load0 = esp_timer_get_time();
     esp_err_t pe = nc_px_layout_load(&s_content.layout, cpath, ckey, s_content.assets);
     const uint32_t load_us = (uint32_t)(esp_timer_get_time() - t_load0);
     if (pe == ESP_OK && s_content.layout.njobs > 0) {
+        (void)layout_dict_layout_upsert((uint32_t)mode->id, ckey, NULL);
         ESP_LOGI(TAG, "組合由快取讀取：%s（%u 條目、%u 段、%u us）", cpath,
                  (unsigned)s_content.layout.njobs, (unsigned)s_content.layout.nruns,
                  (unsigned)load_us);
@@ -1442,14 +1593,20 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
                 ESP_LOGI(TAG, "組合重建：build %u us、快取 %u B、寫入 %u us（%s）",
                          build_us, (unsigned)cache_bytes, save_us,
                          (se == ESP_OK) ? "ok" : esp_err_to_name(se));
+                if (se == ESP_OK) {
+                    (void)layout_dict_layout_upsert((uint32_t)mode->id, ckey, NULL);
+                } else if (nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, (uint32_t)mode->id) != NULL) {
+                    (void)nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, (uint32_t)mode->id, false);
+                }
             } else {
                 ESP_LOGW(TAG, "組合重建：build %u us、快取表 %u B 超過單張上限 → 唔存",
                          build_us, (unsigned)cache_bytes);
+                if (nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, (uint32_t)mode->id) != NULL) {
+                    (void)nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, (uint32_t)mode->id, true);
+                }
             }
         }
-        // 重建／key 變（例如 NCE 值流長度改）時，清走唔再有效嘅舊 layout key；
-        // keep ckey 防 NCE 並發變更誤刪今次寫入嘅檔。
-        layout_cache_cleanup_current(ckey);
+        // 舊 layout 版本由同一個 path 覆寫；唔會再有多餘 content-key 檔。
     }
     if (pe != ESP_OK || s_content.layout.njobs == 0) {
         ESP_LOGW(TAG, "layout err=%s", esp_err_to_name(pe));   // 短行（長行會被截斷）
@@ -1552,7 +1709,7 @@ static esp_err_t content_reload(void)
     s_px_tree_fp_ok = true;
     // 即使之後 le!=OK／冇 mode early-return，都要先清走唔再有效嘅 layout cache
     // （modes=0 時會全部清），唔可以留低舊 `.ncc` 累積。
-    layout_cache_cleanup_current(0);
+    layout_cache_cleanup_current();
     (void)nc_cache_tbl_clear(NC_CACHE_TBL_PX_LAYOUT,
                              NC_CACHE_TBL_OWNER_PIXEL_PAINT);
     nc_content_on_scan_done(le == ESP_OK);
@@ -1756,7 +1913,7 @@ static void content_start_pipeline(void)
     log_tree(pixel_dir);
     s_px_tree_fp = px_tree_fp(pixel_dir);
     s_px_tree_fp_ok = true;
-    layout_cache_cleanup_current(0);   // modes=0／le 失敗都要清走舊 layout cache
+    layout_cache_cleanup_current();   // modes=0／le 失敗都要清走舊 layout cache
     (void)nc_cache_tbl_clear(NC_CACHE_TBL_PX_LAYOUT, NC_CACHE_TBL_OWNER_PIXEL_PAINT);
     if (le != ESP_OK) {
         content_set_fallback("四層載入失敗（/data/pixel 缺失或 effects 全壞）");
@@ -1846,7 +2003,7 @@ static void cache_prebuild_missing(void)
 {
     // 先按「目前所有 mode」清走無效 layout cache；無論之後 modes==0／px==0／
     // OOM early-return，都唔會再累積舊 `.ncc`。
-    layout_cache_cleanup_current(0);
+    layout_cache_cleanup_current();
     const uint32_t max_modes = (uint32_t)CONFIG_NETCORE_PIXEL_LAYOUT_PREBUILD_MAX;
     const nc_px_mode_tbl_t *modes = nc_px_mode_table();
     if (modes == NULL || modes->n == 0 || s_content.px == 0) {
@@ -1925,11 +2082,11 @@ static void cache_prebuild_missing(void)
         const uint32_t key = nc_px_layout_cache_key(m->hash, map->hash, s_content.px,
                                                     nc_px_layout_assets_hash(tmp));
         char path[96];
-        (void)snprintf(path, sizeof(path), "%s/%08lx.ncc", NC_CACHE_ROOT,
-                       (unsigned long)key);
+        (void)layout_cache_path((uint32_t)m->id, path, sizeof(path));
         nc_px_layout_t probe;
         if (nc_px_layout_load(&probe, path, key, tmp) == ESP_OK) {
             nc_px_layout_free(&probe);
+            (void)layout_dict_layout_upsert((uint32_t)m->id, key, NULL);
             present++;
             continue;
         }
@@ -1952,11 +2109,15 @@ static void cache_prebuild_missing(void)
         } else {
             const esp_err_t serr = layout_cache_save(&lay, path, key, cache_bytes);
             if (serr == ESP_OK) {
+                (void)layout_dict_layout_upsert((uint32_t)m->id, key, NULL);
                 built++;
             } else {
                 ESP_LOGW(TAG, "預建失敗 %s：寫 cache %s（%u B）→ %s",
                          (m->name != NULL) ? m->name : "?", path, (unsigned)cache_bytes,
                          esp_err_to_name(serr));
+                if (nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, (uint32_t)m->id) != NULL) {
+                    (void)nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, (uint32_t)m->id, false);
+                }
                 s_prebuild.f_save++;
                 failed++;                    // 預算不足／寫入失敗
             }

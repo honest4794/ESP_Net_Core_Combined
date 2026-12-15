@@ -772,6 +772,31 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
 .lvgl-projbar .label{color:var(--bench-400);font-size:12px;white-space:nowrap;}
 .lvgl-proj-sel{min-width:220px;}
 #lvglShell{inset:64px 14px 12px;}
+
+/* ══════════════════════ 快取（NCDICT 字典）══════════════════════ */
+.cache-table-wrap { overflow-x: auto; }
+.cache-table th, .cache-table td { white-space: nowrap; }
+.cache-table tbody tr { cursor: pointer; }
+.cache-table tbody tr.selected { background: rgb(47 224 168 / .10); }
+.cache-table tbody tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--led); }
+.cache-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cache-table td.dim { color: var(--bench-400); }
+.cache-flag {
+  display: inline-block; margin: 1px 3px 1px 0; padding: 0 5px;
+  border-radius: 99px; border: 1px solid var(--bench-600); color: var(--bench-400);
+  font: 500 9px/1.6 var(--font-ui);
+}
+.cache-flag.dyn { color: var(--solder); border-color: rgb(88 196 220 / .45); }
+.cache-flag.warn { color: var(--amber); border-color: rgb(240 165 60 / .45); }
+.cache-flag.led { color: var(--led); border-color: rgb(47 224 168 / .45); }
+.cache-summary-label { margin: 10px 0 5px; }
+.cache-filter-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cache-filter-row .sel { max-width: 160px; }
+.cache-filter-row .input { width: 200px; height: 30px; }
+.cache-issues { margin: 4px 0 0; padding-left: 18px; font-size: 11.5px; line-height: 1.7; }
+.cache-issues li.bad { color: var(--danger); }
+.cache-issues li.warn { color: var(--amber); }
+.cache-issues li.info { color: var(--bench-400); }
 </style>
 </head>
 <body>
@@ -803,6 +828,10 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
     <button class="nav" data-view="drive" aria-current="false" title="隨身碟">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10m0 0 3-3m-3 3-3-3M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
       <span>隨身碟</span>
+    </button>
+    <button class="nav" data-view="cache" aria-current="false" title="快取（cache 字典 keys.ncst／.ncst 管理）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v6c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 11v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
+      <span>快取</span>
     </button>
     <button class="nav" data-view="flash" aria-current="false" title="固件">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12z"/></svg>
@@ -935,6 +964,89 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
               <button id="btnCloseEditor" class="btn sm ghost">✕</button>
             </div>
             <textarea id="editor" class="editor" spellcheck="false"></textarea>
+          </div>
+        </section>
+
+        <!-- 快取（NCDICT 字典） -->
+        <section class="view" data-view="cache">
+          <div class="pad" style="display:flex;flex-direction:column;gap:10px;height:100%;overflow:auto">
+            <div class="wiz" style="margin-bottom:0">
+              <h1>快取</h1>
+              <p class="sub">統一 cache 字典：<code>/cache/keys.ncst</code>（NCDICT v1）→ <code>(kind, id)</code> → <code>.ncst</code> payload。刪除只准 dynamic／非 pinned；fixed 由 firmware 管。</p>
+            </div>
+            <div class="card">
+              <div class="card-h">
+                <span class="label">Cache 字典（keys.ncst）</span>
+                <span class="grow"></span>
+                <span id="cacheState" class="chip">未載入</span>
+                <button id="btnCacheRefresh" class="btn sm primary" title="GET /api/cache：重新讀裝置 /cache/keys.ncst">⟳ Refresh</button>
+                <button id="btnCacheScan" class="btn sm" title="POST /api/cache/scan：0xF06F pixel reload（expect 0xF070）＋ 0x200B FILE_SCAN">Scan／Reconcile</button>
+                <button id="btnCacheVerify" class="btn sm" title="POST /api/cache/verify：對字典＋manifest 檢查 payload 存在／大小／檔頭">Verify</button>
+              </div>
+              <div class="card-b">
+                <p id="cacheHint" class="hint">未連線：連上裝置後按 Refresh。</p>
+                <div id="cacheIssues" class="hidden" style="margin-top:8px"></div>
+                <div class="btn-row" style="margin-top:10px">
+                  <span class="chip">entries <b id="cacheTotal">—</b></span>
+                  <span class="chip">payload <b id="cachePayloadCount">—</b></span>
+                  <span class="chip">payload bytes <b id="cacheBytes">—</b></span>
+                  <span class="chip">generation <b id="cacheGen">—</b></span>
+                  <span class="chip">updated_ms <b id="cacheUpdated">—</b></span>
+                  <span class="chip">uptime <b id="cacheUptime">—</b></span>
+                </div>
+                <div class="label cache-summary-label">By kind</div>
+                <div class="cfg-grid" id="cacheKindSummary"><span class="muted">—</span></div>
+                <div class="label cache-summary-label">By state</div>
+                <div class="cfg-grid" id="cacheStateSummary"><span class="muted">—</span></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h">
+                <span class="label">Entries</span>
+                <span class="grow"></span>
+                <span id="cacheFilterCount" class="chip">—</span>
+              </div>
+              <div class="card-b" style="padding-bottom:8px">
+                <div class="cache-filter-row">
+                  <select id="cacheKindFilter" class="sel" aria-label="filter kind"><option value="">全部 kind</option></select>
+                  <select id="cacheStateFilter" class="sel" aria-label="filter state"><option value="">全部 state</option></select>
+                  <select id="cacheOwnerFilter" class="sel" aria-label="filter owner"><option value="">全部 owner</option></select>
+                  <input id="cacheSearch" class="input mono" type="search" placeholder="搜尋 id／payload／flag／attr…" aria-label="search entries">
+                  <button id="btnCacheClearFilter" class="btn sm ghost">清除篩選</button>
+                </div>
+              </div>
+              <div class="cache-table-wrap" style="max-height:46vh;overflow:auto">
+                <table class="ftable cache-table">
+                  <thead><tr>
+                    <th>kind</th><th>id</th><th>payload</th><th>owner</th><th>flags</th><th>state</th>
+                    <th>payload_size</th><th>source_fp</th><th>ver</th><th>gen</th><th>age</th>
+                  </tr></thead>
+                  <tbody id="cacheRows"><tr><td colspan="11" class="muted">未載入</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card" id="cacheDetailCard">
+              <div class="card-h">
+                <span class="label">Entry 詳情</span>
+                <span id="cacheDetailTitle" class="chip">未選擇</span>
+                <span class="grow"></span>
+                <a id="cacheDownloadLink" class="btn sm hidden" href="#" download>⬇ 下載 payload</a>
+                <button id="btnCacheDelete" class="btn sm danger" disabled title="只准 dynamic／非 pinned entry">刪除 entry</button>
+              </div>
+              <div class="card-b"><div id="cacheDetailBody"><p class="muted">揀上面一行睇 attrs／flags／payload。</p></div></div>
+            </div>
+            <div class="card hidden" id="cacheVerifyCard">
+              <div class="card-h">
+                <span class="label">Verify 結果</span>
+                <span class="grow"></span>
+                <span id="cacheVerifyState" class="chip">—</span>
+                <button id="btnCacheVerifyClose" class="btn sm ghost">✕</button>
+              </div>
+              <div class="card-b">
+                <div id="cacheVerifySummary" class="btn-row"></div>
+                <div id="cacheVerifyIssues" style="margin-top:8px"></div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1726,6 +1838,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
 <script src="/static/js/20-terminal.js?v=20261129a"></script>
 <script src="/static/js/30-status.js?v=20261208q"></script>
 <script src="/static/js/40-files.js?v=20261211a"></script>
+<script src="/static/js/45-cache.js?v=20261215a"></script>
 <script src="/static/js/50-drive.js?v=20261120b"></script>
 <script src="/static/js/60-flash.js?v=20261208q"></script>
 <script src="/static/js/61-build.js?v=20261122a"></script>

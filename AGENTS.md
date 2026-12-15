@@ -4,7 +4,7 @@
 > 這個專案，**先由頭讀到落尾**，再開始改任何東西。細節文件在 `docs/`，但方向、鐵律、
 > 工作流程、最常踩的坑全部在這一份。
 >
-> **最後更新**：2026-12-15（**快取系統 final v2**：`cache_tbl` 降級為 registry／diagnostics（移除 data／KV／get／peek／needs_rebuild／note／hit／miss；7 slot／owner／state 不變）；layout key 改純內容 hash＋`NCLAYOUT` ver 4（去 `assets_gen`、`assets_hash` 補齊、reload 清 next、GC 只認 strict 8-hex）；manifest 逐筆 CRC＋validate＋reconcile＋自動重建；cfg snapshot ver 2、UI NCRED ver 2 修正；`store.ncst`／`schedule.ncc` 自動入索引；host **44 支**（新增 `cacheFile_test`）。追加驗證亦修正：`nc_px_layout_build` range 子集（group 大過 range）靜靜 skip；`px_tree_fp` 忽略 `.part/.tmp/.bak`；**layout `.ncc` 累積修正**（`f39b622e`：modes=0／px=0／load 失敗／runtime 新 key 都 GC，集中 `layout_cache_cleanup_current`）。**最終權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)**；final 設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md)；歷史 plan [`docs/04_evolution/cache-plan-history.md`](docs/04_evolution/cache-plan-history.md)；最終驗證數字見 `status.md` §7.778–§7.779（2026-12-15 clean build `2349bd67`／`f39b622e`／OTA／上板＋追加驗證已填；未驗項目有明示；`.ncst` 統一方案待用家拍板）。2026-12-14 Phase A／Task B–F 過程記錄保留在 `status.md` §7.770–§7.777，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
+> **最後更新**：2026-12-15（**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 8＋dynamic `MODE`／`LAYOUT`）；layout 改 `layout_<mode_id>.ncst`（NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字由 lead 補 `status.md`。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 
 ---
@@ -20,10 +20,13 @@
   2. **Pixel**：12-bit 效果 → 抖動／配對 → 8-bit 環 → I80／SPI 後端。
 - **板子差異**在 `ports/hardware/`，**跑咩**在 `ports/project/`，**runtime 設定**在
   裝置 FAT 的 `/data/config/*.json`。
-- **快取系統（final v2）**：`/data/cache` 派生快取（唯一例外：`store.ncst` 係權威 DB）＋
-  `sys/cache_tbl`（registry／diagnostics，唔係 cache owner）＋7 slot＋NCLAYOUT ver 4＋
-  manifest CRC／reconcile＋自動入索引。**最終權威文件：[`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)**；
-  final 設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md)；舊 plan 歷史在
+- **快取系統（統一 cache key 字典）**：`/data/cache` 派生快取（唯一例外：`store.ncst` 係權威 DB）；
+  payload 全部 ID-addressed `.ncst`；`keys.ncst`（NCDICT v1）做 `(kind,id)` 字典（fixed 8＋
+  dynamic `MODE`／`LAYOUT`）；`sys/cache_tbl`（registry／diagnostics，唔係 cache owner）＋7 slot；
+  layout `layout_<mode_id>.ncst`（NCLAYOUT ver 5）＋FAT LRU／cleanup；manifest CRC／reconcile＋
+  自動入索引（`keys.ncst` 除外）。**權威文件：[`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)
+  ＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；舊 final v2 設計
+  [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md)（歷史）；更舊 plan 在
   [`docs/04_evolution/cache-plan-history.md`](docs/04_evolution/cache-plan-history.md)。
 - **平時更新 firmware 用 USB NC4 OTA**（`tools/ota.py`），**唔使** download mode／
   唔使叫用家按 BOOT。詳見 §2。
@@ -126,7 +129,7 @@ python3 tools/nc4.py --port /dev/cu.usbmodemXXXX status tasks
 ### 做測試
 
 ```bash
-# 主機測試（唔需要板；44 支，全部 -Werror）
+# 主機測試（唔需要板；45 支，全部 -Werror）
 bash tools/hosttest/run_all.sh
 
 # 上板 smoke
@@ -256,7 +259,7 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
 bash tools/hosttest/run_all.sh
 ```
 
-- 44 支測試（`cfg_test` … `cacheFile_test`；權威清單＝`run_all.sh` 的 `TESTS`），全部 `-Wall -Wextra -Werror`。
+- 45 支測試（`cfg_test` … `cacheDict_test`；權威清單＝`run_all.sh` 的 `TESTS`），全部 `-Wall -Wextra -Werror`。
 - 每次跑之前會 `rm -rf <test>/build`，所以 header 改動唔會被舊 binary 遮住。
 - **唔好只跑你改的那一支**；共用 header／codec／config 的影響經常在別處爆。
 - 測試失敗先修，唔好「先 commit 再算」。
@@ -402,7 +405,7 @@ esp_Net-Core/
 │  │  └─ night-report-*.md   夜間執行報告
 │  ├─ 01_protocol/           frame、commands、transports
 │  ├─ 02_guides/             build/flash、testing、configuration、connectivity
-│  ├─ 03_notes/              架構／設計／量測筆記（cache-files ★ 快取最終權威、task-model、buffers、config-layers…）
+│  ├─ 03_notes/              架構／設計／量測筆記（cache-files ★ 快取權威、cache-dictionary ★ NCDICT、task-model、buffers、config-layers…）
 │  └─ 04_evolution/          進化日誌（tech-evolution ★ 全樹 9 條主線、pixel-evolution ★ 專文、cache-plan-history 舊快取 plan）
 ├─ firmware/
 │  ├─ main/main.c            開機 B01–B11、USB、router 裝配
@@ -438,8 +441,9 @@ esp_Net-Core/
 
 1. 想知「現在點」→ `docs/00_pm/status.md`
 2. 想知「下一個 Task」→ `docs/00_pm/pixel-tiers-plan.md`（或 `roadmap.md`／`next-steps.md`）
-3. 想知「快取系統（cache／索引／manager）」→ `docs/03_notes/cache-files.md`（**最終權威**）；
-   final 設計 `docs/00_pm/px-cache-plan.md`；舊 plan 歷史 `docs/04_evolution/cache-plan-history.md`
+3. 想知「快取系統（cache／字典／索引／manager）」→ `docs/03_notes/cache-files.md`（**權威**）＋
+   `docs/03_notes/cache-dictionary.md`（NCDICT 格式／API）；舊 final v2 設計
+   `docs/00_pm/px-cache-plan.md`（歷史）；更舊 plan 歷史 `docs/04_evolution/cache-plan-history.md`
 4. 想知「協議」→ `docs/01_protocol/commands.md`、`frame.md`；
    狀態系統（NCSTATE）→ `docs/03_notes/state-system.md`（總結）
    規格 → `docs/03_notes/state-storage-format.md`
@@ -786,12 +790,16 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
 - 9,600 px 的 6 B 表 57.6 KB；`flat_int` 可查位置。
 - `apply`（8-bit）／`apply12`（12-bit）／`apply4`（4 子幀一次掃）／`apply_dither`（單子幀）。
 - 重疊語義：dst 升序、後寫覆蓋先寫；唔可以按 write 分組（會改畫面語義）。
-- 快取（final v2）：`/data/cache/<8hex>.ncc`（`NCLAYOUT` **ver 4**）；key 由**完整內容**
-  （mode hash＋map hash＋px＋assets hash＋ver 4＋NCE runtime 值數；**冇 `assets_gen`**）計，
-  檔名係內容 key 唔係 mode 名。Save 係 atomic（tmp→rename）；開機／切 mode 缺檔重建；
-  cleanup（失效 key）＋LRU（動態總預算＝FAT 剩餘＋現有 layout cache−96 KB）刪檔後
-  `forget_file` → manifest DEL；`NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB=0`＝8 MB 實務上限
-  （唔係 32 KB）。細節見 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md) §2.6。
+- 快取（統一字典）：`/data/cache/layout_<mode_id>.ncst`（`NCLAYOUT` **ver 5**）；字典
+  `LAYOUT` entry（`id=mode_id`、`source_fp=content key`、`payload_ver=5`）＋`MODE` metadata
+  entry（attrs：name_id／mapping_id／assets_hash／layout_key）。content key 由**完整內容**
+  （mode hash＋map hash＋px＋assets hash＋ver 5＋NCE runtime 值數；**冇 `assets_gen`**）計，
+  存 header／字典，**唔再係檔名**；內容變 → 同一個 mode id 檔覆寫（唔會累積 content-key 檔）。
+  Save 係 atomic（tmp→rename）；開機／切 mode 缺檔重建；cleanup（失效／刪 mode）＋LRU
+  （動態總預算＝FAT 剩餘＋現有 layout cache−96 KB）刪檔後 `forget_file` → manifest DEL，
+  並移除 dictionary `LAYOUT` entry；`NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB=0`＝8 MB 實務上限
+  （唔係 32 KB）。細節見 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md) §2.8／§4
+  同 [`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md) §7。
 
 ### 10.4 I80 波形合成（Task 6，已接 production）
 
@@ -935,11 +943,11 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
 bash tools/hosttest/run_all.sh
 ```
 
-- **44 支**（權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS` 變數；改測試請改那裡，
+- **45 支**（權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS` 變數；改測試請改那裡，
   唔好在此重抄一份）。全部 `-Wall -Wextra -Werror`；失敗先修，唔好選擇性跑。
-- ⚠ 數字要講清楚：`tools/hosttest/*/run.sh` 有 **48 支**，`run_all.sh` 跑 **44 支**；
+- ⚠ 數字要講清楚：`tools/hosttest/*/run.sh` 有 **49 支**，`run_all.sh` 跑 **45 支**；
   其餘 4 支係**量測 bench**（`gamma_bench`、`program_bench`、`pxMap_bench`、`sin_bench`），
-  唔係正確性測試，所以唔入 run_all。講「44/44」係指 run_all；總數係 48 支，兩者唔好混。
+  唔係正確性測試，所以唔入 run_all。講「45/45」係指 run_all；總數係 49 支，兩者唔好混。
 
 ### 12.2 上板 smoke test
 
@@ -1037,7 +1045,7 @@ python3 tools/nc4.py --port <PORT> status mem
 > 先 `python3 tools/tenv.py brief`；plan 說 `blocked`／`unknown` 的 lane **唔可以當驗證過**。
 > 回報時貼 `python3 tools/tenv.py stamp`。
 
-1. `bash tools/hosttest/run_all.sh` → 44/44。
+1. `bash tools/hosttest/run_all.sh` → 45/45。
 2. `make.py build ...` → rc=0。
 3. `tools/ota.py` → 推上板（唔使 BOOT）。
 4. `status sys`／`status tasks`／相關 0xF0xx → 數字＋正確性閘門。
@@ -1056,7 +1064,7 @@ python3 tools/nc4.py --port <PORT> status mem
 ### 14.5 Definition of Done
 
 - [ ] 功能／修正符合原 Task 的驗收條件。
-- [ ] Host tests 全綠（44/44）。
+- [ ] Host tests 全綠（45/45）。
 - [ ] 目標 board／project 建置成功。
 - [ ] 有上板驗證（或明确標示未上板）。
 - [ ] 逐 byte／checksum 類正確性閘門有過。
@@ -1145,10 +1153,12 @@ IDF_PATH=$HOME/esp/esp-idf python3 make.py flash ESP32-S3-Matrix \
 衝突時：**程式碼＋最新量測 > status > protocol／guides > notes > evolution > 舊文件**。發現文件過期，順手修正並在
 commit message 說明。
 
-> **Cache 系統特例**：cache 嘅**最終權威**係
-> [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)（設計＋現況＋操作＋failure＋debt＋tests）；
-> `status.md` §7.770–§7.777 只係**過程記錄**（2026-12-14～15 中間狀態），唔可以用嚟判斷現況；
-> 最終數字以 `status.md` §7.778 為準（2026-12-15 已填）。舊 plan 在
+> **Cache 系統特例**：cache 嘅**權威**係
+> [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)（設計＋現況＋操作＋failure＋debt＋tests）
+> ＋ [`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)（NCDICT v1／owner contract）；
+> `status.md` §7.770–§7.779 係**過程記錄**（2026-12-14～15 `.ncc` 年代／中間狀態），唔可以用嚟判斷
+> 現況；本輪（統一 dictionary）最終驗證數字由 lead 補入 `status.md` 最新段。舊 final v2 設計
+> [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；更舊 plan 在
 > [`docs/04_evolution/cache-plan-history.md`](docs/04_evolution/cache-plan-history.md)（歷史，唔好照做）。
 
 ---
@@ -1160,8 +1170,10 @@ commit message 說明。
 - 每次改完在下面加一行：
 
 > 下表係**歷史紀錄**（保留每步做過咩）。cache 相關舊 API／舊設計（`data`／KV／`get`／
-> `assets_gen`／layout ver 3 等）已由 2026-12-15 final v2 取代——**現況以
-> [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md) 為準**，見最後一列。
+> `assets_gen`／layout ver 3／`.ncc` content-key 等）已由 2026-12-15 final v2 及之後嘅
+> **統一 cache key 字典（全 `.ncst`）** 取代——**現況以
+> [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋
+> [`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md) 為準**，見最後一列。
 
 | 日期 | 改什麼 | 誰 |
 |---|---|---|
@@ -1510,3 +1522,4 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-15 | **快取系統 final v2＋文件收尾**：manager 降級 registry／diagnostics（移除 data／KV／get／peek／needs_rebuild／note／hit／miss；publish 去 data；status 無 n）；layout key 純內容 hash＋NCLAYOUT ver 4（去 assets_gen、assets_hash 補齊、reload 清 next、GC 只認 strict 8-hex、legacy forget、atomic save）；manifest 逐筆 CRC＋validate＋reconcile＋自動重建＋DEL 保證；cfg snapshot（套 state／merge／CID 前）＋ver 2＋有限重試；NCRED 用 key->version（UI ver 2 真正 hit）；store／schedule 自動入索引；host **44 支**（新增 cacheFile_test）。文件：重寫 docs/03_notes/cache-files.md 為最終權威；px-cache-plan.md 改 final 設計；舊 plan 搬 docs/04_evolution/cache-plan-history.md；status 加 final 段＋§7.770–§7.777 標過程記錄；state-mgr-map／boot-cache-map 標歷史。首次 clean build `0314bc90`／OTA／上板數字填 status §7.778 | docs-final（AI） |
 | 2026-12-15 | **快取 final v2 追加驗證＋修正**：修 `nc_px_layout_build` range 子集 bug（`group_fill` tmp 上限用 `total_need`；group 大過 range 會 skip_empty；改 `total_full`＋pxLayout_test [3b]）；`px_tree_fp` 忽略 `.part/.tmp/.bak`（上傳期間唔再無謂 reload）。clean build `2349bd67`（1,677,488 B、app `87e3b009`、sha `b76c50e0…`、OTA 33.04 s）；上板 7/7 valid、layout `.ncc` 300 B、cfg hit 14.95 ms、state fast 3.46 ms、manifest 24 項；key 失效舊 `.ncc` 404＋清理；store 56 B／schedule 110 B auto-index；record-level 壞 CRC 重建；LRU 以 1 KB 測試 build 驗（`快取超預算 → 刪最舊`、4 `.ncc` 768 B）。未驗 append fail／overflow／SHA fail、大 layout SHA、預設動態預算 LRU；上傳 ack 偶發遺失未根因。見 status §7.778／cache-files §7–§8.2 | lead（AI） |
 | 2026-12-15 | **layout `.ncc` 累積修正（用家指出）**：刪 mode／modes=0／px=0／load 失敗／runtime 新 key 時舊 `.ncc` 唔清 → 累積；根因 cleanup 只在 prebuild 且 early-return 繞過、runtime rebuild 冇 GC。修 `f39b622e`：`cache_cleanup_stale(..., keep_key)` 支援 nkeys=0；`layout_cache_cleanup_current()`；`content_start`／`content_reload`（early-return 前）／`cache_prebuild_missing`／`content_apply_mode_locked` 都叫；PX_LAYOUT 同步 clear。clean build 1,677,840 B（0x199a10）／app `5a07f4c6`／sha `d4a85e9b…`／OTA 33.14 s；上板：改 key 只剩新 `.ncc`、刪 mode → 0 個 `.ncc`＋manifest DEL＋layout empty、orphan boot 清除、re-add → 1 個＋7/7 valid、cfg hit。`.ncst` 單一 container 未做，取捨見 cache-files §6.1，待用家拍板。status §7.779 | lead（AI） |
+| 2026-12-15 | **統一 cache key 字典（Option A）＋全 `.ncst`**（本輪用家拍板；同早前保留 `.ncc` 嘅 Option A 決定唔同）：`keys.ncst`（NCDICT v1；fixed 8＋dynamic `MODE`／`LAYOUT`）做共用 key index；所有 payload 轉 ID-addressed `.ncst`；layout 改 `layout_<mode_id>.ncst`（NCLAYOUT ver 5，content key 入 header／`source_fp`；同一 mode id 覆寫同一個檔）；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；fixed domain 成功 load／寫入後 dictionary touch；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄 legacy 檢查＋`--selftest`）；host 加 `cacheDict_test`（**45 支**）；文件新增 `docs/03_notes/cache-dictionary.md`、重寫 `cache-files.md`、舊 final v2 plan 標歷史。板＋Web live validation：OTA；10 entries（8 fixed＋MODE/1＋LAYOUT/1）；verify clean；刪 layout→reload 重建；刪 demo mode→8 fixed／`layout_1.ncst` 404／manifest DEL；restore→MODE／LAYOUT 返嚟；effects step 改→同一個 `layout_1.ncst` 覆寫新 `source_fp`；legacy artifacts 清走。最終 build／OTA 數字由 lead 補 `status.md`；本輪未驗：LRU 新制自然觸發、fault injection、大 layout SHA。 | lead（AI） |

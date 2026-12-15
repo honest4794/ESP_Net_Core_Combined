@@ -1,6 +1,6 @@
 // cacheFile_test — NCRED representation cache（sys/nc_cache）host test。
 //
-// 覆蓋（UI registry 用 nc_cache 存 /data/cache/ui_registry.ncr，key version=2）：
+// 覆蓋（UI registry 用 nc_cache 存 /data/cache/ui_registry.ncst，key version=2）：
 //   1. key version 2：save→load 要成功（唔可以硬 compare NC_CACHE_VERSION=1；
 //      舊 bug 會令 UI registry 永遠 miss，而且每次開機都把有效 cache 當「header 壞」刪掉）
 //   2. version／src_size 等 fingerprint 唔夾：allow_stale=false 回 INVALID_STATE

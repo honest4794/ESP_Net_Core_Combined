@@ -36,6 +36,9 @@ function switchView(name) {
   if (name === "test" && typeof TestLab !== "undefined" && TestLab.onShow) {
     TestLab.onShow();
   }
+  if (name === "cache" && typeof CachePage !== "undefined" && CachePage.onShow) {
+    CachePage.onShow();
+  }
   if (name === "env") envLoad();
   if (name === "ide") {
     const cm = ideEnsureCM();

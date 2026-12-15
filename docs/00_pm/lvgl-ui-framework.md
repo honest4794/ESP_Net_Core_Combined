@@ -75,10 +75,10 @@ Home（launcher）──items: ui.categories──► Category 頁（category）
 
 ## 6. Cache（已落地第一批）
 
-- 「遮罩壓縮」= **representation compression**（`names.ncc` 字串池＋ID、`modes.ncst` 欄位表），不是 zlib。
+- 「遮罩壓縮」= **representation compression**（`names.ncst` 字串池＋ID、`modes.ncst` 欄位表），不是 zlib。
 - 新 `nc_cache` 通用 library：32 B header（magic／ver／codec／src_size／src_mtime／payload_len／payload_crc／hdr_crc）；
   `nc_cache_load/save/drop`；atomic tmp→rename＋.bak；CRC 壞自動刪。
-- 已接入 **page registry metadata cache** `/data/cache/ui_registry.ncr`：
+- 已接入 **page registry metadata cache** `/data/cache/ui_registry.ncst`（NCRED；舊 `.ncr` 已退役）：
   - fingerprint = 目錄內每個 page JSON 的 name/mtime/size ＋ ui.json（FAT 或 embedded）；
   - hit → 直接 decode meta（12 頁 2.5 KB，vs JSON ~100 KB）；miss → scan＋重建；
   - 加／刪 page／ui.json 改 → 自動重建；corrupt → 刪＋scan；

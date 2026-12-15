@@ -37,8 +37,8 @@ web_tools/
    ├─ static/
    │  ├─ index.html        外殼＋樣式（單頁）
    │  ├─ style.css
-   │  └─ js/               14 個模組（見下面「前端結構」，零 build step）
-   ├─ tests/               pytest（108 passed ＋ 1 skipped）
+   │  └─ js/               24 個模組（見下面「前端結構」，零 build step）
+   ├─ tests/               pytest（393 passed ＋ 2 skipped；見下面「測試」）
    ├─ requirements.txt     執行期依賴
    └─ .simfs/  .venv/      ← 生成物（gitignore）
 ```
@@ -199,6 +199,7 @@ UI 用同一套判斷（`/api/ports` 的 `board`／`suggested`）：真板有 **
 | ⚙ 設備 | sys / storage / log；接管／交還 FAT、重建 FAT、除錯 log、重啟 |
 | **⌨ IDE** | **檔案頁已併入這裡**：樹狀總管＋多 tab＋CodeMirror（JSON/C/Python/XML/Markdown/Shell）＋JSON lint／格式化／主題；開檔／新檔／拖拉上載／下載／刪除／確認／復原／FILE_SCAN |
 | 💾 隨身碟 | 可選（有 USB 的板）：交還 FAT → 揀電腦上嘅碟 → 直接拖拉／編輯 → 接管 FAT |
+| 🗄 **快取** | **NCDICT v1 字典**（`/cache/keys.ncst`）：summary by kind／state、filter／search、entry 詳情（MODE attrs：name_id／mapping_id／assets_hash／layout_key）、Refresh／Scan／Verify／Delete（只准 dynamic／非 pinned）；冇字典（舊 firmware）有清楚提示 |
 | 🔥 固件 | **建置＋三條燒錄路徑**：第 0 卡 **Build**（repo 根 `make.py build`：板／project／`--tests`／`--fresh`，輸出即時睇，成功一鍵 OTA）；① NC4 OTA ② server 側 ESPTOOL（ROM／USJ）③ **頁面燒錄（esptool-js／Web Serial）**；晶片探測、offset／baud／erase／flashMode／flashFreq／flashSize |
 | 🧩 模式 | **四層合成預覽**（registry→mode→map→effect）＋**8×8 燈泡模擬器**（64 px RGBW＋white mix）＋**Show 全流程**（載入 `/pixel`→預覽→Build→OTA→讀 device frame） |
 | 🌊 波形 | 六工具波形模擬器：即時預覽 `effects.json` program／段編輯／存回裝置 |
@@ -208,7 +209,7 @@ UI 用同一套判斷（`/api/ports` 的 `board`／`suggested`）：真板有 **
 
 ## 前端結構（`static/js/`，零 build step）
 
-UI 拆成 18 個模組，用傳統 `<script>` 按次序載入（唔用 ES module、唔需要打包）。
+UI 拆成 24 個模組，用傳統 `<script>` 按次序載入（唔用 ES module、唔需要打包）。
 **載入次序＝檔案名數字**：`00-core` 一定第一，`99-app` 最後。
 
 ```text
@@ -221,18 +222,24 @@ static/
    ├─ 20-terminal.js    logLine（終端）、activityLine（AI 操作）、showPanelTab
    ├─ 30-status.js      refreshStatus：sys／storage／log 三張卡
    ├─ 40-files.js       manifest、上傳／下載／刪除（CDC FAT）
+   ├─ 45-cache.js       快取字典（NCDICT）＋ `.ncst` 管理（summary／filter／detail／verify／delete）
    ├─ 50-drive.js       隨身碟（MSC 捷徑）
    ├─ 60-flash.js       NC4 OTA ＋ server 側 ESPTOOL
    ├─ 61-build.js       Build API（make.py build）＋一鍵 OTA（BuildApi）
    ├─ 65-browser-flash.js 頁面燒錄（esptool-js／Web Serial）＋序列埠交接
    ├─ 66-flash-request.js  AI 請求燒錄：橫幅、claim、執行、回報
    ├─ 70-console.js     NC4 console、快速指令、parseStatusAck／statusSet
+   ├─ 71-mode-manual.js 指令頁的模式手動設定（0x3105／0x3106）
    ├─ 75-shell.js       switchView（rail）＋ bindUI（所有按鈕）
+   ├─ 78-lvfont.js      LVGL 二進位字型（.bin）載入／量測／繪製
+   ├─ 79-lvgl.js        LVGL Studio（模擬器＋設計目標＋真機操作）
    ├─ 80-ide.js         IDE：檔案樹、多 tab、CodeMirror、lint、格式化
    ├─ 85-container.js   NCM 容器檢視器（.nct／.nce／.nca）
+   ├─ 86-ncbin.js       NC 機器檔檢視器（.ncst／.ncc）
    ├─ 90-env.js         環境頁（doctor＋安裝進度）
    ├─ 95-wave.js        波形模擬器（六工具合成）
    ├─ 96-mode.js        模式預覽＋8×8 燈泡模擬器＋讀 device frame（0xF06B）
+   ├─ 97-test.js        測試台（一鍵送指令 → 觀察 → 交接報告）
    └─ 99-app.js         init、deep link、鍵盤快捷鍵
 ```
 
@@ -594,6 +601,24 @@ curl -s http://127.0.0.1:8011/api/flash/request
 協議細節見 [`docs/03_notes/file-transfer.md`](../../docs/03_notes/file-transfer.md)；
 上板驗收見 [`docs/02_guides/esp-webmaster-test.md`](../../docs/02_guides/esp-webmaster-test.md)。
 
+## 快取字典（NCDICT v1；`#cache`）
+
+Option A 之後所有 cache 檔都係 ID-addressed `.ncst`，由 `/cache/keys.ncst` 統一講
+`(kind, id) → 屬性＋payload`。左邊 rail「快取」直接讀呢個字典（`keys.ncst` 自己唔入
+NCMANIF，所以唔靠 manifest）：
+
+| API | 作用 |
+|---|---|
+| `GET /api/cache` | 下載 `/cache/keys.ncst` → `{ok, dictionary, entries, summary, issues}`；`entries` 有 kind／owner／flags／state／payload／size／source_fp／ver／gen／updated_ms／attrs（MODE：name_id／mapping_id／assets_hash／layout_key）；`removable` 只對 dynamic／非 pinned 為 true |
+| `POST /api/cache/scan` | 送 `0xF06F` pixel reload（expect `0xF070`）＋ `0x200B FILE_SCAN`（冇 ack）；兩個獨立試，回 `{ok, partial, sent:{reload,scan}, reload, scan}` |
+| `POST /api/cache/delete` | body `{kind, id}`（kind 可係 id 或名）；只准 dynamic／非 pinned → 刪字典指明的 `/cache/<payload>` → 送 `0xF06F` 等 owner reconcile；fixed／pinned 回 409；payload 一定由字典取，唔接受 caller 路徑 |
+| `POST /api/cache/verify` | 下載字典＋manifest → 逐條檢查 payload 存在／大小／檔頭 magic＋ver／manifest；回 `{ok, checks[], issues[], summary}`；missing／size mismatch／magic／ver 係 error，manifest／legacy／孤兒檔係 warning |
+
+- 字典唔存在（舊 firmware／cache 未 init）或損壞：`GET /api/cache`、`verify` 都回 **200 + `ok:false`**＋`detail`＋`issues`（UI 顯示「字典缺失／損壞」，唔當連線失敗）。
+- `0xF06F` 只係**排隊**：owner（paint 等）喺背景 reconcile，所以 Scan／Delete 之後 UI 等約 1 秒再 Refresh 先見到字典更新。
+- Verify 只讀 payload 頭 64 B（唔成個下載）；`payload_crc` 只顯示字典值，唔重算。manifest 讀唔到只 warning，仍做直接 `FILE_QUERY` 探測。
+- 冇字典／舊 firmware 時 UI 照開，顯示提示；`scan` 仍可試（若 firmware 支援 0xF06F）。
+
 ## 協議
 
 | 指令 | 用途 |
@@ -849,10 +874,11 @@ cd webmaster
 python -m pytest -q
 ```
 
-**238 個測試**（237 passed ＋ 1 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
+**395 個測試**（393 passed ＋ 2 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
 NC4 codec／分幀、模擬裝置檔案協議、OTA、REST/WS、drive API、
 共享 log／activity／AI actor、esptool 命令組裝、firmware ↔ UI 指令碼契約、C 語法 parse、
 **容器解析**（`.nct` header／manifest／CRC）、**啟動腳本**（分類／平台／防穿越）、
+**快取字典**（NCDICT golden bytes／CRC／壞檔／安全 payload 名／API／delete 防護／verify 問題分類）、
 **JSON 格式化**（正確輸出／壞 JSON 帶行欄／非 JSON 拒絕）、**設定檔**（優先次序／預設池／壞值帶 key 名／auto_port／位置在啟動器同層）、
 **真板偵測**（VID 白名單／排除 AMT 藍牙／prefer_port）、
 **前端模組**（載入次序／use strict／語法／$("#id") 都存在）、

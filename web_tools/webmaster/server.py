@@ -35,6 +35,7 @@ import flash
 import formatting
 import nc4
 import ncbin
+import nccachedict
 import ota
 import scripts
 import settings
@@ -700,6 +701,325 @@ def _safe_artifact_path(path: str) -> Path:
     return resolved
 
 
+# ── 快取字典（NCDICT v1）輔助 ───────────────────────────────────────────
+# 統一 cache key 字典：`/cache/keys.ncst`（firmware `nc_cache_dict.c`）。
+# payload 一律 `/cache/<basename>`（`.ncst`）；目錄索引（keys.ncst）唔入 NCMANIF。
+CACHE_DICT_PATH = "/cache/keys.ncst"
+CACHE_MANIFEST_PATH = "/cache/manifest.ncst"
+CMD_PX_RELOAD = 0xF06F
+CMD_PX_RELOAD_RSP = 0xF070
+CACHE_VERIFY_HEAD = 64                 # verify 只讀 payload 檔頭（magic／ver），唔成個下載
+CACHE_LEGACY_EXTS = (".ncc", ".ncr", ".layout", ".ncd")
+CACHE_IGNORED_FILES = frozenset({"keys.ncst", "manifest.ncst"})
+
+
+def _cache_issue(level: str, code: str, msg: str, **extra: Any) -> dict[str, Any]:
+    item: dict[str, Any] = {"level": level, "code": code, "msg": msg}
+    item.update(extra)
+    return item
+
+
+def _cache_missing_result(e: files.FileError | None = None) -> dict[str, Any]:
+    """字典唔存在（舊 firmware／cache 未 init）→ 結構化 200（UI 分得出唔係連線錯）。"""
+    msg = str(e) if e is not None else f"裝置上冇 {CACHE_DICT_PATH}"
+    return {
+        "ok": False,
+        "valid": False,
+        "path": CACHE_DICT_PATH,
+        "detail": {"kind": "not_found", "msg": msg},
+        "hint": "可能係舊 firmware（未有 NCDICT 字典），或者 cache 未初始化／keys.ncst 未寫入。",
+        "dictionary": None,
+        "entries": [],
+        "summary": nccachedict.empty_summary(),
+        "issues": [_cache_issue("error", "missing_dictionary",
+                                f"讀唔到 cache 字典 {CACHE_DICT_PATH}：{msg}", path=CACHE_DICT_PATH)],
+    }
+
+
+def _cache_parsed_result(parsed: dict[str, Any], blob: bytes) -> dict[str, Any]:
+    """parser 結果 → `GET /api/cache` 的 response 形狀。"""
+    out: dict[str, Any] = {
+        "ok": bool(parsed.get("ok")),
+        "valid": bool(parsed.get("ok")),
+        "path": CACHE_DICT_PATH,
+        "size": len(blob),
+        "dictionary": parsed.get("dictionary"),
+        "entries": parsed.get("entries") or [],
+        "summary": parsed.get("summary") or nccachedict.empty_summary(),
+        "issues": parsed.get("issues") or [],
+    }
+    if not out["ok"]:
+        errs = nccachedict.errors(parsed)
+        out["detail"] = {"kind": "corrupt",
+                         "msg": errs[0]["msg"] if errs else "NCDICT 驗證失敗"}
+        out["hint"] = "字典損壞：firmware 下次開機／reconcile 會重建 keys.ncst（NCDICT v1）。"
+    return out
+
+
+def _cache_fetch_dict(link) -> tuple[bytes, dict[str, Any]]:
+    """下載並 parse `/cache/keys.ncst`（caller 要持有 device lock）。"""
+    blob = files.download(link, CACHE_DICT_PATH, timeout=8.0)
+    return blob, nccachedict.parse(blob)
+
+
+def _cache_trigger_reload(link, timeout: float = 5.0) -> dict[str, Any]:
+    """送 0xF06F（pixel reload；期望 0xF070）。唔會拋 — 回傳有冇 sent／ack。"""
+    info: dict[str, Any] = {
+        "cmd": f"0x{CMD_PX_RELOAD:04X}", "sent": False, "ack": False, "ok": False,
+    }
+    try:
+        cmd, rsp = link.request(
+            CMD_PX_RELOAD, b"",
+            expect={CMD_PX_RELOAD_RSP, files.CMD_FILE_ERROR_RSP},
+            timeout=timeout,
+        )
+    except LinkError as e:
+        # request() 可能已經送咗出去先 timeout；只有「未連線」肯定冇送。
+        info["sent"] = (bool(getattr(link, "connected", False))
+                        and "not connected" not in str(e).lower())
+        info["error"] = str(e)
+        return info
+    info["sent"] = True
+    if cmd == files.CMD_FILE_ERROR_RSP:
+        info["reply_cmd"] = f"0x{cmd:04X}"
+        info["error"] = "裝置拒絕 0xF06F（FILE_ERROR）"
+        return info
+    info.update({
+        "ack": True,
+        "ok": True,
+        "reply_cmd": f"0x{cmd:04X}",
+        "json": _json_or_none(rsp),
+    })
+    return info
+
+
+def _cache_trigger_scan(link) -> dict[str, Any]:
+    """送 0x200B FILE_SCAN（冇 ack）。唔會拋 — 回傳有冇 sent。"""
+    try:
+        files.scan(link, 0)
+        return {"cmd": "0x200B", "sent": True, "ok": True}
+    except LinkError as e:
+        return {"cmd": "0x200B", "sent": False, "ok": False, "error": str(e)}
+
+
+def _cache_probe(link, path: str, head: int = 0, timeout: float = 5.0) -> dict[str, Any]:
+    """FILE_QUERY 一個 payload；`head>0` 時順手讀頭 `head` bytes（唔成個下載）。"""
+    q = files.query(link, path, timeout=timeout)
+    out: dict[str, Any] = {"exists": bool(q.get("exists")), "size": int(q.get("size") or 0)}
+    out["head"] = b""
+    if head > 0 and out["exists"] and out["size"] > 0:
+        n = min(int(head), out["size"])
+        cmd, rsp = link.request(
+            files.CMD_FILE_READ,
+            nc4.str_u16(path) + struct.pack("<IH", 0, n),
+            expect={files.CMD_FILE_CHUNK, files.CMD_FILE_ERROR_RSP},
+            timeout=timeout,
+        )
+        if cmd == files.CMD_FILE_ERROR_RSP:
+            raise files.parse_error(rsp)
+        if len(rsp) < 6:
+            raise files.FileError("bad_reply", "FILE_READ 回覆太短")
+        _rid, off = struct.unpack_from("<HI", rsp, 0)
+        if off != 0:
+            raise files.FileError("err_offset_mismatch", f"READ 錯位：{off} != 0")
+        out["head"] = rsp[6:6 + n]
+    return out
+
+
+def _cache_parse_kind(value: Any) -> int:
+    """Accept kind id（int／"9"／"0x9"）或 name（"layout"）。"""
+    kind: int | None = None
+    if isinstance(value, bool) or value is None:
+        kind = None
+    elif isinstance(value, int):
+        kind = value
+    elif isinstance(value, str):
+        s = value.strip()
+        if s:
+            try:
+                kind = int(s, 0)
+            except ValueError:
+                found = [k for k, name in nccachedict.KIND_NAMES.items()
+                         if name == s.lower() and k != nccachedict.KIND_NONE]
+                kind = found[0] if found else None
+    if kind is None or kind not in nccachedict.KIND_NAMES or kind == nccachedict.KIND_NONE:
+        names = ", ".join(nccachedict.KIND_NAMES[k] for k in nccachedict.KIND_ORDER)
+        raise HTTPException(status_code=400,
+                            detail=f"kind 唔啱：{value!r}（用 kind id 或名：{names}）")
+    return int(kind)
+
+
+def _cache_parse_id(value: Any) -> int:
+    """Accept id int／"7"／"0x7"；必須 0..0xFFFFFFFF。"""
+    eid: int | None = None
+    if isinstance(value, bool) or value is None:
+        eid = None
+    elif isinstance(value, int):
+        eid = value
+    elif isinstance(value, str) and value.strip():
+        try:
+            eid = int(value.strip(), 0)
+        except ValueError:
+            eid = None
+    if eid is None or not (0 <= eid <= 0xFFFFFFFF):
+        raise HTTPException(status_code=400, detail=f"id 要係 0..0xFFFFFFFF 整數（收到 {value!r}）")
+    return int(eid)
+
+
+def _cache_verify_entry(link, entry: dict[str, Any],
+                        manifest: dict[str, dict] | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """檢查一條 entry 的 payload：存在／大小／檔頭 magic+ver（＋manifest 對唔對）。"""
+    kind = entry["kind"]
+    kind_label = entry["kind_name"]
+    eid = entry["id"]
+    payload = entry.get("payload") or ""
+    path = entry.get("path")
+    issues: list[dict[str, Any]] = []
+
+    def add(level: str, code: str, msg: str) -> None:
+        issues.append({
+            "level": level, "code": code, "msg": msg,
+            "kind": kind, "kind_name": kind_label, "id": eid,
+            "payload": payload, "path": path,
+        })
+
+    check: dict[str, Any] = {
+        "kind": kind, "kind_name": kind_label, "id": eid,
+        "payload": payload, "path": path,
+        "exists": None, "size": None, "expected_size": int(entry.get("payload_size") or 0),
+        "size_ok": None, "sniff": None, "in_manifest": None,
+        "issues": issues,
+    }
+    if not payload:
+        return check, issues
+    if path is None:
+        add("error", "unsafe_payload", "payload 名唔安全，拒絕探測")
+        return check, issues
+    try:
+        probe = _cache_probe(link, path, head=CACHE_VERIFY_HEAD)
+    except files.FileError as e:
+        add("error", "probe_failed", f"FILE_QUERY／FILE_READ 失敗：{e}")
+        return check, issues
+
+    check["exists"] = bool(probe["exists"])
+    check["size"] = int(probe["size"])
+    if not check["exists"]:
+        # Fixed keys 係 predeclare：payload 未有（例如未用過 schedule／未存過
+        # store）時 dictionary state=EMPTY、payload_size=0 → 係正常「未有 cache」，
+        # 唔應該當 verify error。只有 state 話 VALID／STALE 但檔唔見先係問題。
+        if entry.get("state_name") == "empty" or entry.get("state") == 0:
+            return check, issues
+        check["size_ok"] = False
+        add("error", "missing_payload", f"字典話有 payload，但裝置上冇 {path}")
+        return check, issues
+
+    expected_size = check["expected_size"]
+    if expected_size == 0 and check["size"] > 0:
+        add("warn", "size_unrecorded",
+            f"字典 payload_size=0（未知），實際 {check['size']} B")
+    elif expected_size != check["size"]:
+        check["size_ok"] = False
+        add("error", "size_mismatch",
+            f"字典 payload_size={expected_size} B，實際 {check['size']} B")
+    else:
+        check["size_ok"] = True
+
+    head = probe.get("head") or b""
+    sniff = nccachedict.sniff_payload(head) if head else nccachedict.sniff_payload(b"")
+    check["sniff"] = sniff
+    expected_fmt = nccachedict.expected_payload_format(kind)
+    if len(head) < 8:
+        add("warn", "payload_too_short",
+            f"payload 太短（{check['size']} B），嗅唔到檔頭 magic／ver")
+    elif expected_fmt is None:
+        add("warn", "no_expected_format", f"kind {kind_label} 冇登記預期 payload 格式")
+    elif not sniff["known"]:
+        add("warn", "unknown_payload_magic", f"payload magic 唔認得：{sniff['magic']!r}")
+    elif sniff["expected_kind"] != kind_label:
+        add("error", "magic_mismatch",
+            f"payload magic 係 {sniff['magic']}（{sniff['format']}），"
+            f"預期 kind {kind_label}（{expected_fmt['magic_text']}）")
+    elif (sniff["ver"] is not None and entry.get("payload_ver") not in (0, None)
+          and int(sniff["ver"]) != int(entry["payload_ver"])):
+        add("error", "version_mismatch",
+            f"payload 檔頭 ver={sniff['ver']}，字典 payload_ver={entry['payload_ver']}")
+
+    if manifest is not None:
+        if path == CACHE_MANIFEST_PATH:
+            check["in_manifest"] = None      # manifest 自己唔入自己
+        else:
+            m = manifest.get(path)
+            check["in_manifest"] = m is not None
+            if m is None:
+                add("warn", "not_in_manifest", f"{path} 唔喺 manifest（NCMANIF 可能未更新）")
+            else:
+                try:
+                    msize = int(m.get("s"))
+                except (TypeError, ValueError):
+                    msize = -1
+                if msize != check["size"]:
+                    add("warn", "manifest_size_mismatch",
+                        f"manifest size={msize} B，實際 {check['size']} B")
+    return check, issues
+
+
+def _cache_manifest_extras(manifest: dict[str, dict] | None,
+                           entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """manifest 有、字典冇登記的 `/cache/*` 檔：legacy／孤兒。"""
+    if manifest is None:
+        return []
+    referenced = {f"/cache/{e['payload']}" for e in entries
+                  if e.get("payload") and e.get("payload_safe")}
+    referenced.add(CACHE_DICT_PATH)
+    referenced.add(CACHE_MANIFEST_PATH)
+    out: list[dict[str, Any]] = []
+    for path in sorted(manifest):
+        if not isinstance(path, str) or not path.startswith("/cache/"):
+            continue
+        name = path[len("/cache/"):]
+        if not name or "/" in name or name in CACHE_IGNORED_FILES:
+            continue
+        if path in referenced:
+            continue
+        low = name.lower()
+        if low.endswith(CACHE_LEGACY_EXTS):
+            out.append(_cache_issue(
+                "warn", "legacy_cache_file",
+                f"manifest 仲有 legacy cache 檔：{path}（遷移後應該清走）", path=path))
+        elif low.endswith(".ncst"):
+            out.append(_cache_issue(
+                "warn", "orphan_cache_file",
+                f"manifest 有、字典冇登記的 cache 檔：{path}（孤兒／未 reconcile）", path=path))
+    return out
+
+
+def _cache_verify_summary(checks: list[dict[str, Any]], issues: list[dict[str, Any]],
+                          manifest_info: dict[str, Any], entries_count: int) -> dict[str, Any]:
+    code_counts: dict[str, int] = {}
+    for it in issues:
+        code = str(it.get("code") or "")
+        code_counts[code] = code_counts.get(code, 0) + 1
+    header_codes = ("magic_mismatch", "version_mismatch", "unknown_payload_magic",
+                    "payload_too_short", "probe_failed")
+    manifest_codes = ("not_in_manifest", "manifest_size_mismatch", "manifest_unavailable",
+                      "orphan_cache_file", "legacy_cache_file")
+    return {
+        "entries": int(entries_count),
+        "checked": len(checks),
+        "payloads": sum(1 for c in checks if c.get("payload")),
+        "missing": code_counts.get("missing_payload", 0),
+        "size_mismatch": code_counts.get("size_mismatch", 0),
+        "header_issues": sum(code_counts.get(c, 0) for c in header_codes),
+        "manifest_issues": sum(code_counts.get(c, 0) for c in manifest_codes),
+        "orphans": code_counts.get("orphan_cache_file", 0),
+        "legacy": code_counts.get("legacy_cache_file", 0),
+        "errors": sum(1 for it in issues if it.get("level") == "error"),
+        "warnings": sum(1 for it in issues if it.get("level") == "warn"),
+        "issues": len(issues),
+        "manifest": manifest_info,
+    }
+
+
 def create_app(sim_root: str | Path | None = None,
                autoconnect: str | None = None) -> FastAPI:
     app = FastAPI(title="ESP WebMaster", version="1.0.0")
@@ -963,6 +1283,279 @@ def create_app(sim_root: str | Path | None = None,
                                 detail={"kind": e.kind if e else "error",
                                         "msg": str(e) if e else "讀唔到檔"})
         return {"ok": True, "data": ncbin.parse(data, path)}
+
+    # ── 快取字典（NCDICT v1；`/cache/keys.ncst`）────────────────────────
+    @app.get("/api/cache")
+    def api_cache():
+        """讀 `/cache/keys.ncst`（NCDICT v1）→ entries／summary／issues。
+
+        `keys.ncst` 唔入 NCMANIF，所以直接讀檔（唔靠 manifest）。
+        字典唔存在／損壞都回 200 + `ok:false`（結構化），令 UI 分得出
+        「舊 firmware／未有字典」同「連線失敗」；只有連線層錯誤才 4xx／504。
+        """
+        link = state.require()
+        try:
+            with state.lock:
+                blob = files.download(link, CACHE_DICT_PATH, timeout=8.0)
+        except files.FileError as e:
+            if e.kind == "not_found":
+                return _cache_missing_result(e)
+            raise HTTPException(status_code=400, detail={"kind": e.kind, "msg": str(e)})
+        except LinkError as e:
+            raise HTTPException(status_code=504, detail=str(e))
+        return _cache_parsed_result(nccachedict.parse(blob), blob)
+
+    @app.post("/api/cache/scan")
+    def api_cache_scan():
+        """觸發 reconcile：0xF06F pixel reload（expect 0xF070）＋ 0x200B FILE_SCAN（冇 ack）。
+
+        兩個動作獨立嘗試（一個失敗唔會阻止另一個）；連線仍然喺度就回 200：
+        `ok` = 兩個都成功、`partial` = 只有一個成功。0xF06F 只係排隊，owner 喺
+        背景 reconcile，所以 UI 請稍等再 Refresh `/api/cache`。
+        """
+        link = state.require()
+        with state.lock:
+            reload_info = _cache_trigger_reload(link)
+            scan_info = _cache_trigger_scan(link)
+        issues: list[dict[str, Any]] = []
+        if not reload_info.get("ok"):
+            issues.append(_cache_issue(
+                "error", "reload_failed",
+                f"0xF06F reload 失敗：{reload_info.get('error') or '冇 0xF070 ACK'}"))
+        if not scan_info.get("ok"):
+            issues.append(_cache_issue(
+                "error", "scan_failed",
+                f"0x200B FILE_SCAN 失敗：{scan_info.get('error') or '未知'}"))
+        reload_ok = bool(reload_info.get("ok"))
+        scan_ok = bool(scan_info.get("ok"))
+        out: dict[str, Any] = {
+            "ok": reload_ok and scan_ok,
+            "partial": bool(reload_ok != scan_ok),
+            "sent": {"reload": bool(reload_info.get("sent")),
+                     "scan": bool(scan_info.get("sent"))},
+            "reload": reload_info,
+            "scan": scan_info,
+            "issues": issues,
+        }
+        if out["ok"]:
+            out["hint"] = "0xF06F 只係排隊；owner 喺背景 reconcile，稍後再 Refresh /api/cache。"
+        else:
+            out["detail"] = {
+                "kind": "partial" if out["partial"] else "failed",
+                "msg": "；".join(i["msg"] for i in issues),
+            }
+        return out
+
+    @app.post("/api/cache/delete")
+    def api_cache_delete(body: dict = Body(...), x_actor: str = Header("")):
+        """刪一條 dynamic／非 pinned 的 cache entry。
+
+        流程：讀 device 字典 → 驗 kind/id（拒絕固定／pinned／非 dynamic）→
+        （有 payload 時）刪 `/cache/<payload>` → 送 0xF06F，等 owner reconcile
+        移除字典 entry。payload 路徑一定嚟自字典，唔接受 caller 傳路徑，
+        亦再驗 basename（防 traversal）。
+        """
+        kind = _cache_parse_kind(body.get("kind"))
+        eid = _cache_parse_id(body.get("id"))
+        kind_label = nccachedict.kind_name(kind)
+        if kind in nccachedict.FIXED_KINDS and eid == 0:
+            raise HTTPException(status_code=409, detail={
+                "kind": "fixed_entry",
+                "msg": f"{kind_label}/{eid} 係 fixed（PREDECLARED）項，唔可以刪",
+            })
+        link = state.require()
+        try:
+            with state.lock:
+                _blob, parsed = _cache_fetch_dict(link)
+        except files.FileError as e:
+            if e.kind == "not_found":
+                raise HTTPException(status_code=404, detail={
+                    "kind": "not_found",
+                    "msg": f"冇 cache 字典 {CACHE_DICT_PATH}；唔知 entry 詳情，唔會刪",
+                })
+            raise HTTPException(status_code=400, detail={"kind": e.kind, "msg": str(e)})
+        except LinkError as e:
+            raise HTTPException(status_code=504, detail=str(e))
+        if not parsed["ok"]:
+            errs = nccachedict.errors(parsed)
+            raise HTTPException(status_code=409, detail={
+                "kind": "bad_dictionary",
+                "msg": errs[0]["msg"] if errs else "NCDICT 驗證失敗；拒絕用壞字典嚟刪檔",
+                "issues": parsed["issues"][:10],
+            })
+        entry = next((e for e in parsed["entries"]
+                      if e["kind"] == kind and e["id"] == eid), None)
+        if entry is None:
+            raise HTTPException(status_code=404, detail={
+                "kind": "no_entry",
+                "msg": f"字典冇 ({kind_label}, id={eid})",
+            })
+        if entry["fixed"] or entry["pinned"] or entry["predeclared"] or not entry["dynamic"]:
+            reasons = []
+            if entry["fixed"] or entry["predeclared"]:
+                reasons.append("fixed／predeclared")
+            if entry["pinned"]:
+                reasons.append("pinned")
+            if not entry["dynamic"]:
+                reasons.append("非 dynamic")
+            raise HTTPException(status_code=409, detail={
+                "kind": "protected_entry",
+                "msg": f"({kind_label}, id={eid}) 唔可以刪：{'、'.join(reasons)}",
+                "flags": entry["flag_names"],
+            })
+        payload = entry.get("payload") or ""
+        path = entry.get("path")
+        if payload and path is None:
+            raise HTTPException(status_code=409, detail={
+                "kind": "unsafe_payload",
+                "msg": f"字典 payload 名唔安全：{payload!r}；拒絕砌路徑",
+            })
+
+        payload_result: dict[str, Any] = {
+            "name": payload, "path": path, "existed": None, "deleted": False,
+        }
+        reload_info: dict[str, Any] = {
+            "cmd": f"0x{CMD_PX_RELOAD:04X}", "sent": False, "ack": False, "ok": False,
+        }
+        try:
+            with state.lock:
+                if payload:
+                    probe = _cache_probe(link, path, head=0)
+                    payload_result["existed"] = bool(probe["exists"])
+                    if probe["exists"]:
+                        q = files.delete(link, path)
+                        if q.get("exists"):
+                            raise files.FileError("err_write_fail",
+                                                  f"FILE_DELETE 之後檔案仍在：{path}")
+                        payload_result["deleted"] = True
+                reload_info = _cache_trigger_reload(link)
+        except files.FileError as e:
+            raise HTTPException(status_code=400, detail={
+                "kind": e.kind, "msg": str(e), "stage": "delete_payload",
+                "payload": payload_result,
+            })
+        except LinkError as e:
+            raise HTTPException(status_code=504, detail=str(e))
+
+        if payload_result["deleted"]:
+            state.broadcast({"type": "file_changed", "path": path,
+                             "actor": x_actor or "api", "size": 0, "deleted": True})
+        reload_ok = bool(reload_info.get("ok"))
+        out: dict[str, Any] = {
+            "ok": reload_ok,
+            "partial": bool(payload_result["deleted"] and not reload_ok),
+            "kind": kind, "kind_name": kind_label, "id": eid,
+            "entry": entry,
+            "payload": payload_result,
+            "reload": reload_info,
+        }
+        if not reload_ok:
+            out["detail"] = {
+                "kind": "reload_failed",
+                "msg": f"payload 處理完成，但 0xF06F 冇確認："
+                       f"{reload_info.get('error') or '冇 0xF070 ACK'}",
+                "payload_deleted": bool(payload_result["deleted"]),
+            }
+            out["issues"] = [_cache_issue(
+                "error", "reload_failed",
+                f"0xF06F reload 失敗：{reload_info.get('error') or '冇 0xF070 ACK'}",
+            )]
+        else:
+            out["hint"] = "0xF06F 只係排隊；owner（paint 等）喺背景 reconcile，稍後再 Refresh 睇字典。"
+        return out
+
+    @app.post("/api/cache/verify")
+    def api_cache_verify():
+        """下載字典＋manifest，檢查 payload：存在／大小／檔頭 magic+ver／manifest。
+
+        - manifest 讀唔到只係 warning（照做直接 FILE_QUERY／檔頭探測）。
+        - 字典唔存在／損壞 → 200 + `ok:false` 結構化（同 GET /api/cache）。
+        - `ok` = 字典 ok 而且冇 error（warning 唔算）。
+        - payload 只讀頭 64 B（唔成個下載）；payload CRC 唔重算（只顯示字典值）。
+        """
+        link = state.require()
+        try:
+            with state.lock:
+                blob = files.download(link, CACHE_DICT_PATH, timeout=8.0)
+        except files.FileError as e:
+            if e.kind == "not_found":
+                missing = _cache_missing_result(e)
+                manifest_info = {"available": False, "count": 0, "error": None}
+                missing.update({
+                    "checks": [],
+                    "manifest": manifest_info,
+                    "summary": _cache_verify_summary(
+                        [], missing["issues"], manifest_info, 0),
+                })
+                return missing
+            raise HTTPException(status_code=400, detail={"kind": e.kind, "msg": str(e)})
+        except LinkError as e:
+            raise HTTPException(status_code=504, detail=str(e))
+        parsed = nccachedict.parse(blob)
+        manifest_info: dict[str, Any] = {"available": False, "count": 0, "error": None}
+        if not parsed["ok"]:
+            issues = list(parsed["issues"])
+            errs = nccachedict.errors(parsed)
+            return {
+                "ok": False,
+                "path": CACHE_DICT_PATH,
+                "size": len(blob),
+                "dictionary": parsed["dictionary"],
+                "checks": [],
+                "issues": issues,
+                "summary": _cache_verify_summary([], issues, manifest_info,
+                                                 len(parsed["entries"])),
+                "manifest": manifest_info,
+                "detail": {"kind": "corrupt",
+                           "msg": errs[0]["msg"] if errs else "NCDICT 驗證失敗"},
+            }
+        issues = list(parsed["issues"])
+        entries = parsed["entries"]
+        checks: list[dict[str, Any]] = []
+        manifest: dict[str, dict] | None = None
+        try:
+            with state.lock:
+                try:
+                    manifest = files.fetch_manifest(link)
+                    manifest_info.update(available=True, count=len(manifest))
+                except files.FileError as e:
+                    manifest_info["error"] = str(e)
+                    issues.append(_cache_issue(
+                        "warn", "manifest_unavailable",
+                        f"讀唔到 manifest：{e}（只做直接探測）"))
+                except LinkError as e:
+                    manifest_info["error"] = str(e)
+                    issues.append(_cache_issue(
+                        "warn", "manifest_unavailable",
+                        f"讀 manifest 失敗：{e}（只做直接探測）"))
+                for entry in entries:
+                    check, eissues = _cache_verify_entry(link, entry, manifest)
+                    checks.append(check)
+                    issues.extend(eissues)
+                issues.extend(_cache_manifest_extras(manifest, entries))
+        except LinkError as e:
+            raise HTTPException(status_code=504, detail=str(e))
+        except files.FileError as e:
+            raise HTTPException(status_code=400, detail={"kind": e.kind, "msg": str(e)})
+        summary = _cache_verify_summary(checks, issues, manifest_info, len(entries))
+        out: dict[str, Any] = {
+            "ok": summary["errors"] == 0,
+            "path": CACHE_DICT_PATH,
+            "size": len(blob),
+            "dictionary": parsed["dictionary"],
+            "checks": checks,
+            "issues": issues,
+            "summary": summary,
+            "manifest": manifest_info,
+        }
+        if not out["ok"]:
+            out["detail"] = {
+                "kind": "verify_failed",
+                "msg": f"發現 {summary['errors']} 個 error（missing {summary['missing']}、"
+                       f"size mismatch {summary['size_mismatch']}、"
+                       f"header {summary['header_issues']}）",
+            }
+        return out
 
     @app.put("/api/file")
     def api_file_put(path: str = Query(...), body: bytes = Body(b""),
@@ -1236,6 +1829,10 @@ def create_app(sim_root: str | Path | None = None,
                 {"method": "GET", "path": "/api/status?keys=sys,storage,log"},
                 {"method": "GET", "path": "/api/manifest"},
                 {"method": "POST", "path": "/api/scan?target=0"},
+                {"method": "GET", "path": "/api/cache"},
+                {"method": "POST", "path": "/api/cache/scan"},
+                {"method": "POST", "path": "/api/cache/delete", "body": {"kind": "layout", "id": 1}},
+                {"method": "POST", "path": "/api/cache/verify"},
                 {"method": "GET", "path": "/api/file?path=/config/system.json"},
                 {"method": "PUT", "path": "/api/file?path=/config/x.json", "body": "raw bytes"},
                 {"method": "POST", "path": "/api/file/confirm", "body": {"path": "..."}},

@@ -151,6 +151,7 @@ static uint8_t (*const s_usb_kind_lookup)(uint8_t) = nc_port_usb_kind;
 #include "nc_cred.h"        // 權威 DB：WiFi 憑證（多組 SSID），開機一定讀
 #include "nc_state_db.h"    // NCSTORE：權威 DB 的記錄數／generation（status cfg.db）
 #include "nc_cache_tbl.h"   // 統一快取狀態表：Phase A 只登記狀態＋status cache
+#include "nc_cache_dict.h"  // 統一 cache key 字典（NCDICT；所有 cache .ncst）
 #include "nc_mode_catalog.h" // 模式目錄（NCMODES）：全板唯一一本模式清單
 #include "nc_state_file.h"
 #include "nc_state_schema.h"
@@ -4159,6 +4160,14 @@ static esp_err_t ph_storage(void)
     MAIN_HWM("post-storage");
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "storage 初始化失敗: %s", esp_err_to_name(err));
+    }
+    // 統一 cache key 字典（/data/cache/keys.ncst）：先於 cfg／state／pixel／UI cache。
+    // 固定 key 由 firmware predeclare；dynamic entries（layout／mode metadata）由 owner 更新。
+    {
+        const esp_err_t derr_d = nc_cache_dict_init("/data/cache");
+        if (derr_d != ESP_OK) {
+            ESP_LOGW(TAG, "cache dictionary 初始化失敗：%s", esp_err_to_name(derr_d));
+        }
     }
     // 硬體預設（nc_port.c）已經是這塊板的 wiring 編譯結果；用戶 hardware.json
     // 只覆蓋差異。沒有 wiring 檔或舊板的 host test 會自動退回內建預設。

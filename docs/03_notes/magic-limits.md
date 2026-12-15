@@ -9,7 +9,7 @@
 |---|---|---|
 | `NC4_REPLY_JSON_MAX` | ~~2,600~~ → **`NC4_MAX_PAYLOAD - 2`**（2026-11-28 改） | 由 frame 容量推導，一個真相；reply 幀有 `_Static_assert <= NC4_MAX_FRAME` |
 | `NCM_HDR_SIZE` / `NC_NCD_HDR_SIZE` | 48 / 40 | 容器格式；改 = 版本升級 |
-| 12-bit 值域、`.ncc` magic／version | — | 存檔格式 |
+| 12-bit 值域、cache `.ncst` magic／version（含 `NCDICT` v1） | — | 存檔格式 |
 
 ## B. 身份／路徑字串 —— 固定（改要全域一起改）
 

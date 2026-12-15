@@ -1,24 +1,35 @@
-# 快取系統 final 設計與收尾（v5，2026-12-15）
+# 快取系統 final v2 設計與收尾（**歷史**；已被統一 cache key 字典取代）
 
-> **定位**：呢份係快取系統嘅 **final 設計／收尾文件**——status、architecture、decisions、
-> remaining、verification 連結。
-> **技術權威（實作細節、操作、failure、debt、tests）** →
-> [`../03_notes/cache-files.md`](../03_notes/cache-files.md)。
+> ## ⚠ 已被取代（2026-12-15 後續：統一 cache key 字典／Option A）
+>
+> **現況唔再係呢份**：所有 cache 檔已改為 **ID-addressed `.ncst`**；新增共用字典
+> `/data/cache/keys.ncst`（NCDICT v1）；layout 改 `layout_<mode_id>.ncst`（NCLAYOUT ver 5）；
+> 舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 已退役（boot 清走）。
+>
+> - **現況權威** → [`../03_notes/cache-files.md`](../03_notes/cache-files.md)
+> - **NCDICT 格式／API／layout 流程** → [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md)
+> - 下面內容係 **2026-12-15 final v2（`.ncc` 年代）** 嘅設計／決策記錄，保留作歷史；
+>   **唔好照做**，尤其係「保留 `.ncc` content-key 檔名」。
+>
+> **定位（歷史）**：final v2 當時嘅 status、architecture、decisions、remaining、verification 連結。
 >
 > **舊 plan（2026-12-14 v4）已搬去**
 > [`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)；
 > 入面嘅 Task 步驟／`assets_gen`／KV／`data`／32 KB 等假設**已過時**，唔好再照做。
 >
-> **最終驗證數字**（build／OTA／上板／host 全綠）→
-> [`status.md`](status.md) §7.778（2026-12-15 clean build／OTA／上板已填；未觸發項目有明示）。
+> **本輪驗證**（統一 dictionary）→ [`../03_notes/cache-files.md`](../03_notes/cache-files.md) §10.3；
+> 最終 build／OTA 數字由 lead 補入 [`status.md`](status.md)。
 >
-> **最後更新**：2026-12-15（final v2 落地）。
+> **最後更新**：2026-12-15（final v2 落地；本輪標記為歷史）。
 
 ---
 
-## 1. Status（2026-12-15）
+## 1. Status（歷史：2026-12-15 final v2；已被取代）
 
-**Done／final v2**（設計已落地；最終 build／OTA／上板數字見 `status.md` final 段）：
+> 以下係 final v2（`.ncc` 年代）嘅 status；本輪（統一 dictionary）已取代。現況見
+> [`cache-files.md`](../03_notes/cache-files.md)。
+
+**Done／final v2（當時）**（設計已落地；當時 build／OTA／上板數字見 `status.md` §7.778）：
 
 - `sys/cache_tbl` 由「狀態管理器」**降級為 registry／diagnostics**：只做狀態登記＋查詢
   dispatch＋診斷；**唔係 cache owner**（唔保管 data、唔讀寫檔、唔做 GC、冇跨任務鎖）；
@@ -40,9 +51,9 @@
   `CFG_CACHE_VER` 1→2；背景寫失敗有限次重試、成功才 note；失敗且主檔消失 → forget。
   UI registry：`nc_cache_load` 用 `key->version`（唔再硬 compare `NC_CACHE_VERSION`），
   NCRED **ver 2** 真正 hit；corrupt 檔刪除後 forget；key 唔夾保留檔等 rebuild。
-- **Host tests**：`run_all` **44 支**（新增 `cacheFile_test`）；`policy.json` expected=44。
-  最終全綠：**44/44**（2026-12-15）；最終 build／OTA／上板數字見
-  [`status.md`](status.md) §7.778。
+- **Host tests（當時）**：`run_all` **44 支**（新增 `cacheFile_test`）；`policy.json` expected=44。
+  當時全綠：**44/44**。本輪加 `cacheDict_test` → 現時 **45 支**（`policy.json` expected=45）；
+  本輪驗證見 [`cache-files.md`](../03_notes/cache-files.md) §10.3。
 
 **未做／remaining**：見 [`cache-files.md`](../03_notes/cache-files.md) §7（pixel 並發 snapshot、
 decode tick I/O、manager lock、dual-decoder command handler static buffers、manifest 膨脹、
@@ -50,7 +61,10 @@ LRU 上板、schedule／store auto-index 上板、cfg 只覆蓋 cfg domain 等�
 
 ---
 
-## 2. 一句話＋架構（final）
+## 2. 一句話＋架構（歷史 final v2；已被取代）
+
+> 下面嘅 `.ncc` layout／`ui_registry.ncr`／`names.ncc`／`schedule.ncc` 係 final v2 當時；
+> 本輪已改為 `.ncst`＋`keys.ncst`。現況見 [`cache-files.md`](../03_notes/cache-files.md) §2。
 
 **一句**：`/data/cache` 放派生快取（唯一例外：`store.ncst` 係權威 DB）；來源永遠係
 config／pixel／UI／schedule JSON；`cache_tbl` 係 **registry／dispatch／診斷**；
@@ -85,6 +99,10 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 
 ## 3. 拍板決定（final）
 
+> D1「保留 `.ncc` content-key layout」已被本輪（統一 cache key 字典／全 `.ncst`）取代；
+> 其他 D2–D9 大部分仍然有效（manager registry／manifest 可靠性／cfg snapshot／UI NCRED ver 2／
+> atomic 寫入等）。現況決策沿革見 [`cache-files.md`](../03_notes/cache-files.md) §8。
+
 | # | 決定 | 原因／代價 |
 |---|---|---|
 | D1 | **Option A**：保留 `.ncc` 持久 layout cache＋FAT 預算／LRU／cleanup／prebuild；NCSTATE／NCSTORE／JSON 各守本份 | NCSTATE 只收數值（96×12 B、拒 bytes、動態 key 只 s32）；NCSTORE 限 96 B／32 rec／4 KB 且權威；layout 124 B–460 KB compiled plan 塞唔入；全部 cache 同一格式唔合理。代價：`.ncc` 係唯一 derived＋持久＋FAT LRU 例外。重訪條件見 `cache-files.md` §6。 |
@@ -117,30 +135,39 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 
 ## 5. 驗證（連結）
 
-- **最終權威文件**（行為／操作／failure／debt／tests）：
-  [`../03_notes/cache-files.md`](../03_notes/cache-files.md)。
-- **最終驗證數字／上板記錄**：[`status.md`](status.md) §7.778（2026-12-15 clean build `2349bd67`／OTA／上板＋追加驗證；未驗項目有明示）。
+- **現況權威文件**（行為／操作／failure／debt／tests）：[`../03_notes/cache-files.md`](../03_notes/cache-files.md)；
+  **NCDICT 格式／API**：[`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md)。
+- **本輪驗證**：[`cache-files.md`](../03_notes/cache-files.md) §10.3（統一 dictionary：10 entries／
+  verify clean／刪 layout 重建／刪 mode／restore／effects step 覆寫同一個 layout 檔／legacy 清理）；
+  最終 build／OTA 數字由 lead 補入 [`status.md`](status.md)。
+- **以下係 final v2（`.ncc` 年代）當時嘅驗證，只作歷史**：
+  - **當時上板記錄**：[`status.md`](status.md) §7.778（2026-12-15 clean build `2349bd67`／OTA／上板＋追加驗證；未驗項目有明示）。
 - **過程記錄**：[`status.md`](status.md) §7.770–§7.777（2026-12-14～15；中間狀態，唔係現況）。
 - **歷史 plan**：[`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
-- **Host tests**：`bash tools/hosttest/run_all.sh`（final **44 支**；權威＝`run_all.sh` TESTS；
-  `policy.json` expected=44）。最終全綠：**44/44**（2026-12-15）。
-- **上板結果**（詳細見 `cache-files.md` §8.2）：已驗 7/7 valid、layout `.ncc` 300 B、
+- **Host tests（當時）**：`bash tools/hosttest/run_all.sh`（final v2 **44 支**；`policy.json` expected=44；
+  本輪加 `cacheDict_test` → 現時 **45 支**）。
+- **上板結果（歷史）**（詳細見 `cache-files.md` 舊版／`status.md` §7.778）：已驗 7/7 valid、layout `.ncc` 300 B、
   cfg hit／parse 0、state fast、UI ver 2 穩定、manifest 自動入索引（cfg／state／ui_registry／
   names／modes／layout）、刪 manifest／壞 header／record 壞 CRC → reconcile scan 重建；
   pixel key 失效→舊 `.ncc` 404＋清理；store／schedule auto-index；LRU（1 KB 測試 build）。
   **未驗** append fail／overflow／SHA fail（fault injection）、大 layout SHA 時間、預設動態
   預算下 LRU；另有上傳 ack 偶發遺失（重試成功，未根因）。
-- **2026-12-15 晚追加（用家指出）**：layout `.ncc` 喺刪 mode／modes=0／load 失敗／runtime
+- **2026-12-15 晚追加（用家指出；歷史）**：layout `.ncc` 喺刪 mode／modes=0／load 失敗／runtime
   新 key 時會累積舊檔；已重現並修（`f39b622e`，集中 GC helper；上板驗：刪 mode → 0 個 `.ncc`、
   orphan boot 清除、key 變只剩新檔）。**`.ncst` 單一 container 未做**：per-key `.ncc`
-  要 GC，單一 `.ncst` 係「重建=覆寫」但整檔重寫／LRU／遷移成本高；等用家拍板。詳見
-  `status.md` §7.779、`cache-files.md` §6.1／§8.3。
+  要 GC，單一 `.ncst` 係「重建=覆寫」但整檔重寫／LRU／遷移成本高；當時等用家拍板。其後用家
+  拍板**統一 cache key 字典（全 `.ncst`、`layout_<mode_id>.ncst`）**，見
+  [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md) 同
+  [`../03_notes/cache-files.md`](../03_notes/cache-files.md) §8。本段只作過程記錄。
 - **環境**：IDF v6.1.1（三環境統一）；記錄要寫 `fw`／`app`／`idf`／板 cid／image sha256
   （見 `AGENTS.md` §0.5／鐵律 12）。
 
 ---
 
 ## 6. 唔做（明確 out of scope）
+
+> 以下係 final v2 當時嘅 out-of-scope；本輪（統一 dictionary）已改 cache 檔名／新增字典，
+> 現況見 [`cache-files.md`](../03_notes/cache-files.md) §8。
 
 - ❌ 重寫 layout 做 RAM-only；❌ 通用 persistent blob cache（Option D）；❌ 改 NCSTATE 型別／容量
   （NCSTATE 只收數值）；❌ 搬 cache 格式／把 layout 塞入 NCSTATE。
@@ -155,7 +182,8 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 
 ## 7. 相關文件
 
-- [`../03_notes/cache-files.md`](../03_notes/cache-files.md) — **最終權威**
+- [`../03_notes/cache-files.md`](../03_notes/cache-files.md) — **現況權威**（統一 dictionary）
+- [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md) — **NCDICT v1 格式／API／layout 流程**
 - [`../03_notes/state-storage-format.md`](../03_notes/state-storage-format.md) — NCSTATE／NCSTORE／NCMANIF 格式
 - [`../03_notes/pixel-storage-layout.md`](../03_notes/pixel-storage-layout.md) — pixel 路徑／副檔名
 - [`../03_notes/schedule.md`](../03_notes/schedule.md) — NCSCHED
