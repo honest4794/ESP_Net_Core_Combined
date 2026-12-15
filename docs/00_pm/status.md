@@ -23965,6 +23965,11 @@ key = `(kind, id)`、按屬性查找；payload 全部 ID-addressed `.ncst`；`.n
   快取頁直接讀 `/cache/keys.ncst`。
 - **pixel 併發 snapshot／manager lock／cfg 只覆蓋 cfg domain** 等 final v2 debt 見
   cache-files.md §7；本輪未改。
+- **後續檢視（2026-12-15 晚）**：用家問為何唔把所有 payload 合併成一個 container；
+  結論**維持現時方案**（共用 `keys.ncst` dictionary＋per-ID `.ncst` payload；fixed 8＋
+  `layout_<mode_id>.ncst`）。理由／重訪條件寫入
+  [`../03_notes/cache-files.md`](../03_notes/cache-files.md) §8.2；`layout_1.ncst` 個 `1`
+  係 mode ID（`demo_eyes`），可喺 Web／manifest 加 mode 名顯示，但唔改實際檔名。
 
 **Commit**：本地 commit **`751973b3`**（code＋WebMaster＋tools＋docs；未 push）；本節
 status 更新為下一個 docs commit。`.ncc` 年代（§7.778–§7.779）嘅 build／OTA 數字只作舊制記錄，

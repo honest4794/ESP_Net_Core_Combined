@@ -795,6 +795,17 @@ python3 tools/cache_admin.py ./keys.ncst
   - pixel 來源仍然 boot 掃 JSON；字典只持久化 metadata，唔係 pixel catalog。
 - **重訪條件**：如果 layout 需要單一 container／字典需要跨 reboot 真 incremental／需要通用
   persistent blob，或者 dictionary 整份重寫成本變成問題 → 重新評估；目前先保持簡單、可重建。
+- **2026-12-15 後續檢視（用家確認維持現時方案）**：再討論過「所有 payload 合併成一個
+  container、內部做 record 分區」；結論係**維持 per-ID payload**（fixed 8 個 `.ncst`＋
+  `layout_<mode_id>.ncst`）＋共用 `keys.ncst`。原因：layout 124 B–460 KB，重建／LRU／
+  eviction 需要逐個檔 atomic 覆寫或 unlink；合併 container 要 append＋compaction 或 COW，
+  會返到 GC／大檔重寫／寫入放大；`store`（pinned 權威）同 `cfg`／`state` 早期讀取亦唔應該
+  同 evictable layout 綁在同一個可重寫檔；單一 mode 讀取用 offset table 可以做到相近速度，
+  唔係改 container 嘅決定性理由。若日後目標係減少檔案數／單一 backup artifact，先考慮
+  **hybrid B（只合併 layout container）**或 export bundle，唔係全合一 C。
+- **`layout_1.ncst` 命名**：`1` 係 mode ID（board 上 `demo_eyes`＝id 1），唔係 content hash；
+  同一 mode 重建覆寫同一檔。要更易讀可以喺 Web／manifest 顯示 mode 名，唔需要改檔名
+  （mode 改名亦唔會令 cache 路徑失效）。
 
 ### 8.3 舊 plan（歷史）
 
