@@ -38,7 +38,7 @@ web_tools/
    │  ├─ index.html        外殼＋樣式（單頁）
    │  ├─ style.css
    │  └─ js/               24 個模組（見下面「前端結構」，零 build step）
-├─ tests/               pytest（394 passed ＋ 2 skipped；見下面「測試」）
+├─ tests/               pytest（403 passed ＋ 2 skipped；見下面「測試」）
    ├─ requirements.txt     執行期依賴
    └─ .simfs/  .venv/      ← 生成物（gitignore）
 ```
@@ -197,7 +197,7 @@ UI 用同一套判斷（`/api/ports` 的 `board`／`suggested`）：真板有 **
 | 頁 | 內容 |
 |---|---|
 | ⚙ 設備 | sys / storage / log；接管／交還 FAT、重建 FAT、除錯 log、重啟 |
-| **⌨ IDE** | **檔案頁已併入這裡**：樹狀總管＋多 tab＋CodeMirror（JSON/C/Python/XML/Markdown/Shell）＋JSON lint／格式化／主題；開檔／新檔／拖拉上載／下載／刪除／確認／復原／FILE_SCAN |
+| **⌨ IDE** | **檔案頁已併入這裡**：樹狀總管＋多 tab＋CodeMirror（JSON/C/Python/XML/Markdown/Shell）＋JSON lint／格式化／主題；開檔／新檔／拖拉上載／下載／刪除／確認／復原／FILE_SCAN；打開 `.ncst`／`.ncc` 會顯示**機器檔檢視器**（NCCFGC／NCRED／NCSCHED／NCDICT／NCMANIF／NCMODES／NCNAMES／NCSTATE／NCSTORE／NCLAYOUT；未知 magic 標「重建性未知」，唔會扮權威） |
 | 💾 隨身碟 | 可選（有 USB 的板）：交還 FAT → 揀電腦上嘅碟 → 直接拖拉／編輯 → 接管 FAT |
 | 🗄 **快取** | **NCDICT v1 字典**（`/cache/keys.ncst`）：summary by kind／state、filter／search、entry 詳情（MODE attrs：name_id／mapping_id／assets_hash／layout_key）、Refresh／Scan／Verify／Delete（只准 dynamic／非 pinned）；冇字典（舊 firmware）有清楚提示 |
 | 🔥 固件 | **建置＋三條燒錄路徑**：第 0 卡 **Build**（repo 根 `make.py build`：板／project／`--tests`／`--fresh`，輸出即時睇，成功一鍵 OTA）；① NC4 OTA ② server 側 ESPTOOL（ROM／USJ）③ **頁面燒錄（esptool-js／Web Serial）**；晶片探測、offset／baud／erase／flashMode／flashFreq／flashSize |
@@ -235,7 +235,7 @@ static/
    ├─ 79-lvgl.js        LVGL Studio（模擬器＋設計目標＋真機操作）
    ├─ 80-ide.js         IDE：檔案樹、多 tab、CodeMirror、lint、格式化
    ├─ 85-container.js   NCM 容器檢視器（.nct／.nce／.nca）
-   ├─ 86-ncbin.js       NC 機器檔檢視器（.ncst／.ncc）
+   ├─ 86-ncbin.js       NC 機器檔檢視器（.ncst／.ncc）：NCCFGC／NCRED／NCSCHED／NCDICT／NCMANIF／NCMODES／NCNAMES／NCSTATE／NCSTORE／NCLAYOUT
    ├─ 90-env.js         環境頁（doctor＋安裝進度）
    ├─ 95-wave.js        波形模擬器（六工具合成）
    ├─ 96-mode.js        模式預覽＋8×8 燈泡模擬器＋讀 device frame（0xF06B）
@@ -874,11 +874,12 @@ cd webmaster
 python -m pytest -q
 ```
 
-**396 個測試**（394 passed ＋ 2 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
+**405 個測試**（403 passed ＋ 2 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
 NC4 codec／分幀、模擬裝置檔案協議、OTA、REST/WS、drive API、
 共享 log／activity／AI actor、esptool 命令組裝、firmware ↔ UI 指令碼契約、C 語法 parse、
 **容器解析**（`.nct` header／manifest／CRC）、**啟動腳本**（分類／平台／防穿越）、
 **快取字典**（NCDICT golden bytes／CRC／壞檔／安全 payload 名／API／delete 防護／verify 問題分類）、
+**機器檔**（NCCFGC cfg 快照／NCRED UI registry／NCSCHED／NCDICT；未知 magic 唔扮權威）、
 **JSON 格式化**（正確輸出／壞 JSON 帶行欄／非 JSON 拒絕）、**設定檔**（優先次序／預設池／壞值帶 key 名／auto_port／位置在啟動器同層）、
 **真板偵測**（VID 白名單／排除 AMT 藍牙／prefer_port）、
 **前端模組**（載入次序／use strict／語法／$("#id") 都存在）、

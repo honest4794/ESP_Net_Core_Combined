@@ -3,12 +3,18 @@
 **設計語言（四種 magic、同一個信封）**：身份由檔頭 magic 決定，唔靠檔名或路徑。
 所以同一種副檔名可以裝唔同身份嘅東西，而 loader 永遠唔會靜靜讀錯。
 
-| magic      | 身份                     | 可重建 | 位置               |
-|------------|--------------------------|:------:|--------------------|
+| magic        | 身份                     | 可重建 | 位置               |
+|--------------|--------------------------|:------:|--------------------|
 | `NCSTATE\\0` | 派生值快取（sparse）     | ✅     | `/data/cache/`     |
-| `NCSTORE\\0` | 權威資料 DB（用戶資料）  | ❌     | `/data/config/`    |
+| `NCSTORE\\0` | 權威資料 DB（用戶資料）  | ❌     | `/data/cache/`     |
 | `NCNAMES\\0` | 名稱字典（id → 字串）    | ✅     | `/data/cache/`     |
 | `NCLAYOUT`   | pixel layout 大表快取    | ✅     | `/data/cache/`     |
+| `NCCFGC\\0\\0` | cfg 開機快照（config cache） | ✅ | `/data/cache/` |
+| `NCRED\\0\\0\\0` | UI registry 表示快取    | ✅     | `/data/cache/`     |
+| `NCSCHED\\0` | schedule 排程快取        | ✅     | `/data/cache/`     |
+| `NCDICT\\0\\0` | 統一 cache key 字典      | ✅     | `/data/cache/`     |
+| `NCMANIF\\0` | 檔案索引（manifest）     | ✅     | `/data/cache/`     |
+| `NCMODES\\0` | 模式目錄                 | ✅     | `/data/cache/`     |
 
 `NCSTATE`／`NCSTORE` 信封（**ver 2 = 30 B**，全 LE；ver 1 = 26 B 舊檔照讀）：
 
@@ -73,6 +79,10 @@ _KINDS: dict[bytes, tuple[str, str, str, bool]] = {
     b"NCLAYOUT": ("nclayout", "NCLAYOUT", "pixel layout 快取", True),
     b"NCMANIF\x00": ("ncmanifest", "NCMANIF", "檔案索引（manifest）", True),
     b"NCMODES\x00": ("nccatalog", "NCMODES", "模式目錄（local／remote）", True),
+    b"NCCFGC\x00\x00": ("nccfg", "NCCFGC", "cfg 開機快照（config cache；可重建）", True),
+    b"NCRED\x00\x00\x00": ("ncred", "NCRED", "UI registry 表示快取（可重建）", True),
+    b"NCSCHED\x00": ("ncsched", "NCSCHED", "schedule 排程快取（可重建）", True),
+    b"NCDICT\x00\x00": ("ncdict", "NCDICT", "統一 cache key 字典（可重建索引）", True),
 }
 
 
@@ -488,6 +498,283 @@ def _parse_nclayout(data: bytes) -> dict[str, Any]:
     return out
 
 
+_NCCFG_SECTIONS = [
+    "system", "tasks", "resources", "hardware", "devices",
+    "system_stat", "tasks_stat", "resources_stat", "hardware_stat", "devices_stat",
+]
+
+
+def _parse_nccfg(data: bytes) -> dict[str, Any]:
+    """NCCFGC ver 2：cfg 開機快照（/data/cache/cfg.ncst）。
+
+    header 76 B：magic[8] | ver u16 | hdr_size u16 | key_all u32 | key_hw_drv u32 |
+                 n_files u32 | payload_bytes u32 | total_bytes u32 | crc u32 |
+                 sizes[10] u32；payload 係 5 個 cfg struct＋5 個 stat struct 嘅 raw bytes。
+    純 cache：key／size／CRC 夾就 hit；唔夾由 /config/*.json 重建（唔係權威）。
+    """
+    out: dict[str, Any] = {
+        "kind": "nccfg",
+        "identity": "cfg 開機快照（config cache；可重建）",
+        "rebuildable": True,
+        "errors": [],
+        "warnings": [],
+        "records": [],
+    }
+    hdr = struct.Struct("<8sHHIIIIII10I")
+    if len(data) < hdr.size:
+        out["errors"].append(f"檔太短（{len(data)} B < header {hdr.size} B）")
+        out["valid"] = False
+        return out
+    (_m, ver, hsize, key_all, key_hw_drv, n_files, pbytes, tbytes,
+     crc, *sizes) = hdr.unpack_from(data, 0)
+    out["header"] = {
+        "ver": ver,
+        "hdr_len": hsize,
+        "key_all": _h32(key_all),
+        "key_hw_drv": _h32(key_hw_drv),
+        "n_files": n_files,
+        "count": len(_NCCFG_SECTIONS),
+        "payload_len": pbytes,
+        "payload_bytes": pbytes,
+        "total_bytes": tbytes,
+        "payload_crc": _h32(crc),
+        "sizes": list(sizes),
+    }
+    if ver != 2:
+        out["warnings"].append(f"ver={ver}（預期 2；舊 v1 cache 會 miss 重建）")
+    if hsize != hdr.size:
+        out["errors"].append(f"hdr_size={hsize}（預期 {hdr.size}）")
+    if tbytes != len(data):
+        out["errors"].append(f"total_bytes={tbytes}，實際檔案 {len(data)} B")
+    payload = data[hdr.size:]
+    if len(payload) != pbytes:
+        out["errors"].append(f"payload_bytes={pbytes}，實際 payload {len(payload)} B")
+    if sum(sizes) != pbytes:
+        out["errors"].append(f"sizes 合計 {sum(sizes)} B ≠ payload_bytes {pbytes} B")
+    out["payload_crc_ok"] = _crc32(payload) == crc
+    if not out["payload_crc_ok"]:
+        out["errors"].append("payload CRC 唔對（firmware 會當 miss 重建）")
+    off = 0
+    for i, name in enumerate(_NCCFG_SECTIONS):
+        sz = sizes[i]
+        out["records"].append({
+            "n": i + 1,
+            "type_name": "section",
+            "key": str(i),
+            "name": name,
+            "unit": "B",
+            "len": sz,
+            "value_text": f"{sz} B @ {off}",
+        })
+        off += sz
+    out["valid"] = not out["errors"]
+    return out
+
+
+_NCRED_HDR = struct.Struct("<8sHBBIIIII")
+_NCRED_REC = struct.Struct("<24s48s48s48s16s24sHBBII")
+
+
+def _cstr(raw: bytes) -> str:
+    return raw.split(b"\x00", 1)[0].decode("utf-8", "replace")
+
+
+def _parse_ncred(data: bytes) -> dict[str, Any]:
+    """NCRED ver 2：representation artifact cache（UI registry 用）。
+
+    32 B header：magic[8] | ver u16 | codec u8 | rsv u8 | src_size u32 |
+                 src_mtime u32 | payload_len u32 | payload_crc u32 | hdr_crc u32。
+    UI registry payload：ver u16 | count u16 | count × 220 B records。
+    """
+    out: dict[str, Any] = {
+        "kind": "ncred",
+        "identity": "UI registry 表示快取（NCRED ver 2；可重建）",
+        "rebuildable": True,
+        "errors": [],
+        "warnings": [],
+        "records": [],
+    }
+    if len(data) < _NCRED_HDR.size:
+        out["errors"].append(f"檔太短（{len(data)} B < header {_NCRED_HDR.size} B）")
+        out["valid"] = False
+        return out
+    (magic, ver, codec, rsv, src_size, src_mtime, plen, pcrc,
+     hcrc) = _NCRED_HDR.unpack_from(data, 0)
+    payload = data[_NCRED_HDR.size:]
+    out["header"] = {
+        "ver": ver,
+        "hdr_len": _NCRED_HDR.size,
+        "codec": codec,
+        "src_size": _h32(src_size),
+        "src_mtime": src_mtime,
+        "payload_len": plen,
+        "payload_crc": _h32(pcrc),
+        "hdr_crc": _h32(hcrc),
+    }
+    out["hdr_crc_ok"] = _crc32(data[:28]) == hcrc
+    if not out["hdr_crc_ok"]:
+        out["errors"].append("header CRC 唔對")
+    if ver != 2:
+        out["warnings"].append(f"ver={ver}（UI registry 現時 ver 2）")
+    if rsv != 0:
+        out["warnings"].append(f"reserved={rsv}（預期 0）")
+    if plen != len(payload):
+        out["warnings"].append(f"payload_len={plen}，實際 {len(payload)} B")
+    body = payload[:plen] if 0 <= plen <= len(payload) else payload
+    out["payload_crc_ok"] = _crc32(body) == pcrc
+    if not out["payload_crc_ok"]:
+        out["errors"].append("payload CRC 唔對")
+    if len(body) < 4:
+        out["errors"].append("UI payload 太短（少過 4 B）")
+        out["valid"] = not out["errors"]
+        return out
+    uver, count = struct.unpack_from("<HH", body, 0)
+    out["header"]["ui_ver"] = uver
+    out["header"]["count"] = count
+    if uver != 2:
+        out["warnings"].append(f"UI payload ver={uver}（預期 2）")
+    expect = 4 + count * _NCRED_REC.size
+    if expect != len(body):
+        out["errors"].append(
+            f"UI payload 長度 {len(body)} B ≠ 4 + {count}×{_NCRED_REC.size} = {expect} B")
+    pos = 4
+    for i in range(count):
+        if pos + _NCRED_REC.size > len(body):
+            out["errors"].append(f"第 {i + 1} 筆 page 被截斷")
+            break
+        (pid, title, desc, icon, accent, cat, order, fat, hidden,
+         mtime, size) = _NCRED_REC.unpack_from(body, pos)
+        pos += _NCRED_REC.size
+        out["records"].append({
+            "n": i + 1,
+            "type_name": "page",
+            "key": _cstr(pid),
+            "name": _cstr(title) or _cstr(pid),
+            "unit": "page",
+            "len": _NCRED_REC.size,
+            "value_text": (f"cat={_cstr(cat)} · order={order} · "
+                           f"fat={fat} hidden={hidden} · mtime={mtime} · size={size}"),
+            "desc": _cstr(desc),
+            "icon": _cstr(icon),
+            "accent": _cstr(accent),
+        })
+    out["valid"] = not out["errors"]
+    return out
+
+
+_NCSCHED_HDR = struct.Struct("<8sHHhHIIII")
+_NCSCHED_ITEM = struct.Struct("<IHH")
+
+
+def _parse_ncsched(data: bytes) -> dict[str, Any]:
+    """NCSCHED ver 1：/schedule.json 二進位快取（32 B header＋items＋frames）。"""
+    out: dict[str, Any] = {
+        "kind": "ncsched",
+        "identity": "schedule 排程快取（NCSCHED；可重建）",
+        "rebuildable": True,
+        "errors": [],
+        "warnings": [],
+        "records": [],
+    }
+    if len(data) < _NCSCHED_HDR.size:
+        out["errors"].append(f"檔太短（{len(data)} B < header {_NCSCHED_HDR.size} B）")
+        out["valid"] = False
+        return out
+    (_m, ver, n_items, repeat, rsv, src_size, src_mtime, frames_len,
+     crc) = _NCSCHED_HDR.unpack_from(data, 0)
+    out["header"] = {
+        "ver": ver,
+        "hdr_len": _NCSCHED_HDR.size,
+        "n_items": n_items,
+        "count": n_items,
+        "repeat": repeat,
+        "src_size": src_size,
+        "src_mtime": src_mtime,
+        "frames_len": frames_len,
+        "payload_crc": _h32(crc),
+    }
+    if ver != 1:
+        out["warnings"].append(f"ver={ver}（預期 1）")
+    if rsv != 0:
+        out["warnings"].append(f"reserved={rsv}（預期 0）")
+    if n_items > 64:
+        out["errors"].append(f"n_items={n_items} > 上限 64")
+    need = _NCSCHED_HDR.size + n_items * _NCSCHED_ITEM.size + frames_len
+    if need != len(data):
+        out["errors"].append(f"長度 {len(data)} B ≠ 32 + {n_items}×8 + {frames_len} = {need} B")
+    out["payload_crc_ok"] = _crc32(data[:28] + data[_NCSCHED_HDR.size:]) == crc
+    if not out["payload_crc_ok"]:
+        out["errors"].append("CRC 唔對")
+    items_off = _NCSCHED_HDR.size
+    frames_off = items_off + n_items * _NCSCHED_ITEM.size
+    prev_end = 0
+    for i in range(n_items):
+        ioff = items_off + i * _NCSCHED_ITEM.size
+        if ioff + _NCSCHED_ITEM.size > len(data):
+            out["errors"].append(f"第 {i + 1} 筆 item 被截斷")
+            break
+        ms, off, ln = _NCSCHED_ITEM.unpack_from(data, ioff)
+        if off + ln > frames_len:
+            out["errors"].append(f"第 {i + 1} 筆 frame 越界（off={off} len={ln}）")
+        if off < prev_end:
+            out["warnings"].append(f"第 {i + 1} 筆 offset 唔順序（{off} < {prev_end}）")
+        prev_end = off + ln
+        out["records"].append({
+            "n": i + 1,
+            "type_name": "item",
+            "key": str(i + 1),
+            "name": f"+{ms} ms",
+            "unit": "ms",
+            "ms": ms,
+            "off": off,
+            "len": ln,
+            "value_text": f"frame off={off} len={ln}（+{ms} ms）",
+        })
+    out["valid"] = not out["errors"]
+    return out
+
+
+def _parse_ncdict(data: bytes) -> dict[str, Any]:
+    """NCDICT v1：統一 cache key 字典（同 WebMaster nccachedict parser）。"""
+    import nccachedict
+
+    p = nccachedict.parse(data)
+    d = p.get("dictionary") or {}
+    out: dict[str, Any] = {
+        "kind": "ncdict",
+        "identity": "統一 cache key 字典（NCDICT v1；可重建索引）",
+        "rebuildable": True,
+        "valid": bool(p.get("ok")),
+        "errors": [it.get("msg", "?") for it in nccachedict.errors(p)],
+        "warnings": [it.get("msg", "?") for it in nccachedict.warnings(p)],
+        "header": {
+            "ver": d.get("ver"),
+            "hdr_len": d.get("hdr_size"),
+            "count": d.get("count"),
+            "generation": d.get("generation"),
+            "records_crc": _h32(d.get("crc") or 0),
+            "payload_crc": _h32(d.get("crc") or 0),
+            "updated_ms": d.get("updated_ms"),
+            "crc_ok": d.get("crc_ok"),
+        },
+        "records": [],
+        "summary": p.get("summary") or {},
+    }
+    for i, e in enumerate(p.get("entries") or []):
+        kind_name = e.get("kind_name") or "?"
+        flags = "|".join(e.get("flag_names") or [])
+        out["records"].append({
+            "n": i + 1,
+            "type_name": "entry",
+            "key": f"{kind_name}/{e.get('id')}",
+            "name": e.get("payload") or "—",
+            "unit": e.get("owner_name") or "?",
+            "len": e.get("payload_size") or 0,
+            "value_text": f"state={e.get('state_name')} · {flags or '-'} · fp={e.get('source_fp_hex')}",
+        })
+    return out
+
+
 # ── 對外入口 ──────────────────────────────────────────────────
 def _parse_ncmanifest(data: bytes) -> dict[str, Any]:
     """NCMANIF：file 索引。逐筆顯示 SET／DEL／FLAG（同 nc_manifest.c 一對一）。"""
@@ -646,6 +933,7 @@ def parse(data: bytes, path: str = "") -> dict[str, Any]:
             "kind": "unknown",
             "identity": "未登記的格式",
             "valid": False,
+            "rebuildable": None,
             "errors": [f"magic 唔認得：{out['magic']!r}（登記表見 state-storage-format.md §6）"],
             "warnings": [],
             "records": [],
@@ -660,6 +948,14 @@ def parse(data: bytes, path: str = "") -> dict[str, Any]:
         body = _parse_ncmode_catalog(data)
     elif k == "ncnames":
         body = _parse_ncnames(data)
+    elif k == "nccfg":
+        body = _parse_nccfg(data)
+    elif k == "ncred":
+        body = _parse_ncred(data)
+    elif k == "ncsched":
+        body = _parse_ncsched(data)
+    elif k == "ncdict":
+        body = _parse_ncdict(data)
     else:
         body = _parse_nclayout(data)
     out.update(body)

@@ -239,6 +239,12 @@ cleanup／trim 只認 canonical `layout_<mode_id:04x>.ncst`（migration 清舊 `
 | `"NCDICT"` | 統一 cache key 字典（`/data/cache/keys.ncst`） | ✅ 本輪新增；**v1**（32 B header＋84 B records；唔入 manifest；見 [`cache-dictionary.md`](cache-dictionary.md)） |
 | `"NCS1"`／`"NCLT"`／`"NCB2"`／`"NCC2"`／`"PXA2"`／`"PXLT"` | 舊代號 | ❌ 作廢，唔再用 |
 
+> WebMaster 機器檔檢視器 `web_tools/webmaster/ncbin.py` 已登記以上現行 magic
+> （NCCFGC／NCRED／NCSCHED／NCDICT／NCMANIF／NCMODES／NCNAMES／NCSTATE／NCSTORE／NCLAYOUT）；
+> 未登記 magic 會顯示「重建性未知（未登記格式）」，**唔會再扮「權威（唔可重建）」**。
+> `cfg.ncst`（NCCFGC）係開機 cfg base snapshot cache（可重建）；權威來源係 `/config/*.json`，
+> 只有 `store.ncst`（NCSTORE）係權威 DB。
+
 **命名規矩**：
 1. magic 用 ASCII 全名、**唔加版本數字**（版本喺 header `ver`）。
 2. 檔案名講用途（`state.ncst`、`store.ncst`、`cfg.ncst`、`layout_<mode_id:04x>.ncst`、`names.ncst`、

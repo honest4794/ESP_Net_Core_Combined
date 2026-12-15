@@ -54,11 +54,20 @@ function ideRenderNcbin(c) {
                                c.valid ? "ok" : "bad"));
   head.appendChild(_ncBinBadge("magic: " + (c.magic || "?")));
   if (c.identity) head.appendChild(_ncBinBadge(c.identity));
-  head.appendChild(_ncBinBadge(c.rebuildable ? "可重建（cache）" : "權威（唔可重建）",
-                               c.rebuildable ? "" : "warn"));
+  if (c.rebuildable === true) {
+    head.appendChild(_ncBinBadge("可重建（cache）", ""));
+  } else if (c.rebuildable === false) {
+    head.appendChild(_ncBinBadge("權威（唔可重建）", "warn"));
+  } else {
+    head.appendChild(_ncBinBadge("重建性未知（未登記格式）", "warn"));
+  }
   if (c.payload_crc_ok !== undefined) {
     head.appendChild(_ncBinBadge(c.payload_crc_ok ? "payload CRC ✓" : "payload CRC ✗",
                                  c.payload_crc_ok ? "ok" : "bad"));
+  }
+  if (c.hdr_crc_ok !== undefined) {
+    head.appendChild(_ncBinBadge(c.hdr_crc_ok ? "header CRC ✓" : "header CRC ✗",
+                                 c.hdr_crc_ok ? "ok" : "bad"));
   }
   head.appendChild(_el("span", "grow"));
   box.appendChild(head);
@@ -67,6 +76,19 @@ function ideRenderNcbin(c) {
   box.appendChild(_el("h2", "ncm-title", f.name || "（未知檔名）"));
   box.appendChild(_el("p", "ncm-desc",
     `${f.path || ""}　·　${fmtBytes(f.size || 0)}　·　sha256 ${String(f.sha256 || "").slice(0, 16)}…`));
+  if (c.kind === "nccfg") {
+    box.appendChild(_el("p", "ncm-desc",
+      "cfg 開機快照：由 /config/*.json parse 後嘅 base struct snapshot；key／size／CRC 夾就開機直接讀。係派生 cache（唔係權威資料），改 config 或 state 後會重建。"));
+  } else if (c.kind === "ncdict") {
+    box.appendChild(_el("p", "ncm-desc",
+      "統一 cache key 字典：keys.ncst；entry 指向 /cache/<payload> 嘅 .ncst 檔。字典自己唔入 manifest。"));
+  } else if (c.kind === "ncred") {
+    box.appendChild(_el("p", "ncm-desc",
+      "UI registry 表示快取：page metadata（id／title／category／order…）嘅 compiled representation；來源係 /ui/pages 嘅 JSON。"));
+  } else if (c.kind === "ncsched") {
+    box.appendChild(_el("p", "ncm-desc",
+      "schedule 排程快取：/schedule.json 嘅二進位版本（item 表＋已 pack 嘅完整 NC4 幀）；來源 JSON 改咗就重建。"));
+  }
 
   const errs = c.errors || [];
   const warns = c.warnings || [];
@@ -91,8 +113,30 @@ function ideRenderNcbin(c) {
   if (isStore) {
     // NCSTORE 借用 flags 做 generation：每次真正寫入 +1（用嚟睇有冇新寫過）。
     envRows.push(["generation（世代：flags = 每次寫入 +1）", h.generation]);
-  } else {
+  } else if (h.n_files !== undefined) {
     envRows.push(["config 檔數（flags 低 8 bit）", h.n_files]);
+  }
+  if (h.key_all !== undefined) {
+    envRows.push(["key_all（config 內容 hash）", h.key_all]);
+    envRows.push(["key_hw_drv（hardware／driver hash）", h.key_hw_drv]);
+    envRows.push(["payload_bytes", h.payload_bytes], ["total_bytes", h.total_bytes]);
+  }
+  if (h.n_items !== undefined) {
+    envRows.push(["n_items", h.n_items]);
+    envRows.push(["repeat（0=一次／-1=無限）", h.repeat]);
+    envRows.push(["frames_len", h.frames_len]);
+    envRows.push(["src_size", h.src_size], ["src_mtime", h.src_mtime]);
+  } else if (h.src_size !== undefined) {
+    envRows.push(["src_size（fingerprint）", h.src_size]);
+    envRows.push(["src_mtime（count／mtime）", h.src_mtime]);
+  }
+  if (h.generation !== undefined && !isStore) {
+    envRows.push(["generation（世代）", h.generation]);
+  }
+  if (h.hdr_crc !== undefined) envRows.push(["hdr_crc", h.hdr_crc]);
+  if (h.records_crc !== undefined) envRows.push(["records_crc（records CRC）", h.records_crc]);
+  if (h.updated_ms !== undefined && c.kind === "ncdict") {
+    envRows.push(["updated_ms（uptime ms）", h.updated_ms]);
   }
   envRows.push(["count", h.count]);
   if (h.steps_sum !== undefined) {
@@ -105,7 +149,8 @@ function ideRenderNcbin(c) {
   if (h.src_hash !== undefined) {
     envRows.push(["src_hash（值集 CRC）", h.src_hash]);
   }
-  envRows.push(["payload_len", h.payload_len], ["payload_crc", h.payload_crc]);
+  envRows.push(["payload_len", h.payload_len]);
+  if (h.records_crc === undefined) envRows.push(["payload_crc", h.payload_crc]);
   if (h.key !== undefined) envRows.push(["key（mode/map hash）", h.key]);
   if (h.naprog !== undefined) {
     envRows.push(["naprog / njobs / nruns / nvals",

@@ -277,6 +277,11 @@ STALE ──owner clear────────────▶ EMPTY
 - 限制：只覆蓋 cfg；raw 讀仍要（NCSTATE FILE_FP 共用同一 hash）；miss 背景寫仍要 ~200 ms 級
   （off boot path）；factory reset／config 自動補值可能連續 miss 兩次才穩定 hit；
   codec 只在 `ESP_PLATFORM` 編譯，host 測試只覆蓋 parser／struct（見 §10）。
+- WebMaster 機器檔檢視器（`/api/ncbin` → `ncbin.py`／`86-ncbin.js`）認得 `NCCFGC`：
+  顯示 `key_all`／`key_hw_drv`／`n_files`／`payload_bytes`／`total_bytes`／payload CRC＋
+  10 個 section（system／tasks／resources／hardware／devices＋5 個 stat）同各自 size／offset；
+  身份標示「cfg 開機快照（config cache；可重建）」。**cfg 係派生 cache，唔係權威**
+  （權威來源係 `/config/*.json`＋state override；只有 `store.ncst` 係 PINNED／AUTHORITATIVE）。
 
 ### 2.4 `state.ncst` 與 `store.ncst`
 
@@ -876,8 +881,11 @@ python -m pytest -q
 
 - `tests/test_cache_tool.py` 覆蓋 NCDICT parser／sniff／summary、GET `/api/cache`、
   scan／delete／verify 全部 API、delete 防護、verify 問題分類、AI list、frontend wired。
+- `tests/test_ncbin.py` 覆蓋機器檔檢視器：NCCFGC（cfg 快照 header／sections／CRC）、NCRED
+  （UI registry header／pages）、NCSCHED（items／frames／CRC）、NCDICT（字典）、
+  NCMANIF／NCMODES／NCNAMES／NCLAYOUT／NCSTATE／NCSTORE；未知 magic 唔標「權威」。
 - 本文件最後更新時跑 `python -m pytest web_tools/webmaster/tests/test_cache_tool.py -q` →
-  **38 passed**。全套數量（**394 passed + 2 skipped**，共 396）見
+  **38 passed**；`test_ncbin.py` **32 passed**。全套數量（**403 passed + 2 skipped**，共 405）見
   [`web_tools/README.md`](../../web_tools/README.md)。
 
 ### 10.3 上板／Web live validation（本輪摘要）

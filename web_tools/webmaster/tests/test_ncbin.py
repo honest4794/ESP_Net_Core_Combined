@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import ncbin                          # noqa: E402
+import nccachedict                    # noqa: E402
 import pytest                         # noqa: E402
 
 # ── 真機 bytes（ESP32-S3-Control-Panel-F，/cache/state.ncst，89 B）──────────
@@ -118,6 +119,7 @@ def test_bad_magic_is_unknown():
     r = ncbin.parse(b"hello world!" * 4, "/config/system.json")
     assert r["kind"] == "unknown"
     assert r["valid"] is False
+    assert r["rebuildable"] is None     # 唔可以扮「權威（唔可重建）」
     assert r["records"] == []
     assert any("magic" in e for e in r["errors"])
 
@@ -365,3 +367,175 @@ def test_ncmodes_v1_backcompat_steps_zero():
     assert d["header"]["ver"] == 1
     assert d["records"][0]["steps"] == 0
     assert d["records"][0]["name"] == "demo"
+
+
+# ── NCCFGC（cfg 開機快照，/cache/cfg.ncst）────────────────────
+def _build_nccfg(sizes=None, *, ver=2, key_all=0x11223344,
+                 key_hw=0x55667788, n_files=5):
+    sizes = list(sizes or [10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
+    payload = b"".join(bytes([(i + 1) & 0xFF]) * sz for i, sz in enumerate(sizes))
+    total = 76 + len(payload)
+    hdr = struct.pack("<8sHHIIIIII10I", b"NCCFGC\0\0", ver, 76, key_all,
+                      key_hw, n_files, len(payload), total, _crc(payload),
+                      *sizes)
+    return hdr + payload
+
+
+def test_nccfg():
+    r = ncbin.parse(_build_nccfg(), "/cache/cfg.ncst")
+    assert r["magic"] == "NCCFGC"
+    assert r["kind"] == "nccfg"
+    assert r["rebuildable"] is True
+    assert r["valid"] is True, r["errors"]
+    assert r["payload_crc_ok"] is True
+    h = r["header"]
+    assert h["ver"] == 2 and h["hdr_len"] == 76
+    assert h["key_all"] == "0x11223344" and h["key_hw_drv"] == "0x55667788"
+    assert h["n_files"] == 5 and h["count"] == 10
+    assert h["payload_bytes"] == h["payload_len"] == 550
+    assert h["total_bytes"] == 626
+    assert [x["name"] for x in r["records"]][:5] == [
+        "system", "tasks", "resources", "hardware", "devices"]
+    assert [x["len"] for x in r["records"]] == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+    assert r["records"][0]["value_text"] == "10 B @ 0"
+    assert r["records"][1]["value_text"] == "20 B @ 10"
+    assert r["stats"]["n"] == 10
+
+
+def test_nccfg_bad_payload_crc():
+    blob = bytearray(_build_nccfg())
+    blob[-1] ^= 0xFF
+    r = ncbin.parse(bytes(blob), "/cache/cfg.ncst")
+    assert r["kind"] == "nccfg"
+    assert r["valid"] is False
+    assert r["payload_crc_ok"] is False
+    assert any("CRC" in e for e in r["errors"])
+
+
+# ── NCRED（UI registry 表示快取，/cache/ui_registry.ncst）──────
+def _build_ncred(count=1, *, ver=2):
+    rec = struct.pack("<24s48s48s48s16s24sHBBII",
+                      b"control_panel", b"Control Panel", b"desc", b"icon",
+                      b"primary", b"system", 1, 1, 0, 1234, 5678)
+    assert len(rec) == 220
+    payload = struct.pack("<HH", 2, count) + rec * count
+    pre = struct.pack("<8sHBBIIII", b"NCRED\0\0\0", ver, 0, 0,
+                      0x11111111, 0, len(payload), _crc(payload))
+    return pre + struct.pack("<I", _crc(pre)) + payload
+
+
+def test_ncred():
+    r = ncbin.parse(_build_ncred(), "/cache/ui_registry.ncst")
+    assert r["magic"] == "NCRED"
+    assert r["kind"] == "ncred"
+    assert r["rebuildable"] is True
+    assert r["valid"] is True, r["errors"]
+    assert r["payload_crc_ok"] is True and r["hdr_crc_ok"] is True
+    h = r["header"]
+    assert h["ver"] == 2 and h["hdr_len"] == 32
+    assert h["src_size"] == "0x11111111" and h["count"] == 1
+    assert h["ui_ver"] == 2
+    assert r["records"][0]["type_name"] == "page"
+    assert r["records"][0]["key"] == "control_panel"
+    assert r["records"][0]["name"] == "Control Panel"
+    assert r["records"][0]["unit"] == "page"
+    assert r["records"][0]["len"] == 220
+    assert "cat=system" in r["records"][0]["value_text"]
+
+
+def test_ncred_bad_hdr_and_payload_crc():
+    bad_hdr = bytearray(_build_ncred())
+    bad_hdr[12] ^= 0xFF                  # src_size 改咗但 hdr_crc 冇更新
+    r = ncbin.parse(bytes(bad_hdr), "/cache/ui_registry.ncst")
+    assert r["valid"] is False and r["hdr_crc_ok"] is False
+    assert any("header CRC" in e for e in r["errors"])
+
+    bad_pay = bytearray(_build_ncred())
+    bad_pay[-1] ^= 0xFF
+    r2 = ncbin.parse(bytes(bad_pay), "/cache/ui_registry.ncst")
+    assert r2["valid"] is False and r2["payload_crc_ok"] is False
+    assert any("payload CRC" in e for e in r2["errors"])
+
+
+# ── NCSCHED（排程快取，/cache/schedule.ncst）──────────────────
+def _build_ncsched(*, repeat=-1):
+    frame = bytes(range(13))
+    frames = frame * 2
+    items = struct.pack("<IHH", 100, 0, 13) + struct.pack("<IHH", 250, 13, 13)
+    pre = struct.pack("<8sHHhHIII", b"NCSCHED\0", 1, 2, repeat, 0,
+                      111, 222, len(frames))
+    body = pre + items + frames
+    return pre + struct.pack("<I", _crc(body)) + items + frames
+
+
+def test_ncsched():
+    r = ncbin.parse(_build_ncsched(), "/cache/schedule.ncst")
+    assert r["magic"] == "NCSCHED"
+    assert r["kind"] == "ncsched"
+    assert r["rebuildable"] is True
+    assert r["valid"] is True, r["errors"]
+    assert r["payload_crc_ok"] is True
+    h = r["header"]
+    assert h["ver"] == 1 and h["n_items"] == 2 and h["count"] == 2
+    assert h["repeat"] == -1 and h["frames_len"] == 26
+    assert h["src_size"] == 111 and h["src_mtime"] == 222
+    assert [(x["ms"], x["off"], x["len"]) for x in r["records"]] == [
+        (100, 0, 13), (250, 13, 13)]
+    assert [x["name"] for x in r["records"]] == ["+100 ms", "+250 ms"]
+
+
+def test_ncsched_bad_crc():
+    blob = bytearray(_build_ncsched())
+    blob[-1] ^= 0xFF
+    r = ncbin.parse(bytes(blob), "/cache/schedule.ncst")
+    assert r["valid"] is False and r["payload_crc_ok"] is False
+    assert any("CRC" in e for e in r["errors"])
+
+
+# ── NCDICT（統一 cache key 字典，/cache/keys.ncst）────────────
+def _build_ncdict():
+    entries = [{
+        "kind": 1, "id": 0, "flags": 65, "owner": 1, "state": 1,
+        "payload_ver": 2, "source_fp": 0x11223344, "payload_size": 3956,
+        "payload_crc": 0, "gen": 3, "built_us": 0, "updated_ms": 0,
+        "attr": [0, 0, 0, 0], "payload": "cfg.ncst",
+    }, {
+        "kind": 9, "id": 1, "flags": 76, "owner": 3, "state": 1,
+        "payload_ver": 5, "source_fp": 0x55667788, "payload_size": 300,
+        "payload_crc": 0, "gen": 1, "built_us": 0, "updated_ms": 0,
+        "attr": [0, 0, 0, 0], "payload": "layout_0001.ncst",
+    }]
+    return nccachedict.encode(entries, generation=77, updated_ms=1234)
+
+
+def test_ncdict():
+    r = ncbin.parse(_build_ncdict(), "/cache/keys.ncst")
+    assert r["magic"] == "NCDICT"
+    assert r["kind"] == "ncdict"
+    assert r["rebuildable"] is True
+    assert r["valid"] is True, r["errors"]
+    h = r["header"]
+    assert h["ver"] == 1 and h["count"] == 2 and h["generation"] == 77
+    assert h["records_crc"] and h["updated_ms"] == 1234
+    assert [x["key"] for x in r["records"]] == ["cfg/0", "layout/1"]
+    assert [x["name"] for x in r["records"]] == ["cfg.ncst", "layout_0001.ncst"]
+    assert [x["unit"] for x in r["records"]] == ["boot", "pixel_paint"]
+    assert "state=valid" in r["records"][0]["value_text"]
+
+
+def test_ncdict_bad_crc():
+    blob = bytearray(_build_ncdict())
+    blob[-1] ^= 0xFF
+    r = ncbin.parse(bytes(blob), "/cache/keys.ncst")
+    assert r["kind"] == "ncdict"
+    assert r["valid"] is False
+    assert r["errors"]
+
+
+def test_ncbin_js_unknown_not_labeled_authoritative():
+    """未知 magic 唔可以扮「權威（唔可重建）」；cfg 要講明係可重建 cache。"""
+    js = (Path(__file__).resolve().parents[1] / "static" / "js" / "86-ncbin.js").read_text(
+        encoding="utf-8")
+    assert "重建性未知（未登記格式）" in js
+    assert 'c.rebuildable ? "可重建（cache）" : "權威（唔可重建）"' not in js
+    assert "cfg 開機快照" in js
