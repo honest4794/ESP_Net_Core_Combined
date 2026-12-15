@@ -603,7 +603,7 @@ frontend wired。完整 WebMaster pytest 數量見 [`web_tools/README.md`](../..
 
 - 改 cache 測試要同時更新 `run_all.sh` 同 `policy.json` `expected`；唔好只跑自己嗰支。
 - 本文件最後更新時（2026-12-15，WSL Ubuntu）跑 `bash tools/hosttest/run_all.sh` → **45/45 全綠**；
-  `python -m pytest web_tools/webmaster/tests/test_cache_tool.py -q` → **38 passed**。
+  `python -m pytest web_tools/webmaster/tests/test_cache_tool.py -q` → **39 passed**。
 - `python3 tools/cache_admin.py --selftest` → **33 checks OK**（NCDICT 10 entries／壞 CRC／
   payload CRC／legacy／traversal／empty-state 缺 payload／expected kind-ver 等）。
 
@@ -631,6 +631,11 @@ Lead 已完成嘅 live validation 摘要（詳細 build／OTA／最終數字見
   `MODE/1`／`LAYOUT/1` 由 paint re-discover、`layout_0001.ncst` 重建、verify clean；
 - **reboot persistence**：normal reboot 後 dictionary 只寫一次（generation +1，manifest
   source_fp 更新），MODE／LAYOUT 冇重建、冇新 layout 檔；
+- **字典 payload 加固**：畸形 `keys.ncst`（`LAYOUT/7` payload=`cfg.ncst`）→ reboot 被
+  load 拒絕、fixed 8 重建、`cfg.ncst` 3,956 B 保留、paint re-discover 10 entries、verify
+  clean；`layout_0001.ncst.tmp`／`keys.ncst.tmp` boot sweep 清走；
+- **MODE delete 語義**：WebMaster API 回 409 `mode_entry_not_deletable`、UI 停用 Delete；
+  只支援刪 `LAYOUT` payload；
 - Web Cache 頁 live 驗：summary／filter／table／`Verify` 卡（冇 error）／`MODE/1` detail
   attrs（name_id／mapping_id／assets_hash／layout_key）／相關 layout 連結。
 

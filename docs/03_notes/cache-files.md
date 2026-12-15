@@ -903,6 +903,12 @@ Lead 已完成嘅 live validation（詳細 build／OTA／最終數字見 `status
 7. 舊 layout 未補零名／舊 dictionary（`LAYOUT/1` payload=`layout_1.ncst`）→ boot 後 `layout_1.ncst`
    **404**、`layout_0001.ncst` 300 B 重建、dictionary `LAYOUT/1` payload 更新為 canonical 4 位名、
    manifest 只列新檔、verify clean（2026-12-15 補驗）。
+8. **字典 payload 加固上板驗**（2026-12-15 close-out，fw `3321fa24`）：上傳畸形
+   `keys.ncst`（`LAYOUT/7` payload=`cfg.ncst`）＋`layout_0001.ncst.tmp`／`keys.ncst.tmp` →
+   reboot：字典 load 拒絕並重建（fixed 8 → paint 再 discover → 10 entries）、`cfg.ncst`
+   3,956 B **原封不動**、`layout_0001.ncst` 300 B 重建、兩個 `.tmp` 404、verify clean；
+   之後再注入舊 dictionary／`layout_1.ncst` 重測 migration：`layout_1.ncst` 404、
+   `layout_0001.ncst` 300 B、10 entries、verify clean。
 
 **未見本輪記錄（唔好當已驗）**：LRU 新制自然觸發、append fail／overflow／SHA fail fault injection、
 大 layout SHA 時間、上傳 ack 偶發遺失；舊 final v2 數字（`status.md` §7.778–§7.779）只係

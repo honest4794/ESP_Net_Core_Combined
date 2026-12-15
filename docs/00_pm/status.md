@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正；§7.780–§7.782 final 驗證已填）。
+> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正＋cache 最終審計 close-out；§7.780–§7.783 final 驗證已填）。
 
 > **最新狀態（2026-12-15）**
 > - **快取系統（Option A，統一 cache key 字典）**：所有 cache 一律 `.ncst`；`/data/cache/keys.ncst`
@@ -14,12 +14,21 @@
 >   [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md)**；
 >   舊 final v2（`.ncc` 年代）設計 → [`px-cache-plan.md`](px-cache-plan.md)（已標歷史）；
 >   更舊 plan → [`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
-> - **最終驗證數字**（clean build／OTA／上板／Web live／host 全綠）→ 本頁文末 **§7.781**
->   （2026-12-15 clean `b06b981c`，4 位 hex 檔名）；§7.780 係同日較早 `751973b3` 首版
->   Option A 驗證（當時檔名 `layout_1.ncst`）；未觸發項目有明示。
+> - **最終驗證數字**（clean build／OTA／上板／Web live／host 全綠）→ 本頁文末 **§7.783**
+>   （2026-12-15 cache close-out，`b156900b`／build `3321fa24`）；§7.781 係當日較早
+>   `b06b981c`（4 位 hex 檔名）；§7.780 係首版 `751973b3` Option A 驗證（當時檔名
+>   `layout_1.ncst`）；未觸發項目有明示。
 > - **WebMaster 機器檔檢視器修正（§7.782，`1242ebdb`）**：`NCCFGC`（cfg 快照）／`NCRED`／
 >   `NCSCHED`／`NCDICT` 已登記；未知 magic 唔再扮「權威（唔可重建）」；`cfg.ncst` 顯示
 >   可重建 cache、key_all／key_hw_drv／5 個 config 檔／3880 B payload／10 個 section／CRC。
+> - **Cache 最終審計 close-out（§7.783，`b156900b`）**：P0 零；P1 加固＋文件／測試保真度
+>   已修（畸形字典唔可以指向／刪 fixed payload、canonical／legacy layout id 對應、
+>   `.ncst.tmp` boot sweep、WebMaster 只可刪 LAYOUT payload、sim manifest filter 對齊）。
+>   **快取階段可收尾**；剩餘 known limits 見 §7.783（pixel boot 掃 JSON、LRU 新制上板未觸發、
+>   store／schedule empty、fault injection、上傳偶發）。
+> - **下一階段方向（草案，未實作）→ [`state-ownership-plan.md`](state-ownership-plan.md)**：
+>   per-leaf 一個 producer＋task 控制範圍＋所有人可讀 status；先 read／manifest／claim／shadow，
+>   再 pilot。**現況「所有成員可經 state manager 讀 status」未成立**（詳見草案 §1）。
 > - **追加修正（2026-12-15 晚）**：用家指出 layout `.ncc` 喺刪 mode／重建時會累積；
 >   已重現並修正（`f39b622e`：集中 layout cache GC，覆蓋 modes=0／px=0／load 失敗／
 >   runtime 新 key）。詳見 **§7.779**；之後用家拍板 Option A 統一 dictionary＋全 `.ncst`
@@ -27,7 +36,7 @@
 > - ⚠ **§7.770–§7.777 係 2026-12-14～15 嘅過程記錄**（中間狀態；舊 manager 有 KV／data／get、
 >   layout 用 `assets_gen`、cfg ver 1、UI cache 永遠 miss、`schedule.ncc` 未入索引等）。
 >   §7.778–§7.779 係 final v2／`.ncc` 年代記錄。**唔係現況**；睇現況讀 cache-files.md＋
->   cache-dictionary.md＋本頁 §1–§6＋§7.780。
+>   cache-dictionary.md＋本頁 §1–§6＋§7.780–§7.783。
 
 ---
 
@@ -24079,3 +24088,77 @@ records CRC。原本 §7.781 嘅限制不變。
 
 **Commit**：本地 commit **`1242ebdb`**（WebMaster＋tests＋docs；未 push）；本節 status
 更新為下一個 docs commit。
+
+### 7.783 2026-12-15（cache 系統最終審計＋close-out；state manager producer／控制範圍方向）— final
+
+> **狀態**：**cache 階段可收尾（GO；P0 零）**；P1 加固／文件／測試已修。Clean build
+> `3321fa24`（firmware 改動 `b156900b`；`3321fa24` 只加現況規範草案 docs）／app
+> `52dc0e79`；OTA 後上板驗證完成。**未 push**。
+> 下一階段方向 → [`state-ownership-plan.md`](state-ownership-plan.md)（草案，未實作）。
+
+**審計結論（獨立 read-only audit＋lead 重跑）**
+
+- **P0 零**：Option A 統一字典、全 `.ncst`、layout 4 位 hex、fixed domain touch、manifest、
+  WebMaster cache API／UI、ncbin inspector、cache_admin 同 host tests 全部對得上；正常
+  firmware 路徑未發現資料錯誤／boot blocker。
+- **P1（已修）**：
+  1. **字典 payload 信任加固**：畸形 dictionary（例 `LAYOUT/7` payload=`cfg.ncst`／`store.ncst`）
+     以前可以被 cleanup／Web delete 當成真 payload 刪走 fixed 檔（包括權威 `store.ncst`）。
+     現在 load 驗 kind→payload（LAYOUT 要對 id、load 接受舊未補零 `layout_<id>.ncst` migration；
+     MODE 一定冇 payload；其他只可以 fixed）；upsert 只收 canonical；`remove(..., true)` 拒絕
+     fixed payload 名；load 畸形 → 成個字典重建。Web delete 同樣只支援 canonical LAYOUT
+     payload、拒絕 MODE（409 `mode_entry_not_deletable`）／fixed payload。
+  2. **字典重建文件更正**：之前寫「payload 仍在／最壞只失 metadata」；實際 layout payload
+     會被 cleanup 當 orphan 清走再重建。文件改正（fixed payload 保留；大口 layout 會 rebuild）。
+  3. **WebMaster sim／測試保真**：sim `FILE_SCAN` 對齊 firmware filter（`manifest.ncst`／
+     `keys.ncst` 唔入 manifest、`.esptmp` 等）；舊測試反而斷言 `keys.ncst` 入 manifest → 已改。
+  4. **測試缺口補上**：`cacheDict_test` 加 unchanged touch、protected payload、畸形字典；
+     `cache_test` 加 `keys.ncst` note filter；Web 加 deletable／MODE delete 拒絕／LAYOUT
+     payload id 對唔上測試。
+  5. **其他**：dict 未 ready fallback sweep 只清 legacy／非 canonical（canonical layout 保留）；
+     stale `.ncst.tmp`（keys／layout 等）boot sweep 清走；MODE delete UI／API 語義統一；
+     文件 stale 引用／`refresh_fixed` 自動 caller 講法更正。
+- **保留 known limits（唔阻收尾）**：pixel 來源仍 boot 掃 JSON（未有 pixel catalog）；
+  LRU 新制未自然上板觸發（trim 邏輯沿用、host `cacheDict_test` 覆蓋 entry remove）；
+  store／schedule 今次仍 empty；manifest fault injection／大 layout SHA 未重跑；
+  Web verify 只讀 64 B header（唔重算 payload CRC／唔比對 layout header key）；
+  上傳偶發 400／409／504／err_busy（舊已知、未根因）。
+
+**Build／OTA／上板驗證**
+
+- Host：`bash tools/hosttest/run_all.sh` → **45/45 全綠**（`cacheDict_test` 新 assertion 在內）；
+  Web full suite → **404 passed＋2 skipped**（`test_cache_tool.py` **39 passed**；
+  `test_ncbin.py` **32 passed**）；`cache_admin.py --selftest` **33 checks OK**；
+  clean build image **1,688,640 B**（0x19c440）；OTA **32.08 s**；app **`52dc0e79`**。
+- OTA 後 factory reset，由 `.devtmp/board-backup/` 還原 18 個 config／pixel／ui 檔（期間要
+  重連／重試，上傳偶發錯誤同舊已知一致）。
+- 最終板狀態：fw **`3321fa24`**／app **`52dc0e79`**；dictionary **10 entries**（8 fixed＋
+  `MODE/1`＋`LAYOUT/1`）、`keys.ncst` **872 B**、verify **clean**（0 error／0 warning）、
+  `layout_0001.ncst` **300 B**、`cfg.ncst` **3,956 B**、`cfg` hit=1／parse_us=0；
+  manifest **24** 項（**冇 `keys.ncst`**）；7/7 cache slots valid。
+- **畸形字典上板測試**：上傳 `keys.ncst`（唯一 entry：`LAYOUT/7` payload=`cfg.ncst`）＋
+  `layout_0001.ncst.tmp`／`keys.ncst.tmp` → reboot：字典被 load 拒絕重建（fixed 8 →
+  paint re-discover → 10 entries）、`cfg.ncst` 3,956 B **完整保留**、`layout_0001.ncst`
+  300 B 重建、兩個 `.tmp` **404**、verify clean。
+- **舊 layout migration 重測**（加固後）：注入舊 dictionary＋`layout_1.ncst` → reboot：
+  `layout_1.ncst` **404**、`layout_0001.ncst` 300 B、10 entries、verify clean。
+
+**State manager 方向（唯讀審計）**
+
+- **「所有成員可經 state manager 讀 status」今日未成立**：只有 6 個 production component
+  有 `state` 依賴；production `nc_state_get_*` 只有 `main.c` 一個 caller；26 個 value key
+  入 NCSTATE，260 個 struct 由 cfg／各層直接讀；read API 冇 per-key state／source／
+  producer／flags。
+- **寫入今日冇 producer 閘**：0x1103 `state` 可寫任何 schema key；`frame_ms`／`cID`／
+  `log_debug_mode`／WiFi 憑證／last mode／`on_end` 等有重複真相；legacy `nc_state` writer
+  enum 只記錄。
+- **建議方向**：per-leaf 一個 producer；所有人可讀 status；非 producer 只送 request；
+  schema 加 `producer`／`write`／`persist`／`apply` 生成 C 表；task 用 `controls[]` claim
+  （唔放 `tasks.json`）；先 read／manifest／claim／shadow（行為不變），pilot
+  `log_debug_mode`（producer=nclog）或 `mode/last_mode`，再逐 domain 擴展。
+  **Cache dictionary owner 完全分開**，唔改 NCDICT／7 個 cache slots。
+- 完整接口／phases／待拍板問題 → [`state-ownership-plan.md`](state-ownership-plan.md)。
+
+**Commit**：本地 commit **`b156900b`**（firmware＋Web＋tests＋docs close-out）、
+**`3321fa24`**（state ownership 草案；clean build 版本）；本節 status 更新為下一個 docs commit；
+**未 push**。
