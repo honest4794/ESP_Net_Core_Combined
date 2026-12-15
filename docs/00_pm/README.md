@@ -24,15 +24,16 @@
 
 | 文件 | 性質 | 更新時機 |
 |---|---|---|
-| [status.md](status.md) | **快照**：現在的數字與狀態 | 每次量測 / 每個 Phase 結束 |
+| [status.md](status.md) | **快照**：現在的數字與狀態；頂部「最新狀態」＋文末 **§7.778 final 段**（`FINAL-VERIFY` 由 lead 填）；§7.770–§7.777 係過程記錄 | 每次量測 / 每個 Phase 結束 |
 | [gap-review.md](gap-review.md) | **缺口清單**：固件功能面 10 條硬缺口、半成品、工程債；§6 是 `/host/` 定位與遷移方案 | 每次補完一條缺口時 |
 | [roadmap.md](roadmap.md) | **計劃**：Phase 0–5 現況（0／1 已完成）、非目標、開放決策 | 改變優先順序時 |
 | [test-register.md](test-register.md) | **測試冊**：每個功能／測試的收納層級（L0–L3）、驗證證據、性能數字 | 每次驗證／收納時追加 |
 | [goal-hardware-acceleration.md](goal-hardware-acceleration.md) | **終極目標**：L3 硬件加速的定義、S3/P4 能力表、里程碑 M1–M5、量測方法 | 里程碑推進時 |
 | [briefing-2026-11-22-sdio-nc4.html](briefing-2026-11-22-sdio-nc4.html) | **對外彙報（17 頁，單檔可離線）**：SDIO 1-bit／4-bit、chunk、buffer 三組實測＋判讀；NC4 四個機制、域↔零件對照、兩條控制路徑、易錯點。← → 換頁、F 全螢幕、可印 PDF | 有新量測或新零件時 |
-| [px-cache-plan.md](px-cache-plan.md) | **統一快取計劃**：Phase A（狀態表＋診斷）已做；Task B–F 待做；§7 覆核發現、§8 接手狀態 | 每完成一個 Task |
-| [state-mgr-map.html](state-mgr-map.html)（PNG：[state-mgr-map.png](state-mgr-map.png)） | **統一狀態管理器最新圖**：7／7 slot 已接線、owner／gen／hit／miss、來源→manager→消費者、FAT 事件＋1 s 指紋自動失效、Task F（cfg cache hit 15.0 ms）、cache 檔自動入 NCMANIF、上板驗證數據 | 每次狀態管理器更新 |
-| [boot-cache-map.html](boot-cache-map.html)（PNG：[boot-cache-map.png](boot-cache-map.png)／GIF：[boot-cache-map.gif](boot-cache-map.gif)） | **Phase A 歷史快照（已過時）**：B01–B11 開機時間線、當時 actual cache ⇄ `cache_tbl` 2／7 接線；睇最新請用 state-mgr-map | 歷史參考 |
+| [px-cache-plan.md](px-cache-plan.md) | **快取系統 final 設計／收尾（2026-12-15）**：status、architecture、decisions、remaining、verification 連結；**技術權威在 [`../03_notes/cache-files.md`](../03_notes/cache-files.md)**；舊 2026-12-14 plan（Task 進度／接手狀態）已搬去 [`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)（歷史，唔好照做） | 快取設計／決策有變時 |
+| [state-mgr-map.html](state-mgr-map.html)（PNG：[state-mgr-map.png](state-mgr-map.png)） | **歷史圖（2026-12-14，已過時）**：當時 manager 仍係 cache owner（有 `data`／KV／`get`／`peek`）、layout 用 `assets_gen`、cfg cache ver 1、UI cache 永遠 miss、`schedule.ncc` 未入索引。**睇現況請用 [`cache-files.md`](../03_notes/cache-files.md)＋[`status.md`](status.md) §7.778**；本圖只作歷史參考 | 歷史參考（唔再更新） |
+| [boot-cache-map.html](boot-cache-map.html)（PNG：[boot-cache-map.png](boot-cache-map.png)／GIF：[boot-cache-map.gif](boot-cache-map.gif)） | **Phase A 歷史快照（已過時）**：B01–B11 開機時間線、當時 actual cache ⇄ `cache_tbl` 2／7 接線；睇現況請用 [`cache-files.md`](../03_notes/cache-files.md)＋[`status.md`](status.md) §7.778 | 歷史參考（唔再更新） |
+| [px-cache-flow.html](px-cache-flow.html)（PNG：[px-cache-flow.png](px-cache-flow.png)） | **歷史流程圖（2026-12-14）**：當時快取流程；已被 final v2 取代（見 [`cache-files.md`](../03_notes/cache-files.md)） | 歷史參考（唔再更新） |
 
 ### 圖（由 `tools/*_diagram.py` 產生，唔好手改）
 

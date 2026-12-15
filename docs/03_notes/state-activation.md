@@ -11,10 +11,13 @@
 ## 1. 三種形態（同一個事實，三種表示）
 
 > 定案補充（2026-11-26）：**state manager 只有一個持久格式 `NCSTATE`（`state.ncst`）**，
-> 內部自描述（type/len/key）；pixel layout 快取係唯一例外（`.layout`）。
+> 內部自描述（type/len/key）；pixel layout 快取係唯一例外
+> （`NCLAYOUT` ver 4，`/data/cache/<8hex>.ncc`；舊 `.layout` 已退役）。
 > 2026-12-07 補：同一個信封多一個 magic `NCSTORE`（`/data/cache/store.ncst`）裝
 > **唔可以重建的用家資料**（WiFi 憑證）——`NCSTATE` 仍然係唯一的「狀態值」格式。
 > 詳見 [`state-storage-format.md`](state-storage-format.md)。
+> 2026-12-15 補：cache 系統（manager、檔案表、失效／索引、操作）最終權威見
+> [`cache-files.md`](cache-files.md)。
 
 | 形態 | 位置 | 內容 | 誰用 |
 |---|---|---|---|
@@ -181,4 +184,3 @@ pin ─┬─ spi ─┬─ tft
 - 開機 `cfg_fat_hash_sync()` 讀 FAT 同一個 hash：唔同就 warn（activation 表係舊 build；
   改 enable 要 rebuild），`status cfg.act.fat / match` 睇得到。
 - 實測：FAT 係舊 preset → match=0；換成 build preset → match=1。
-

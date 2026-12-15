@@ -6,6 +6,12 @@
 > 3. **state manager 只有一個格式**；
 > 4. magic **唔加版本數字**（`"NCSTATE1"` 個 `1` 係我加錯；版本放 header `ver`）。
 > 5. 檔名用 **`state.ncst`**（短、清楚；格式名仍然係 `NCSTATE`，magic 唔變）。
+>
+> **2026-12-15 更新（快取 final v2）**：cache 系統（manager 角色、7 slots、持久化檔案表、
+> 失效／索引／reconcile、操作、failure semantics、remaining debt、tests）嘅**最終權威**
+> 係 [`cache-files.md`](cache-files.md)；本檔只負責 **magic／header／record 格式細節**。
+> 舊 plan／`status.md` §7.770–§7.777 嘅 cache 描述好多已過時（例如 layout ver 3、`assets_gen`、
+> `/pixel/cache/*.layout`、UI cache 永遠 miss）；以 cache-files.md 為準。
 
 ---
 
@@ -15,7 +21,7 @@
 |---|---|---|---|
 | **狀態／設定值**（派生） | `/data/cache/state.ncst` | `"NCSTATE"`＋`\0` | 所有 unit／裝置嘅值（sparse、self-describing） |
 | **權威用家 DB**（2026-12-07） | `/data/cache/store.ncst` | `"NCSTORE"`＋`\0` | WiFi 憑證等**唔可以重建**嘅資料（key 空間 `0x0E……`） |
-| **pixel layout 快取**（例外） | `/pixel/cache/<key>.layout` | `"NCLAYOUT"` | 編譯後嘅大 binary 表（aprog／job／runs） |
+| **pixel layout 快取**（例外） | `/data/cache/<8hex>.ncc` | `"NCLAYOUT"`（ver 4） | 編譯後嘅大 binary 表（aprog／job／runs；內容 hash 命名） |
 
 - **格式仍然只有一個（NCSTATE 信封＋TLV record）**；`NCSTORE` 只係換了 magic，
   header／record／varint／CRC 全部一樣，所以**同一個 codec**（`nc_state_blob_*_as`）讀寫。
@@ -45,16 +51,19 @@
 | 人改 config | `network.json` | `wifi.*`（＋未實作 lan） | `nc_wifi.c` 自己讀；schema 3 key（全 struct） | 直接讀 |
 | 人改 pixel 內容 | `effects／map／modes／registry.json` | 四層 pixel JSON（program／group+sel／mode／list） | `nc_px_*` 掃描／編譯；**唔入 config schema** | pixel 自己的 `NCLAYOUT` 快取 |
 | **狀態值（machine）** | `/data/cache/state.ncst` | **NCSTATE**：header＋TLV record（varint） | `nc_state_*` | 派生快取；可由 JSON 重建 |
-| **layout 快取（machine）** | `/pixel/cache/<key>.layout` | **NCLAYOUT**：aprog／job／runs | `nc_px_layout_*` | 純快取；刪咗自動重建 |
+| **layout 快取（machine）** | `/data/cache/<8hex>.ncc` | **NCLAYOUT ver 4**：aprog／job／runs | `nc_px_layout_*` | 純快取；刪咗自動重建；FAT 預算／LRU（cache-files.md §2.6） |
 | **權威用家資料（machine）** | `/data/cache/store.ncst` | **NCSTORE**：同 NCSTATE 信封、key 空間 `0x0E` | `nc_db_*`／`nc_cred_*` | **權威；唔可以重建**（只可以由 API 改） |
-| 檔案索引（machine） | `/data/cache/manifest.ncst` | **NCMANIF**：逐筆 path＋size＋CRC | `nc_manif_*` | 快取（可重建，見 §14） |
-| 模式目錄（machine） | `/data/cache/modes.ncst` | **NCMODES**：id／名 | `nc_modes_*` | 快取（見 §14.1） |
-| 名快取（machine） | `/pixel/cache/names.ncc` | **NCNAMES**：`magic|ver|flags|count|len|crc`＋字串表 | `nc_px_name_dict.c` | 純快取；效果名 → id |
+| 檔案索引（machine） | `/data/cache/manifest.ncst` | **NCMANIF**：逐筆 path＋size＋SHA＋CRC | `nc_manif_*` | 快取（可重建，見 §14；CRC validate／reconcile） |
+| 模式目錄（machine） | `/data/cache/modes.ncst` | **NCMODES ver 3**：id／maxF／steps／名 | `nc_modes_*` | 快取（見 §14.1） |
+| 名快取（machine） | `/data/cache/names.ncc` | **NCNAMES**：`magic|ver|flags|count|len|crc`＋字串表 | `nc_px_name_dict.c` | 純快取；效果名 → id |
+| cfg 開機 cache（machine） | `/data/cache/cfg.ncst` | **NCCFGC ver 2**：keys＋struct sizes＋CRC | `nc_cfg_load.c` | 純快取（cache-files.md §2.1） |
+| UI registry cache（machine） | `/data/cache/ui_registry.ncr` | **NCRED ver 2**：32 B header＋payload | `nc_cache.c`／`nc_ui_registry.c` | 純快取；fingerprint 對就 hit |
+| schedule cache（machine） | `/data/cache/schedule.ncc` | **NCSCHED**：header＋items＋完整 NC4 幀 | `nc_sched_task.c` | 純快取；見 `schedule.md` §4 |
 | 模組容器 | `.nct`／`.nce` | manifest v1＋binary | `nc_mod`／`ncm` 工具 | 外掛任務／效果 |
 | 固件／分區 | `.bin`／`partitions.csv`／NVS | OTA image／build-time 分區／舊 NVS 世代 | `ota.py`／`make.py`／`nc_state.c`（v1） | 燒錄／build |
 
 > 一句：**狀態信封只有一個、三個 magic（NCSTATE／NCSTORE／NCLAYOUT）**；
-> 另外三個 machine 快取各自一個 magic（NCMANIF／NCMODES／NCNAMES，見 §6）；
+> 另外 machine 快取各自一個 magic（NCMANIF／NCMODES／NCNAMES／NCCFGC／NCRED／NCSCHED，見 §6）；
 > 6 款 JSON 係人寫輸入，靠 schema registry（4 款）＋逐個 parser（tasks／resources／
 > network）理解。
 > 各 JSON 的結構／欄位語義見 [`config-layers.md`](config-layers.md)、
@@ -175,18 +184,28 @@ value  ...     （varint／zigzag／raw bytes）
 
 ---
 
-## 5. Pixel 例外（`.layout`）
+## 5. Pixel 例外（`NCLAYOUT`，`/data/cache/<8hex>.ncc`）
 
-layout 係「編譯後大表」（aprog／job／runs，幾百 B 到 32 KB），逐筆 record 開銷太大，
-所以**保持自己一個格式**：
+layout 係「編譯後大表」（aprog／job／runs；實測 124 B–460 KB），逐筆 record 開銷太大，
+所以**保持自己一個格式**（NCLAYOUT ver 4，不再用 `.layout`）：
 
 ```text
-" layout" header：magic "NCLAYOUT" | ver u32 | key u32 | px u32 |
-                  naprog/njobs/nruns/nvals | payload_bytes | crc32
+44 B header：magic "NCLAYOUT" | ver u32 (=4) | key u32 | px u32 |
+             naprog/njobs/nruns/nvals | payload_bytes | crc32(payload)
+payload    ：aprog*（variable-length segments）＋ job* ＋ run*
 ```
 
-- 檔名 `<key>.layout`；`key` 已經係 mode／map／assets 內容 hash（等同 src_hash）。
-- 刪咗自動重建（純快取）；舊 `.pxlt`／`.nclt` 自動當壞檔。
+- 檔名 `<8hex>.ncc`（例：`0ed5d76f.ncc`）；**key 由完整內容輸入計**：
+  `nc_px_layout_cache_key(mode_hash, map_hash, px, assets_hash)` 內部再混入
+  `NC_PX_LAYOUT_CACHE_VER`（4）＋ NCE runtime 值數；**冇 `assets_gen`**。
+  `assets_hash` 覆蓋 kind／name_id／nseg／pixel_hint／step／spacing／offset／speed／reverse／
+  全部 segment 欄位（改 pixel_hint 會令 key 變）。
+- 刪咗自動重建（純快取）；key 唔夾／ver 唔夾／CRC 壞 → 當失效重建（舊 key 由 cleanup 清走）。
+- **FAT 預算／LRU**：動態總預算＝FAT 剩餘＋現有 layout cache−96 KB；超就按 mtime 刪最舊；
+  cleanup／trim 只認 strict 8-hex `<key>.ncc`，**唔碰** `names.ncc`／`schedule.ncc`／其他 cache；
+  每次刪檔 → `forget_file` → manifest DEL。
+- **索引**：save atomic（`.tmp`→rename）；成功才 `note_file("/cache/<key>.ncc")`。
+- 舊 `.layout`／`names.ncd` 由 migration 清走＋`forget_file`；`.pxlt`／`.nclt` 舊代號亦唔再用。
 
 ---
 
@@ -196,16 +215,20 @@ layout 係「編譯後大表」（aprog／job／runs，幾百 B 到 32 KB），�
 |---|---|---|
 | `"NCSTATE"` | 狀態／設定值（派生快取，可重建） | ✅ 已上板（ver 2，30 B header） |
 | `"NCSTORE"` | 權威用家 DB（憑證等，唔可重建） | ✅ 已上板（`/data/cache/store.ncst`） |
-| `"NCLAYOUT"` | pixel layout 快取 | ✅ 已上板（`.layout`） |
-| `"NCMANIF"` | 檔案索引（manifest，取代舊 `manifest.json`） | ✅ 已上板（`/data/cache/manifest.ncst`） |
-| `"NCMODES"` | 模式目錄（local 掃描＋remote 查詢共用一本） | ✅ 已實作（`/data/cache/modes.ncst`；header 20 B：magic/ver/source/count/records_crc，record = id u16 + len u8 + name） |
-| `"NCNAMES"` | pixel 效果名 → id 快取（`/pixel/cache/names.ncc`） | ✅ 已上板 |
+| `"NCLAYOUT"` | pixel layout 快取 | ✅ 已上板 → **ver 4**（`/data/cache/<8hex>.ncc`；舊 `.layout` 只係歷史） |
+| `"NCMANIF"` | 檔案索引（manifest，取代舊 `manifest.json`） | ✅ 已上板（`/data/cache/manifest.ncst`；逐筆 CRC＋validate／reconcile） |
+| `"NCMODES"` | 模式目錄（local 掃描＋remote 查詢共用一本） | ✅ 已上板（`/data/cache/modes.ncst`；header 20 B：magic/ver/source/count/records_crc，record = id u16 + maxF u16 + steps u32 + name_len u8 + name；**ver 3**） |
+| `"NCNAMES"` | pixel 效果名 → id 快取（`/data/cache/names.ncc`） | ✅ 已上板（header：magic/ver/flags/count/payload_bytes/payload_crc＋records） |
+| `"NCCFGC"` | cfg 開機 cache（`/data/cache/cfg.ncst`） | ✅ 已上板；**ver 2**（base snapshot；magic 後面兩個 `\0`） |
+| `"NCRED"` | representation artifact cache（`/data/cache/ui_registry.ncr`） | ✅ 已上板；**ver 2**（32 B header；UI registry 用 key version 2） |
+| `"NCSCHED"` | schedule 快取（`/data/cache/schedule.ncc`） | ✅ 已上板（header 32 B＋items＋完整 NC4 幀；見 `schedule.md` §4） |
 | `"NCS1"`／`"NCLT"`／`"NCB2"`／`"NCC2"`／`"PXA2"`／`"PXLT"` | 舊代號 | ❌ 作廢，唔再用 |
 
 **命名規矩**：
 1. magic 用 ASCII 全名、**唔加版本數字**（版本喺 header `ver`）。
-2. 檔案名講用途（`state.ncst`、`store.ncst`、`<key>.layout`、`names.ncc`）。
+2. 檔案名講用途（`state.ncst`、`store.ncst`、`cfg.ncst`、`<8hex>.ncc`、`names.ncc`、`ui_registry.ncr`）。
 3. 新格式先登記呢張表；**身份由 magic 決定，唔靠檔名／副檔名**。
+4. 完整 `/data/cache` 檔案表、owner、GC／rebuild、失效／reconcile 見 [`cache-files.md`](cache-files.md) §2–§3。
 
 ---
 
@@ -237,12 +260,13 @@ layout 係「編譯後大表」（aprog／job／runs，幾百 B 到 32 KB），�
 | **L3 store.ncst（NCSTORE）** | `/data/cache/`（權威、唔可重建） | 主檔壞／唔見 → **自動讀 `.bak` 復原**；`.bak` 都壞 → 明示失敗，唔覆寫 |
 | **預設值唔變** | schema default 喺 flash；bitmap 未 set = 用 default | 讀到的永遠係有效值，唔會「零」 |
 
-上板實測（fw `b455bd1-dirty`、app `2bc43408`、idf=v6.1.1 WSL）：
+上板實測（fw `b455bd1-dirty`、app `2bc43408`、idf=v6.1.1 WSL；**當時路徑係 `/config/state.ncst`，
+2026-11-28 起遷到 `/data/cache/state.ncst`，見 cache-files.md §2.2**）：
 - 首次開機：生成 `/config/state.ncst` **124 B**、magic `"NCSTATE\0"`、ver=1、
   count=18 筆（hardware／driver／system 的 I80＋LED＋sys 值）。
 - 寫 19 B 垃圾入去 → reboot：檔案自動重生 124 B（magic 正確），舊垃圾保留做
   `state.ncst.bak`（last-known-good 機制證實可運作）。
-- manifest：**19 個檔**（scan 之後見到 `/config/state.ncst`）。
+- manifest：**19 個檔**（當時 scan 見到 `/config/state.ncst`；現時路徑 `/cache/state.ncst`）。
 
 ---
 
@@ -305,6 +329,9 @@ NVS 已經退役（舊專案的 `secrets.db` 係 btree 迷你 DB，唔想再引�
 
 - 只搬 `NC_DB_PATH`（測試／自訂 path 唔搬）。
 - rename 係同一個 FAT 分區，唔會 copy，亦唔會留兩份。
+- **索引（final v2）**：migration 時對舊 logical path `forget_file`、對新路徑 `note_file`，
+  唔會留 ghost；`nc_db_flush()` 成功 rename 後亦 `note_file(NC_DB_PATH)`；由 `.bak` 救返
+  （`s_from_bak`）成功寫入後同樣 note。
 - 上板實測（CP-F，2026-12-07）：升級後 `/config/store.ncst` 404、`/cache/store.ncst` 200，
   `db {n:1,gen:5}` 不變；寫入、重開機、clear 全部正常。
 
@@ -343,6 +370,10 @@ Header／record 同 §2 **完全一樣**（30 B header、`ver=2`、TLV＋varint�
   明示錯誤、當空 DB，而且**唔會覆寫原檔**（用家資料優先）。
 - 由 `.bak` 救返之後，下一次寫入只會丟掉壞主檔，**唔會拿壞檔去覆蓋好備份**。
 - `nc_cred_clear()` 會連 `.bak` 一齊刪（唔可以「clear 完仲可以由備份救返舊密碼」）。
+- **自動入索引（final v2）**：成功 rename 之後 `nc_cache_tbl_note_file(NC_DB_PATH)`；由 `.bak`
+  救返（`s_from_bak`）成功寫入後亦 note；legacy `/data/config/store.ncst` migration 會
+  `forget_file` 舊 logical path＋note 新路徑（見 §13.1）。`nc_state_db.c` 用 weak 引用，
+  令 host test 唔 link `cache_tbl` 都編得過（production 一定 link）。
 
 ### 讀取：唔長駐
 
@@ -411,7 +442,7 @@ size_t      nc_cred_json(char *buf, size_t cap);
 
 ---
 
-## 14. `NCMANIF`：檔案索引（manifest，2026-12-07）
+## 14. `NCMANIF`：檔案索引（manifest，2026-12-07；final v2 2026-12-15 加 CRC／validate／reconcile／auto-index）
 
 ### 為什麼唔再用 `manifest.json`
 
@@ -444,6 +475,20 @@ Record     ： type u8 | path_len u16 | path[path_len] | payload | crc32 u32
 - `FILE_UNDO` 內容變返舊版（sha 要重算）→ 觸發一次全量重建。
 - 開機見索引檔唔存在（舊版／未 scan 過）→ 自動全量建一次。
 - 檔案變大（append-only）時，`FILE_SCAN` 會重寫成 compact 版（唯一需要全樹掃的情況）。
+- **cache 檔自動入索引（2026-12-14 起；final v2 補齊）**：cache owner 寫完檔 →
+  `nc_cache_tbl_note_file(path)` → file_action hook 排隊 → decode tick 讀檔算 SHA-256 →
+  `manq_push(SET)` → append manifest → `res_sync()` publish。刪除（cleanup／LRU／migration／
+  corrupt unlink）→ `nc_cache_tbl_forget_file(path)` → `manq_push(DEL)`。
+  已接：`cfg.ncst`、`state.ncst`、`store.ncst`、`modes.ncst`、`ui_registry.ncr`、`names.ncc`、
+  `<8hex>.ncc`、`schedule.ncc`（final）；`manifest.ncst` 自己、`.tmp`／`.bak`／`.part` 唔入索引。
+- **final v2 可靠性**：`nc_manif_find()` 逐筆驗 CRC；新增 `nc_manif_validate(path)` 驗
+  header＋全部 records；boot／`res_sync` 驗 header／validate，壞／缺／半截 → 自動 scan 重建；
+  `s_manif_boot_done` 只在 scan 真正成功後 set；append／overflow／SHA／stat 失敗 →
+  reconcile pending＋log（唔靜默）；DEL 保證送達；SET stat 失敗 → DEL；
+  scan 中 SHA 失敗＝scan error（保留舊 manifest）；`res_sync` 可加輕量 throttle。
+- **刪 `/cache/manifest.ncst`（final）**：唔會用 `manq DEL` 令系統重建 header＋DEL stub；
+  改為設 reconcile pending／`s_manif_boot_done=false`，下次 tick 自動 scan 重建。
+- `store.ncst`／`schedule.ncc`：成功寫入後自動 note（見 §13、`cache-files.md` §3.2）。
 
 ### 上板實測（CP-F，2026-12-07）
 
@@ -463,5 +508,10 @@ record     ： id u16 | name_len u8 | name[name_len]（UTF-8）
 
 - `source`：0 = 未定、1 = local（pixel 掃描）、2 = remote（`0x3101／0x3107`）。
 - 整份原子覆寫（`.tmp` → `fsync` → `.bak` → `rename`）；主檔壞 → `.bak` 復原。
+- 寫入成功後 `note_file("/cache/modes.ncst")`（自動入 NCMANIF）。
 - WebMaster 檢視器（`ncbin.py`）支援此格式（kind=`nccatalog`），逐筆顯示 id／name。
 - 直接注入：寫檔之後用 `0xF086` reload（見 commands.md），UI 1 秒內重畫。
+
+> **cache 系統最終權威**：[`cache-files.md`](cache-files.md)（manager 角色、7 slots、真實檔案表、
+> 失效／索引／reconcile、操作、failure semantics、remaining debt、tests）。本檔只記格式；
+> 行為／操作有出入時以 cache-files.md 為準。舊 plan／`status.md` §7.770–§7.777 只係過程記錄。

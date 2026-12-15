@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 
 #include "nc_px_layout.h"
@@ -474,6 +475,48 @@ static void test_json_500(void)
 }
 
 
+// 複製一個 asset（連 segments）：seg_off 指向全域 segment pool，直接改原 asset 的 segment
+// 會影響其他測試；所以每個欄位測試都用獨立 clone。
+static void clone_asset(nc_px_asset_t *dst, const nc_px_asset_t *src)
+{
+    *dst = *src;
+    dst->nseg = 0;
+    for (uint16_t i = 0; i < src->nseg; i++) {
+        const nc_px_seg_t *s = nc_px_asset_seg(src, i);
+        nc_px_seg_t *d = nc_px_asset_seg_add(dst);
+        if (s != NULL && d != NULL) {
+            *d = *s;
+        }
+    }
+}
+
+static uint32_t hash_one_asset(const nc_px_asset_t *a)
+{
+    nc_px_asset_tbl_t t = { .n = 1, .cap = 1, .item = (nc_px_asset_t *)a };
+    return nc_px_layout_assets_hash(&t);
+}
+
+// nc_px_asset_seg() 對外唯讀；測試要改自己 clone 出嚟嗰份（唔影響原 asset）。
+static nc_px_seg_t *first_seg_mut(nc_px_asset_t *a)
+{
+    return (nc_px_seg_t *)(uintptr_t)nc_px_asset_seg(a, 0);
+}
+
+// 測試用 key 公式（同 nc_px_layout.c 一樣：FNV-1a over 6 × u32 LE）。
+static uint32_t expect_cache_key(uint32_t mode_hash, uint32_t map_hash, uint32_t px,
+                                 uint32_t assets_hash, uint32_t ver, uint32_t nce)
+{
+    const uint32_t v[6] = { mode_hash, map_hash, px, assets_hash, ver, nce };
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < 6; i++) {
+        for (int k = 0; k < 4; k++) {
+            h ^= (uint8_t)(v[i] >> (k * 8));
+            h *= 16777619u;
+        }
+    }
+    return h;
+}
+
 // ── [7] 組合快取：存檔／讀回（同一 key）逐項一致；key 唔夾要拒絕 ──
 static void test_cache_roundtrip(void)
 {
@@ -493,10 +536,15 @@ static void test_cache_roundtrip(void)
 
     nc_px_layout_t a;
     check(nc_px_layout_build(&mode, &map, &assets, inv, 1, &a) == ESP_OK, "建立");
-    // 效果表指紋（0 = 測試用常數；生產路徑由 paint 計真 hash）
-    const uint32_t key = nc_px_layout_cache_key(mode.hash, map.hash, 64, 0u, 1u);
+    // 內容 key：paint 用 nc_px_layout_assets_hash() 計效果表指紋（呢度直接由表計）。
+    const uint32_t assets_hash = nc_px_layout_assets_hash(&assets);
+    const uint32_t key = nc_px_layout_cache_key(mode.hash, map.hash, 64u, assets_hash);
     const char *path = "/tmp/pxlayout_cache_test.bin";
+    const char *tmp = "/tmp/pxlayout_cache_test.bin.tmp";
+    struct stat st;
     check(nc_px_layout_save(&a, path, key) == ESP_OK, "存檔");
+    check(stat(path, &st) == 0, "存檔後正式檔存在");
+    check(stat(tmp, &st) != 0, "存檔後冇留 .tmp");
 
     nc_px_layout_t b;
     check(nc_px_layout_load(&b, path, key, &assets) == ESP_OK, "讀回");
@@ -521,8 +569,166 @@ static void test_cache_roundtrip(void)
     nc_px_layout_t c;
     check(nc_px_layout_load(&c, path, key ^ 1u, &assets) == ESP_ERR_INVALID_STATE,
           "key 唔夾 → 拒絕（由呼叫端重建）");
+
+    // 覆寫（同一路徑、新 key）：remove → rename 成功；舊 key 讀唔到、新 key 讀到。
+    const uint32_t key2 = nc_px_layout_cache_key(mode.hash, map.hash, 65u, assets_hash);
+    check(nc_px_layout_save(&a, path, key2) == ESP_OK, "覆寫存檔（remove → rename）");
+    check(stat(tmp, &st) != 0, "覆寫後冇留 .tmp");
+    nc_px_layout_t d;
+    check(nc_px_layout_load(&d, path, key2, &assets) == ESP_OK, "覆寫後讀新 key");
+    nc_px_layout_free(&d);
+    check(nc_px_layout_load(&d, path, key, &assets) == ESP_ERR_INVALID_STATE,
+          "覆寫後舊 key 被拒");
+
+    // 失敗路徑：父目錄唔存在 → 開唔到 .tmp；唔會留正式檔。
+    const char *bad = "/tmp/pxlayout_no_such_dir_xyz/bad.ncc";
+    check(nc_px_layout_save(&a, bad, key) != ESP_OK, "開唔到 tmp → 失敗");
+    check(stat(bad, &st) != 0, "失敗後冇正式檔");
+
     nc_px_layout_free(&a);
     nc_px_layout_free(&b);
+    (void)remove(path);
+    (void)remove(tmp);
+}
+
+
+// ── [14] cache key：完整內容輸入（pixel_hint／kind／seg／version／NCE 值數）──
+static uint32_t s_test_nce_values;
+static uint32_t test_nce_fn(void)
+{
+    return s_test_nce_values;
+}
+
+static void test_cache_key(void)
+{
+    printf("[14] cache key：內容輸入敏感度（ver=4）\n");
+    check(NC_PX_LAYOUT_CACHE_VER == 4u, "NC_PX_LAYOUT_CACHE_VER == 4（舊 ver 3 cache 自動失效）");
+
+    nc_px_asset_t base;
+    make_asset(&base, "keyA", 64);
+    const uint32_t h0 = hash_one_asset(&base);
+    check(hash_one_asset(&base) == h0, "assets_hash 決定性");
+    check(nc_px_asset_seg(&base, 0) != NULL, "base 有 segment");
+
+    // 相同內容、segments 放喺 pool 另一位置（seg_off 唔同）→ hash 一樣：
+    // 內容 hash，唔係 pointer／offset hash。
+    nc_px_asset_t clone;
+    clone_asset(&clone, &base);
+    check(hash_one_asset(&clone) == h0, "相同內容（seg_off 唔同）→ 同 hash");
+
+    // 影響 layout 的每個欄位改少少 → assets_hash 都要變。
+    nc_px_asset_t m = base;
+    m.pixel_hint = 65;
+    const uint32_t h_ph = hash_one_asset(&m);
+    check(h_ph != h0, "pixel_hint 改 → assets_hash 變");
+
+    m = base;
+    m.kind = NC_PX_ASSET_NCE;
+    const uint32_t h_kind = hash_one_asset(&m);
+    check(h_kind != h0, "kind 改 → assets_hash 變");
+
+    m = base;
+    m.name_id = nc_px_name_dict_global_intern("keyB", 4);
+    check(hash_one_asset(&m) != h0, "name_id 改 → assets_hash 變");
+
+    m = base; m.step = 2;
+    check(hash_one_asset(&m) != h0, "step 改 → assets_hash 變");
+    m = base; m.spacing = 1;
+    check(hash_one_asset(&m) != h0, "spacing 改 → assets_hash 變");
+    m = base; m.offset = 1;
+    check(hash_one_asset(&m) != h0, "offset 改 → assets_hash 變");
+    m = base; m.speed = 2;
+    check(hash_one_asset(&m) != h0, "speed 改 → assets_hash 變");
+    m = base; m.reverse = true;
+    check(hash_one_asset(&m) != h0, "reverse 改 → assets_hash 變");
+
+    // nseg：加多一段（內容唔同）。
+    clone_asset(&m, &base);
+    nc_px_seg_t *ns = nc_px_asset_seg_add(&m);
+    if (ns != NULL) {
+        *ns = *nc_px_asset_seg(&base, 0);
+    }
+    check(hash_one_asset(&m) != h0, "nseg 改 → assets_hash 變");
+
+    // 全部 7 個 segment 欄位：逐個改，hash 都要變。
+    nc_px_seg_t *sg;
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->type = NC_PX_SEG_SQUARE_WAVE_NOW;
+    check(hash_one_asset(&m) != h0, "seg.type 改 → assets_hash 變");
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->f = 11;
+    const uint32_t h_seg = hash_one_asset(&m);
+    check(h_seg != h0, "seg.f 改 → assets_hash 變");
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->l_max = 385;
+    check(hash_one_asset(&m) != h0, "seg.l_max 改 → assets_hash 變");
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->l_lim = 1;
+    check(hash_one_asset(&m) != h0, "seg.l_lim 改 → assets_hash 變");
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->phi = 1;
+    check(hash_one_asset(&m) != h0, "seg.phi 改 → assets_hash 變");
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->end_f = 257;
+    check(hash_one_asset(&m) != h0, "seg.end_f 改 → assets_hash 變");
+    clone_asset(&m, &base); sg = first_seg_mut(&m); sg->pulse = 2048;
+    check(hash_one_asset(&m) != h0, "seg.pulse 改 → assets_hash 變");
+
+    // 表內資產數目亦係內容（重複一份）。
+    nc_px_asset_t two[2];
+    two[0] = base;
+    two[1] = clone;
+    nc_px_asset_tbl_t t2 = { .n = 2, .cap = 2, .item = two };
+    check(nc_px_layout_assets_hash(&t2) != h0, "資產數目改 → assets_hash 變");
+
+    // key 由 6 個輸入組成：mode_hash／map_hash／px／assets_hash／ver／NCE 值數。
+    const uint32_t k0 = nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h0);
+    check(k0 == expect_cache_key(0x1111u, 0x2222u, 64u, h0, NC_PX_LAYOUT_CACHE_VER, 0u),
+          "key = FNV(mode, map, px, assets_hash, ver, NCE 值數)");
+    check(k0 != expect_cache_key(0x1111u, 0x2222u, 64u, h0,
+                                 NC_PX_LAYOUT_CACHE_VER - 1u, 0u),
+          "版本入 key（ver 3 的 key 一定唔同）");
+    check(nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h_ph) != k0,
+          "pixel_hint 改 → key 變");
+    check(nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h_kind) != k0,
+          "kind 改 → key 變");
+    check(nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h_seg) != k0,
+          "seg.f 改 → key 變");
+    check(nc_px_layout_cache_key(0x1113u, 0x2222u, 64u, h0) != k0, "mode_hash 改 → key 變");
+    check(nc_px_layout_cache_key(0x1111u, 0x2223u, 64u, h0) != k0, "map_hash 改 → key 變");
+    check(nc_px_layout_cache_key(0x1111u, 0x2222u, 65u, h0) != k0, "px 改 → key 變");
+    check(nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h0 ^ 1u) != k0,
+          "assets_hash 改 → key 變");
+
+    // NCE runtime 值數（layout.c 的 s_nce_values）：
+    // 未註冊 = 0；註冊後一改即 key 變。
+    s_test_nce_values = 0;
+    nc_px_layout_set_nce_values(test_nce_fn);
+    check(nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h0) == k0,
+          "NCE 值數 0 → 同未註冊一樣");
+    s_test_nce_values = 64;
+    const uint32_t k_nce = nc_px_layout_cache_key(0x1111u, 0x2222u, 64u, h0);
+    check(k_nce != k0, "NCE 值數 0 → 64：key 變");
+    check(k_nce == expect_cache_key(0x1111u, 0x2222u, 64u, h0,
+                                    NC_PX_LAYOUT_CACHE_VER, 64u),
+          "NCE 值數入 key");
+    nc_px_layout_set_nce_values(NULL);
+}
+
+
+// ── [15] layout cache 檔名規則：只認 strict 8-hex <key>.ncc ──
+static void test_cache_file_key(void)
+{
+    printf("[15] layout cache 檔名（strict 8-hex <key>.ncc）\n");
+    uint32_t k = 0;
+    check(nc_px_layout_cache_file_key("deadbeef.ncc", &k) && k == 0xdeadbeefu,
+          "deadbeef.ncc → key 0xdeadbeef");
+    check(nc_px_layout_cache_file_key("DEADBEEF.ncc", &k) && k == 0xdeadbeefu,
+          "大寫 hex 都得");
+    check(!nc_px_layout_cache_file_key("schedule.ncc", NULL), "schedule.ncc 唔當 layout");
+    check(!nc_px_layout_cache_file_key("names.ncc", NULL), "names.ncc 唔當 layout");
+    check(!nc_px_layout_cache_file_key("deadbee.ncc", NULL), "7 位 hex 唔收");
+    check(!nc_px_layout_cache_file_key("deadbeef0.ncc", NULL), "9 位 hex 唔收");
+    check(!nc_px_layout_cache_file_key("deadbeeg.ncc", NULL), "非 hex 唔收");
+    check(!nc_px_layout_cache_file_key("deadbeef.layout", NULL), "舊 .layout 唔當 layout cache");
+    check(!nc_px_layout_cache_file_key("deadbeef.ncc.bak", NULL), ".bak 唔收");
+    check(!nc_px_layout_cache_file_key("deadbeef.ncc.tmp", NULL), ".tmp 唔收");
+    check(!nc_px_layout_cache_file_key("", NULL), "空字串唔收");
+    check(!nc_px_layout_cache_file_key(NULL, NULL), "NULL 唔收");
 }
 
 
@@ -814,6 +1020,8 @@ int main(void)
     test_500_groups();
     test_json_500();
     test_cache_roundtrip();
+    test_cache_key();
+    test_cache_file_key();
     test_overlap();
     printf("\n%s（%d 個失敗）\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
     return g_fail ? 1 : 0;

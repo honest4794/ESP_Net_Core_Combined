@@ -39,32 +39,44 @@ static uint32_t rd32(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static bool read_all(const char *path, uint8_t **out, size_t *len)
+typedef enum {
+    RD_OK = 0,
+    RD_NOT_FOUND,       // 檔案唔存在／開唔到（唔係壞檔，唔好刪）
+    RD_TOO_BIG,         // 檔案大過上限：唔讀，但唔當壞檔刪（可能係另一版本寫大檔）
+    RD_BAD,             // 檔案在但太短／讀唔齊（壞檔 → 刪）
+} read_res_t;
+
+static read_res_t read_all(const char *path, uint8_t **out, size_t *len)
 {
     struct stat st;
-    if (stat(path, &st) != 0 || st.st_size < (long)NC_CACHE_HDR_BYTES ||
-        st.st_size > 512 * 1024) {
-        return false;
+    if (stat(path, &st) != 0) {
+        return RD_NOT_FOUND;
+    }
+    if (st.st_size < (long)NC_CACHE_HDR_BYTES) {
+        return RD_BAD;
+    }
+    if (st.st_size > 512 * 1024) {
+        return RD_TOO_BIG;
     }
     const size_t n = (size_t)st.st_size;
     uint8_t *buf = (uint8_t *)malloc(n);
     if (buf == NULL) {
-        return false;
+        return RD_NOT_FOUND;        // 記憶體不足唔係檔壞：唔好刪
     }
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
         free(buf);
-        return false;
+        return RD_NOT_FOUND;
     }
     const size_t got = fread(buf, 1, n, f);
     fclose(f);
     if (got != n) {
         free(buf);
-        return false;
+        return RD_BAD;
     }
     *out = buf;
     *len = n;
-    return true;
+    return RD_OK;
 }
 
 esp_err_t nc_cache_load(const char *path, const nc_cache_key_t *key,
@@ -78,18 +90,30 @@ esp_err_t nc_cache_load(const char *path, const nc_cache_key_t *key,
     *len = 0;
     uint8_t *buf = NULL;
     size_t n = 0;
-    if (!read_all(path, &buf, &n)) {
+    const read_res_t rr = read_all(path, &buf, &n);
+    if (rr == RD_NOT_FOUND) {
         return ESP_ERR_NOT_FOUND;
     }
+    if (rr == RD_BAD) {
+        ESP_LOGW(TAG, "%s：太短／讀唔齊 → 刪", path);
+        (void)unlink(path);
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (rr == RD_TOO_BIG) {
+        ESP_LOGW(TAG, "%s：檔案大過 512 KB → 不讀（保留）", path);
+        return ESP_ERR_INVALID_STATE;
+    }
+    // 版本語義：key!=NULL 時 version 係 key 一部分（用 key->version 比對），
+    // 唔可以硬 compare NC_CACHE_VERSION —— 否則 UI registry（ver 2）永遠 miss，
+    // 而且每次開機都會被當成「header 壞」刪檔。key==NULL 才用預設版本。
+    const uint16_t ver = rd16(buf + 8);
     if (memcmp(buf, k_magic, sizeof(k_magic)) != 0 ||
-        rd16(buf + 8) != NC_CACHE_VERSION ||
         rd32(buf + 28) != crc32_of(buf, 28)) {
         ESP_LOGW(TAG, "%s：header／CRC 壞 → 刪", path);
         free(buf);
         (void)unlink(path);
         return ESP_ERR_INVALID_STATE;
     }
-    const uint16_t ver = rd16(buf + 8);
     const uint8_t codec = buf[10];
     const uint32_t ssize = rd32(buf + 12);
     const uint32_t smtime = rd32(buf + 16);
@@ -103,14 +127,21 @@ esp_err_t nc_cache_load(const char *path, const nc_cache_key_t *key,
         return ESP_ERR_INVALID_STATE;
     }
     bool stale = false;
-    if (key != NULL &&
-        (key->version != rd16(buf + 8) || key->codec != codec ||
-         key->src_size != ssize || key->src_mtime != smtime)) {
-        if (!allow_stale) {
-            free(buf);
-            return ESP_ERR_INVALID_STATE;
+    if (key != NULL) {
+        if (key->version != ver || key->codec != codec ||
+            key->src_size != ssize || key->src_mtime != smtime) {
+            if (!allow_stale) {
+                free(buf);          // key 唔夾 ≠ 壞檔：保留檔案，等 caller rebuild 覆寫
+                return ESP_ERR_INVALID_STATE;
+            }
+            stale = true;
         }
-        stale = true;
+    } else if (ver != NC_CACHE_VERSION) {
+        // key=NULL：冇 fingerprint 可比，只接受預設版本；版本唔夾唔算壞檔（唔刪）。
+        ESP_LOGW(TAG, "%s：version %u != %u（key=NULL）→ 不用（保留檔案）",
+                 path, (unsigned)ver, (unsigned)NC_CACHE_VERSION);
+        free(buf);
+        return ESP_ERR_INVALID_STATE;
     }
     uint8_t *p = (uint8_t *)malloc(plen > 0 ? plen : 1);
     if (p == NULL) {
@@ -163,19 +194,33 @@ esp_err_t nc_cache_save(const char *path, const nc_cache_key_t *key,
         free(buf);
         return ESP_FAIL;
     }
-    bool ok = (fwrite(buf, 1, total, f) == total) && (fflush(f) == 0) &&
-              (fsync(fileno(f)) == 0) && (fclose(f) == 0);
+    // 分開做：之前用 && 串住，fwrite 一失敗就會 short-circuit 跳過 fclose（漏 fd）。
+    bool ok = (fwrite(buf, 1, total, f) == total);
+    if (fflush(f) != 0) {
+        ok = false;
+    }
+    if (fsync(fileno(f)) != 0) {
+        ok = false;
+    }
+    if (fclose(f) != 0) {
+        ok = false;
+    }
     free(buf);
     if (!ok) {
         (void)unlink(tmp);
         return ESP_FAIL;
     }
+    // 舊檔 → .bak（last-known-good）。成功時保留 .bak，同以前一樣。
     (void)unlink(bak);
-    (void)rename(path, bak);
+    const bool had_old = (rename(path, bak) == 0);
     if (rename(tmp, path) != 0) {
+        // 某些 VFS（FAT）rename 唔覆蓋既有檔：清走舊檔再試一次。
         (void)unlink(path);
         if (rename(tmp, path) != 0) {
             (void)unlink(tmp);
+            if (had_old) {
+                (void)rename(bak, path);   // 還原舊檔，唔好連 last-known-good 都冇埋
+            }
             return ESP_FAIL;
         }
     }

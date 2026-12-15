@@ -1,13 +1,13 @@
 // NCSTATE 檔案層：讀／寫／原子替換／來源哈希。
 //
-// 檔名規矩：**檔名 = 用途 + 格式名** → `/data/config/state.NCSTATE`
-// （用家 2026-11-26 定案：檔名要見到格式名，唔好叫 state.bin）。
+// 現行路徑：`/data/cache/state.ncst`（2026-11-28 起 cache 統一搬去 /data/cache；
+// 舊 `/data/config/state.NCSTATE` 已淘汰）。
 //
 // 保護層（失敗退還，唔會比之前少）：
 //   L0 出廠預設（nc_port.c／schema default）——永遠喺 firmware，唔會失
 //   L1 FAT JSON（完整、非 sparse）——人手改嘅源頭
-//   L2 state.NCSTATE（sparse 派生快取）——壞／版本唔夾 → 由 L1 重生
-//   L2b state.NCSTATE.bak——每次寫新檔前保留上一份（last-known-good）
+//   L2 state.ncst（sparse 派生快取）——壞／版本唔夾 → 由 L1 重生
+//   L2b state.ncst.bak——每次寫新檔前保留上一份（last-known-good）
 #pragma once
 
 #include <stddef.h>

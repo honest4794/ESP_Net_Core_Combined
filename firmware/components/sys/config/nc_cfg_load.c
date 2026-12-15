@@ -15,11 +15,11 @@
 #include "nc_cfg.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
 #if defined(ESP_PLATFORM)
-#include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "esp_timer.h"
@@ -2681,15 +2681,25 @@ esp_err_t nc_cfg_boot_ex(const char *hw_base_json, size_t hw_base_len)
 }
 
 // ── Task F：cfg 開機 cache（/data/cache/cfg.ncst）────────────────────
-// 原型範圍：只 cache cfg 一個 domain。raw hash 照舊喺 nc_cfg_raw_hash_begin/end
+// 範圍：只 cache cfg 一個 domain。raw hash 照舊喺 nc_cfg_raw_hash_begin/end
 // 之間由 prefetch feed（NCSTATE 的 FILE_FP 照用）；key 對得上就跳過 5 份 JSON 的
 // cJSON parse，直接還原 typed struct＋stats；key 唔夾／檔案壞／version 唔同 → miss
 // （照舊 parse，然後覆寫 cache）。cache 只係加速，冇 cache 都完全正常。
+//
+// payload 只可以係「parse 完、套 state／merge_cores／CID 之前」嘅 base structs：
+//   · s_sys／s_tasks 之後會被 nc_state_apply_to_cfg()（RAM override）同
+//     nc_cfg_merge_cores()（單核 decode1→decode0、affinity 搬核）改；
+//   · s_hw／s_dev 亦會被 state override 改。
+//   以前背景 tick 直接讀 s_* → 會把「已套 state／已合併」嘅結果寫入 cache，
+//   下次開機再套一次（或者換核數／改 state 後結果錯）。所以喺 cfg_boot_cached()
+//   parse 成功後即刻 serialize 一份 snapshot，tick 只寫 snapshot，唔再摸 s_*。
+//   CFG_CACHE_VER 1→2：舊 v1 可能含污染 payload，自動 miss 重建。
 #if defined(ESP_PLATFORM)
 #define CFG_CACHE_PATH "/data/cache/cfg.ncst"
 #define CFG_CACHE_TMP  CFG_CACHE_PATH ".tmp"
-#define CFG_CACHE_VER  1u
+#define CFG_CACHE_VER  2u
 #define CFG_CACHE_NF   10           // 5 structs + 5 stats
+#define CFG_CACHE_WRITE_TRIES 3u    // 背景寫失敗最多試 3 次（每次 heartbeat 一次）
 
 typedef struct {
     uint8_t  magic[8];
@@ -2741,6 +2751,72 @@ static void cfg_cache_unpack(const uint8_t *p, size_t *off, void *dst, size_t n)
 {
     memcpy(dst, p + *off, n);
     *off += n;
+}
+
+static uint32_t cfg_cache_payload_bytes(void)
+{
+    uint32_t sz[CFG_CACHE_NF];
+    cfg_cache_sizes(sz);
+    uint32_t sum = 0;
+    for (int i = 0; i < CFG_CACHE_NF; i++) {
+        sum += sz[i];
+    }
+    return sum;
+}
+
+// parse 完嘅 base structs → 連續 payload（次序要同 cfg_cache_load 嘅 unpack 一致）。
+static void cfg_cache_pack_all(uint8_t *p)
+{
+    size_t off = 0;
+    cfg_cache_pack(p, &off, &s_sys, sizeof s_sys);
+    cfg_cache_pack(p, &off, &s_tasks, sizeof s_tasks);
+    cfg_cache_pack(p, &off, &s_resources, sizeof s_resources);
+    cfg_cache_pack(p, &off, &s_hw, sizeof s_hw);
+    cfg_cache_pack(p, &off, &s_dev, sizeof s_dev);
+    cfg_cache_pack(p, &off, &s_sys_stat, sizeof s_sys_stat);
+    cfg_cache_pack(p, &off, &s_tasks_stat, sizeof s_tasks_stat);
+    cfg_cache_pack(p, &off, &s_resources_stat, sizeof s_resources_stat);
+    cfg_cache_pack(p, &off, &s_hw_stat, sizeof s_hw_stat);
+    cfg_cache_pack(p, &off, &s_dev_stat, sizeof s_dev_stat);
+}
+
+// 開機 miss 路徑嘅 base snapshot：背景寫只讀呢份，唔再讀會被 state／merge／CID 改嘅 s_*。
+typedef struct {
+    uint8_t *buf;          // malloc；寫完／放棄就 free
+    size_t   len;
+    uint32_t key_all;
+    uint32_t key_hw_drv;
+    uint16_t n_files;
+    uint8_t  tries;        // 已失敗次數（有限重試）
+} cfg_cache_snap_t;
+static cfg_cache_snap_t s_cfg_cache_snap;
+
+static void cfg_cache_snapshot_clear(void)
+{
+    free(s_cfg_cache_snap.buf);
+    memset(&s_cfg_cache_snap, 0, sizeof s_cfg_cache_snap);
+}
+
+// 喺 nc_cfg_boot_ex() 成功之後、caller 套 state／merge／CID 之前呼叫。
+static bool cfg_cache_snapshot_capture(void)
+{
+    cfg_cache_snapshot_clear();
+    const uint32_t sum = cfg_cache_payload_bytes();
+    if (sum == 0 || sum > 32 * 1024) {
+        return false;
+    }
+    uint8_t *buf = malloc(sum);
+    if (buf == NULL) {
+        return false;
+    }
+    cfg_cache_pack_all(buf);
+    s_cfg_cache_snap.buf = buf;
+    s_cfg_cache_snap.len = sum;
+    s_cfg_cache_snap.key_all = s_cfg_cache_save_key_all;
+    s_cfg_cache_snap.key_hw_drv = s_cfg_cache_save_key_hw;
+    s_cfg_cache_snap.n_files = s_cfg_cache_save_nfiles;
+    s_cfg_cache_snap.tries = 0;
+    return true;
 }
 
 static bool cfg_cache_load(void)
@@ -2812,41 +2888,30 @@ static bool cfg_cache_load(void)
     return (off == h.payload_bytes);
 }
 
-static bool cfg_cache_save(void)
+static bool cfg_cache_save(const cfg_cache_snap_t *snap)
 {
+    if (snap == NULL || snap->buf == NULL || snap->len == 0) {
+        return false;
+    }
     uint32_t sz[CFG_CACHE_NF];
     cfg_cache_sizes(sz);
     uint64_t sum = 0;
     for (int i = 0; i < CFG_CACHE_NF; i++) {
         sum += sz[i];
     }
-    if (sum > 32 * 1024) {
+    if (sum != (uint64_t)snap->len || sum > 32 * 1024) {
         return false;
     }
-    uint8_t *payload = malloc((size_t)sum);
-    if (payload == NULL) {
-        return false;
-    }
-    size_t off = 0;
-    cfg_cache_pack(payload, &off, &s_sys, sizeof s_sys);
-    cfg_cache_pack(payload, &off, &s_tasks, sizeof s_tasks);
-    cfg_cache_pack(payload, &off, &s_resources, sizeof s_resources);
-    cfg_cache_pack(payload, &off, &s_hw, sizeof s_hw);
-    cfg_cache_pack(payload, &off, &s_dev, sizeof s_dev);
-    cfg_cache_pack(payload, &off, &s_sys_stat, sizeof s_sys_stat);
-    cfg_cache_pack(payload, &off, &s_tasks_stat, sizeof s_tasks_stat);
-    cfg_cache_pack(payload, &off, &s_resources_stat, sizeof s_resources_stat);
-    cfg_cache_pack(payload, &off, &s_hw_stat, sizeof s_hw_stat);
-    cfg_cache_pack(payload, &off, &s_dev_stat, sizeof s_dev_stat);
+    const uint8_t *payload = snap->buf;
 
     cfg_cache_hdr_t h;
     memset(&h, 0, sizeof h);
     memcpy(h.magic, k_cfg_cache_magic, 8);
     h.ver = CFG_CACHE_VER;
     h.hdr_size = (uint16_t)sizeof h;
-    h.key_all = s_cfg_cache_save_key_all;
-    h.key_hw_drv = s_cfg_cache_save_key_hw;
-    h.n_files = s_cfg_cache_save_nfiles;
+    h.key_all = snap->key_all;
+    h.key_hw_drv = snap->key_hw_drv;
+    h.n_files = snap->n_files;
     h.payload_bytes = (uint32_t)sum;
     h.total_bytes = (uint32_t)(sizeof h + sum);
     h.crc = cfg_cache_crc32(payload, (size_t)sum);
@@ -2875,19 +2940,40 @@ static bool cfg_cache_save(void)
         }
         s6 = esp_timer_get_time();
         if (ok) {
-            (void)remove(CFG_CACHE_PATH);
-            s7 = esp_timer_get_time();
-            if (rename(CFG_CACHE_TMP, CFG_CACHE_PATH) != 0) {
-                ok = false;
+            // remove→rename：FatFs rename 唔覆蓋既有檔，所以先移除主檔。
+            // remove 失敗而舊檔仲在（stat 得到）就唔硬 rename —— 唔好當舊檔已清走。
+            // 用 stat 而唔用 errno：VFS 對「本來就冇檔」嘅 error code 唔一定係 ENOENT。
+            if (remove(CFG_CACHE_PATH) != 0) {
+                struct stat st;
+                if (stat(CFG_CACHE_PATH, &st) == 0) {
+                    ok = false;
+                }
             }
-            s8 = esp_timer_get_time();
+            if (ok) {
+                s7 = esp_timer_get_time();
+                if (rename(CFG_CACHE_TMP, CFG_CACHE_PATH) != 0) {
+                    ok = false;
+                }
+                s8 = esp_timer_get_time();
+            }
         }
         if (!ok) {
-            (void)remove(CFG_CACHE_TMP);
+            (void)remove(CFG_CACHE_TMP);   // 失敗一定清 tmp，唔留半成品
             s9 = esp_timer_get_time();
+        } else {
+            s9 = s8;                       // 成功：fail 步驟 = 0（以前會印成負數 cast 嘅巨數）
+        }
+    } else {
+        (void)remove(CFG_CACHE_TMP);       // 開唔到 tmp 都清走可能殘留嘅半成品
+    }
+    if (!ok) {
+        // 主檔如果已經消失（remove 成功但 rename 失敗／本來就冇），manifest 唔可以
+        // 留住舊 SET（ghost）。成功路徑由 caller note_file；失敗呢度只負責 forget。
+        struct stat st;
+        if (stat(CFG_CACHE_PATH, &st) != 0) {
+            nc_cache_tbl_forget_file("/cache/cfg.ncst");
         }
     }
-    free(payload);
     s_cfg_cache_wstep[0] = (uint32_t)(s1 - s0);
     s_cfg_cache_wstep[1] = (uint32_t)(s2 - s1);
     s_cfg_cache_wstep[2] = (uint32_t)(s3 - s2);
@@ -2913,6 +2999,7 @@ static esp_err_t cfg_boot_cached(void)
     s_cfg_cache_load_us = 0;
     s_cfg_cache_write_us = 0;
     s_cfg_cache_pending = 0;
+    cfg_cache_snapshot_clear();
     memset(s_cfg_cache_wstep, 0, sizeof s_cfg_cache_wstep);
 
     const int64_t t0 = esp_timer_get_time();
@@ -2945,32 +3032,55 @@ static esp_err_t cfg_boot_cached(void)
     s_cfg_cache_parse_us = (uint32_t)(t4 - t3);
     nc_cfg_raw_prefetch_release();
 
+    // Task F：parse 完、caller 套 state／merge_cores／CID 之前，即刻 serialize base structs。
+    // 背景 tick 只可以寫呢份 snapshot，唔可以再讀會被 mutate 嘅 s_*。
+    const bool snap_ok = (e == ESP_OK) && cfg_cache_snapshot_capture();
+
     s_cfg_cache_load_us = (uint32_t)(t2 - t1);
     s_cfg_cache_blob_us = s_cfg_cache_load_us;
-    s_cfg_cache_pending = 1;        // 背景寫（nc_cfg_cache_tick）；唔阻開機
-    ESP_LOGI(TAG, "cfg cache MISS：raw=%u us、parse=%u us、load=%u us（cache 排隊背景寫；key=0x%08x）",
+    s_cfg_cache_pending = snap_ok ? 1u : 0u;   // 背景寫（nc_cfg_cache_tick）；唔阻開機
+    ESP_LOGI(TAG, "cfg cache MISS：raw=%u us、parse=%u us、load=%u us（%s；key=0x%08x）",
              (unsigned)s_cfg_cache_raw_us, (unsigned)s_cfg_cache_parse_us,
-             (unsigned)s_cfg_cache_load_us, (unsigned)nc_cfg_raw_hash());
+             (unsigned)s_cfg_cache_load_us,
+             snap_ok ? "cache 排隊背景寫" : "snapshot 配置失敗 → 唔寫 cache",
+             (unsigned)nc_cfg_raw_hash());
     return e;
 }
 
 // main 每秒 heartbeat 叫：miss 之後寫 cache（~250 ms FAT 寫，唔放喺開機路徑）。
+// 失敗會保留 pending 有限次重試（CFG_CACHE_WRITE_TRIES）；成功先 note_file。
 void nc_cfg_cache_tick(void)
 {
     if (!s_cfg_cache_pending) {
         return;
     }
-    s_cfg_cache_pending = 0;
+    if (s_cfg_cache_snap.buf == NULL) {
+        // 冇 snapshot（boot 時 malloc 失敗）→ 唔可以退返去讀 s_*（已被 state／merge／CID 改過）。
+        s_cfg_cache_pending = 0;
+        return;
+    }
     const int64_t t0 = esp_timer_get_time();
-    const bool saved = cfg_cache_save();
+    const bool saved = cfg_cache_save(&s_cfg_cache_snap);
     const int64_t t1 = esp_timer_get_time();
     s_cfg_cache_write_us = (uint32_t)(t1 - t0);
     s_cfg_cache_blob_us = s_cfg_cache_load_us + s_cfg_cache_write_us;
     if (saved) {
-        nc_cache_tbl_note_file("/cache/cfg.ncst");   // 自動入 NCMANIF（file_action hook）
+        s_cfg_cache_pending = 0;
+        nc_cache_tbl_note_file("/cache/cfg.ncst");   // 成功寫入才 note（自動入 NCMANIF）
+        cfg_cache_snapshot_clear();
+        ESP_LOGI(TAG, "cfg cache 背景寫：%u us（已寫入）", (unsigned)s_cfg_cache_write_us);
+        return;
     }
-    ESP_LOGI(TAG, "cfg cache 背景寫：%u us（%s）", (unsigned)s_cfg_cache_write_us,
-             saved ? "已寫入" : "寫入失敗");
+    s_cfg_cache_snap.tries++;
+    if (s_cfg_cache_snap.tries < CFG_CACHE_WRITE_TRIES) {
+        ESP_LOGW(TAG, "cfg cache 背景寫失敗（第 %u/%u 次）→ 下次 heartbeat 重試（pending 保留）",
+                 (unsigned)s_cfg_cache_snap.tries, (unsigned)CFG_CACHE_WRITE_TRIES);
+        return;
+    }
+    s_cfg_cache_pending = 0;
+    cfg_cache_snapshot_clear();
+    ESP_LOGW(TAG, "cfg cache 背景寫失敗 %u 次 → 放棄（cache 只係加速；下次開機 miss 重建）",
+             (unsigned)CFG_CACHE_WRITE_TRIES);
 }
 #else
 void nc_cfg_cache_tick(void) { }

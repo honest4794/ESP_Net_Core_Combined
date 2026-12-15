@@ -77,7 +77,9 @@ uint32_t nc_cfg_raw_hash_hw_drv(void);  // 只 hardware+driver（同 ncportgen c
 uint16_t nc_cfg_raw_hash_files(void);   // 累計到幾個檔
 
 // Task F：cfg 開機 cache 用——一次過讀 5 個 layer（原次序），順便 feed raw hash；
-// 之後 nc_cfg_open_ex 直接用 snapshot，唔再開檔／重複 feed。用完必須 release。
+// 之後 nc_cfg_open_ex 直接用呢份 raw JSON snapshot，唔再開檔／重複 feed。
+// （cache payload snapshot 喺 nc_cfg_load.c，parse 完即刻 serialize；唔係呢份。）
+// 用完必須 release。
 bool     nc_cfg_raw_prefetch(void);
 void     nc_cfg_raw_prefetch_release(void);
 
@@ -163,8 +165,10 @@ bool nc_cfg_layer_bad(const char *layer);
 // STATUS 用：{"sys":{"miss":0,"bad":0,"def":0,"inv":0,"unk":0},"tasks":{...}}
 void nc_cfg_json(char *buf, size_t cap);
 // Task F：cfg 開機 cache 統計（hit=1／raw_us／parse_us／blob_us）；冇 cache 時全 0。
+// hit = 直接還原 base structs（跳過 cJSON parse）；之後 state／merge／CID 照常套用。
 void nc_cfg_cache_info(uint32_t *hit, uint32_t *raw_us, uint32_t *parse_us, uint32_t *blob_us);
-// Task F：miss 之後 cache 寫入排隊，由主任務每秒 heartbeat 叫（唔阻開機）。
+// Task F：miss 之後 base snapshot 排隊背景寫，由主任務每秒 heartbeat 叫（唔阻開機）；
+// 失敗保留 pending 有限次重試，成功寫入先 note manifest。
 void nc_cfg_cache_tick(void);
 
 #ifdef __cplusplus

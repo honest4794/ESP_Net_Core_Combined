@@ -118,11 +118,15 @@ static bool path_of(const char *layer, char *out, size_t cap, const char *suffix
     return n > 0 && (size_t)n < cap;
 }
 
-// ── Task F：cfg 開機 cache raw snapshot ───────────────────────────
+// ── Task F：cfg 開機 raw prefetch（原始 JSON bytes）──
 // prefetch 一次過讀 5 個 layer（system、hardware、tasks、resources、driver；
 // driver 唔存在就讀 devices），按原本次序 feed raw hash，並保留 raw bytes。
-// 咁樣 cache hit 可以直接還原 struct（零 cJSON）；miss 就由 snapshot parse，
-// 唔使再開檔。boot 完成後一定要 nc_cfg_raw_prefetch_release()。
+// 用途：開機只讀一次 FAT；nc_cfg_open_ex() 直接用呢份 bytes parse（唔再開檔／
+// 重複 feed hash）。cache hit 時根本唔會 parse（直接還原 struct＋stats）；miss
+// 由呢份 raw snapshot parse。
+// ⚠ 呢個係「輸入 JSON 嘅 snapshot」，唔係 cfg cache 嘅 payload snapshot——
+//   後者喺 nc_cfg_load.c（parse 完、套 state／merge／CID 之前 serialize）。
+// boot 完成後一定要 nc_cfg_raw_prefetch_release()。
 typedef struct {
     const char *layer;
     char       *buf;

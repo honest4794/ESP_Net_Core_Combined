@@ -16,8 +16,36 @@
 #include "esp_log.h"
 
 #include "nc_state_blob.h"
+#ifdef ESP_PLATFORM
+#include "nc_cache_tbl.h"     // 成功寫入／migration → 通知 NCMANIF 檔案索引
+#endif
 
 static const char *TAG = "ncstore";
+
+// 成功寫入／migration 之後通知統一檔案索引（NCMANIF）。
+// state component 嘅 CMake 已經 REQUIRES cache_tbl；但 host test ncStore_test 只編
+// nc_state_db.c、冇 link cache_tbl → 非 ESP_PLATFORM build 將通知當 no-op，
+// 唔會令 host test link 失敗（production 一定有 cache_tbl）。
+#ifdef ESP_PLATFORM
+static void store_index_note(void)
+{
+    nc_cache_tbl_note_file(NC_DB_PATH);
+}
+
+static void store_index_forget(const char *path)
+{
+    nc_cache_tbl_forget_file(path);
+}
+#else
+static void store_index_note(void)
+{
+}
+
+static void store_index_forget(const char *path)
+{
+    (void)path;
+}
+#endif
 
 typedef struct {
     uint32_t key;
@@ -146,6 +174,10 @@ static const char *migrate_legacy(const char *path)
     (void)rename(bak_old, bak_new);  // 舊備份有就一齊搬
     ESP_LOGW(TAG, "NCSTORE：已由 %s 搬到 %s（config 只放人改的 JSON）",
              NC_DB_PATH_LEGACY, NC_DB_PATH);
+    // 索引跟住搬：舊 logical path（/config/store.ncst）要 DEL，新 path（/cache/store.ncst）要 SET。
+    // 呢度係 boot 早期（file hook 可能未註冊）→ cache_tbl 會喺註冊時補送。
+    store_index_forget(NC_DB_PATH_LEGACY);
+    store_index_note();
     return path;
 }
 
@@ -224,6 +256,9 @@ esp_err_t nc_db_load(const char *path)
         s_from_bak = true;
         ESP_LOGW(TAG, "NCSTORE：主檔 %s 唔可用（%s）→ 由 %s 復原 %u 筆、gen=%u",
                  path, esp_err_to_name(e), bak, (unsigned)s_n, (unsigned)s_gen);
+        // 由 .bak 救返：主檔而家可能仲係壞／唔存在 → note 令 manifest 同現實一致
+        // （存在就 index 現狀；唔存在 → file_action 會 DEL）；下次成功 flush 再 note 修好嘅主檔。
+        store_index_note();
         return ESP_OK;
     }
     if (e == ESP_ERR_NOT_FOUND && be == ESP_ERR_NOT_FOUND) {
@@ -472,11 +507,19 @@ esp_err_t nc_db_flush(void)
     if (rename(tmp, path) != 0) {
         (void)remove(tmp);
         ESP_LOGW(TAG, "NCSTORE rename 失敗：%s", path);
+        struct stat st;
+        if (stat(path, &st) != 0) {
+            // 主檔已經冇咗（舊檔搬去 .bak／壞主檔已 remove）→ 唔好留 manifest ghost。
+            store_index_forget(NC_DB_PATH);
+        }
         return ESP_FAIL;
     }
     s_gen = gen_next;
     s_dirty = false;
     s_from_bak = false;      // 主檔已寫返好
+    // 成功 rename 之後才 note（唔可以早過 rename，否則 manifest 指住舊檔／唔存在檔）。
+    // 呢度包埋 s_from_bak 修復路徑（上面已 remove 壞主檔 → rename tmp→主檔）。
+    store_index_note();
     ESP_LOGI(TAG, "NCSTORE：寫入 %u 筆、%u B、gen=%u", (unsigned)s_n, (unsigned)n,
              (unsigned)s_gen);
     return rc;

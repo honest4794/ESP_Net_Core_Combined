@@ -1,17 +1,24 @@
 # esp_Net-Core 文件索引
 
 > **用途**：全部文件的單一入口。依「你是誰」分五類，從這裡找你要的。
-> **最後整理**：2026-11（新增 `00_pm/` 項目管理層，把「計劃」與「技術文件」分開）
+> **最後整理**：2026-12-15（快取系統 final v2：`cache-files.md` 成為最終權威、舊 plan 搬入 `04_evolution/`）
+>
+> **快取系統（cache）入口**：最終權威 → [`03_notes/cache-files.md`](03_notes/cache-files.md)；
+> final 設計 → [`00_pm/px-cache-plan.md`](00_pm/px-cache-plan.md)；
+> 舊 plan 歷史 → [`04_evolution/cache-plan-history.md`](04_evolution/cache-plan-history.md)；
+> 最終驗證數字 → [`00_pm/status.md`](00_pm/status.md) §7.778（`FINAL-VERIFY` 待 lead 填）。
 
 ## 五個分類怎麼選
 
 | 分類 | 看什麼的人 | 內容 | 份數 |
 |---|---|---|---|
-| **00_pm** 項目管理 | 想知道「做到哪、接下來做什麼」的人 | 現況、路線圖、決策與待辦 | 9 |
-| **01_protocol** 協議層 | 對接方 / 寫 transport / 寫 PC 工具的人 | NC4 在哪些通道上跑、每個通道要自己做什麼 | 3 |
-| **02_guides** 使用教學 | 要 build / 燒錄 / 跑測試 / 選連線 / 改設定 / 改 UI 的人 | 工具怎麼用、測試怎麼跑、**每台機的測試環境怎樣識別**、連線怎麼選、**設定放哪怎樣生效**、**可以設定什麼**、**UI 設計怎樣迭代**、數字怎麼判讀 | 12 |
-| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 82 |
-| **04_evolution** 進化日誌 | 想知道「為什麼變快、試過什麼、失敗過什麼」的人 | 時間線、每步數字、負結果、量測點 | 3 |
+| **00_pm** 項目管理 | 想知道「做到哪、接下來做什麼」的人 | 現況、路線圖、決策與待辦 | 34 |
+| **01_protocol** 協議層 | 對接方 / 寫 transport / 寫 PC 工具的人 | NC4 在哪些通道上跑、每個通道要自己做什麼 | 4 |
+| **02_guides** 使用教學 | 要 build / 燒錄 / 跑測試 / 選連線 / 改設定 / 改 UI 的人 | 工具怎麼用、測試怎麼跑、**每台機的測試環境怎樣識別**、連線怎麼選、**設定放哪怎樣生效**、**可以設定什麼**、**UI 設計怎樣迭代**、數字怎麼判讀 | 13 |
+| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 130 |
+| **04_evolution** 進化日誌 | 想知道「為什麼變快、試過什麼、失敗過什麼」的人 | 時間線、每步數字、負結果、量測點 | 4 |
+
+> 份數＝該目錄 Markdown 檔數（2026-12-15 清點）；`00_pm` 另有 7 個 HTML／圖檔、`03_notes`／`04_evolution` 另有圖檔。
 
 > **趕時間先看**：[00_pm/status.md](00_pm/status.md) —— 一頁涵蓋「已驗證的數字、已定案的架構、還沒做的事、要測的場景」。
 
@@ -22,6 +29,7 @@
 | 文件 | 內容 |
 |---|---|
 | [status.md](00_pm/status.md) | **單頁現況**：已驗證的數字（各通道吞吐／RTT／上限）、已定案架構、未完成事項、待測場景 |
+| [px-cache-plan.md](00_pm/px-cache-plan.md) | **快取系統 final 設計／收尾（2026-12-15）**：status、architecture、decisions、remaining、verification 連結；技術權威在 `03_notes/cache-files.md`；舊 2026-12-14 plan 已搬 `04_evolution/cache-plan-history.md`（歷史，唔好照做） |
 | [display-lvgl-plan.md](00_pm/display-lvgl-plan.md) | **顯示＋LVGL 正式項目計劃（2026-12-05）**：SPI／QSPI 通用匯流排（唔綁 LCD、線寬自動）、面板層（M1 `drv_tft` → R1 `tft`）、LVGL port、JSON UI spec＋熱載入；M1/M2/M3 分期、風險同已拍板決定（S2a 2026-12-09 已上板） |
 | [panel-descriptor-plan.md](00_pm/panel-descriptor-plan.md) | **面板文件化＋統一渲染器計劃（2026-12-06）**：panel descriptor JSON schema（init／display regs／模式／variants）、`tft` 與 bus backend 契約、FAT `/data/panels` 覆蓋、R1–R4 里程碑 |
 | [tft-generic-architecture.md](00_pm/tft-generic-architecture.md) | **TFT 通用化（2026-12-09）**：現況 P1–P9、目標三層（panel／bus／ctrl）、S1–S5 分期；**S1＋S1.5＋S2a 已上板**（display backend 搬入 render、雙頁 ring、PSRAM DMA bounce），S2b async／S3 RGB 待做 |
@@ -51,7 +59,7 @@
 
 | 文件 | 內容 |
 |---|---|
-| [build_and_flash.md](02_guides/build_and_flash.md) | **建置與燒錄**：IDF v6.0.3 安裝、macOS 26 的兩個地雷（libexpat / pip truststore）、`app-flash` vs `flash`、疑難排解 |
+| [build_and_flash.md](02_guides/build_and_flash.md) | **建置與燒錄**：IDF **v6.1.1** 安裝、macOS 26 的兩個地雷（libexpat / pip truststore）、`app-flash` vs `flash`、**OTA＝factory reset（換版抹 `/data`）**、疑難排解 |
 | [configuration.md](02_guides/configuration.md) | **配置實務**：一個設定放哪（build 層 vs runtime 層）、**WiFi 的兩道閘**、**LED 的 Kconfig／runtime 分工**、開機 B01–B11 邊一步讀它、改完怎樣驗證 |
 | [config-schema.md](02_guides/config-schema.md) | **可以設定什麼、在哪裡設（schema registry）**：`schema/state-keys.json` 生成的 key 一覽（type／範圍／config 路徑）、三種「有冇入 schema」狀態、三種設定路徑、驗證清單；配 [設定流轉圖](00_pm/config-layers.svg)／[schema registry 圖](00_pm/schema-registry.svg) |
 | [driver-config.md](02_guides/driver-config.md) | **`driver.json` 微調指南**：三個位置同權威、LED 10 個 key（含實際 parser 範圍 vs schema 差異）、1 lane／2 lane／SPI／mock 完整範例、驗證步驟、常見陷阱；中央基準實際值見 [`ports/presets/STATUS.md`](../ports/presets/STATUS.md)（生成） |
@@ -71,7 +79,7 @@
 
 | 文件 | 內容 |
 |---|---|
-| [cache-files.md](03_notes/cache-files.md) | **統一快取檔案地圖（2026-12-14）**：`/data/cache/*` 全部檔案（cfg.ncst／state.ncst／store.ncst／modes.ncst／manifest.ncst／ui_registry.ncr／names.ncc／`<key>.ncc`／schedule.ncc）嘅格式、owner、可重建性、cache_tbl slot；cache 檔寫完自動入 NCMANIF（唔使手動 FILE_SCAN）；新增 cache 檔 checklist |
+| [cache-files.md](03_notes/cache-files.md) | **快取系統最終權威文件（2026-12-15 final v2）**：定義／不變量、manager（registry／diagnostics，唔係 owner；無 data／KV）、7 slots、真實檔案表（cfg ver2／state／store 權威／modes ver3／ui_registry NCRED ver2／names／NCLAYOUT ver4／schedule／manifest）、失效／索引／reconcile、clear／rebuild／delete manifest 真正行為、failure semantics、Option A、remaining debt、tests、新 cache checklist |
 | [driver-layer.md](03_notes/driver-layer.md) | **驅動與匯流排層（`driver/` / `bus/`）**：舊專案 `slave/driver/*_drv.py` 怎麼落地；**`bus/` 是通用匯流排（NC4／LED(SPI)／LCD(I80) 都係它的 personality，唔綁 NC4）**；driver／bus／sys 三層判準、六條 driver 規則、遷移順序 |
 | [ui-style-directions-2026-12-06.md](03_notes/ui-style-directions-2026-12-06.md) | **UI 風格提案（2026-12-06；已選 RenderDock 玻璃膠囊）**：RenderDock／A股 AMOLED／餃子游三系，各 2 頁 320×240 HTML 設計稿（`ui_design/targets/`）＋色板／節奏／LVGL 落地需求 |
 | [hw-ownership.md](03_notes/hw-ownership.md) | **硬體門面 `nc_hw`（owner／command／snapshot）**：中央只做目錄＋命令入口＋最新 snapshot；真正寫硬體的是 owner task；UI／NC4 只讀 snapshot 或送 command；GPIO owner 已上板、`ph_hwcheck` 第一版、claim／保留腳位 |
@@ -121,7 +129,7 @@
 | [comm-buffers.md](03_notes/comm-buffers.md) | **（設計已併入 [buffers.md](03_notes/buffers.md)）** 通訊緩衝定案（2026-11-09）：RX 留 internal、轉發走 PSRAM 的 `nc_hub`（per 目的 link × 來源核、strict FIFO、writer mutex）、`nc_pool.forward` 取消、S3 138 KB／P4 132 KB PSRAM、失敗政策與 P0–P4 遷移 |
 | [wifi-espnow-led-tests.md](03_notes/wifi-espnow-led-tests.md) | **Wi-Fi／ESP-NOW／I80 測試紀錄（2026-11-09）**：ESP-NOW P2P＋router 閉環、AP 模式、STA DHCP 未取 IP、本地 AP reset、GRBW/NeoPixelBus vs I80 16-lane 的判斷、16×600 50 FPS 預算與量測結構、PSRAM 競爭數據 |
 | [wifi-credentials.md](03_notes/wifi-credentials.md) | **Wi-Fi 憑證管理（SSID／Password，10 組）**：儲存已由 NVS 移到 **NCSTORE**（`/data/cache/store.ncst`）；move-to-end、`credentials[]` 只 seed 一次、掃描 RSSI 配對／hidden 盲連、失敗只試一輪；寫入走 `0x1103 STATUS_SET {"wifi":{"cred":…}}`（lab 的 `0xF038` 仍可用，兩者同一個 DB） |
-| [state-storage-format.md](03_notes/state-storage-format.md) | **儲存格式總表**：一個信封、三個 magic（`NCSTATE` 派生快取／`NCSTORE` 權威 DB／`NCLAYOUT` pixel 快取）、30 B header＋TLV record、`file_fp` vs `src_hash` 兩個 CRC、開機 fast／keep／hit／miss 四條路、`.bak` 復原規則與保護層 |
+| [state-storage-format.md](03_notes/state-storage-format.md) | **儲存格式總表**：`NCSTATE` ver 2（派生）／`NCSTORE` ver 2（權威 DB）／`NCMANIF`／`NCMODES` ver 3／`NCNAMES`／`NCLAYOUT` ver 4／`NCRED` ver 2（UI）／`NCCFGC` ver 2（cfg）／`NCSCHED` 等 magic 與格式；`file_fp` vs `src_hash`、`.bak` 復原、manifest CRC／validate／reconcile；cache 系統行為以 `cache-files.md` 為準 |
 | [state-schema.md](03_notes/state-schema.md) | **狀態 schema**：路徑字典 → `(u32 id, 值)`、domain／unit／index／field 佈局、value vs struct class、schema 版本與 enum 字典；**新 key 先查這份** |
 | [memory-budget.md](03_notes/memory-budget.md) | **記憶體預算（S3 實測 map）**：內部 SRAM 126 KB 靜態 + 40 KB 執行期、開機剩 ~168 KB、與 MicroPython 對比、**開 WiFi 的 90–120 KB 成本**（Espressif 官方表）、怎麼自己量 |
 | [memory-vs-micropython.md](03_notes/memory-vs-micropython.md) | **記憶體實測對照**：本專案 vs MicroPython（mp_Net-Core）的靜態／執行期用量 |
@@ -148,6 +156,7 @@
 | [README.md](04_evolution/README.md) | **這一層的入口**：判準（幾時入 03_notes、幾時入 04_evolution）、兩份文件分工、按問題導航、維護規則、新增主線的骨架 |
 | [tech-evolution.md](04_evolution/tech-evolution.md) | **全樹技術進化日誌**：9 條主線（NC4 收發／通道吞吐／緩衝貼身化／任務棧／效果層／配對／編碼／USB-FAT／建置），每條有 commit、之前→之後、量測點；另有**跨主線負結果表**（12 條做過但無效的方向）與量測方法規矩。**要答「這棵樹快在哪」先讀這份** |
 | [pixel-evolution.md](04_evolution/pixel-evolution.md) | **Pixel 技術進化日誌（專文）**：編碼 143 ms → 6.36 ms 的每一步（含 8×8 SWAR 圖解、1.22× 失敗實驗、1-lane 回歸）、配對 6 B 表擺位反轉（0.60×→2.13×）、環／FPS 兩條主線、**負結果清單**、量測點警告 |
+| [cache-plan-history.md](04_evolution/cache-plan-history.md) | **快取計劃歷史（2026-12-14 v4 plan 全文；已過時，只作紀錄）**：舊 Task A–F 流動計劃／接手狀態、`assets_gen`／KV／`data`／32 KB 等已放棄假設；**唔好照做**；現行睇 `03_notes/cache-files.md`＋`00_pm/px-cache-plan.md` |
 
 ---
 

@@ -41,6 +41,12 @@ static void wr_u32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
+static uint32_t rd_u32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
 // 砌 record 的共用頭：type + path_len + path。回傳寫到 payload 的 offset；
 // 0 = 參數錯／cap 不夠。
 static size_t rec_head(uint8_t *out, size_t cap, uint8_t type, const char *path)
@@ -151,6 +157,73 @@ size_t nc_manif_rec_len(const uint8_t *rec, size_t cap)
     return (body <= cap) ? body : 0;
 }
 
+typedef struct {
+    uint8_t  type;
+    uint16_t plen;
+    uint8_t  payload[37];
+    char     path[NC_MANIF_PATH_MAX + 1];
+} manif_rec_t;
+
+typedef enum {
+    REC_OK = 0,
+    REC_EOF,            // 乾淨 EOF（讀到 0 bytes 而且冇 I/O error）
+    REC_BAD,            // 截斷／唔識 type／path 唔規範／CRC 唔啱
+} rec_res_t;
+
+// 由 FILE* 讀一筆 record 並驗 CRC（覆蓋 type..payload）。成功先填 rec。
+// path 直接讀入 rec->path（唔另開 stack buffer：decode 任務棧緊張）。
+static rec_res_t manif_rec_next(FILE *f, manif_rec_t *rec)
+{
+    uint8_t rh[3];
+    const size_t got = fread(rh, 1, sizeof rh, f);
+    if (got == 0) {
+        return ferror(f) ? REC_BAD : REC_EOF;
+    }
+    if (got != sizeof rh) {
+        return REC_BAD;
+    }
+    const uint8_t type = rh[0];
+    const uint16_t plen = (uint16_t)(rh[1] | (uint16_t)(rh[2] << 8));
+    if (plen == 0 || plen > NC_MANIF_PATH_MAX) {
+        return REC_BAD;
+    }
+    size_t paylen = 0;
+    switch (type) {
+    case NC_MANIF_REC_SET:  paylen = 37; break;
+    case NC_MANIF_REC_DEL:  paylen = 0;  break;
+    case NC_MANIF_REC_FLAG: paylen = 1;  break;
+    default:                return REC_BAD;
+    }
+    if (fread(rec->path, 1, plen, f) != plen) {
+        return REC_BAD;
+    }
+    if (paylen != 0 && fread(rec->payload, 1, paylen, f) != paylen) {
+        return REC_BAD;
+    }
+    uint8_t crc[4];
+    if (fread(crc, 1, sizeof crc, f) != sizeof crc) {
+        return REC_BAD;
+    }
+    uint32_t c = 0xFFFFFFFFu;
+    c = crc32_update(c, rh, sizeof rh);
+    c = crc32_update(c, rec->path, plen);
+    if (paylen != 0) {
+        c = crc32_update(c, rec->payload, paylen);
+    }
+    c = ~c;
+    if (c != rd_u32(crc)) {
+        return REC_BAD;
+    }
+    // path 規範（manifest key）：一定要 leading '/'、唔可以有 embedded NUL。
+    if (rec->path[0] != '/' || memchr(rec->path, '\0', plen) != NULL) {
+        return REC_BAD;
+    }
+    rec->path[plen] = '\0';
+    rec->type = type;
+    rec->plen = plen;
+    return REC_OK;
+}
+
 bool nc_manif_find(const char *manifest_path, const char *path, nc_manif_entry_t *out)
 {
     if (manifest_path == NULL || path == NULL || out == NULL) {
@@ -170,53 +243,26 @@ bool nc_manif_find(const char *manifest_path, const char *path, nc_manif_entry_t
         return false;
     }
     for (;;) {
-        uint8_t rh[3];
-        if (fread(rh, 1, sizeof rh, f) != sizeof rh) {
-            break;
+        manif_rec_t rec;
+        const rec_res_t rr = manif_rec_next(f, &rec);
+        if (rr != REC_OK) {
+            break;              // 壞 CRC／截斷／唔識：停，之前嘅 entry 仍然有效
         }
-        const uint8_t type = rh[0];
-        const uint16_t plen = (uint16_t)(rh[1] | (rh[2] << 8));
-        if (plen == 0 || plen > NC_MANIF_PATH_MAX) {
-            break;
-        }
-        char pbuf[NC_MANIF_PATH_MAX + 1];
-        if (fread(pbuf, 1, plen, f) != plen) {
-            break;
-        }
-        pbuf[plen] = '\0';
-        uint8_t payload[37];
-        size_t paylen = 0;
-        if (type == NC_MANIF_REC_SET) {
-            paylen = 37;
-        } else if (type == NC_MANIF_REC_FLAG) {
-            paylen = 1;
-        } else if (type != NC_MANIF_REC_DEL) {
-            break;
-        }
-        if (paylen != 0 && fread(payload, 1, paylen, f) != paylen) {
-            break;
-        }
-        uint8_t crc[4];
-        if (fread(crc, 1, sizeof crc, f) != sizeof crc) {
-            break;
-        }
-        const bool same = (strcmp(pbuf, path) == 0);
-        if (type == NC_MANIF_REC_SET) {
-            const uint32_t sz = (uint32_t)payload[0] | ((uint32_t)payload[1] << 8) |
-                                ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 24);
+        const bool same = (strcmp(rec.path, path) == 0);
+        if (rec.type == NC_MANIF_REC_SET) {
             if (same) {
                 found = true;
                 snprintf(cur.path, sizeof(cur.path), "%s", path);
-                cur.size = sz;
-                cur.flags = payload[36];
+                cur.size = rd_u32(rec.payload);
+                cur.flags = rec.payload[36];
             }
-        } else if (type == NC_MANIF_REC_DEL) {
+        } else if (rec.type == NC_MANIF_REC_DEL) {
             if (same) {
                 found = false;
             }
-        } else if (type == NC_MANIF_REC_FLAG) {
+        } else if (rec.type == NC_MANIF_REC_FLAG) {
             if (same && found) {
-                cur.flags = payload[0];
+                cur.flags = rec.payload[0];
             }
         }
     }
@@ -225,4 +271,35 @@ bool nc_manif_find(const char *manifest_path, const char *path, nc_manif_entry_t
         *out = cur;
     }
     return found;
+}
+
+bool nc_manif_validate(const char *manifest_path)
+{
+    if (manifest_path == NULL) {
+        return false;
+    }
+    FILE *f = fopen(manifest_path, "rb");
+    if (f == NULL) {
+        return false;
+    }
+    uint8_t hdr[NC_MANIF_HDR];
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr ||
+        nc_manif_hdr_ver(hdr, sizeof hdr) != NC_MANIF_VER) {
+        fclose(f);
+        return false;
+    }
+    bool ok = true;
+    for (;;) {
+        manif_rec_t rec;
+        const rec_res_t rr = manif_rec_next(f, &rec);
+        if (rr == REC_EOF) {
+            break;              // 乾淨 EOF：所有 record 都驗過
+        }
+        if (rr != REC_OK) {
+            ok = false;
+            break;
+        }
+    }
+    fclose(f);
+    return ok;
 }

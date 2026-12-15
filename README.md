@@ -1,7 +1,8 @@
 # esp_Net-Core
 
 ESP32-P4（另有 S3 port）上的 **NC4 通訊核心**：多條傳輸通道 → 解碼 → 指令執行，
-外加分核（RX core1 / decode core0）、零複製、可調的緩衝管理。C / ESP-IDF v6.0.3。
+外加分核（RX core1 / decode core0）、零複製、可調的緩衝管理。C17 / ESP-IDF **v6.1.1**
+（macOS／Windows `.idf`／WSL 三環境統一，見 [AGENTS.md](AGENTS.md) §0.5）。
 
 > **AI／第一次接觸專案**：先讀 [AGENTS.md](AGENTS.md)（雷霆大文件）——
 > 入面有鐵律、USB NC4 OTA 流程、建置／測試／pixel 管線與 AI 工作 SOP。
@@ -27,7 +28,8 @@ esp_Net-Core/
 │  ├─ 00_pm/                    項目管理：現況、路線圖、決策、待辦
 │  ├─ 01_protocol/              協議契約：對接方 / 寫 transport 的人看
 │  ├─ 02_guides/                操作指南：要 build / 燒錄 / 測試的人看
-│  └─ 03_notes/                 設計筆記：維護者看的（含研究與上板紀錄）
+│  ├─ 03_notes/                 設計筆記：維護者看的（含研究與上板紀錄）
+│  └─ 04_evolution/             進化日誌：為什麼變快／試過什麼／失敗過什麼（歷史）
 │
 ├─ firmware/                    ──【原始碼層】ESP-IDF 工程本體，可獨立 build ──
 │  ├─ CMakeLists.txt            IDF 工程根（idf.py 在這裡跑）
@@ -93,6 +95,7 @@ esp_Net-Core/
 | 你想找 | 去哪 |
 |---|---|
 | 專案現在做到哪、量到什麼數字 | [docs/00_pm/status.md](docs/00_pm/status.md) |
+| **快取系統（cache／索引／manager）** | **[docs/03_notes/cache-files.md](docs/03_notes/cache-files.md)**（最終權威）；final 設計 [docs/00_pm/px-cache-plan.md](docs/00_pm/px-cache-plan.md)；舊 plan 歷史 [docs/04_evolution/cache-plan-history.md](docs/04_evolution/cache-plan-history.md) |
 | 接下來要做什麼、分幾期 | [docs/00_pm/roadmap.md](docs/00_pm/roadmap.md) |
 | NC4 指令有哪些、怎麼加新指令 | [docs/01_protocol/commands.md](docs/01_protocol/commands.md) |
 | 有哪些通道、各自要實作什麼 | [docs/01_protocol/transports.md](docs/01_protocol/transports.md) |
@@ -223,17 +226,22 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
 
 ## 5. 現況
 
-Phase A：USB composite（MSC + CDC）已通；NC4 解碼器 / 通道框架 / OTA / 記憶體原語已完成並在板上驗證。
+**最新狀態（2026-12-15）**：全部數字／已定案架構／未做事項以
+[docs/00_pm/status.md](docs/00_pm/status.md) 為準（快照）；快取系統以
+[docs/03_notes/cache-files.md](docs/03_notes/cache-files.md) 為最終權威。
 
-ESP32-P4 乙太網：純 TCP 7.4 / 7.1 MB/s；NC4 over TCP 在 PUSH 收斂模式（RX core1、解析 core0）
-**6.0–6.4 MB/s**（1K/4K/8K 差距 < 3%），跨核 hub 交換 **2.0 µs/次、零撕裂**。
-量測與踩雷見 [p4-bringup.md](docs/03_notes/p4-bringup.md)、[testing.md](docs/02_guides/testing.md)。
+- **平台**：主要驗證平台係 **CP-F（ESP32-S3）ModeTest**＋NC4 USB／WebMaster；另有
+  ESP32-P4-ETH／C3 port。IDF **v6.1.1** 三環境統一；OTA＝factory reset（換版抹 `/data`）。
+- **NC4／網絡**：USB composite（MSC＋CDC）、解碼器／通道框架／OTA／記憶體原語、UI（LVGL
+  Studio＋真 LVGL wasm）、TFT／pixel 管線已落地；詳細現況與量測見 status。
+- **快取系統 final v2**：`/data/cache` 派生快取＋`store.ncst` 權威 DB、`sys/cache_tbl`
+  registry／diagnostics（7 slots）、NCLAYOUT ver 4 內容 key、NCMANIF CRC／validate／reconcile、
+  cache 檔自動入索引（SET／DEL）、cfg snapshot ver 2、UI NCRED ver 2；host 44 支
+  （權威＝`tools/hosttest/run_all.sh`）。最終 build／上板數字見 status §7.778（`FINAL-VERIFY`）。
 
-下一步：真零複製（parser 直接在插槽上解析）、PUSH 長時 soak、OTA rollback、
-第二條 CDC（NC4 與 log 分離）、多通道轉接頭。
-
-環境：ESP-IDF **v6.1**（`/home/user/git/s31-verify/esp-idf`；另有 v6.0.3 的
-`~/esp/esp-idf`）。2026-11-16 用兩層 ports 從乾淨的 `build/` 重建通過 —
-P4-ETH `0xff040`（1020 KB，含 WS/UDP/HTTP）、S3-N16R8 `0x118e90`（1.1 MB，無 WS）。
-（2026-11-02 在 IDF 6.0.3 的量測是 P4 623 KB／S3 349 KB；6.1 的元件與設定不同，不要直接比。）
-安裝與踩雷記錄見 [build_and_flash.md](docs/02_guides/build_and_flash.md)。
+**歷史基準（唔係現況）**：ESP32-P4 乙太網早期量測（2026-11）純 TCP 7.4／7.1 MB/s；
+NC4 over TCP PUSH 收斂模式 **6.0–6.4 MB/s**（1K/4K/8K 差距 <3%），跨核 hub 交換 2.0 µs/次、
+零撕裂 — 見 [p4-bringup.md](docs/03_notes/p4-bringup.md)、[testing.md](docs/02_guides/testing.md)。
+2026-11-16 兩層 ports 從乾淨 build 重建：P4-ETH `0xff040`（1020 KB，含 WS/UDP/HTTP）、
+S3-N16R8 `0x118e90`（1.1 MB，無 WS）；2026-11-02 IDF 6.0.3 係 P4 623 KB／S3 349 KB
+（跨版本／跨日期唔可以直接比）。

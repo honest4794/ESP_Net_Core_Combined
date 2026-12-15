@@ -1485,22 +1485,118 @@ static uint32_t crc32_bytes(const uint8_t *p, size_t n)
     return ~crc;
 }
 
-uint32_t nc_px_layout_cache_key(uint32_t mode_hash, uint32_t map_hash, uint32_t px,
-                                uint32_t assets_hash, uint32_t assets_gen)
+static uint32_t hash_u32(uint32_t h, uint32_t v)
+{
+    for (int k = 0; k < 4; k++) {
+        h ^= (uint8_t)(v >> (k * 8));
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static uint32_t hash_u16(uint32_t h, uint16_t v)
+{
+    h ^= (uint8_t)(v & 0xFFu);
+    h *= 16777619u;
+    h ^= (uint8_t)(v >> 8);
+    h *= 16777619u;
+    return h;
+}
+
+// 效果表內容指紋：layout／prog 都係由效果內容編譯出來，所以 assets 一改（就算
+// mode／map 冇改）key 就要變，否則會讀回舊 program（燈唔動／反應唔到）。
+// 影響 layout／值流的欄位都要計：
+//   · kind：PROGRAM 要 compile program；NCE 用信箱的值數；
+//   · pixel_hint：PROGRAM 的值流長度 nv；
+//   · name_id：layout 用 name_id 認效果；
+//   · nseg＋全部 segment 欄位：program 波形；
+//   · step／spacing／offset／speed／reverse：值流生成參數（nc_px_aprog_vals）。
+// 唔 hash name 指針（顯示用）同 seg_off（同一內容可以放 pool 不同位置）。
+uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t)
 {
     uint32_t h = 2166136261u;
-    // assets_hash 一定要計：layout／prog 都係由效果內容編譯出來，改 effects.json
-    // 而 mode／map 冇改（好常見）時，舊 key 會令 firmware 讀回舊 program → 燈唔變。
-    // assets_gen（Task B）：RAM 表版本號；L2 重載後就算 hash 撞都唔會食返舊表。
-    const uint32_t v[6] = { mode_hash, map_hash, px, assets_hash, NC_PX_LAYOUT_CACHE_VER,
-                            assets_gen };
-    for (int i = 0; i < 6; i++) {
-        uint8_t *b = (uint8_t *)&v[i];
-        for (int k = 0; k < 4; k++) {
-            h ^= b[k];
-            h *= 16777619u;
+    if (t == NULL) {
+        return h;
+    }
+    h = hash_u32(h, (uint32_t)t->n);
+    for (uint16_t i = 0; i < t->n; i++) {
+        const nc_px_asset_t *a = &t->item[i];
+        h = hash_u32(h, (uint32_t)a->kind);
+        h = hash_u32(h, a->name_id);
+        h = hash_u16(h, a->nseg);
+        h = hash_u16(h, a->pixel_hint);
+        h = hash_u16(h, a->step);
+        h = hash_u16(h, a->spacing);
+        h = hash_u16(h, a->offset);
+        h = hash_u16(h, a->speed);
+        h = hash_u16(h, (uint16_t)(a->reverse ? 1u : 0u));
+        for (uint16_t g = 0; g < a->nseg; g++) {
+            const nc_px_seg_t *sg = nc_px_asset_seg(a, g);
+            if (sg == NULL) {
+                break;
+            }
+            h = hash_u16(h, (uint16_t)sg->type);
+            h = hash_u16(h, sg->f);
+            h = hash_u16(h, sg->l_max);
+            h = hash_u16(h, sg->l_lim);
+            h = hash_u16(h, sg->phi);
+            h = hash_u16(h, sg->end_f);
+            h = hash_u16(h, sg->pulse);
         }
     }
+    return h;
+}
+
+// 只認 strict 8-hex <key>.ncc：schedule.ncc／names.ncc／*.tmp／*.bak／*.layout
+// 都唔係 layout cache（cleanup／trim／drop 共用同一條規則，避免一處認錯就誤刪）。
+bool nc_px_layout_cache_file_key(const char *name, uint32_t *key_out)
+{
+    if (name == NULL) {
+        return false;
+    }
+    const size_t sl = sizeof(NC_PX_CACHE_EXT) - 1u;
+    if (strlen(name) != 8u + sl || strcmp(name + 8u, NC_PX_CACHE_EXT) != 0) {
+        return false;
+    }
+    uint32_t v = 0;
+    for (size_t i = 0; i < 8u; i++) {
+        const char c = name[i];
+        uint32_t d;
+        if (c >= '0' && c <= '9') {
+            d = (uint32_t)(c - '0');
+        } else if (c >= 'a' && c <= 'f') {
+            d = (uint32_t)(c - 'a' + 10);
+        } else if (c >= 'A' && c <= 'F') {
+            d = (uint32_t)(c - 'A' + 10);
+        } else {
+            return false;
+        }
+        v = (v << 4) | d;
+    }
+    if (key_out != NULL) {
+        *key_out = v;
+    }
+    return true;
+}
+
+uint32_t nc_px_layout_cache_key(uint32_t mode_hash, uint32_t map_hash, uint32_t px,
+                                uint32_t assets_hash)
+{
+    uint32_t h = 2166136261u;
+    // key 由完整內容輸入計（唔用 RAM 表 gen：gen 每次 boot 由 0 起，跨 reboot 唔穩定，
+    // 內容一樣就應該讀返同一個 key 的 cache）：
+    //   · mode_hash／map_hash：mode／map 內容；
+    //   · px：輸出長度；
+    //   · assets_hash：效果內容（nc_px_layout_assets_hash，包括 pixel_hint／kind／seg）；
+    //   · NC_PX_LAYOUT_CACHE_VER：格式版本；
+    //   · NCE runtime 值數：`.nce` 的值流長度由信箱決定，唔喺 assets_hash 內。
+    const uint32_t nce = (s_nce_values != NULL) ? s_nce_values() : 0u;
+    h = hash_u32(h, mode_hash);
+    h = hash_u32(h, map_hash);
+    h = hash_u32(h, px);
+    h = hash_u32(h, assets_hash);
+    h = hash_u32(h, NC_PX_LAYOUT_CACHE_VER);
+    h = hash_u32(h, nce);
     return h;
 }
 
@@ -1536,6 +1632,14 @@ size_t nc_px_layout_cache_bytes(const nc_px_layout_t *l)
 esp_err_t nc_px_layout_save(const nc_px_layout_t *l, const char *path, uint32_t key)
 {
     if (l == NULL || path == NULL || l->px == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    // atomic 寫入：先寫 <path>.tmp，成功先 remove 舊檔再 rename。
+    // FATFS 的 rename 唔會覆蓋；remove 同 rename 之間斷電最多係冇咗 cache（下次重建），
+    // 唔會留半截正式檔；任何失敗都清走 .tmp。
+    char tmp[160];
+    const int tn = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (tn <= 0 || (size_t)tn >= sizeof(tmp)) {
         return ESP_ERR_INVALID_ARG;
     }
     size_t pa = (size_t)l->naprog * sizeof(pxlt_aprog_t);
@@ -1590,15 +1694,27 @@ esp_err_t nc_px_layout_save(const nc_px_layout_t *l, const char *path, uint32_t 
     h.nvals = l->nvals;
     h.payload_bytes = (uint32_t)payload;
     h.crc = crc32_bytes(buf, payload);
-    FILE *f = fopen(path, "wb");
+    FILE *f = fopen(tmp, "wb");
     if (f == NULL) {
         lfree(buf);
         return ESP_ERR_NOT_FOUND;
     }
-    const bool ok = fwrite(&h, sizeof(h), 1, f) == 1 && fwrite(buf, payload, 1, f) == 1;
-    fclose(f);
+    bool ok = fwrite(&h, sizeof(h), 1, f) == 1 &&
+              (payload == 0 || fwrite(buf, payload, 1, f) == 1);
+    if (fclose(f) != 0) {
+        ok = false;
+    }
     lfree(buf);
-    return ok ? ESP_OK : ESP_FAIL;
+    if (!ok) {
+        (void)remove(tmp);
+        return ESP_FAIL;
+    }
+    (void)remove(path);
+    if (rename(tmp, path) != 0) {
+        (void)remove(tmp);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
 }
 
 esp_err_t nc_px_layout_load(nc_px_layout_t *out, const char *path, uint32_t key,

@@ -23,6 +23,7 @@
 
 #include "nc4.h"
 #include "nc4_bus.h"
+#include "nc_cache_tbl.h"       // 成功寫 cache 後自動入 NCMANIF（file index）
 #include "nc_prio.h"
 #include "nc_sched_fmt.h"
 #include "nc_schedule.h"
@@ -115,20 +116,21 @@ static void ensure_parent_dir(const char *path)
     }
 }
 
-static void write_cache(const uint8_t *blob, size_t len)
+// 成功先回 true；冇寫入／寫唔完整／rename 失敗都回 false（caller 唔可以當成功）。
+static bool write_cache(const uint8_t *blob, size_t len)
 {
     ensure_parent_dir(NC_SCHED_CACHE_PATH);
     FILE *f = fopen(NC_SCHED_TMP_PATH, "wb");
     if (f == NULL) {
         ESP_LOGW(TAG, "cache 寫入開檔失敗（%s）", NC_SCHED_TMP_PATH);
-        return;
+        return false;
     }
     const size_t put = fwrite(blob, 1, len, f);
     fclose(f);
     if (put != len) {
         ESP_LOGW(TAG, "cache 寫入唔完整（%u/%u B）", (unsigned)put, (unsigned)len);
         remove(NC_SCHED_TMP_PATH);
-        return;
+        return false;
     }
     // 舊 cache 留一份 .bak（last-known-good），然後 tmp → 正式名。
     remove(NC_SCHED_BAK_PATH);
@@ -136,9 +138,17 @@ static void write_cache(const uint8_t *blob, size_t len)
     if (rename(NC_SCHED_TMP_PATH, NC_SCHED_CACHE_PATH) != 0) {
         ESP_LOGW(TAG, "cache rename 失敗（errno=%d）→ 下次開機重建", errno);
         remove(NC_SCHED_TMP_PATH);
-        return;
+        // 舊 cache 已搬去 .bak、新檔又 rename 唔到 → 主檔消失；唔好留 manifest ghost。
+        struct stat st;
+        if (stat(NC_SCHED_CACHE_PATH, &st) != 0) {
+            nc_cache_tbl_forget_file("/cache/schedule.ncc");
+        }
+        return false;
     }
+    // 成功 rename 之後才 note：manifest SET 會指住新檔（SHA 由 file_action 計）。
+    nc_cache_tbl_note_file("/cache/schedule.ncc");
     ESP_LOGI(TAG, "cache 已更新：%s（%u B）", NC_SCHED_CACHE_PATH, (unsigned)len);
+    return true;
 }
 
 // ── JSON → frames → NCSCHED ───────────────────────────────────────────
@@ -465,8 +475,13 @@ static void schedule_load(void)
             ESP_LOGW(TAG, "NCSCHED 自檢失敗（encode 完 decode 唔過）→ idle");
             return;
         }
-        write_cache(s.blob, blob);
-        s.cache_state = "rebuilt";
+        if (write_cache(s.blob, blob)) {
+            s.cache_state = "rebuilt";
+        } else {
+            // 建得成但落唔到盤：排程照用 RAM 嘅結果，但 status 唔可以扮 cache 已更新。
+            s.cache_state = "error";
+            ESP_LOGW(TAG, "schedule：cache 寫入失敗 → 用 RAM 重建結果，下次開機再重建");
+        }
     } else {
         s.cache_state = "hit";
     }

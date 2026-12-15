@@ -90,7 +90,7 @@ static void catalog_publish(void)
 {
     mc_ops_ensure();
     (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_MODE_CATALOG, NC_CACHE_TBL_OWNER_MODE,
-                               NC_CACHE_TBL_VALID, s_gen ? s_gen : 1u, 0, 0, NULL,
+                               NC_CACHE_TBL_VALID, s_gen ? s_gen : 1u, 0, 0,
                                (size_t)s_n);
 }
 

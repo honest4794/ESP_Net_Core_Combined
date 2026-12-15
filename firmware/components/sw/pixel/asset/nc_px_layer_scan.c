@@ -176,7 +176,7 @@ static char *read_all(const char *path, size_t *len)
 
 void nc_px_layer_clear(void)
 {
-    // 字典亦要 reset：load_all 之後會由 names.ncd 重新載入（或重建）。
+    // 字典亦要 reset：load_all 之後會由 names.ncc 重新載入（或重建）。
     nc_px_name_dict_global_reset();
     // ★ 效果表都要清：唔清就係「reload 之後仍然用舊效果」——
     //   nc_px_asset_scan() 會把同名效果當重複丟掉（log「撞名：…（保留第一個）」），
@@ -459,9 +459,10 @@ static bool join_path(char *out, size_t cap, const char *a, const char *b)
     return true;
 }
 
-// 刪 cache 內所有 .layout（字典重建／ID 可能重排時用，避免舊 name_id 對錯）。
+// 字典壞檔重建（ID 可能重排）時清走 layout cache，避免舊 name_id 對錯。
+// 只認 strict 8-hex <key>.ncc 同舊 .layout；schedule.ncc／names.ncc 一定唔碰。
 #if defined(ESP_PLATFORM)
-static void drop_layout_cache(const char *base)
+static void drop_layout_cache(void)
 {
     char cdir[SCAN_PATH_LEN];
     (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
@@ -472,19 +473,17 @@ static void drop_layout_cache(const char *base)
     struct dirent *de;
     uint32_t removed = 0;
     while ((de = readdir(d)) != NULL) {
-        const size_t nl = strlen(de->d_name);
-        if (strcmp(de->d_name, NC_PX_CACHE_NAMES) == 0) {
+        const char *fn = de->d_name;
+        const size_t nl = strlen(fn);
+        const size_t ol = sizeof(NC_PX_CACHE_OLD_LAYOUT) - 1;
+        const bool legacy = (nl > ol && strcmp(fn + nl - ol, NC_PX_CACHE_OLD_LAYOUT) == 0);
+        if (!legacy && !nc_px_layout_cache_file_key(fn, NULL)) {
             continue;
         }
-        const size_t el = sizeof(NC_PX_CACHE_EXT) - 1;
-        const size_t ol = sizeof(NC_PX_CACHE_OLD_LAYOUT) - 1;
-        if ((nl > el && strcmp(de->d_name + nl - el, NC_PX_CACHE_EXT) == 0) ||
-            (nl > ol && strcmp(de->d_name + nl - ol, NC_PX_CACHE_OLD_LAYOUT) == 0)) {
-            char path[SCAN_PATH_LEN];
-            if (join_path(path, sizeof(path), cdir, de->d_name) && unlink(path) == 0) {
-                nc_cache_tbl_forget_file(path);   // manifest DEL
-                removed++;
-            }
+        char path[SCAN_PATH_LEN];
+        if (join_path(path, sizeof(path), cdir, fn) && unlink(path) == 0) {
+            nc_cache_tbl_forget_file(path);   // manifest DEL
+            removed++;
         }
     }
     closedir(d);
@@ -497,6 +496,7 @@ static void drop_layout_cache(const char *base)
 static void names_load(const char *base)
 {
 #if defined(ESP_PLATFORM)
+    (void)base;
     char cdir[SCAN_PATH_LEN];
     (void)snprintf(cdir, sizeof(cdir), "%s", NC_CACHE_ROOT);
     (void)mkdir(cdir, 0777);
@@ -507,13 +507,28 @@ static void names_load(const char *base)
     const esp_err_t e = nc_px_name_dict_load(nc_px_name_dict_global(), path);
     if (e != ESP_OK) {
         if (e == ESP_ERR_INVALID_STATE) {
-            ESP_LOGW(TAG, "names cache 壞檔 → 重建字典");
+            // 壞格式：名表／ID 已唔可信 → 連 layout cache 一齊清，避免舊 name_id 對錯。
+            ESP_LOGW(TAG, "names cache 壞檔 → 重建字典＋清舊 layout");
+            nc_px_name_dict_global_reset();
+            drop_layout_cache();
+        } else {
+            // NO_MEM／IO（例如開檔失敗）：字典照重建，但唔好因一次 I/O 失敗清光
+            // 全部 layout。真係內容／ID 變咗 → assets_hash 會變 → key 唔夾，
+            // 舊檔由 cleanup 清；內容冇變就仲可以安全重用。
+            if (e == ESP_ERR_NOT_FOUND) {
+                ESP_LOGI(TAG, "names cache 未有 → 由四層重建字典（保留 layout cache）");
+            } else {
+                ESP_LOGW(TAG, "names cache 讀唔到（%s）→ 重建字典（保留 layout cache）",
+                         esp_err_to_name(e));
+            }
+            nc_px_name_dict_global_reset();
         }
-        nc_px_name_dict_global_reset();
+        // 舊 names.ncd：migration 清走，並通知 manifest DEL。
         if (join_path(path, sizeof(path), cdir, NC_PX_CACHE_OLD_NAMES)) {
-            (void)unlink(path);
+            if (unlink(path) == 0) {
+                nc_cache_tbl_forget_file(path);
+            }
         }
-        drop_layout_cache(base);
     }
 #else
     (void)base;
@@ -564,6 +579,7 @@ static void cleanup_legacy_pixel_cache(const char *base)
         }
         char path[192];
         if (join_path(path, sizeof(path), cdir, de->d_name) && unlink(path) == 0) {
+            nc_cache_tbl_forget_file(path);   // manifest DEL（舊路徑唔好留 ghost）
             removed++;
         }
     }
@@ -771,11 +787,11 @@ esp_err_t nc_px_layer_load_all(const char *base)
      * 由 owner 自己 publish／mark_stale。 */
     (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_ASSETS, NC_CACHE_TBL_OWNER_PIXEL_PAINT,
                                ok ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_DEFAULT,
-                               key, 0, 0, NULL, (size_t)nc_px_asset_count());
+                               key, 0, 0, (size_t)nc_px_asset_count());
     nc_px_name_dict_t *nd = nc_px_name_dict_global();
     (void)nc_cache_tbl_publish(NC_CACHE_TBL_PX_NAMES, NC_CACHE_TBL_OWNER_PIXEL_PAINT,
                                ok ? NC_CACHE_TBL_VALID : NC_CACHE_TBL_DEFAULT,
-                               key, 0, 0, ok ? (const void *)nd : NULL,
+                               key, 0, 0,
                                ok && nd != NULL ? (size_t)nc_px_name_dict_count(nd) : 0u);
     return ok ? ESP_OK : ESP_ERR_NOT_FOUND;
 }

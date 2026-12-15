@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 static const char *TAG = "nc4_bus";
@@ -638,10 +639,17 @@ size_t nc4_bus_dump(char *buf, size_t cap)
 }
 
 static void (*s_tick_hook)(void);
+// 兩個 decode task 都會跑 loop；tick hook（file_action 的 scan／note／manifest tick）
+// 唔可以並行執行。用 mutex 令同一時間只有一個 decoder 推進一步（另一個今輪跳過）。
+// 呢個唔係「單一 owner」：tick 係背景 maintenance，唔應該假設邊個 core 一定存在。
+static SemaphoreHandle_t s_tick_mtx;
 
 void nc4_bus_set_tick_hook(void (*fn)(void))
 {
     s_tick_hook = fn;
+    if (fn != NULL && s_tick_mtx == NULL) {
+        s_tick_mtx = xSemaphoreCreateMutex();
+    }
 }
 
 void nc4_bus_task_entry(void *arg)
@@ -690,8 +698,12 @@ void nc4_bus_task_entry(void *arg)
     uint32_t ready_spins = 0;
     for (;;) {
         nc_task_beat();     // 長跑 loop：自己報心跳（停滯偵測靠它）
-        if (s_tick_hook != NULL) {
+        if (s_tick_hook != NULL &&
+            (s_tick_mtx == NULL || xSemaphoreTake(s_tick_mtx, 0) == pdTRUE)) {
             s_tick_hook();  // 分批工作（例：FILE_SCAN 每輪一個檔）
+            if (s_tick_mtx != NULL) {
+                xSemaphoreGive(s_tick_mtx);
+            }
         }
         // 延後發射（0x100E 抖動回覆）：只送同一個核排程的項目。
         (void)nc4_defer_poll(my_core);

@@ -32,9 +32,11 @@
 |---|---|---|
 | [tech-evolution.md](tech-evolution.md) | **全樹 9 條主線**：NC4 收發、通道／網絡、緩衝貼身化、任務棧、效果層、配對、編碼、USB／FAT／OTA、建置工具 | 想知「整棵樹快在哪、邊啲做過」先睇這份 |
 | [pixel-evolution.md](pixel-evolution.md) | **Pixel 管線專文**：編碼 143 → 6.36 ms 的逐階段（含 8×8 SWAR 圖解）、配對 6 B 表、環／FPS | 要 pixel 細節、或要重跑某個 A/B 時 |
+| [cache-plan-history.md](cache-plan-history.md) | **快取計劃歷史**：2026-12-14 v4 plan 全文（Task A–F 流動計劃、接手狀態、當時假設）；**已過時，只作紀錄** | 要追溯舊計劃／舊 Task 想法時；現行睇 [`../03_notes/cache-files.md`](../03_notes/cache-files.md)＋[`../00_pm/px-cache-plan.md`](../00_pm/px-cache-plan.md) |
 
-兩份的關係：`tech-evolution` 係入口，pixel 那節只放摘要＋指針；detail 在專文。
-**唔好兩份重複貼同一批數字**（會出現兩個版本）。
+三份的關係：`tech-evolution` 係入口，pixel 那節只放摘要＋指針；detail 在專文；
+`cache-plan-history` 係舊快取 plan 嘅存檔（唔係現行設計）。
+**唔好重複貼同一批數字**（會出現兩個版本）。
 
 ---
 

@@ -258,7 +258,8 @@ python -m esptool --chip esp32s3 -p COM11 -b 460800 \
   0x0 bootloader.bin 0x8000 partition-table.bin 0xf000 ota_data_initial.bin 0x20000 esp_net_core.bin
 ```
 
-> 全片燒完之後 app 正常起返（`state.ncst`／`store.ncst` 喺 FAT 分區，燒 app 唔會清）。
+> 全片燒完之後 app 正常起返（`state.ncst`／`store.ncst` 喺 FAT 分區，**燒錄本身**唔會抹）。
+> ⚠ 但若 app 版本／ELF SHA 變（換版），下次開機 `fw_hash` 變仍會 **factory reset `/data`**（見 §5.4 下面）。
 > **2026-12-08 修**：server 的 `flash.py` 對 `before=usb_reset` 改用 `--after watchdog-reset`
 > （原本 `hard_reset` 會令 USJ 板留喺 download mode、server 之後連唔返）。所以
 > `POST /api/flash/esptool?offset=0x20000` 可以直接用，燒完 server 自己會重連。
@@ -274,7 +275,10 @@ curl -X POST 'http://127.0.0.1:8011/api/firmware?apply=1&expect_chip=esp32s3' \
 
 - USJ 1,601,024 B／30.6 s ≈ **52 KB/s**（同 §8.1 記錄的 USJ 51–55 KB/s 一致）。
 - log：`OTA_END 驗證通過（…，目標 ota_1）` → `OTA_APPLY：下次開機用 ota_1` → 重開機。
-- `/data` 唔會清：目錄 cache（`modes.ncst`）＋上次選擇（`store.ncst`）跨 OTA 保留。
+- ⚠ **換版＝factory reset（2026-12-10 用家定案）**：`fw_hash`（app ELF SHA 前 4 bytes）一變，
+  下次開機就抹 `/data` 再 seed——config／pixel 資產／`/data/cache`（含 `store.ncst`）／WiFi 憑證
+  全部清。**同版重推**才會保留。所以唔好再講「OTA 保留 cache／store」。
+  （2026-12-08 嗰次 `/data` 保留係決策改之前嘅記錄；見 `AGENTS.md` §0.5／§8.1、`docs/03_notes/cache-files.md` §0.2。）
 
 ### 外部任務（ncm / WAMR）
 

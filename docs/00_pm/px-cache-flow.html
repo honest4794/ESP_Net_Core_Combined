@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>統一快取 v4 — 開機判斷（有 cache 就用，冇才建立）＋ 狀態管理員</title>
+<title>統一快取 v4 — 開機判斷（有 cache 就用，冇才建立）＋ 狀態管理員（歷史快照）</title>
 <style>
   :root{
     --bg:#0d1117; --panel:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e;
@@ -29,6 +29,12 @@
 </style>
 </head>
 <body>
+
+<div style="margin:0 0 16px;padding:10px 14px;border:1px solid #ffc85788;background:#ffc85714;color:#ffe0a0;border-radius:10px;font-size:13px;line-height:1.65">
+  ⚠ <b>歷史圖（2026-12-14 v4 plan；已過時）</b>：呢張係舊快取計劃嘅流程圖（當時仲有 <code>assets_gen</code>／KV／舊 manager 描述）。
+  現況請睇 <a href="../03_notes/cache-files.md" style="color:#9bd0ff">cache-files.md</a>（<b>最終權威</b>）；
+  final 設計 <a href="px-cache-plan.md" style="color:#9bd0ff">px-cache-plan.md</a>；舊 plan 全文 <a href="../04_evolution/cache-plan-history.md" style="color:#9bd0ff">cache-plan-history.md</a>；最終數字 <a href="status.md" style="color:#9bd0ff">status.md</a> §7.778。
+</div>
 
 <h1>統一快取 v4：有 cache 就用，冇 cache 才建立</h1>
 <div class="sub">

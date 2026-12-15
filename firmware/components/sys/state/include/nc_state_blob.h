@@ -77,7 +77,8 @@ uint32_t nc_state_blob_rec_crc(const nc_state_rec_t *recs, size_t nrec);
 
 // ── 同一個信封、兩個 magic（身份由 magic 決定，唔靠檔名）──────────
 //   NC_MAGIC_STATE = "NCSTATE\0"  派生快取（可重建、擺 /data/cache）
-//   NC_MAGIC_STORE = "NCSTORE\0"  權威 DB（唔可重建、擺 /data/config）
+//   NC_MAGIC_STORE = "NCSTORE\0"  權威 DB（唔可重建、擺 /data/cache/store.ncst；
+//                                 同 cache 同目錄但唔可以當 cache 刪）
 // 記錄格式完全一樣；下面的 *_as() 版本俾 nc_state_db.c 用 NCSTORE。
 extern const uint8_t NC_MAGIC_STATE[NC_STATE_BLOB_MAGIC_BYTES];
 extern const uint8_t NC_MAGIC_STORE[NC_STATE_BLOB_MAGIC_BYTES];

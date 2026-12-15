@@ -4214,7 +4214,7 @@ static esp_err_t ph_storage(void)
         }
         (void)nc_cache_tbl_publish(NC_CACHE_TBL_CFG, NC_CACHE_TBL_OWNER_BOOT,
                                    cfg_bad ? NC_CACHE_TBL_DEFAULT : NC_CACHE_TBL_VALID,
-                                   ckey, 0, s_cfg_parse_us, NULL, 0);
+                                   ckey, 0, s_cfg_parse_us, 0);
     }
     // system.json 的 "log_debug_mode"：
     //   0 = 正常（INFO、2 KB、USB 起來之後開始記 → 看到服務/bus 啟動）

@@ -78,6 +78,9 @@ schedule task ──push 整幀──► nc4_bus("nctx") ──► decodeN（本
 2. 同 cache header 的 `(src_size, src_mtime)` 對得上 → **直接用 cache**（放 PSRAM）。
 3. 對唔上（改過／冇 cache／壞／版本唔夾）→ parse JSON → 重新 encode → 原子寫
    （tmp → rename；舊檔留 `.bak`）。壞 cache **唔會靜默生效**：CRC 或結構唔對就重建。
+4. 寫入成功後 `nc_cache_tbl_note_file("/cache/schedule.ncc")` → 自動入 NCMANIF（final v2；
+   失敗／`.tmp`／`.bak` 唔 note）。layout cleanup／trim 只認 strict 8-hex `<key>.ncc`，
+   **一定唔會**把 `schedule.ncc` 當 layout 刪或計入 layout bytes。
 
 格式（詳見 `firmware/components/tasks/schedule/include/nc_sched_fmt.h`）：
 

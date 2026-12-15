@@ -9,7 +9,7 @@
   },
   "host_tests": {
     "runner": "tools/hosttest/run_all.sh",
-    "expected": 43
+    "expected": 44
   },
   "probe": {
     "baud": 115200,

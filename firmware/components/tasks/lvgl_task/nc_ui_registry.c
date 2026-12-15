@@ -24,6 +24,9 @@ static const char *TAG = "ui_reg";
 #define UI_REG_SCAN_MS 1000u
 #define UI_PAGE_JSON_MAX (24u * 1024u)
 #define UI_REG_CACHE_PATH "/data/cache/ui_registry.ncr"
+// payload 版本（同時係 nc_cache key->version）：nc_cache_load 用 key->version 比對
+// header version，唔會硬 compare NC_CACHE_VERSION（舊 bug 令 ver 2 cache 永遠 miss
+// 而且每次開機都被當 header 壞刪檔）。版本唔夾只會 miss→rebuild 覆寫，唔會刪檔。
 #define UI_REG_CACHE_VER  2u
 #define UI_REG_REC_BYTES  (NC_UI_REG_ID_MAX + NC_UI_REG_STR_MAX * 3 + 16 + \
                            NC_UI_REG_ID_MAX + 2 + 1 + 1 + 4 + 4)
@@ -338,6 +341,11 @@ static bool save_registry_cache(void)
     const esp_err_t err = nc_cache_save(UI_REG_CACHE_PATH, &key, buf, off);
     free(buf);
     if (err != ESP_OK) {
+        // 寫入失敗如果連主檔都冇（舊檔被移走／rename 失敗），manifest 唔可以留 ghost。
+        struct stat st;
+        if (stat(UI_REG_CACHE_PATH, &st) != 0) {
+            nc_cache_tbl_forget_file("/cache/ui_registry.ncr");
+        }
         ESP_LOGW(TAG, "registry cache 儲存失敗：%s", esp_err_to_name(err));
         return false;
     }
@@ -356,7 +364,17 @@ static bool load_registry_cache(void)
         .src_size = s_src_hash,
         .src_mtime = s_src_count,
     };
-    if (nc_cache_load(UI_REG_CACHE_PATH, &key, false, &buf, &len, &info) != ESP_OK) {
+    const esp_err_t err = nc_cache_load(UI_REG_CACHE_PATH, &key, false, &buf, &len, &info);
+    if (err != ESP_OK) {
+        // 壞檔（header／payload CRC 錯）→ nc_cache_load 已 unlink；manifest 要同步 DEL，
+        // 否則舊 SET 會變 ghost。key 唔夾（version／fingerprint）檔仍在 → 唔好 forget，
+        // 等下面 rebuild save 成功後 note SET 覆寫。
+        if (err == ESP_ERR_INVALID_STATE) {
+            struct stat st;
+            if (stat(UI_REG_CACHE_PATH, &st) != 0) {
+                nc_cache_tbl_forget_file("/cache/ui_registry.ncr");
+            }
+        }
         return false;
     }
     (void)info;
@@ -640,7 +658,7 @@ static void ui_publish(void)
     ui_ops_ensure();
     (void)nc_cache_tbl_publish(NC_CACHE_TBL_UI_PAGES, NC_CACHE_TBL_OWNER_LVGL,
                                NC_CACHE_TBL_VALID, s_src_hash ? s_src_hash : 1u,
-                               0, 0, (const void *)s_ent, (size_t)s_n);
+                               0, 0, (size_t)s_n);
 }
 
 void nc_ui_registry_init(void)

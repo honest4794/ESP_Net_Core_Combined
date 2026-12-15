@@ -1,17 +1,11 @@
-// nc_cache_tbl.c — 統一快取狀態表＋狀態管理器核心（Phase B/E 核心）。
+// nc_cache_tbl.c — 統一快取「狀態登記 + 查詢 dispatch registry」（final v2）。
 //
-// 只有資料結構＋owner 閘＋搜尋 dispatch；冇 IO、冇 parse、唔代 owner build。
+// 只有資料結構＋owner 閘＋lookup dispatch＋路徑失效＋檔案 note ring；
+// 冇 IO、冇 parse、唔持有 owner data、唔代 owner build／rebuild／GC。
 #include "nc_cache_tbl.h"
 
 #include <stdio.h>
 #include <string.h>
-
-typedef struct {
-    uint32_t key;
-    uint32_t gen;
-    const void *data;
-    size_t bytes;
-} nc_kv_t;
 
 typedef struct {
     nc_cache_tbl_state_t state;
@@ -23,9 +17,6 @@ typedef struct {
     uint32_t denied;
     uint32_t stale_events;
     size_t   bytes;
-    const void *data;
-    nc_kv_t  kv[NC_CACHE_TBL_KV_MAX];
-    uint32_t kv_n;
     nc_cache_tbl_lookup_t lookup;
     bool     has_lookup;
 } nc_cache_tbl_ent_t;
@@ -74,16 +65,12 @@ const char *nc_cache_tbl_slot_owner(nc_cache_tbl_slot_t slot)
 const char *nc_cache_tbl_state_name(nc_cache_tbl_state_t st)
 {
     switch (st) {
-    case NC_CACHE_TBL_EMPTY:
-        return "empty";
-    case NC_CACHE_TBL_VALID:
-        return "valid";
-    case NC_CACHE_TBL_STALE:
-        return "stale";
-    case NC_CACHE_TBL_DEFAULT:
-        return "default";
+    case NC_CACHE_TBL_EMPTY:   return "empty";
+    case NC_CACHE_TBL_VALID:   return "valid";
+    case NC_CACHE_TBL_STALE:   return "stale";
+    case NC_CACHE_TBL_DEFAULT: return "default";
+    default:                   return "?";
     }
-    return "?";
 }
 
 static bool slot_ok(nc_cache_tbl_slot_t slot)
@@ -98,7 +85,7 @@ static bool owner_ok(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner)
 
 uint32_t nc_cache_tbl_publish(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner,
                               nc_cache_tbl_state_t state, uint32_t key, uint32_t gen,
-                              uint32_t build_us, const void *data, size_t bytes)
+                              uint32_t build_us, size_t bytes)
 {
     if (!slot_ok(slot)) {
         return 0;
@@ -114,7 +101,6 @@ uint32_t nc_cache_tbl_publish(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t own
     e->state = state;
     e->key = key;
     e->bytes = bytes;
-    e->data = data;
     e->build_us = build_us;
     e->gen = (gen != 0) ? gen : (e->gen + 1u);
     if (e->gen == 0) {
@@ -136,18 +122,6 @@ bool nc_cache_tbl_mark_stale(nc_cache_tbl_slot_t slot, const char *why)
     e->state = NC_CACHE_TBL_STALE;
     e->stale_events++;
     return true;
-}
-
-bool nc_cache_tbl_needs_rebuild(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner)
-{
-    if (!slot_ok(slot)) {
-        return false;
-    }
-    if (!owner_ok(slot, owner)) {
-        s_ent[slot].denied++;
-        return false;
-    }
-    return s_ent[slot].state != NC_CACHE_TBL_VALID;
 }
 
 bool nc_cache_tbl_clear(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner)
@@ -179,129 +153,39 @@ bool nc_cache_tbl_clear(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner)
     return true;
 }
 
-uint32_t nc_cache_tbl_kv_publish(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner,
-                                 uint32_t key, const void *data, size_t bytes)
+static bool path_under(const char *path, const char *root)
 {
-    if (!slot_ok(slot)) {
-        return 0;
-    }
-    nc_cache_tbl_ent_t *e = &s_ent[slot];
-    if (!owner_ok(slot, owner)) {
-        e->denied++;
-        return 0;
-    }
-    nc_kv_t *slotkv = NULL;
-    for (uint32_t i = 0; i < e->kv_n; i++) {
-        if (e->kv[i].key == key) {
-            slotkv = &e->kv[i];
-            break;
-        }
-    }
-    if (slotkv == NULL) {
-        if (e->kv_n >= NC_CACHE_TBL_KV_MAX) {
-            return 0;
-        }
-        slotkv = &e->kv[e->kv_n++];
-        slotkv->key = key;
-    }
-    slotkv->data = data;
-    slotkv->bytes = bytes;
-    slotkv->gen = e->gen + 1u;
-    if (slotkv->gen == 0) {
-        slotkv->gen = 1;
-    }
-    e->gen = slotkv->gen;
-    e->state = NC_CACHE_TBL_VALID;
-    e->key = key;
-    e->bytes = e->kv_n;
-    e->data = NULL;
-    return e->gen;
-}
-
-const void *nc_cache_tbl_kv_get(nc_cache_tbl_slot_t slot, uint32_t key, uint32_t *gen_out)
-{
-    if (!slot_ok(slot)) {
-        return NULL;
-    }
-    nc_cache_tbl_ent_t *e = &s_ent[slot];
-    for (uint32_t i = 0; i < e->kv_n; i++) {
-        if (e->kv[i].key == key) {
-            if (e->state == NC_CACHE_TBL_VALID) {
-                e->hits++;
-            } else {
-                e->misses++;
-            }
-            if (gen_out != NULL) {
-                *gen_out = e->kv[i].gen;
-            }
-            return e->kv[i].data;
-        }
-    }
-    e->misses++;
-    return NULL;
-}
-
-uint32_t nc_cache_tbl_kv_count(nc_cache_tbl_slot_t slot)
-{
-    return slot_ok(slot) ? s_ent[slot].kv_n : 0;
-}
-
-bool nc_cache_tbl_kv_clear(nc_cache_tbl_slot_t slot, nc_cache_tbl_owner_t owner)
-{
-    if (!slot_ok(slot)) {
+    if (path == NULL || root == NULL) {
         return false;
     }
-    nc_cache_tbl_ent_t *e = &s_ent[slot];
-    if (!owner_ok(slot, owner)) {
-        e->denied++;
-        return false;
-    }
-    memset(e->kv, 0, sizeof(e->kv));
-    e->kv_n = 0;
-    e->state = NC_CACHE_TBL_EMPTY;
-    e->data = NULL;
-    e->bytes = 0;
-    return true;
+    const size_t n = strlen(root);
+    return strncmp(path, root, n) == 0 && (path[n] == '\0' || path[n] == '/');
 }
 
-static bool has_prefix(const char *path, const char *pfx)
-{
-    return path != NULL && strncmp(path, pfx, strlen(pfx)) == 0;
-}
-
+// 路徑變更：按前綴 mark_stale 相關 slot（exact 根路徑都算）。
+// /cache/... 係派生 cache 自己寫入，唔算來源變，唔 mark 源 slot。
 void nc_cache_tbl_on_path_changed(const char *path)
 {
     if (path == NULL || path[0] == '\0') {
         return;
     }
-    if (has_prefix(path, "/pixel/") || has_prefix(path, "/data/pixel/")) {
+    if (path_under(path, "/pixel") || path_under(path, "/data/pixel")) {
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_PX_ASSETS, "file");
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_PX_NAMES, "file");
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_PX_MODE_CATALOG, "file");
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_PX_LAYOUT, "file");
-    } else if (has_prefix(path, "/ui/") || has_prefix(path, "/data/ui/")) {
+    } else if (path_under(path, "/ui") || path_under(path, "/data/ui")) {
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_UI_PAGES, "file");
-    } else if (has_prefix(path, "/config/") || has_prefix(path, "/data/config/")) {
+    } else if (path_under(path, "/config") || path_under(path, "/data/config")) {
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_CFG, "file");
     }
-    if (!has_prefix(path, "/cache/") && !has_prefix(path, "/data/cache/")) {
+    if (!path_under(path, "/cache") && !path_under(path, "/data/cache")) {
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_RES_INDEX, "file");
     }
 }
 
-bool nc_cache_tbl_kv_key_at(nc_cache_tbl_slot_t slot, uint32_t idx, uint32_t *key_out)
-{
-    if (!slot_ok(slot) || idx >= s_ent[slot].kv_n) {
-        return false;
-    }
-    if (key_out != NULL) {
-        *key_out = s_ent[slot].kv[idx].key;
-    }
-    return true;
-}
-
 // ── 統一檔案索引 hook（SET／DEL）──
-#define NC_CACHE_TBL_NOTE_MAX 8
+#define NC_CACHE_TBL_NOTE_MAX 16
 #define NC_CACHE_TBL_NOTE_LEN 64
 typedef struct {
     char path[NC_CACHE_TBL_NOTE_LEN];
@@ -309,7 +193,8 @@ typedef struct {
 } nc_note_t;
 static nc_cache_tbl_file_hook_t s_file_hook;
 static nc_note_t s_notes[NC_CACHE_TBL_NOTE_MAX];
-static uint8_t s_note_head, s_note_tail;
+static uint8_t s_note_head, s_note_tail, s_note_count;
+static uint32_t s_note_drops;
 
 static bool note_normalize(const char *path, char *out, size_t cap)
 {
@@ -348,13 +233,16 @@ static void note_post(const char *path, bool present)
         s_file_hook(np, present);
         return;
     }
-    const uint8_t next = (uint8_t)((s_note_head + 1u) % NC_CACHE_TBL_NOTE_MAX);
-    if (next == s_note_tail) {
+    if (s_note_count == NC_CACHE_TBL_NOTE_MAX) {
+        // 滿：丟最舊（file hook 未註冊前通常只有 boot 早期少量 note；真係爆就計數）。
         s_note_tail = (uint8_t)((s_note_tail + 1u) % NC_CACHE_TBL_NOTE_MAX);
+        s_note_count--;
+        s_note_drops++;
     }
     snprintf(s_notes[s_note_head].path, sizeof s_notes[0].path, "%s", np);
     s_notes[s_note_head].present = present;
-    s_note_head = next;
+    s_note_head = (uint8_t)((s_note_head + 1u) % NC_CACHE_TBL_NOTE_MAX);
+    s_note_count++;
 }
 
 void nc_cache_tbl_note_file(const char *path)
@@ -367,55 +255,24 @@ void nc_cache_tbl_forget_file(const char *path)
     note_post(path, false);
 }
 
+uint32_t nc_cache_tbl_note_drops(void)
+{
+    return s_note_drops;
+}
+
 void nc_cache_tbl_set_file_hook(nc_cache_tbl_file_hook_t hook)
 {
     s_file_hook = hook;
     if (hook == NULL) {
         return;
     }
-    while (s_note_tail != s_note_head) {
+    while (s_note_count > 0) {
         nc_note_t e = s_notes[s_note_tail];
         s_note_tail = (uint8_t)((s_note_tail + 1u) % NC_CACHE_TBL_NOTE_MAX);
+        s_note_count--;
         hook(e.path, e.present);
     }
-}
-
-const void *nc_cache_tbl_get(nc_cache_tbl_slot_t slot, uint32_t *gen_out)
-{
-    if (!slot_ok(slot)) {
-        return NULL;
-    }
-    nc_cache_tbl_ent_t *e = &s_ent[slot];
-    if (gen_out != NULL) {
-        *gen_out = e->gen;
-    }
-    if (e->state == NC_CACHE_TBL_VALID) {
-        e->hits++;
-        return e->data;
-    }
-    e->misses++;
-    if (e->state == NC_CACHE_TBL_STALE) {
-        return e->data;        // stale-while-revalidate
-    }
-    return NULL;
-}
-
-const void *nc_cache_tbl_peek(nc_cache_tbl_slot_t slot, nc_cache_tbl_state_t *st_out,
-                              uint32_t *key_out, uint32_t *gen_out, size_t *bytes_out)
-{
-    if (!slot_ok(slot)) {
-        if (st_out != NULL) *st_out = NC_CACHE_TBL_EMPTY;
-        if (key_out != NULL) *key_out = 0;
-        if (gen_out != NULL) *gen_out = 0;
-        if (bytes_out != NULL) *bytes_out = 0;
-        return NULL;
-    }
-    const nc_cache_tbl_ent_t *e = &s_ent[slot];
-    if (st_out != NULL) *st_out = e->state;
-    if (key_out != NULL) *key_out = e->key;
-    if (gen_out != NULL) *gen_out = e->gen;
-    if (bytes_out != NULL) *bytes_out = e->bytes;
-    return e->data;
+    s_note_head = s_note_tail;
 }
 
 nc_cache_tbl_state_t nc_cache_tbl_state(nc_cache_tbl_slot_t slot)
@@ -478,8 +335,11 @@ static bool lookup_count_hit(nc_cache_tbl_slot_t slot, nc_cache_tbl_ent_t **out)
 
 const void *nc_cache_tbl_find(nc_cache_tbl_slot_t slot, uint32_t kind, const char *query)
 {
+    if (query == NULL) {
+        return NULL;       // 無 query 唔算 hit／miss
+    }
     nc_cache_tbl_ent_t *e = NULL;
-    if (!lookup_count_hit(slot, &e) || e->lookup.find == NULL || query == NULL) {
+    if (!lookup_count_hit(slot, &e) || e->lookup.find == NULL) {
         return NULL;
     }
     return e->lookup.find(kind, query, e->lookup.ctx);
@@ -503,34 +363,12 @@ uint32_t nc_cache_tbl_count(nc_cache_tbl_slot_t slot, uint32_t kind)
     return e->lookup.count(kind, e->lookup.ctx);
 }
 
-void nc_cache_tbl_note(nc_cache_tbl_slot_t slot, nc_cache_tbl_state_t st,
-                       uint32_t key, uint32_t us)
-{
-    if (!slot_ok(slot)) {
-        return;
-    }
-    s_ent[slot].state = st;
-    s_ent[slot].key = key;
-    s_ent[slot].build_us = us;
-}
-
-void nc_cache_tbl_hit(nc_cache_tbl_slot_t slot)
-{
-    if (slot_ok(slot)) {
-        s_ent[slot].hits++;
-    }
-}
-
-void nc_cache_tbl_miss(nc_cache_tbl_slot_t slot)
-{
-    if (slot_ok(slot)) {
-        s_ent[slot].misses++;
-    }
-}
-
 void nc_cache_tbl_reset_all(void)
 {
     memset(s_ent, 0, sizeof(s_ent));
+    memset(s_notes, 0, sizeof(s_notes));
+    s_note_head = s_note_tail = s_note_count = 0;
+    s_note_drops = 0;
 }
 
 size_t nc_cache_tbl_status_json(char *buf, size_t cap)
@@ -548,12 +386,11 @@ size_t nc_cache_tbl_status_json(char *buf, size_t cap)
         const nc_cache_tbl_ent_t *e = &s_ent[i];
         n = snprintf(buf + off, cap - off,
                      "%s\"%s\":{\"state\":\"%s\",\"key\":%u,\"gen\":%u,\"us\":%u,"
-                     "\"hit\":%u,\"miss\":%u,\"bytes\":%u,\"denied\":%u,\"n\":%u,\"owner\":\"%s\"}",
+                     "\"hit\":%u,\"miss\":%u,\"bytes\":%u,\"denied\":%u,\"owner\":\"%s\"}",
                      (i > 0) ? "," : "", k_name[i], nc_cache_tbl_state_name(e->state),
                      (unsigned)e->key, (unsigned)e->gen, (unsigned)e->build_us,
                      (unsigned)e->hits, (unsigned)e->misses, (unsigned)e->bytes,
-                     (unsigned)e->denied, (unsigned)e->kv_n,
-                     nc_cache_tbl_owner_name(k_owner_id[i]));
+                     (unsigned)e->denied, nc_cache_tbl_owner_name(k_owner_id[i]));
         if (n <= 0 || (size_t)n >= cap - off) {
             return 0;
         }

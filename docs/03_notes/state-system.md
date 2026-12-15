@@ -5,6 +5,12 @@
 > [`state-storage-format.md`](state-storage-format.md)、
 > [`state-schema.md`](state-schema.md)、[`state-activation.md`](state-activation.md)。
 > 歷史演進見 git log。
+>
+> **2026-12-15 更新**：cache 系統（`/data/cache/*`、manager 7 slots、layout ver 4、
+> manifest 索引／reconcile、操作、failure semantics、remaining debt、tests）嘅**最終權威**
+> 係 [`cache-files.md`](cache-files.md)。下面 §1 嘅「pixel layout 例外」路徑已由
+> `/pixel/cache/<key>.layout` 改為 `/data/cache/<8hex>.ncc`（NCLAYOUT ver 4）；
+> 量測（§6／§10）係 2026-11 當時數字，唔係現況。
 
 ---
 
@@ -12,7 +18,9 @@
 
 **設定同狀態只有一個持久格式：`NCSTATE`**（檔案 `state.ncst`，magic `"NCSTATE\0"`），
 內部**自描述**、**sparse**（只存同出廠預設唔同嘅值）、有 `src_hash` 版本核對、
-有 `.bak` last-known-good；pixel 的 layout 快取係唯一例外（`<key>.layout`）。
+有 `.bak` last-known-good；pixel 的 layout 快取係唯一例外
+（`NCLAYOUT` ver 4，`/data/cache/<8hex>.ncc`；內容 key；見 [`cache-files.md`](cache-files.md) §2.6）。
+`store.ncst`（`NCSTORE`）係權威用家 DB（唔可以重建；§13），唔屬派生 cache。
 **激活（邊個 unit 會用）在生成期決定**，由 ncportgen 編成 `nc_port.c` 的 const 表。
 
 ---
@@ -106,7 +114,7 @@ Record（自描述，逐筆）：
 | **cfg hash** | `sys/config/nc_cfg.c/h` | boot 讀 JSON 時順便累計原始 hash（表驅動 CRC）；state／FAT 比對共用 |
 | **driver 讀 state** | `tasks/render_task/nc_render_task.c` | LED 10 個 key 由 state store 覆寫（冇就用 cfg，安全 fallback） |
 | **activation** | `tools/ncportgen.py` → `nc_port.c/h` | 生成期表 `s_act[]`（unit／level／enabled）＋src_hash＋config hash |
-| **權威 DB** | `sys/state/nc_state_db.c/h`＋`nc_cred.c/h` | **NCSTORE**（`/data/cache/store.ncst`）：任意 key／bytes、atomic 覆寫、`.bak` 復原、同值唔寫；WiFi 憑證住這裡（見 [wifi-credentials.md](wifi-credentials.md)） |
+| **權威 DB** | `sys/state/nc_state_db.c/h`＋`nc_cred.c/h` | **NCSTORE**（`/data/cache/store.ncst`）：任意 key／bytes、atomic 覆寫、`.bak` 復原、同值唔寫；WiFi 憑證住這裡（見 [wifi-credentials.md](wifi-credentials.md)）；final v2 起成功寫入／migration／`.bak` 復原後自動入 NCMANIF |
 | **status** | `main.c` `status_put_cfg` | `"t"`（cfg_us／state_us／store_us）、`"state"`（hit／cmp／mism／**fast**／**fp**／**nfiles**／n／bytes／store）、`"db"`（**n／gen／dirty**）、`"act"`（src／n／en／units／fat／match）、`"schema"`（ver／crc／keys／units／bad／dirty） |
 
 ### 現時 key（18 筆＝Matrix 實際有值）
@@ -147,7 +155,9 @@ SPI 7：schema 有，但 Matrix SPI `enable=0` → 唔寫（sparse 正確）
 - 量測方法：B02 用 `esp_timer_get_time()` 包 `nc_cfg_boot()`／`nc_state_boot_sync()`，
   `status cfg.t = {cfg_us, state_us}`。
 - **skip JSON parse** 最多省 ~30 ms，但要 schema 覆蓋 links／routes／tasks／resources＋
-  setter，工作量大、風險高；暫時**唔做**（已量測、已記錄理由）。
+  setter，工作量大、風險高；用 state 全面取代 cfg 呢條路仍然**唔做**。
+  （2026-12-14 Task F 之後，cfg 開機 cache 已用 raw-hash 直接還原 base structs、跳過 cJSON
+  parse：hit `cfg_us` 14.9 ms、parse 0；見 [`cache-files.md`](cache-files.md) §2.1、status §7.774。）
 
 ---
 
@@ -185,7 +195,7 @@ SPI 7：schema 有，但 Matrix SPI `enable=0` → 唔寫（sparse 正確）
 python3 tools/nc4.py --port COM24 status cfg
 
 # 想強制 rebuild state.ncst：刪檔 → reboot
-python3 tools/nc4file.py …（或 WebMaster → IDE 刪 /config/state.ncst）→ reboot
+python3 tools/nc4file.py …（或 WebMaster → IDE 刪 /cache/state.ncst）→ reboot
 # 開機見 NCSTATE miss → 重建；舊檔會變 .bak
 
 # 想回復上次狀態：把 state.ncst.bak 改名覆蓋 state.ncst → reboot（hash 對就 hit）
@@ -194,15 +204,18 @@ python3 tools/nc4file.py …（或 WebMaster → IDE 刪 /config/state.ncst）�
 python3 tools/state_dump.py --port /dev/cu.PORT   # 會下載 state.ncst＋/config/*.json
 ```
 
-- IDE（`http://127.0.0.1:8011/#ide`）可以見到 `/config/state.ncst` 同 `.bak`。
-- WebMaster scan 偶爾留 stale manifest（已知問題）：refresh／重新 scan 即可。
+- IDE（`http://127.0.0.1:8011/#ide`）可以見到 `/cache/state.ncst` 同 `.bak`。
+- manifest：2026-12-14 起 cache 檔寫完自動入索引、刪檔自動 DEL；2026-12-15 final v2 加
+  CRC validate／reconcile／boot 自動重建。舊「scan 偶爾留 stale manifest」講法已過時
+  （見 [`cache-files.md`](cache-files.md) §3）。
 
 ---
 
 ## 10. 測試
 
-- Host test：**25/25**（`stateBlob_test`、`stateFile_test`、`stateSchema_test`、`stateStore_test`；
-  run_all 開頭另跑 schema 三份生成檔 `--check`）。
+- Host test：**25/25**（2026-11 當時；`stateBlob_test`、`stateFile_test`、`stateSchema_test`、
+  `stateStore_test`；run_all 開頭另跑 schema 三份生成檔 `--check`）。
+  現時 `run_all` 為 **44 支**（見 `AGENTS.md` §12.1；權威＝`tools/hosttest/run_all.sh` TESTS）。
 - 上板驗證（本輪）：
   * hit：`state:{"hit":1,"cmp_ok":1,"n":18,"bytes":124,"store":18}`；
   * self-heal：改 `0x0C01` 值＋合法 CRC → miss（mism=1、first=0x0C01）→ 重生；
@@ -216,7 +229,8 @@ python3 tools/state_dump.py --port /dev/cu.PORT   # 會下載 state.ncst＋/conf
 
 | 項目 | 狀態 | 備註 |
 |---|---|---|
-| hit 時跳過 JSON parse | ⏸ 未做 | 已量到最多省 ~30 ms；要補齊 schema＋setter，優先度低 |
+| cfg 開機 cache 跳過 cJSON parse | ✅ 2026-12-14（Task F；final ver 2） | raw-hash hit 還原 base structs＋stats；cache 只覆蓋 cfg，raw 讀仍要；見 cache-files.md §2.1 |
+| 用 state 全面取代 cfg／schema 覆蓋 links／tasks／resources | ⏸ 未做 | 要補齊 schema＋setter 才可以真正 skip parse；優先度低 |
 | schema registry（查表／驗證／讀寫 API） | ✅ 完成 2026-11-26 | 25 key／4 unit；`status cfg.schema`；host test 25/25 |
 | schema 覆蓋寫入落盤（set → JSON） | ⏸ 未做 | 現時 set 只改 RAM；永久改仍然改 JSON（避免半權威路徑） |
 | state 真正取代 cfg struct | ⏸ 部分 | 目前 driver 開始讀 state（render LED）；system／tasks 未接 |
@@ -224,7 +238,7 @@ python3 tools/state_dump.py --port /dev/cu.PORT   # 會下載 state.ncst＋/conf
 | 真正改值時的 762 ms 寫檔 | ⚠ 已知 | 值一樣已避免；可再考慮延後到 boot 後寫 |
 | `status` 命中率／歷史統計 | ⏸ 未做 | 現時只有本次開機結果 |
 | SPI records 實機 | ✅ 程式有 | Matrix SPI enable=0 → 唔寫（sparse） |
-| pixel layout 快取 | ✅ 已有 | `.layout`／`NCLAYOUT`；state 例外 |
+| pixel layout 快取 | ✅ 已有 | `NCLAYOUT` **ver 4**／`/data/cache/<8hex>.ncc`（內容 key；FAT 預算／LRU）；state 例外；見 cache-files.md §2.6 |
 | 曾計劃但取消 | ❌ | `NCB2`／`NCC2`／`PXA2`（文件保留防撞名） |
 
 ---
@@ -247,6 +261,6 @@ python3 tools/state_dump.py --port /dev/cu.PORT   # 會下載 state.ncst＋/conf
 | 名 | 意思 | 狀態 |
 |---|---|---|
 | **NCSTATE**（`state.ncst`） | 狀態／設定值機器版 | ✅ 實作中 |
-| **NCLAYOUT**（`<key>.layout`） | pixel layout 快取 | ✅ 已有 |
+| **NCLAYOUT**（`<8hex>.ncc`，ver 4） | pixel layout 快取 | ✅ 已有（舊 `.layout` 已退役） |
 | JSON | 人手改的源頭 | ✅ 一直用 |
 | NCB2／NCC2／PXA2 | 曾計劃的其他格式 | ❌ 取消／暫緩 |

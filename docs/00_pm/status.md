@@ -1,7 +1,19 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-11-25。
+> 細節都連到對應文件。**最後更新**：2026-12-15（快取系統 final v2；數字待 lead 填 final 段）。
+
+> **最新狀態（2026-12-15）**
+> - **快取系統 final v2**（manager 降級 registry／diagnostics、layout key 純內容 hash＋ver 4、
+>   manifest CRC／validate／reconcile、cfg snapshot ver 2、UI NCRED ver 2、store／schedule 自動入索引）：
+>   **最終權威文件 → [`../03_notes/cache-files.md`](../03_notes/cache-files.md)**；
+>   final 設計／收尾 → [`px-cache-plan.md`](px-cache-plan.md)；
+>   舊 plan（2026-12-14，已過時）→ [`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
+> - **最終驗證數字**（build／OTA／上板／host 全綠）→ 本頁文末 **§7.778 final 段**
+>   （`<!-- FINAL-VERIFY -->` 由 lead 填）。
+> - ⚠ **§7.770–§7.777 係 2026-12-14～15 嘅過程記錄**（中間狀態；舊 manager 有 KV／data／get、
+>   layout 用 `assets_gen`、cfg ver 1、UI cache 永遠 miss、`schedule.ncc` 未入索引等）。
+>   **唔係現況**；睇現況只讀 cache-files.md＋本頁 §1–§6＋§7.778。
 
 ---
 
@@ -12,7 +24,8 @@ ESP32-P4（另有 S3 port）上的 **NC4 通訊核心**：多條傳輸通道 →
 
 | 面向 | 狀態 |
 |---|---|
-| 晶片 | ESP32-P4 rev1.3（ECO2）、360 MHz、32 MB PSRAM、IDF 6.0.3 |
+| 晶片 | ESP32-P4 rev1.3（ECO2）、360 MHz、32 MB PSRAM；另有 **ESP32-S3**（CP-F／ModeTest 係現時 cache／UI 主要驗證平台） |
+| IDF | **v6.1.1**（macOS／Windows `.idf`／WSL 三環境統一；2026-11-25 起。舊 2026-11 初段數字用 6.0.3，見該節日期） |
 | 網路 | 100 Mbps full duplex（RMII + IP101），**DHCP**（2026-11-17 起唔再寫死靜態 IP；`network.json` 的 `lan.ip.mode=static` 未實作） |
 | 通道 | TCP :6000、UDP :6001、WS :8080/nc4、HTTP **:80**（static GET/HEAD；冇設定端點） |
 | 解碼 | 分核、零複製（一格一整幀）、task notification |
@@ -162,14 +175,17 @@ USB 的完整分析：[failure-policy.md §4](../03_notes/failure-policy.md)。
 | `tools/nc4_log.py` | 看 log 管道（log 與幀共用 CDC） |
 | `tools/tenv.py` | **每台機的測試環境**：探測 IDF／板／image 能力，對照 `tools/testenv/policy.json` 講邊條 lane 跑得（`brief`／`plan`／`stamp`／`verify`）；紀錄在 `.testenv/`（不進 git）。協議見 [test-environment.md](../02_guides/test-environment.md) |
 | `tools/bench/cdc_tx.py` | CDC TX 壓測（log／回覆爭出口時的行為） |
-| `bash tools/hosttest/run_all.sh` | 一次跑完 21 支 host test（見 §12.1／`run_all.sh` 的 `TESTS=`），全綠 = 冇 error 亦冇 warning |
+| `bash tools/hosttest/run_all.sh` | 一次跑完 **44 支** host test（見 AGENTS §12.1／`run_all.sh` 的 `TESTS=`；2026-12-15），全綠 = 冇 error 亦冇 warning |
 | `tools/hosttest/*/run.sh` | 單支 host 測試，不用板子也不用 IDF：hub / plan / mod / **ncd** / **task** / **cfg** / **router**。Windows 上只有 `cfg` / `ncd` / `task` / `router` 有 `run.bat` |
-| **ESP-IDF 環境** | macOS：`~/esp/esp-idf` **v6.0.3**（2026-11-24 實測 `idf.py --version`；可以直接 `make.py build` ＋ OTA）；Windows：WSL 內 v6.1／v6.1.1（Windows 本身冇 IDF；`v6.1.0` tag 不存在）。`firmware/build/` 兩邊共用，看 map 時留意是哪邊 build 的 |
+| **ESP-IDF 環境** | **v6.1.1 三環境統一**（macOS `~/esp/esp-idf`／Windows `.idf`／WSL；2026-11-25 起；記錄要寫 `idf=` 同環境）；2026-11-24 當時 macOS 係 v6.0.3（舊數字見該節日期）。`v6.1.0` tag 不存在 |
 | `curl http://10.10.1.50:8080/config.json` | 讀寫設定（GET/PUT） |
 
 ---
 
 ## 7. 還沒做（依優先序）
+
+> **（2026-11-05 當時清單）** 之後 §7.x 已陸續完成好多項；現況睇頂部「最新狀態」、§1–§6、§7.778。
+> 本表保留作歷史對照，唔係現時 backlog。
 
 | # | 項目 | 為什麼 |
 |---|---|---|
@@ -366,6 +382,7 @@ DIRAM 不變（S3 98,761／P4 129,863），flash 略減。
 | 交接 | [disposition.md](disposition.md)（移除／新做法／保留／待決）｜[next-steps.md](next-steps.md)（排序、決策點、驗收）｜[handoff-2026-11-04.md](handoff-2026-11-04.md)（2026-11-04：記憶體清理、link 閘、Wi-Fi 兩道閘、量測與待辦） |
 | 教學 | [build_and_flash.md](../02_guides/build_and_flash.md)、[testing.md](../02_guides/testing.md)（§2.13–2.16 是量測總表） |
 | 筆記 | [execution-model.md](../03_notes/execution-model.md)（A/B 執行模型取捨與 group 改裝）、[core-isolation.md](../03_notes/core-isolation.md)（核隔離不變式：唯一接口係緩衝）、[cross-core.md](../03_notes/cross-core.md)（跨核中斷與共享狀態清單）、[config-layers.md](../03_notes/config-layers.md)、[writing-a-task.md](../03_notes/writing-a-task.md)、[task-lifecycle.md](../03_notes/task-lifecycle.md)、[rx-architecture.md](../03_notes/rx-architecture.md)、[failure-policy.md](../03_notes/failure-policy.md)、[p4-bringup.md](../03_notes/p4-bringup.md)、[buffer-manager.md](../03_notes/buffer-manager.md)、[memory.md](../03_notes/memory.md)、[memory-budget.md](../03_notes/memory-budget.md)（SRAM 帳）、[decode-routes.md](../03_notes/decode-routes.md)、[naming.md](../03_notes/naming.md)、[component-layout.md](../03_notes/component-layout.md)、[architecture-flow.md](../03_notes/architecture-flow.md)、[roadmap.md](roadmap.md) |
+| **快取** | [cache-files.md](../03_notes/cache-files.md)（**最終權威**：manager／7 slots／檔案／失效／索引／操作／failure／debt／tests）、[px-cache-plan.md](px-cache-plan.md)（final 設計／收尾）、[cache-plan-history.md](../04_evolution/cache-plan-history.md)（舊 plan 歷史）；歷史圖 `state-mgr-map.html`／`boot-cache-map.html` |
 | 研究 | [effect-language.md](../03_notes/effect-language.md)、[extension-architecture.md](../03_notes/extension-architecture.md)、[ncm-loader.md](../03_notes/ncm-loader.md) |
 
 ### 7.12 2026-11-05 早上（實機測試：USB 通，UART 迴路抓到漏 kick）
@@ -23396,7 +23413,22 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
 - 第二粒編碼器（第二個 PCNT unit）未驗。
 - P4 的 PCNT（4 unit）未特別調參；C3 冇 PCNT 只行 fallback。
 
-### 7.770 2026-12-14（統一快取 Phase A：nc_cache 表 ＋ status cache；零讀取路徑改動）
+> ⚠ **以下 §7.770–§7.777 係過程記錄（2026-12-14～15）**，保留當時上板／量測／發現嘅原貌。
+> 入面好多中間狀態已被 **2026-12-15 快取 final v2** 取代，例如：
+> - §7.770「真正快取行為全部未做／7 slot 只接 2 個」→ 現已 7/7＋final；
+> - §7.771「`px_assets` 失敗記 EMPTY 待拍板／`px_layout` 未接線」→ 已定案；
+> - §7.773 manager 有 `data`／KV／`get`／`peek`／`needs_rebuild`、`px_layout` KV n=1 →
+>   **已移除**（manager 只做 registry／diagnostics）；
+> - §7.773–§7.776 layout key 用 `assets_gen`、cfg cache ver 1、UI registry cache 永遠 miss →
+>   已改（layout ver 4 純內容 key；cfg ver 2；NCRED 用 `key->version`）；
+> - §7.775–§7.776 `schedule.ncc` 未接 hook、manifest 無 CRC validate／reconcile／刪 manifest 行為 →
+>   已補（見 [`cache-files.md`](../03_notes/cache-files.md) §3）；
+> - 各節嘅 fw／app／大小／manifest 項數係**當時映像**嘅數字，唔係最終。
+>
+> **現況**：本頁頂部「最新狀態」、§1–§6、§7.778 final 段；
+> **技術權威**：[`../03_notes/cache-files.md`](../03_notes/cache-files.md)。
+
+### 7.770 2026-12-14（統一快取 Phase A：nc_cache 表 ＋ status cache；零讀取路徑改動）〔過程記錄，非現況〕
 
 **背景**：RAM 解析表（`s_maps`／`s_modes`／`s_show`）一直冇 key、冇失效、冇 owner；
 重載只靠 `0xF06F`（測試區指令）。本輪只做第一步「集中表＋診斷」，唔改任何行為。
@@ -23446,7 +23478,7 @@ callback 標 `__attribute__((unused))`，要開返就 `-DNC_UI_FOCUS_PULSE=1`。
 - **現時未完成**：真正快取行為（`assets_gen`、開機 hash 比對、自動失效、持久化縮小表、
   收走 `nc_px_layer_clear()`、狀態管理員）全部未做；7 個 slot 只接咗 2 個。
 
-### 7.771 2026-12-14（快取 Phase A 覆核＋PCNT phases=1／2 與按鍵實體驗：macOS `0x9830`）
+### 7.771 2026-12-14（快取 Phase A 覆核＋PCNT phases=1／2 與按鍵實體驗：macOS `0x9830`）〔過程記錄，非現況〕
 
 **環境**：macOS 主力、`idf=v6.1.1`、CP-F `0x9830`（有旋鈕）、HEAD `4fc04d17`（clean）。
 ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py build … --no-doctor`
@@ -23502,7 +23534,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - **未做**：第二粒編碼器（第二個 PCNT unit）、P4／C3；`px_layout`／其餘 5 slot、Task B–F；
   `steps:0` 文件寫「=1」但 parser 只收 1..4。
 
-### 7.772 2026-12-14（修正：`cfg` 漏查 `driver` 層＋`status ?` 目錄改由 block 表生成）
+### 7.772 2026-12-14（修正：`cfg` 漏查 `driver` 層＋`status ?` 目錄改由 block 表生成）〔過程記錄，非現況〕
 
 **起因**：§7.771 覆核揭發壞 `driver.json` 仍報 `cfg=valid`；`status ?` 手抄目錄漏咗 `cache`
 （同 `commands.md`「回可用 KEY 清單」語義唔一致，連 display／pages／clock／nce 都冇）。
@@ -23529,7 +23561,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - **未做**：`px_assets` 失敗記 `EMPTY` 語意（待拍板）；第二 encoder／P4／C3；Task B–F。
 - 現況圖：**最新** [state-mgr-map.html](state-mgr-map.html)／`state-mgr-map.png`（7／7 接線、owner／gen／hit／miss、自動失效、上板數據；§7.773）；舊 [boot-cache-map.html](boot-cache-map.html) 係 Phase A 歷史快照（2／7）。
 
-### 7.773 2026-12-14（統一快取狀態管理器落地：Task B／C／D／E；7/7 slot 接線＋查詢全經 manager）
+### 7.773 2026-12-14（統一快取狀態管理器落地：Task B／C／D／E；7/7 slot 接線＋查詢全經 manager）〔過程記錄，非現況〕
 
 **目標**：由「Phase A 儀表板」升級成真正嘅統一狀態管理器——所有 cache 由一張表統籌，
 所有組件搵嘢（config／pixel／mode／UI page／file index／layout）都經 manager。
@@ -23597,7 +23629,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - 圖：最新 [state-mgr-map.html](state-mgr-map.html)／[state-mgr-map.png](state-mgr-map.png)；舊 [boot-cache-map.html](boot-cache-map.html) 已標為 Phase A 歷史快照。
 - 本地 commit：`3e855a46`（未 push；image 由 commit 前 dirty tree 建，fw 顯示 `c330cfc9-dirty`）。
 
-### 7.774 2026-12-14（Task F 落地：cfg 開機 cache；hit 跳過 parse，cfg_us 25.5→14.9 ms）
+### 7.774 2026-12-14（Task F 落地：cfg 開機 cache；hit 跳過 parse，cfg_us 25.5→14.9 ms）〔過程記錄，非現況〕
 
 **目標**：Task F 原型——cfg 一個 domain 做開機 hash 比對、hit 跳過 JSON parse，量省幾多。
 
@@ -23645,7 +23677,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - cache codec 只在 ESP_PLATFORM 編譯（板測）；host 測試覆蓋原 parser 同 JSON 輸出，未直接測 blob encode/decode。
 - 舊 `boot-cache-map` 仍係歷史；最新圖更新見 §7.774 後 `state-mgr-map`（已加 Task F）。
 
-### 7.775 2026-12-14（統一檔案索引 auto-index：cache 檔寫完自動入 NCMANIF；新路徑唔使手動重建）
+### 7.775 2026-12-14（統一檔案索引 auto-index：cache 檔寫完自動入 NCMANIF；新路徑唔使手動重建）〔過程記錄，非現況〕
 
 **問題**：Task F 新增 `/data/cache/cfg.ncst` 之後，佢係開機 scan 之後才由 firmware 背景寫；WebMaster Files／`/api/manifest` 見唔到，要手動 FILE_SCAN／重建或重開機先見到新路徑。modes.ncst／names.ncc／layout `.ncc` 亦有同樣問題。
 
@@ -23676,7 +23708,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - Host：`bash tools/hosttest/run_all.sh` **43/43**（cache_test 加 file note hook；stateFile_test 加 cache_tbl link）。
 - 限制：cache 檔被 firmware 修剪／刪除時，manifest 舊 entry 要等下次 boot／FILE_SCAN 清（上傳／刪除即時）；`schedule.ncc` 未接 hook；file note 只覆蓋 `cache_tbl` 框架內嘅檔。
 
-### 7.776 2026-12-15（cache 刪除自動 manifest DEL＋命名／預算／重建澄清；Kconfig help 對齊）
+### 7.776 2026-12-15（cache 刪除自動 manifest DEL＋命名／預算／重建澄清；Kconfig help 對齊）〔過程記錄，非現況〕
 
 **背景／疑問**（用家 quote「超預算刪舊 .ncc」）：
 - 「唔係按名稱做？」→ **查詢**係按名（mode 名／id → 目錄／name dict）；但 **layout cache 身份係內容 hash**
@@ -23715,7 +23747,7 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 **限制**：`schedule.ncc` 未接 hook；LRU eviction 本身未在板上觸發（今次驗證係 cleanup 刪舊 key，兩者同一 `forget_file` 路徑）；
 `NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB>0` 硬限仍在（預設 0=8 MB 實務上限）。
 
-### 7.777 2026-12-15（架構決策：Option A——保留 `.ncc`，統一 manager 框架，唔強求格式）
+### 7.777 2026-12-15（架構決策：Option A——保留 `.ncc`，統一 manager 框架，唔強求格式）〔過程記錄，非現況〕
 
 **問題**：用家質疑 layout `.ncc` 同 state manager 並存係「不上不下」，問係唔係應該解構成更基礎單元、甚至放入 NCSTATE。
 
@@ -23732,3 +23764,50 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 - 文件：`docs/03_notes/cache-files.md` §5（決策＋邊界＋重訪條件）；`px-cache-plan.md` §13。
 
 **現況（未變）**：fw `11825cfc-dirty`／app `2779b294`；7/7 valid；cfg hit 14.9 ms、state 3.5 ms；manifest 24 項（cache 7 項、`.ncc` 全 200）；host 43/43。
+
+### 7.778 2026-12-15（快取系統 final v2：manager 降級、layout v4、manifest 可靠、索引補齊）— final 段
+
+> **狀態**：設計＋實作已落地（見 [`../03_notes/cache-files.md`](../03_notes/cache-files.md)）；
+> 下面「最終驗證」欄位**由 lead 喺 final build／OTA／上板後填**（`<!-- FINAL-VERIFY -->`）。
+> 本節係**現況**；上面 §7.770–§7.777 只係過程記錄。
+> 最終權威：[`../03_notes/cache-files.md`](../03_notes/cache-files.md)；
+> final 設計：[`px-cache-plan.md`](px-cache-plan.md)；舊 plan：[`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
+
+**改動摘要**（詳情／操作／failure semantics／debt 見 cache-files.md）
+
+- **Manager**：`sys/cache_tbl` 降級為 registry／diagnostics（唔係 cache owner；唔保管 data／唔做 IO／GC／鎖）；
+  移除 `data`／KV／`get`／`peek`／`needs_rebuild`／`note`／`hit`／`miss`；`publish` 新簽名（去 `data`）；
+  `status cache` 冇 `n`；7 slot／owner／state 語義不變；`note_drops()`；`on_path_changed` 前綴映射對齊；
+  pre-hook note ring 16（真正 16）。
+- **Layout cache（NCLAYOUT ver 4）**：key 改純內容（mode／map／px／assets hash／ver 4／NCE runtime 值數）；
+  移除 `assets_gen`；`assets_hash` 補齊 kind／pixel_hint／name_id／nseg／step／spacing／offset／speed／reverse／
+  全部 segment 欄位；`content_reload()` 清 next；save atomic；GC 只認 strict 8-hex `<key>.ncc`
+  （唔碰 `schedule.ncc`／`names.ncc`）；legacy unlink 補 `forget_file`；`names_load` 只喺壞格式才 drop layout。
+- **Manifest／file_action**：逐筆 CRC＋`nc_manif_validate()`；boot／`res_sync` 驗 header／records，
+  壞／缺／半截自動 scan 重建；append／overflow／SHA／stat 失敗 → reconcile pending（唔靜默）；
+  DEL 保證送達；刪 manifest 改為下次 tick reconcile scan（唔用 DEL stub）；note／manq ring 加大；
+  filter 對齊 scan；store／schedule 自動入索引；`nc4_bus.c` tick mutex 令兩個 decode task
+  唔會並行跑 file_action tick（command handler static buffers 仍屬 dual-decoder 剩餘風險）。
+- **Cfg／UI**：cfg payload 改 parse 完、套 state／merge／CID 之前嘅 base snapshot；`CFG_CACHE_VER` 2；
+  背景寫有限重試、成功才 note、失敗且主檔消失 → forget。UI registry：`nc_cache_load` 用 `key->version`；
+  NCRED ver 2 真正 hit；corrupt 刪檔後 forget；key 唔夾保留檔。
+- **Host tests**：`run_all` **44 支**（新增 `cacheFile_test`；`policy.json` expected=44）。
+
+**最終驗證（待 lead 填）**
+
+| 項目 | 最終結果 |
+|---|---|
+| Host | `bash tools/hosttest/run_all.sh` → 待 lead 填 `<!-- FINAL-VERIFY: N/44 -->` |
+| Build | ModeTest image size／fw／idf／git_dirty → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| OTA | seconds／KB/s／target → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| 上板 | cid／fw／app／rst → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| `status cache` | 7/7 valid？cfg hit／parse 0／state fast／UI ver 2 hit／px_layout key＝內容 key（bytes）→ 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| Manifest | 項數／cache 檔（cfg／state／store／modes／ui_registry／names／layout／schedule）／`.ncc` HTTP 200 → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| 失效／清理 | 改 map／effects／pixel_hint → 舊 key DEL（404）、新 key SET（200）；刪 manifest → reconcile scan 重建；壞 manifest／CRC → 重建 → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| store／schedule auto-index | 兩者成功寫入後 manifest 見到？ → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| LRU／budget | 上板有冇觸發？ → 待 lead 填 `<!-- FINAL-VERIFY -->` |
+| commit／image sha256 | 待 lead 填 `<!-- FINAL-VERIFY -->` |
+
+**已知 remaining**：見 cache-files.md §7（pixel 並發 snapshot、decode tick I/O、manager lock、
+dual-decoder command handler static buffers、manifest 膨脹、LRU 上板、store／schedule
+auto-index 上板、cfg 只覆蓋 cfg domain 等）。

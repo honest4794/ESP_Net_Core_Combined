@@ -15,6 +15,8 @@
 //   crc32 覆蓋「type..payload」全部 bytes（唔包自己）。逐筆 CRC 係關鍵：
 //   append 一筆只需寫尾部，唔使重算全檔 CRC；斷電寫壞一筆，reader 停在那裡、
 //   之前的 entry 全部仍然有效（append-only＋逐筆校驗）。
+//   reader（nc_manif_find）每次都會真實驗 CRC；壞 CRC／截斷就停（之前嘅 entry
+//   仍然有效）。要知「成份 manifest 完唔完整」用 nc_manif_validate()。
 //
 // Reader（主機）由頭讀到尾逐筆套用：SET 覆蓋、DEL 刪除、FLAG 改 flags。
 // 檔案變大就靠 FILE_SCAN 重寫一次（compaction），唔需要 firmware 自己讀返。
@@ -33,12 +35,20 @@ extern "C" {
 #define NC_MANIF_PATH_MAX 192      // 同 PATH_MAX_LOCAL
 
 // 查詢：由 manifest 檔（header＋逐筆 record）搵一條 path 嘅最新狀態。
+// 逐筆驗 CRC；遇到壞 CRC／截斷就停（壞 record 同之後嘅 record 唔計）。
+// path 係 manifest key：要 leading '/'、冇 ".."；唔夾会回 false。
 typedef struct {
     char     path[NC_MANIF_PATH_MAX + 1];
     uint32_t size;
     uint8_t  flags;
 } nc_manif_entry_t;
 bool nc_manif_find(const char *manifest_path, const char *path, nc_manif_entry_t *out);
+
+// 全檔驗證：header（magic／ver）＋全部 records（type、path_len、path 規範、逐筆 CRC），
+// 而且一定要乾淨行到 EOF（半截 record／多餘尾 bytes 都算唔合格）。
+// 回 true＝個檔可以安全當 manifest 讀；false＝缺失／壞／半截 → 呼叫端要重建。
+// 只有 header、0 筆 record 係合法（空 FS 嘅 scan 結果）；由 file_action 決定要唔要重建。
+bool nc_manif_validate(const char *manifest_path);
 
 
 enum {

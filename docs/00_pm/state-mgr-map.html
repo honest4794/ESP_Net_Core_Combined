@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>統一快取狀態管理器 — 7/7 slot＋Task F＋自動索引（2026-12-14 晚）</title>
+<title>統一快取狀態管理器 — 7/7 slot＋Task F＋自動索引（2026-12-14 晚；歷史快照）</title>
 <style>
   :root{
     --bg:#0b1020; --panel:#121a31; --panel2:#172241; --line:#2a3960;
@@ -86,8 +86,12 @@
 </head>
 <body>
 <div class="wrap">
+  <div style="margin:0 0 16px;padding:10px 14px;border:1px solid #ffc85788;background:#ffc85714;color:#ffe0a0;border-radius:10px;font-size:13px;line-height:1.65">
+    ⚠ <b>歷史圖（2026-12-14；已過時）</b>：呢張係 <b>final v2 之前</b>嘅狀態管理器——當時有 <code>data</code>／keyed-set KV／<code>get</code>／<code>peek</code>／<code>needs_rebuild</code>、layout key 有 <code>assets_gen</code>、cfg cache ver 1、UI registry cache 永遠 miss、<code>schedule.ncc</code> 未入索引。
+    現況請睇 <a href="../03_notes/cache-files.md" style="color:#9bd0ff">cache-files.md</a>（<b>最終權威</b>）＋<a href="status.md" style="color:#9bd0ff">status.md</a> §7.778（final 驗證，待 lead 填）；final 設計 <a href="px-cache-plan.md" style="color:#9bd0ff">px-cache-plan.md</a>；舊 plan <a href="../04_evolution/cache-plan-history.md" style="color:#9bd0ff">cache-plan-history.md</a>。
+  </div>
   <header>
-    <div class="eyebrow"><span class="pulse-dot"></span>esp_Net-Core · 統一快取狀態管理器 · 2026-12-14 晚／深夜 Task F＋自動索引</div>
+    <div class="eyebrow"><span class="pulse-dot"></span>esp_Net-Core · 統一快取狀態管理器 · 2026-12-14 晚／深夜 Task F＋自動索引 · 歷史快照</div>
     <h1>統一狀態管理器：<span class="grad">7／7 slot 已接線</span><span class="h1-sep">·</span>查詢全部經 manager</h1>
     <p class="meta">CP-F <code>0x9830</code> ｜ fw <code>11825cfc-dirty</code> ｜ app <code>2779b294</code> ｜ idf <code>v6.1.1</code>（macOS）｜ host <b>43/43</b> ｜ ModeTest <b>1,666,704 B</b>（<code>0x196e90</code>）</p>
     <div class="verdict">
@@ -209,15 +213,15 @@
           <li><b>限制：</b>raw 讀 ~11.7 ms 仍要（NCSTATE 用同一 hash）；miss 背景寫 189–337 ms 喺 boot 後；factory reset 後通常 miss 兩次先穩定 hit；cfg blob 由板測；<code>schedule.ncc</code> 未接 hook；LRU eviction 今次未在板上觸發（cleanup 刪檔走同一 <code>forget_file</code> 路徑）。</li>
           <li><b>px_layout hit：</b>實機只見首次 miss 3（build 後 publish）；KV hit 有 cache_test 覆蓋。</li>
           <li><b>res_index find：</b><code>nc_manif_find()</code> 由 ncManif_test 覆蓋；板上冇 NC4 指令直接 call <code>nc_file_index_find()</code>。</li>
-          <li><b>舊圖：</b><code>boot-cache-map.html</code> 係 Phase A 歷史快照；最新係本圖。</li>
+          <li><b>歷史：</b>本圖同 <code>boot-cache-map.html</code> 都係 2026-12-14 歷史；現況睇 <a href="../03_notes/cache-files.md">cache-files.md</a>（最終權威）＋<code>status.md</code> §7.778。</li>
         </ul>
       </div>
     </div>
   </section>
 
   <footer>
-    資料來源：<a href="status.md">status.md</a> §7.773–§7.776、<a href="px-cache-plan.md">px-cache-plan.md</a> §4／§9–§12、<a href="../03_notes/cache-files.md">cache-files.md</a>（cache 檔地圖／§2.3 命名與預算）、CP-F <code>0x9830</code> 實測（2026-12-14 晚／深夜，經 WebMaster API）。<br>
-    歷史快照（Phase A 儀表板）：<a href="boot-cache-map.html">boot-cache-map.html</a>。所有數字以 final 板上 <code>status cache</code> 為準。
+    資料來源（歷史）：<a href="status.md">status.md</a> §7.773–§7.776（過程記錄）、舊 plan（現已搬 <a href="../04_evolution/cache-plan-history.md">cache-plan-history.md</a>）、CP-F <code>0x9830</code> 實測（2026-12-14 晚／深夜，經 WebMaster API）。<br>
+    <b>現況：</b><a href="../03_notes/cache-files.md">cache-files.md</a>（最終權威）＋<a href="status.md">status.md</a> §7.778（final 數字）。本圖只作 2026-12-14 歷史參考，唔再更新；舊圖 <a href="boot-cache-map.html">boot-cache-map.html</a>（Phase A）。
   </footer>
 </div>
 </body>

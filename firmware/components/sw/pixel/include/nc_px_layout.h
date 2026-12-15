@@ -105,18 +105,26 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
 void nc_px_layout_free(nc_px_layout_t *l);
 
 // ── 永久儲存（自描述二進位；下次直接讀，唔重建）──
-// key = 檔案內容 hash ＋ px ＋ 格式版本；唔夾就當快取失效（回 ESP_ERR_INVALID_STATE）。
+// key = 完整內容輸入（mode 內容 hash＋map 內容 hash＋px＋assets 內容 hash＋格式版本
+//       ＋`.nce` runtime 值數）；唔夾就當快取失效（回 ESP_ERR_INVALID_STATE）。
 // 讀取時用 assets 表把 asset 名稱指回真實 asset（program 已編譯，原樣帶回）。
-#define NC_PX_LAYOUT_CACHE_VER 3u   // 2: program segments 動態（variable-length cache）
+#define NC_PX_LAYOUT_CACHE_VER 4u   // 4: key 改由內容輸入計（唔再計 assets_gen）；assets_hash 補齊欄位
 // 所有 derived cache 共用一個副檔名；內容用 header magic 分辨。
 #define NC_CACHE_ROOT             "/data/cache"   // 全系統 derived cache（pixel＋config 共用）
 #define NC_PX_CACHE_EXT          ".ncc"
 #define NC_PX_CACHE_NAMES        "names.ncc"
 #define NC_PX_CACHE_OLD_LAYOUT   ".layout"
 #define NC_PX_CACHE_OLD_NAMES    "names.ncd"
+// 效果表內容指紋（layout key 的輸入）：kind／pixel_hint／name_id／nseg／
+// step／spacing／offset／speed／reverse／全部 segment 欄位；唔 hash 顯示用指針。
+uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t);
+// layout cache 檔名規則：只認 strict 8-hex <key>.ncc（schedule.ncc／names.ncc／
+// *.tmp／*.bak／*.layout 一律唔當 layout cache）。
+bool     nc_px_layout_cache_file_key(const char *name, uint32_t *key_out);
 uint32_t nc_px_layout_cache_key(uint32_t mode_hash, uint32_t map_hash, uint32_t px,
-                                uint32_t assets_hash, uint32_t assets_gen);
+                                uint32_t assets_hash);
 size_t    nc_px_layout_cache_bytes(const nc_px_layout_t *l);
+// save 係 atomic：寫 <path>.tmp → remove → rename；失敗清 tmp、唔會留半截正式檔。
 esp_err_t nc_px_layout_save(const nc_px_layout_t *l, const char *path, uint32_t key);
 esp_err_t nc_px_layout_load(nc_px_layout_t *out, const char *path, uint32_t key,
                             const nc_px_asset_tbl_t *assets);

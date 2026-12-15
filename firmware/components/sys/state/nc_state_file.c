@@ -242,6 +242,6 @@ esp_err_t nc_state_file_save(const char *path, const nc_state_meta_t *meta,
         ESP_LOGW(TAG, "NCSTATE rename 失敗：%s", path);
         return ESP_FAIL;
     }
-    nc_cache_tbl_note_file(path);   // /data/cache/{state,store}.ncst → 自動入 NCMANIF
+    nc_cache_tbl_note_file(path);   // state.ncst → 自動入 NCMANIF（store.ncst 由 nc_state_db.c 自己 note）
     return ESP_OK;
 }
