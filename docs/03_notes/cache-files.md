@@ -9,7 +9,7 @@
 > （[`04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)、
 > `status.md` §7.770–§7.777 過程記錄）。
 >
-> **驗證**：final 驗證（2026-12-15 clean build `0314bc90`／OTA／上板）已填；
+> **驗證**：final 驗證（2026-12-15 clean build `2349bd67`／OTA／上板）已填；
 > 未上板／未觸發項目有明示（見 §7、§8.2、`status.md` §7.778）；正文唔會把舊 plan／
 > 舊 status 數字當成現況。
 >
@@ -517,25 +517,25 @@ owner 寫完檔 ──► nc_cache_tbl_note_file("/cache/x")   （刪除 → for
 
 ---
 
-## 7. 已知 remaining debt（honest；final v2 仍未做／未驗）
+## 7. 已知 remaining debt／風險（honest；final v2 仍未做／未驗；已驗項目列邊界）
 
 | 項目 | 現時狀態 | 影響／備註 |
 |---|---|---|
 | pixel owner data 並發 snapshot | manager 唔保管 data、冇跨任務鎖；owner data 生命週期由 owner 管（例如 paint 內 reload／換 layout；lookup 回傳 pointer） | 非 owner 任務長時間持有 pointer／同時讀寫有風險；現時靠 owner 自己同步（如 paint plan mutex／render swap）；未做通用 snapshot／lock |
-| decode tick I/O | cache note 嘅 stat＋SHA-256 喺 decode tick 做 | 大檔（例如 ~460 KB layout `.ncc`）最壞 SHA 時間**未量**（clean build 板上冇 layout `.ncc`）；manifest 1.1 KB validate 正常；仍待量大檔 |
+| decode tick I/O | cache note 嘅 stat＋SHA-256 喺 decode tick 做 | 細檔已驗（layout 300 B；manifest 1–3 KB validate 正常）；大檔（例如 ~460 KB layout `.ncc`）最壞 SHA 時間**未量**；仍待量大檔 |
 | manager lock／seqlock | `cache_tbl` 欄位 32-bit 對齊但唔保證整筆一致；冇 seqlock | `status cache` 診斷可能短暫唔一致；唔應該用嚟做決策／同步 |
 | dual-decoder 並發 | file_action tick（scan／note／manifest）已用 `nc4_bus.c` tick mutex serialize；**command handler 用 static buffers** 仍係兩個 decode task 共用 | handler 由 `s_lock` 序列化大部分；但 dual-decoder 下 static buffer 仍屬剩餘風險，未做 per-decoder buffer；tick 已唔會並行 |
 | manifest append-only 膨脹 | DEL 係 stub；只有 full scan 會 compact | 長期大量改動後 manifest 變大；掃描／讀取成本上升；未做自動 compaction |
-| LRU eviction 上板驗證 | clean build 板上冇 layout `.ncc`，LRU **未觸發**；host `pxLayout_test` 覆蓋 strict 檔名／cache key／atomic save | 需大 mode／預算壓力才觸發；又或等有 layout `.ncc` 時再驗 cleanup→DEL |
-| schedule.ncc／store.ncst auto-index | **未上板驗**：clean build DB n=0 未觸發 store；CP-F ModeTest `tasks.json` 冇 sched task（`rt` 冇 sched），上傳 `/schedule.json` + reboot 後冇 `/cache/schedule.ncc`；host `sched_test`／`ncStore_test` 通過、code 已接 note／forget | 需有 schedule task／store 寫入嘅環境再驗 manifest 見到 `/cache/schedule.ncc`、`/cache/store.ncst` |
+| LRU eviction 上板驗證 | **已用測試 build 驗**（`2349bd67` + 臨時 `CONFIG_NETCORE_PIXEL_LAYOUT_CACHE_KB=1`）：5 mode 預建 → `快取超預算（768 + 272 > 1024）→ 刪最舊 …`；最終 4 `.ncc`（768 B），manifest 同 FS 一致、全部 200 | 只喺 1 KB 固定預算測試 build 觸發；final image 用預設 0（動態≈FAT free−96 KB），未喺預設預算下自然觸發 |
+| schedule.ncc／store.ncst auto-index | **已上板驗**：`STATUS_SET` 加 cred → `/cache/store.ncst` 56 B 入 manifest；臨時 `tasks.json` schedule L4/core0 + `/schedule.json` → `/cache/schedule.ncc` 110 B 入 manifest，`rt` 見 schedule、`排程完成（3 筆）`；測試後 final OTA reset 清走 | 正常 CP-F ModeTest `tasks.json` schedule 係 level -1；要開 task 先會寫 schedule cache（設計如此） |
 | cfg 只覆蓋 cfg domain | raw 讀 ~11.7 ms 仍要（NCSTATE 共用 hash）；miss 背景寫 ~200 ms 級；factory reset 後可能 miss 兩次 | 未做其他 domain 開機 cache；cache codec 只在板測（ESP_PLATFORM），host 未直接測 encode/decode |
 | names／layout 並發 | `px_layout` 只追蹤當前套用 key；prebuild 出嚟嘅 cache 檔唔逐個反映喺 status；reload 期間由 paint 自己 serialize | 要睇全部 cache 檔用 manifest／filesystem |
 | 舊 plan／舊 status 歷史 | §7.770–§7.777 保留作過程記錄（好多中間狀態／舊 API 已過時） | 以本檔＋status final 段為準；見 §10 |
 | 大 layout 單檔上限 | `FILE_KB=0` 實務 8 MB；真正護欄係動態總預算；最大實測 ~460 KB | 唔係格式上限；`PREBUILD_MAX=0` 會預建全部 mode（開機成本） |
-| manifest reconcile 板上 | clean build 已驗：刪 manifest → 自動 reconcile scan 重建 17 項；寫壞 manifest → 自動 scan 重建 17 項（pre-commit build 亦驗過同一路徑） | append fail／SHA fail／overflow／record-level 壞 CRC 只有 host test＋code review；未逐一上板 |
-| pixel asset 上傳期間 reload | 上傳 `/pixel/...` 時 `.part` 檔會令 `px_tree_fp` 變（fingerprint 掃 dir 內所有檔，包括 `.part`）→ 立即 reload；板上兩次 `FILE_CHUNK` 10 s ack timeout（重試後成功），同時見 `modecat: rename 失敗 → 直接寫` | 懷疑 reload／paint 直接 `save_now` 嘅 FAT 寫入同 decode 上傳重疊；未修；可考慮 fingerprint 忽略 `.part/.tmp/.bak`、modecat 落盤唔好由 paint 直接做。唔屬 cache final 核心，但會影響 WebMaster 上傳體驗 |
+| manifest reconcile 板上 | clean build 已驗：刪 manifest → reconcile scan 重建；寫壞 header → scan 重建；**record-level 壞 CRC（flip 最後 byte）→ log `記錄壞／截斷` → scan 重建 27 項** | append fail／SHA fail／overflow 需要 fault injection，只有 host／code review；未逐一上板 |
+| pixel asset 上傳 ack 遺失 | `.part` 指紋修正後，正常上傳唔再即時 reload；但重載／多 mode 預建期間仍偶爾見 `FILE_BEGIN`／`FILE_CHUNK` 等 ack timeout（board session 30 s 自動 abort；重試後成功；5 mode LRU 測試 2/5 PUT client 25 s timeout 但 board 完成） | 未根因；懷疑 NC4／USB reply 或 WebMaster request timeout 同 reload／log 重疊；唔影響 cache 正確性，但上傳體驗要再查 |
 
-> 以上係「未做／未驗」，唔係「做咗但文件冇寫」；任何新 claim 要附實測或標明未量。
+> 以上列「未做／未驗」同「已驗但邊界」；唔係「做咗但文件冇寫」；任何新 claim 要附實測或標明未量。
 
 ---
 
@@ -550,7 +550,8 @@ bash tools/hosttest/run_all.sh
 - **權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS`**；final v2 為 **44 支**
   （新增 `cacheFile_test`）；repo 內 `tools/hosttest/*/run.sh` 共 48 支，其中 4 支唔入 run_all。
   `tools/testenv/policy.json` 的 `host_tests.expected` 已對齊 44。
-  最終全綠結果：**44/44 全數通過**（2026-12-15；clean commit `0314bc90` 前後同一 code）。
+  最終全綠結果：**44/44 全數通過**（2026-12-15；clean commit `2349bd67` 前後同一 code；含新增
+  `pxLayout_test` [3b] range 子集 regression）。
 - 同 cache 直接相關：
   | 測試 | 覆蓋 |
   |---|---|
@@ -564,37 +565,49 @@ bash tools/hosttest/run_all.sh
   | `cfgstruct_test` | cfg parser／struct（cfg cache codec 本身只在 `ESP_PLATFORM` 編譯，host 未直接測） |
 - 新增／修改 cache test 要同時更新 `run_all.sh` 同 `policy.json`（`expected`）。
 
-### 8.2 上板驗證（final v2；2026-12-15 clean build `0314bc90`）
+### 8.2 上板驗證（final v2；2026-12-15 clean build `2349bd67`）
 
-- **Build**：ModeTest 1,677,520 B（0x1998d0）、fw `0314bc90`、app `b8e1607a`、idf v6.1.1、
-  `git_dirty=false`、image sha256 `77582944…`（全文見 `status.md` §7.778）。
-- **OTA**：32.45 s；target 0xEAB4；`applied=true`；首 boot `fw_new=1`（factory reset `/data`）。
-  CID `0xEAB4`／fw `0314bc90`／app `b8e1607a`／rst 3。
+- **Build**：ModeTest 1,677,488 B（0x1998b0）、fw `2349bd67`、app `87e3b009`、idf v6.1.1、
+  `git_dirty=false`、image sha256 `b76c50e0…`（全文見 `status.md` §7.778）。
+- **OTA**：33.04 s；target 0xEAB4；`applied=true`；首 boot `fw_new=1`（factory reset `/data`）。
+  CID `0xEAB4`／fw `2349bd67`／app `87e3b009`／rst 3。
 - **已驗**：
-  1. OTA 後第一次 boot（`/data` reset）：自動 scan 16 檔 → manifest 17 項，cache 3
-     （`/cache/state.ncst` 153、`/cache/ui_registry.ncr` 2676、`/cache/cfg.ncst` 3956）；
-     三個 cache 檔 HTTP 200；`cfg.ncst` 由背景寫自動入索引。
-  2. 3 次開機：boot1／boot2 cfg miss（boot1 CID 寫回令 raw hash 變）；boot3 **cfg HIT**
-     （hit=1、parse_us=0、load_us=2773、cfg_us=14901）；state **fast=1**（state_us=3439、hit=1）。
-  3. UI registry ver 2：key `2257009811` 跨 boot 不變、`ui_registry.ncr` 2676 B、冇 `.bak`、
-     manifest 17 項跨 boot 不變 → hit（log ring 冇保留 hit 行）。
-  4. 刪 `/cache/manifest.ncst` → 自動 reconcile scan 重建 17 項；寫壞 manifest（header 壞）→
-     自動 scan 重建 17 項。
-  5. `status cache` 7 slot 均有合理 state；clean boot 為 cfg／ui_pages／px_mode_catalog／
-     res_index valid、px_assets／px_names default（`/data/pixel` 只有 README）、px_layout empty
-     （冇 mode）；`status cache` 冇 `n`。
-  6. pre-commit build（同 code）上傳 pixel 測試 assets：`names.ncc`／`modes.ncst` 自動入
-     manifest；刪除 assets 後 manifest DEL 回復 17 項。
+  1. OTA 後第一次 boot：自動 scan 16 檔 → manifest 17 項；上傳 sample pixel assets 後
+     **7/7 slot valid**、manifest 24 項；`/cache/e0d52c27.ncc` 300 B HTTP 200；
+     px_layout key 3772066855、bytes 256；開機由快取讀取。
+  2. cfg：boot1 miss（背景寫 420612 µs）→ boot2 **HIT**（hit=1、parse_us=0、load_us=2789、
+     cfg_us=14954）；state **fast=1**（state_us=3464、hit=1）。
+  3. UI registry ver 2：key 1788982811 跨 boot 不變、`ui_registry.ncr` 2676 B、冇 `.bak` → hit。
+  4. key 失效：改 used effect（`eyes.step` 1→2）→ key 變 0x2c8c7f56、新 `.ncc` 300 B；
+     舊 `e0d52c27.ncc` **HTTP 404**；manifest 只列新 key；log `cache 清理：刪走 1 個舊 key`。
+  5. manifest：刪檔 → reconcile scan 重建；寫壞 header → scan 重建；record-level 壞 CRC
+     （flip 最後 byte）→ `索引要 reconcile：記錄壞／截斷` → `FILE_SCAN 完成：27 個檔`。
+  6. store auto-index：`STATUS_SET` 加 cred → `/cache/store.ncst` 56 B 入 manifest。
+  7. schedule auto-index：臨時 `tasks.json` schedule L4/core0 + `/schedule.json` → schedule
+     task 啟動、`排程完成（1 cycle、共 3 筆、sent=3、drops=0）`、`/cache/schedule.ncc` 110 B
+     入 manifest。
+  8. LRU：測試 build（`2349bd67` + 臨時 `CONFIG_NETCORE_PIXEL_LAYOUT_CACHE_KB=1`；dirty
+     1,677,280 B／sha `07ea60fd…`／app `1216c09f`／OTA 32.42 s）5 mode 預建 → log
+     `快取超預算（768 + 272 > 1024）→ 刪最舊 …`；最終 4 `.ncc`（768 B），manifest 4 項、
+     全部 HTTP 200。
+- **由板上驗證發現並修正**：
+  - `nc_px_layout_build`：`group_fill` 以前用 range 後 `total_need` 做 tmp 上限；group 大過
+    range（group 64、range 0:16）會 fill 唔落 → `skip_empty`。改用 `total_full`；
+    `pxLayout_test` 加 [3b]。
+  - `px_tree_fp`：忽略 `.part/.tmp/.bak`，上傳期間唔再觸發無謂 reload（原本令 FILE_CHUNK
+    ACK timeout）。
 - **未上板／未觸發（唔好當已驗）**：
-  - **layout `.ncc`／LRU／pixel key 失效**：host sample mode layout build 失敗
-    （`ESP_ERR_NOT_FOUND`、skipped e=1/e=2），板上冇產生 `.ncc`；改 map／effects／pixel_hint
-    → 舊 key DEL／新 key SET 未在板驗。host `pxLayout_test` 覆蓋 key 敏感度／strict 檔名／
-    atomic save／cache 清理 predicate。
-  - **store／schedule auto-index**：clean build DB n=0 未觸發 store；CP-F ModeTest `tasks.json`
-    只有 lvgl_task／render_task，`rt` 冇 schedule task，上傳 `/schedule.json` + reboot 後未有
-    `/cache/schedule.ncc`。host `ncStore_test`／`sched_test` 通過、code 已接 note／forget。
-  - **record-level 壞 CRC／append fail／overflow／SHA fail**：host `ncManif_test` 覆蓋；
-    板上只驗 header 壞（自動重建），未逐一驗。
+  - **append fail／overflow／SHA fail**：需要 fault injection；host `ncManif_test`／`cache_test`
+    覆蓋 record CRC、note ring overflow；file_action MANQ／SHA／append 失敗路徑只有 code review。
+  - **大 layout SHA 時間**：板上 layout 300 B；~460 KB 大 layout 未量。
+  - **LRU 預設動態預算**：只喺 1 KB 測試 build 觸發；final image 預設 0（動態≈FAT free−96 KB）
+    未自然觸發。
+  - **上傳 ack 偶發遺失**：重載／多 mode 預建時曾見 FILE_BEGIN／CHUNK ack timeout；
+    board session 30 s abort、重試成功；未根因。
+- **build 身分**：key 失效／store／schedule／record 壞 CRC 喺同一 commit `2349bd67` 的首次
+  clean build（sha `a93eebf6…`／app `a81cb0c4`）驗；final 重 build（sha `b76c50e0…`／
+  app `87e3b009`）再驗 7/7 valid／layout 300 B／cfg hit／state fast；LRU 用 1 KB 測試 build
+  （dirty sha `07ea60fd…`／app `1216c09f`）。code 相同。
 - 上板數字只可信「同一板、同一映像、同一 IDF」；跨版本／跨機唔可以比。記錄要寫
   `fw`／`app`／`idf`／板 cid／image sha256。
 

@@ -111,7 +111,7 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 | Task F：cfg 開機 cache | ✅ | final ver 2、snapshot、重試、atomic |
 | 統一檔案索引（auto-index） | ✅ | cache 檔寫完／刪除自動 SET／DEL；final 加 CRC／validate／reconcile |
 | Option A 架構決策 | ✅ 2026-12-15 | 見 §3 D1／`cache-files.md` §6 |
-| final v2 收尾（manager cleanup／layout key／manifest／cfg/UI／store-schedule index） | ✅ 2026-12-15（設計＋實作＋host／build／OTA／上板） | clean `0314bc90`／OTA 32.45 s／cfg hit 14.9 ms／state fast 3.44 ms／manifest 17 項／刪及壞 manifest 自動重建；layout `.ncc`／LRU／store／schedule 上板未觸發（見 `status.md` §7.778） |
+| final v2 收尾（manager cleanup／layout key／manifest／cfg/UI／store-schedule index） | ✅ 2026-12-15（設計＋實作＋host／build／OTA／上板＋追加驗證） | clean `2349bd67`／OTA 33.04 s／7/7 valid／cfg hit 14.95 ms／state fast 3.46 ms／manifest 24 項／layout `.ncc` 300 B；key 失效→舊 404＋新 200；store／schedule auto-index、record 壞 CRC、LRU（1 KB 測試 build）已驗；append fail／overflow／SHA fail 仍未上板（見 `status.md` §7.778） |
 
 ---
 
@@ -119,15 +119,17 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 
 - **最終權威文件**（行為／操作／failure／debt／tests）：
   [`../03_notes/cache-files.md`](../03_notes/cache-files.md)。
-- **最終驗證數字／上板記錄**：[`status.md`](status.md) §7.778（2026-12-15 clean build `0314bc90`／OTA／上板；未觸發項目有明示）。
+- **最終驗證數字／上板記錄**：[`status.md`](status.md) §7.778（2026-12-15 clean build `2349bd67`／OTA／上板＋追加驗證；未驗項目有明示）。
 - **過程記錄**：[`status.md`](status.md) §7.770–§7.777（2026-12-14～15；中間狀態，唔係現況）。
 - **歷史 plan**：[`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
 - **Host tests**：`bash tools/hosttest/run_all.sh`（final **44 支**；權威＝`run_all.sh` TESTS；
   `policy.json` expected=44）。最終全綠：**44/44**（2026-12-15）。
-- **上板結果**（詳細見 `cache-files.md` §8.2）：已驗 cfg hit／parse 0、state fast、UI cache
-  ver 2 穩定、manifest 自動入索引（cfg／state／ui_registry）、刪 manifest／壞 header →
-  reconcile scan 重建；**未觸發** layout `.ncc`／LRU／pixel key 失效／store／schedule
-  auto-index（clean build `/data/pixel` 空、CP-F ModeTest 冇 sched task、DB n=0）。
+- **上板結果**（詳細見 `cache-files.md` §8.2）：已驗 7/7 valid、layout `.ncc` 300 B、
+  cfg hit／parse 0、state fast、UI ver 2 穩定、manifest 自動入索引（cfg／state／ui_registry／
+  names／modes／layout）、刪 manifest／壞 header／record 壞 CRC → reconcile scan 重建；
+  pixel key 失效→舊 `.ncc` 404＋清理；store／schedule auto-index；LRU（1 KB 測試 build）。
+  **未驗** append fail／overflow／SHA fail（fault injection）、大 layout SHA 時間、預設動態
+  預算下 LRU；另有上傳 ack 偶發遺失（重試成功，未根因）。
 - **環境**：IDF v6.1.1（三環境統一）；記錄要寫 `fw`／`app`／`idf`／板 cid／image sha256
   （見 `AGENTS.md` §0.5／鐵律 12）。
 
