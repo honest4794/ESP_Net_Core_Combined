@@ -862,7 +862,7 @@ python -m pytest -q
 - `tests/test_cache_tool.py` 覆蓋 NCDICT parser／sniff／summary、GET `/api/cache`、
   scan／delete／verify 全部 API、delete 防護、verify 問題分類、AI list、frontend wired。
 - 本文件最後更新時跑 `python -m pytest web_tools/webmaster/tests/test_cache_tool.py -q` →
-  **38 passed**。全套數量（README 寫 **395 passed + 2 skipped**）見
+  **38 passed**。全套數量（**394 passed + 2 skipped**，共 396）見
   [`web_tools/README.md`](../../web_tools/README.md)。
 
 ### 10.3 上板／Web live validation（本輪摘要）
