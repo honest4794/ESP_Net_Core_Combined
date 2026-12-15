@@ -523,9 +523,14 @@ static bool layout_cache_trim(size_t need, const char *skip)
 // 一改，key 就變；舊 key 唔應該繼續佔 FAT 預算）。keys 係目前所有 mode 的 key。
 // 只認 strict 8-hex <key>.ncc；schedule.ncc／names.ncc 一定唔碰。
 // 舊 .layout（migration）順手清走，並通知 manifest DEL。
-static void cache_cleanup_stale(const uint32_t *keys, uint32_t nkeys)
+// 清走唔喺 valid keys 入面嘅 layout cache（同舊 `.layout`）。
+// nkeys==0 係合法：「目前冇任何有效 key」→ 全部 layout cache 都係 stale（例如
+// modes=0／px=0／四層載入失敗）。以前呢度直接 return，令呢啲情況永遠唔清、
+// `.ncc` 一路累積；呼叫端一定要連 early-return 路徑都叫到。
+// keep_key：剛寫入／即將用嘅 key；唔好因 NCE 值流並發變更而誤刪。
+static void cache_cleanup_stale(const uint32_t *keys, uint32_t nkeys, uint32_t keep_key)
 {
-    if (keys == NULL || nkeys == 0) {
+    if (keys == NULL && nkeys > 0) {
         return;
     }
     char cdir[96];
@@ -554,7 +559,7 @@ static void cache_cleanup_stale(const uint32_t *keys, uint32_t nkeys)
         if (!nc_px_layout_cache_file_key(fn, &v)) {
             continue;
         }
-        bool valid = false;
+        bool valid = (keep_key != 0 && v == keep_key);
         for (uint32_t i = 0; i < nkeys; i++) {
             if (v == keys[i]) {
                 valid = true;
@@ -572,8 +577,8 @@ static void cache_cleanup_stale(const uint32_t *keys, uint32_t nkeys)
     }
     closedir(d);
     if (removed > 0) {
-        ESP_LOGI(TAG, "cache 清理：刪走 %u 個舊 key（目前有效 key=%u）",
-                 (unsigned)removed, (unsigned)nkeys);
+        ESP_LOGI(TAG, "cache 清理：刪走 %u 個無效 key（有效 key=%u、keep=%08lx）",
+                 (unsigned)removed, (unsigned)nkeys, (unsigned long)keep_key);
     }
 }
 
@@ -1014,6 +1019,61 @@ static esp_err_t build_asset_tbl_into(nc_px_asset_tbl_t *dst, const nc_px_mode_t
     return ESP_OK;
 }
 
+// 按「目前所有 mode 的內容 key」清走無效 layout cache；modes==0／px==0 時
+// 全部 layout cache 都已經冇用 → 全部清（呢個就係之前刪晒 mode 後舊 `.ncc`
+// 一路累積嘅漏洞：cache_prebuild_missing 喺 modes==0 時 early-return，
+// 而 content_reload 喺冇 mode 時亦未行到 prebuild）。
+// keep_key：剛寫入／即將用嘅 key（NCE 值流並發變更時唔好誤刪）。
+static void layout_cache_cleanup_current(uint32_t keep_key)
+{
+    const nc_px_mode_tbl_t *modes = nc_px_mode_table();
+    if (modes == NULL || modes->n == 0 || s_content.px == 0) {
+        cache_cleanup_stale(NULL, 0, keep_key);
+        return;
+    }
+    nc_px_asset_tbl_t *tmp = nc_px_asset_tbl_alloc(0);
+    if (tmp == NULL) {
+        ESP_LOGW(TAG, "cache 清理：臨時 asset 表配置失敗 → 今次唔清舊 key");
+        return;
+    }
+    uint32_t *valid_keys = (uint32_t *)malloc((size_t)modes->n * sizeof(*valid_keys));
+    if (valid_keys == NULL) {
+        ESP_LOGW(TAG, "cache 清理：valid_keys 配置失敗 → 今次唔清舊 key");
+        nc_px_asset_tbl_free(tmp);
+        return;
+    }
+    uint32_t nkeys = 0;
+    uint32_t key_skipped = 0;
+    for (uint32_t mi = 0; mi < modes->n; mi++) {
+        const nc_px_mode_t *m = &modes->item[mi];
+        const nc_px_map_t *map = select_map(m);
+        if (map == NULL || build_asset_tbl_into(tmp, m) != ESP_OK) {
+            key_skipped++;
+            ESP_LOGW(TAG, "cache 清理：mode %s 計唔到 key（%s）→ 保守跳過",
+                     (m->name != NULL) ? m->name : "?",
+                     (map == NULL) ? "冇 map" : "asset 表建唔起");
+            continue;
+        }
+        valid_keys[nkeys++] = nc_px_layout_cache_key(
+            m->hash, map->hash, s_content.px, nc_px_layout_assets_hash(tmp));
+    }
+    if (nkeys > 0) {
+        cache_cleanup_stale(valid_keys, nkeys, keep_key);
+        if (key_skipped > 0) {
+            ESP_LOGW(TAG, "cache 清理：%u 個 mode 計唔到 key（跳過），其餘 %u 個照清",
+                     (unsigned)key_skipped, (unsigned)nkeys);
+        }
+    } else if (keep_key != 0) {
+        // 只保留剛寫入嘅 key；其餘（包括計唔到 key 嘅 mode 舊檔）都唔再有效。
+        cache_cleanup_stale(NULL, 0, keep_key);
+    } else {
+        ESP_LOGW(TAG, "cache 清理：冇任何有效 key（%u 個 mode 失敗）→ 保留現有 cache",
+                 (unsigned)key_skipped);
+    }
+    free(valid_keys);
+    nc_px_asset_tbl_free(tmp);
+}
+
 #if CONFIG_NETCORE_PIXEL_APPLY_PIPE
 // ── flat 表 chunk 預取：core0 worker 做 PSRAM→internal memcpy ──
 
@@ -1387,6 +1447,9 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
                          build_us, (unsigned)cache_bytes);
             }
         }
+        // 重建／key 變（例如 NCE 值流長度改）時，清走唔再有效嘅舊 layout key；
+        // keep ckey 防 NCE 並發變更誤刪今次寫入嘅檔。
+        layout_cache_cleanup_current(ckey);
     }
     if (pe != ESP_OK || s_content.layout.njobs == 0) {
         ESP_LOGW(TAG, "layout err=%s", esp_err_to_name(pe));   // 短行（長行會被截斷）
@@ -1487,10 +1550,11 @@ static esp_err_t content_reload(void)
     xSemaphoreGive(s_plan_mtx);
     s_px_tree_fp = px_tree_fp(s_content.pixel_dir);
     s_px_tree_fp_ok = true;
-    if (le == ESP_OK) {
-        (void)nc_cache_tbl_clear(NC_CACHE_TBL_PX_LAYOUT,
-                                 NC_CACHE_TBL_OWNER_PIXEL_PAINT);
-    }
+    // 即使之後 le!=OK／冇 mode early-return，都要先清走唔再有效嘅 layout cache
+    // （modes=0 時會全部清），唔可以留低舊 `.ncc` 累積。
+    layout_cache_cleanup_current(0);
+    (void)nc_cache_tbl_clear(NC_CACHE_TBL_PX_LAYOUT,
+                             NC_CACHE_TBL_OWNER_PIXEL_PAINT);
     nc_content_on_scan_done(le == ESP_OK);
     if (le != ESP_OK) {
         content_set_fallback("reload：四層載入失敗");
@@ -1692,11 +1756,12 @@ static void content_start_pipeline(void)
     log_tree(pixel_dir);
     s_px_tree_fp = px_tree_fp(pixel_dir);
     s_px_tree_fp_ok = true;
+    layout_cache_cleanup_current(0);   // modes=0／le 失敗都要清走舊 layout cache
+    (void)nc_cache_tbl_clear(NC_CACHE_TBL_PX_LAYOUT, NC_CACHE_TBL_OWNER_PIXEL_PAINT);
     if (le != ESP_OK) {
         content_set_fallback("四層載入失敗（/data/pixel 缺失或 effects 全壞）");
         return;
     }
-    (void)nc_cache_tbl_clear(NC_CACHE_TBL_PX_LAYOUT, NC_CACHE_TBL_OWNER_PIXEL_PAINT);
     (void)nc_content_boot_after_scan(pixel_dir);
 
     // ③ 起播 mode：先 (a) NCSTORE 上次選擇（跨重開機；UI confirm 寫）→
@@ -1779,6 +1844,9 @@ static void content_start_pipeline(void)
 // 亦避免一次過寫滿 FAT；cache 總量另有 layout_cache_save() 的預算／LRU 把關。
 static void cache_prebuild_missing(void)
 {
+    // 先按「目前所有 mode」清走無效 layout cache；無論之後 modes==0／px==0／
+    // OOM early-return，都唔會再累積舊 `.ncc`。
+    layout_cache_cleanup_current(0);
     const uint32_t max_modes = (uint32_t)CONFIG_NETCORE_PIXEL_LAYOUT_PREBUILD_MAX;
     const nc_px_mode_tbl_t *modes = nc_px_mode_table();
     if (modes == NULL || modes->n == 0 || s_content.px == 0) {
@@ -1831,45 +1899,6 @@ static void cache_prebuild_missing(void)
         ESP_LOGW(TAG, "開機預建：臨時 asset 表配置失敗 → 略過");
         free(cand);
         return;
-    }
-    // 先清舊 cache 再建新表（否則舊 cache 可能先佔滿 FAT，令新 cache save 失敗）。
-    // 有效 key 按「全部 mode」計，唔可以綁死 n == modes->n：PREBUILD_MAX>0 時只預建
-    // 頭 N 個，但其餘 mode 的 cache 一樣仲有效，唔應該當 stale 清走。
-    // 單一 mode 計唔到 key（冇 map／asset 表建唔起）就跳過該 mode，唔好連累其他 mode；
-    // 一個 key 都計唔到就唔清（保留現有 cache，唔會全清）。
-    {
-        uint32_t *valid_keys = (uint32_t *)malloc(
-            (size_t)((modes->n > 0) ? modes->n : 1u) * sizeof(*valid_keys));
-        if (valid_keys == NULL) {
-            ESP_LOGW(TAG, "cache 清理：valid_keys 配置失敗 → 今次唔清舊 key");
-        } else {
-            uint32_t nkeys = 0;
-            uint32_t key_skipped = 0;
-            for (uint32_t mi = 0; mi < modes->n; mi++) {
-                const nc_px_mode_t *m = &modes->item[mi];
-                const nc_px_map_t *map = select_map(m);
-                if (map == NULL || build_asset_tbl_into(tmp, m) != ESP_OK) {
-                    key_skipped++;
-                    ESP_LOGW(TAG, "cache 清理：mode %s 計唔到 key（%s）→ 保守跳過",
-                             (m->name != NULL) ? m->name : "?",
-                             (map == NULL) ? "冇 map" : "asset 表建唔起");
-                    continue;
-                }
-                valid_keys[nkeys++] = nc_px_layout_cache_key(
-                    m->hash, map->hash, s_content.px, nc_px_layout_assets_hash(tmp));
-            }
-            if (nkeys > 0) {
-                cache_cleanup_stale(valid_keys, nkeys);
-                if (key_skipped > 0) {
-                    ESP_LOGW(TAG, "cache 清理：%u 個 mode 計唔到 key（跳過），其餘 %u 個照清",
-                             (unsigned)key_skipped, (unsigned)nkeys);
-                }
-            } else {
-                ESP_LOGW(TAG, "cache 清理：冇任何有效 key（%u 個 mode 失敗）→ 保留現有 cache",
-                         (unsigned)key_skipped);
-            }
-            free(valid_keys);
-        }
     }
     uint32_t present = 0, built = 0, too_big = 0, failed = 0;
     s_prebuild.f_map = s_prebuild.f_build = s_prebuild.f_save = 0;
