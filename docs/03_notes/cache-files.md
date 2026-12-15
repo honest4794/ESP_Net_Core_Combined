@@ -3,6 +3,8 @@
 > **定位**：呢份係 **cache 系統唯一總入口／權威文件**（2026-12-15 統一 cache key 字典版）。
 > 接手／改 cache 之前**只讀呢份就夠**：定義、不變量、manager、統一字典、真實檔案表、layout 流程、
 > 失效、索引、reconcile、操作、failure semantics、已知債、測試。
+> **階段狀態（2026-12-15）**：cache 階段**已正式收尾**（`status.md` §7.784）；冇 mandatory
+> 下一步；未做嘅只係 non-blocking backlog（見 §7.784）同未 push。
 >
 > **權威次序**：程式碼＋最新實測 > 本檔 > [`cache-dictionary.md`](cache-dictionary.md)
 > （NCDICT 格式／owner contract 細節）> [`px-cache-plan.md`](../00_pm/px-cache-plan.md)（舊 final v2

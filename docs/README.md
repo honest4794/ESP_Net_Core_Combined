@@ -7,7 +7,7 @@
 > NCDICT 格式／API／lifecycle → [`03_notes/cache-dictionary.md`](03_notes/cache-dictionary.md)；
 > 舊 final v2 設計（歷史） → [`00_pm/px-cache-plan.md`](00_pm/px-cache-plan.md)；
 > 舊 plan 歷史 → [`04_evolution/cache-plan-history.md`](04_evolution/cache-plan-history.md)；
-> 最終驗證數字 → [`00_pm/status.md`](00_pm/status.md) §7.778–§7.783（2026-12-15 Option A build／OTA／上板／Web live；§7.781 layout 4 位 hex 檔名補正；§7.782 WebMaster 機器檔檢視器；§7.783 cache 最終審計 close-out；未觸發項目有明示）。下一階段 state producer 方向草案 → [`00_pm/state-ownership-plan.md`](00_pm/state-ownership-plan.md)。
+> 最終驗證數字 → [`00_pm/status.md`](00_pm/status.md) §7.778–§7.784（2026-12-15 Option A build／OTA／上板／Web live；§7.781 layout 4 位 hex 檔名補正；§7.782 WebMaster 機器檔檢視器；§7.783 cache 最終審計 close-out；§7.784 cache 正式收尾；未觸發項目有明示）。下一階段 state producer 方向草案 → [`00_pm/state-ownership-plan.md`](00_pm/state-ownership-plan.md)。
 
 ## 五個分類怎麼選
 

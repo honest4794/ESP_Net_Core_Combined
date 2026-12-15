@@ -6,6 +6,23 @@
 > 對應 cache 系統已另行收尾（`status.md` §7.783）；**cache dictionary 嘅 owner 同
 > 呢個 state producer 係兩套唔同嘅概念，唔好纏埋**（§5）。
 
+## 0.0 接手摘要（2026-12-15，下一個對話框用）
+
+- **Cache 階段已收尾**：`status.md` §7.783／§7.784；冇 mandatory 下一步；未做嘅只係
+  backlog（LRU 新制自然觸發、store／schedule 真資料、fault injection／大 layout SHA、
+  上傳偶發、pixel boot 掃 JSON、Web verify 深度）同 **push**（未推）。
+- **下一階段由 Phase 1 開始**（唔改行為）：schema ownership manifest＋生成 C 表、
+  `nc_state_read()`／status、task `controls[]` claim、shadow audit、`state` 變成所有
+  runtime component 可讀依賴、修 `state_dump.py`／`state_budget.py` header drift。
+- **建議默認（未拍板，可改）**：先覆蓋 26 個 `class=value` key；config＝seed，
+  owner＝唯一 runtime producer；task 控制範圍用 compile-time `controls[]`（唔放
+  `tasks.json`）；pilot `log_debug_mode`／producer=`nclog`；0x1103 保留 wire 格式、
+  shadow→warning→enforce；要跨 OTA 保留的值放 NCSTORE／config，`state.ncst` 保持派生
+  cache；cache dictionary owner 完全分開。
+- **仍要你決定**：§6 的 producer mapping（LED／I80／SPI／frame_ms；last mode／
+  current／on_end；pixel brightness；credentials）、0x1103 兼容期限、persistence 權威、
+  pilot 次序、task 定 module 做 producer、legacy NVS 去留。
+
 ---
 
 ## 0. 一句話
@@ -371,4 +388,3 @@ Legacy `nc_state.c` 改名／文件化或收斂；修 state_dump／state_budget 
 - Tool drift：`tools/state_dump.py`／`tools/state_budget.py` header 26 B，但
   `nc_state_blob.h` ver 2 header 係 30 B。
 - Cache 邊界：`cache-dictionary.md` §2；`cache-files.md` §0.2；`nc_cache_dict.c`。
-

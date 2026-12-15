@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正＋cache 最終審計 close-out；§7.780–§7.783 final 驗證已填）。
+> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正＋cache 最終審計 close-out＋cache 正式收尾；§7.780–§7.784 final 驗證已填）。
 
 > **最新狀態（2026-12-15）**
 > - **快取系統（Option A，統一 cache key 字典）**：所有 cache 一律 `.ncst`；`/data/cache/keys.ncst`
@@ -26,6 +26,8 @@
 >   `.ncst.tmp` boot sweep、WebMaster 只可刪 LAYOUT payload、sim manifest filter 對齊）。
 >   **快取階段可收尾**；剩餘 known limits 見 §7.783（pixel boot 掃 JSON、LRU 新制上板未觸發、
 >   store／schedule empty、fault injection、上傳偶發）。
+> - **Cache 正式收尾（§7.784）**：**已完成，冇 mandatory 下一步**（code 已上板／docs 已寫）；
+>   剩餘只係 non-blocking backlog＋未 push。下一階段由 state ownership Phase 1 開始（§7.784）。
 > - **下一階段方向（草案，未實作）→ [`state-ownership-plan.md`](state-ownership-plan.md)**：
 >   per-leaf 一個 producer＋task 控制範圍＋所有人可讀 status；先 read／manifest／claim／shadow，
 >   再 pilot。**現況「所有成員可經 state manager 讀 status」未成立**（詳見草案 §1）。
@@ -36,7 +38,7 @@
 > - ⚠ **§7.770–§7.777 係 2026-12-14～15 嘅過程記錄**（中間狀態；舊 manager 有 KV／data／get、
 >   layout 用 `assets_gen`、cfg ver 1、UI cache 永遠 miss、`schedule.ncc` 未入索引等）。
 >   §7.778–§7.779 係 final v2／`.ncc` 年代記錄。**唔係現況**；睇現況讀 cache-files.md＋
->   cache-dictionary.md＋本頁 §1–§6＋§7.780–§7.783。
+>   cache-dictionary.md＋本頁 §1–§6＋§7.780–§7.784。
 
 ---
 
@@ -24162,3 +24164,32 @@ records CRC。原本 §7.781 嘅限制不變。
 **Commit**：本地 commit **`b156900b`**（firmware＋Web＋tests＋docs close-out）、
 **`3321fa24`**（state ownership 草案；clean build 版本）；本節 status 更新為下一個 docs commit；
 **未 push**。
+
+### 7.784 2026-12-15（cache 正式收尾：已完成，冇 mandatory 下一步）— final
+
+> **結論**：cache 系統**已完成並收尾**；唔使再改 cache 架構／唔使再做 mandatory
+> cache step。之後要處理嘅係下一階段 state ownership（草案）或者下列 backlog。
+> **未 push**（push 要另外明確同意）。
+
+- **已完成狀態**：code `b156900b`；clean build `3321fa24`（image 1,688,640 B／app
+  `52dc0e79`）；OTA 後上板 `fw=3321fa24`、dictionary 10 entries、`keys.ncst` 872 B、
+  `cfg.ncst` 3,956 B、`layout_0001.ncst` 300 B、verify clean、7/7 cache slots valid、
+  manifest 24（冇 `keys.ncst`）；畸形字典保護／tmp sweep／舊 layout migration 已上板驗；
+  docs close-out `c09a6000`。
+- **Non-blocking backlog（可以返去／下一個對話框處理，唔影響收尾）**：
+  1. LRU 新制自然上板觸發（host 已覆蓋 trim／entry remove）；
+  2. store／schedule 有真資料時驗 board touch；
+  3. manifest append fail／overflow／SHA fail fault injection、大 layout SHA 時間；
+  4. 上傳 ack 偶發 400／409／504／err_busy（舊已知）；
+  5. pixel 來源 boot 掃 JSON（未做 pixel catalog）；
+  6. Web `/api/cache/verify` 深度（只讀 header；唔重算 payload CRC／唔比對 layout header key）。
+- **下一階段入口**：state ownership 草案 →
+  [`state-ownership-plan.md`](state-ownership-plan.md)（§0.0 接手摘要）；先做 Phase 1
+  （read／manifest／controls／shadow，行為不變），再 pilot。建議默認：26 value keys first；
+  config＝seed、owner＝唯一 runtime producer；task `controls[]` 用 compile-time（唔放
+  `tasks.json`）；pilot `log_debug_mode`／`nclog`；cache dictionary owner 完全分開。
+- **要你之後拍板**：producer mapping（LED／I80／SPI／frame_ms、last mode／current／
+  on_end、pixel brightness、credentials）、0x1103 兼容期限、persistence 權威、pilot 次序、
+  task 定 module 做 producer、legacy NVS 去留。詳見草案 §6。
+- **Push**：`b156900b`、`3321fa24`、`c09a6000` 及更早 `1242ebdb`／`37202fc2` 全部本地、
+  **未 push**；要 push 請另外講。
