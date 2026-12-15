@@ -38,7 +38,7 @@ web_tools/
    │  ├─ index.html        外殼＋樣式（單頁）
    │  ├─ style.css
    │  └─ js/               24 個模組（見下面「前端結構」，零 build step）
-├─ tests/               pytest（403 passed ＋ 2 skipped；見下面「測試」）
+├─ tests/               pytest（404 passed ＋ 2 skipped；見下面「測試」）
    ├─ requirements.txt     執行期依賴
    └─ .simfs/  .venv/      ← 生成物（gitignore）
 ```
@@ -874,7 +874,7 @@ cd webmaster
 python -m pytest -q
 ```
 
-**405 個測試**（403 passed ＋ 2 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
+**406 個測試**（404 passed ＋ 2 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
 NC4 codec／分幀、模擬裝置檔案協議、OTA、REST/WS、drive API、
 共享 log／activity／AI actor、esptool 命令組裝、firmware ↔ UI 指令碼契約、C 語法 parse、
 **容器解析**（`.nct` header／manifest／CRC）、**啟動腳本**（分類／平台／防穿越）、

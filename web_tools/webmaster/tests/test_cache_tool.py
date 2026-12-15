@@ -460,6 +460,7 @@ def test_cache_get_fixture_entries_and_summary(client):
     entries = j["entries"]
     assert [e["kind_name"] for e in entries] == ["cfg", "layout", "mode"]
     assert [e["removable"] for e in entries] == [False, True, True]
+    assert [e["deletable"] for e in entries] == [False, True, False]
     assert entries[1]["path"] == "/cache/layout_0007.ncst"
     assert entries[2]["payload"] == "" and entries[2]["path"] is None
     assert entries[2]["attrs_named"]["name_id"] == 11
@@ -481,9 +482,9 @@ def test_cache_scan_triggers_both_commands(client):
     assert j["reload"]["json"]["ok"] == 1
     assert j["scan"]["cmd"] == "0x200B" and j["scan"]["sent"] is True
     assert j["issues"] == []
-    # 0x200B 冇 ack：manifest 應該已經重建，見到 keys.ncst 同 payload
+    # 0x200B 冇 ack：manifest 應該已經重建，見到 layout payload；keys.ncst 係索引，唔入 manifest
     m = client.get("/api/manifest").json()["data"]
-    assert "/cache/keys.ncst" in m
+    assert "/cache/keys.ncst" not in m
     assert "/cache/layout_0007.ncst" in m
 
 
@@ -544,13 +545,34 @@ def test_cache_delete_accepts_numeric_string_kind_and_id(client):
 def test_cache_delete_mode_entry_without_payload(client):
     clean_fixture(client)
     r = client.post("/api/cache/delete", json={"kind": "mode", "id": 7})
-    assert r.status_code == 200
-    j = r.json()
-    assert j["ok"] is True and j["partial"] is False
-    assert j["payload"] == {
-        "name": "", "path": None, "existed": None, "deleted": False,
-    }
-    assert j["reload"]["reply_cmd"] == "0xF070"
+    assert r.status_code == 409
+    det = r.json()["detail"]
+    assert det["kind"] == "mode_entry_not_deletable"
+    assert "/pixel/modes/" in det["msg"]
+    # 字典／來源不變：MODE entry 仍然在
+    entries = client.get("/api/cache").json()["entries"]
+    assert any(e["kind_name"] == "mode" and e["id"] == 7 for e in entries)
+
+
+def test_cache_delete_rejects_layout_payload_not_matching_id(client):
+    lay = pblob(M_LAYOUT, 5, width="u32")
+    entries = [
+        E(K_LAYOUT, id=7, flags=DYNAMIC_FLAGS, owner=3, payload_ver=5,
+          payload_size=len(lay), payload="layout_0008.ncst"),
+        E(K_LAYOUT, id=8, flags=DYNAMIC_FLAGS, owner=3, payload_ver=5,
+          payload_size=len(lay), payload="layout_0008.ncst"),
+    ]
+    put(client, "/cache/keys.ncst", nccachedict.encode(entries, generation=1))
+    put(client, "/cache/layout_0008.ncst", lay)
+    assert client.post("/api/scan").status_code == 200
+
+    r = client.post("/api/cache/delete", json={"kind": "layout", "id": 7})
+    assert r.status_code == 409
+    det = r.json()["detail"]
+    assert det["kind"] == "unsafe_payload"
+    assert "layout_0007.ncst" in det["msg"]
+    # 真正嘅 layout_0008.ncst 唔可以被 id=7 嘅畸形 entry 刪走
+    assert (sim_root(client) / "cache" / "layout_0008.ncst").is_file()
 
 
 def test_cache_delete_already_missing_payload(client):

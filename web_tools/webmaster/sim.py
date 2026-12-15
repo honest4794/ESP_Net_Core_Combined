@@ -538,7 +538,10 @@ class SimDevice:
             if not p.is_file():
                 continue
             rel = "/" + p.relative_to(self.root).as_posix()
-            if rel == "/manifest.json" or p.name.endswith((".bak", ".part", ".tmp")):
+            # 對齊 firmware manif_name_filtered()：索引檔（manifest／keys.ncst）同
+            # 暫存／備份副檔名唔入 manifest。
+            if p.name in ("manifest.json", "manifest.ncst", "keys.ncst") or \
+                    p.name.endswith((".bak", ".part", ".tmp", ".esptmp")):
                 continue
             data = p.read_bytes()
             obj[rel] = {

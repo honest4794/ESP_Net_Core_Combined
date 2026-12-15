@@ -133,6 +133,13 @@ int main(void)
     e = nc_cache_dict_find(NC_CACHE_KIND_CFG, 0);
     CHECK(e != NULL && e->source_fp == 0x1234u && e->payload_ver == 2 &&
           e->payload_crc == 0xABCDu && e->gen == g0 + 1, "CFG touch 欄位／gen");
+    {
+        const uint32_t gen_same = e ? e->gen : 0;
+        CHECK(nc_cache_dict_touch(NC_CACHE_KIND_CFG, 0, 0x1234u, 2, NC_CACHE_TBL_VALID, 0xABCDu),
+              "unchanged touch 回 true");
+        e = nc_cache_dict_find(NC_CACHE_KIND_CFG, 0);
+        CHECK(e != NULL && e->gen == gen_same, "unchanged touch 唔 incremen gen／唔重寫");
+    }
     CHECK(!nc_cache_dict_touch(NC_CACHE_KIND_CFG, 99, 1, 1, NC_CACHE_TBL_VALID, 0),
           "touch 不存在 key 回 false");
 
@@ -228,6 +235,15 @@ int main(void)
     fill_entry(&bad, NC_CACHE_KIND_LAYOUT, 9, "a/b.ncst",
                NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED, NC_CACHE_TBL_OWNER_PIXEL_PAINT, 1);
     CHECK(!nc_cache_dict_upsert(&bad), "payload '/' 拒絕");
+    fill_entry(&bad, NC_CACHE_KIND_LAYOUT, 9, "store.ncst",
+               NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED, NC_CACHE_TBL_OWNER_PIXEL_PAINT, 1);
+    CHECK(!nc_cache_dict_upsert(&bad), "LAYOUT 指向 fixed payload（store.ncst）拒絕");
+    fill_entry(&bad, NC_CACHE_KIND_LAYOUT, 9, "layout_0008.ncst",
+               NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED, NC_CACHE_TBL_OWNER_PIXEL_PAINT, 1);
+    CHECK(!nc_cache_dict_upsert(&bad), "LAYOUT payload id 唔對拒絕");
+    fill_entry(&bad, NC_CACHE_KIND_MODE, 9, "layout_0009.ncst",
+               NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED, NC_CACHE_TBL_OWNER_MODE, 1);
+    CHECK(!nc_cache_dict_upsert(&bad), "MODE 有 payload 拒絕");
 
     /* remove dynamic：LAYOUT delete_payload 會 unlink＋entry 消失；MODE 保留 payload */
     CHECK(nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, 7, true), "remove LAYOUT/7");
@@ -267,6 +283,56 @@ int main(void)
     CHECK(nc_cache_dict_refresh_fixed(), "refresh_fixed");
     st = nc_cache_dict_find(NC_CACHE_KIND_STATE, 0);
     CHECK(st != NULL && st->state == NC_CACHE_TBL_EMPTY, "refresh_fixed missing → EMPTY");
+
+    /* 畸形 dictionary：LAYOUT/7 指向 store.ncst → load 拒絕成個字典重建；
+       store.ncst 必須原封不動（防 cleanup／delete 誤刪 fixed／權威檔）。 */
+    {
+        make_file(dir, "store.ncst", "STORE-DATA");
+        uint8_t rec[84];
+        memset(rec, 0, sizeof rec);
+        rec[0] = NC_CACHE_KIND_LAYOUT;      /* kind u16 */
+        rec[2] = (uint8_t)(NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED | NC_CACHE_F_EVICTABLE);
+        rec[4] = NC_CACHE_TBL_OWNER_PIXEL_PAINT;
+        rec[6] = NC_CACHE_TBL_VALID;
+        rec[7] = 5;
+        rec[8] = 7;                         /* id=7 */
+        const char *evil = "store.ncst";
+        memcpy(rec + 52, evil, strlen(evil) + 1);
+        uint8_t hdr[32];
+        memset(hdr, 0, sizeof hdr);
+        memcpy(hdr, "NCDICT", 6);
+        hdr[8] = 1; hdr[10] = 32; hdr[12] = 84;
+        hdr[16] = 1;                        /* count=1 */
+        hdr[20] = 1;                        /* generation=1 */
+        /* CRC32 of rec */
+        uint32_t c = 0xFFFFFFFFu;
+        for (size_t i = 0; i < sizeof rec; i++) {
+            c ^= rec[i];
+            for (int b = 0; b < 8; b++) {
+                c = (c >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(c & 1u)));
+            }
+        }
+        c = ~c;
+        hdr[24] = (uint8_t)(c & 0xFFu);
+        hdr[25] = (uint8_t)((c >> 8) & 0xFFu);
+        hdr[26] = (uint8_t)((c >> 16) & 0xFFu);
+        hdr[27] = (uint8_t)((c >> 24) & 0xFFu);
+        char kp[256];
+        snprintf(kp, sizeof kp, "%s/keys.ncst", dir);
+        FILE *kf = fopen(kp, "wb");
+        CHECK(kf != NULL, "write malformed keys.ncst");
+        if (kf != NULL) {
+            fwrite(hdr, 1, sizeof hdr, kf);
+            fwrite(rec, 1, sizeof rec, kf);
+            fclose(kf);
+        }
+        nc_cache_dict_reset_for_test();
+        CHECK(nc_cache_dict_init(dir) == ESP_OK, "malformed dict init rebuild");
+        CHECK(nc_cache_dict_total() == 8, "malformed dict → fixed 8（實得 %u）",
+              (unsigned)nc_cache_dict_total());
+        CHECK(file_exists(dir, "store.ncst"), "malformed LAYOUT→store.ncst 唔會被刪");
+        CHECK(nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, 7) == NULL, "malformed LAYOUT 冇入 dictionary");
+    }
 
     if (g_fail == 0) {
         printf("[cacheDict] OK\n");

@@ -255,6 +255,7 @@ int main(void)
     nc_cache_tbl_note_file("/cache/nope.bak");          // filter
     nc_cache_tbl_note_file("/cache/nope.part");         // filter
     nc_cache_tbl_note_file("/cache/manifest.ncst");     // filter
+    nc_cache_tbl_note_file("/cache/keys.ncst");         // filter：dictionary index 唔入 manifest
     nc_cache_tbl_note_file("../bad");                   // filter
     nc_cache_tbl_note_file("/data/cache/cfg.ncst");     // pending SET → /cache/cfg.ncst
     nc_cache_tbl_forget_file("/cache/old.ncc");         // pending DEL

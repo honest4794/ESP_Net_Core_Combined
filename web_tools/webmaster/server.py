@@ -748,6 +748,10 @@ def _cache_parsed_result(parsed: dict[str, Any], blob: bytes) -> dict[str, Any]:
         "summary": parsed.get("summary") or nccachedict.empty_summary(),
         "issues": parsed.get("issues") or [],
     }
+    # `removable`（parser）＝ dynamic／非 pinned；但實際 delete 只支援 LAYOUT payload
+    # （MODE 係來源 metadata，唔可以只刪 dict entry；fixed 一定唔得）。
+    for e in out["entries"]:
+        e["deletable"] = bool(e.get("removable")) and e.get("kind_name") == "layout"
     if not out["ok"]:
         errs = nccachedict.errors(parsed)
         out["detail"] = {"kind": "corrupt",
@@ -1403,12 +1407,29 @@ def create_app(sim_root: str | Path | None = None,
                 "msg": f"({kind_label}, id={eid}) 唔可以刪：{'、'.join(reasons)}",
                 "flags": entry["flag_names"],
             })
+        if kind_label == "mode":
+            raise HTTPException(status_code=409, detail={
+                "kind": "mode_entry_not_deletable",
+                "msg": ("MODE entry 跟來源 /pixel/modes/<mode>.json，唔可以只刪字典 entry；"
+                        "要移除請刪來源 mode JSON 再 reload（cleanup 會清 MODE／LAYOUT）。"),
+            })
+        if kind_label != "layout":
+            raise HTTPException(status_code=409, detail={
+                "kind": "not_deletable",
+                "msg": f"kind {kind_label} 唔支援喺 WebMaster 刪；只支援 LAYOUT payload。",
+            })
         payload = entry.get("payload") or ""
         path = entry.get("path")
         if payload and path is None:
             raise HTTPException(status_code=409, detail={
                 "kind": "unsafe_payload",
                 "msg": f"字典 payload 名唔安全：{payload!r}；拒絕砌路徑",
+            })
+        expect_payload = f"layout_{eid:04x}.ncst"
+        if not payload or payload != expect_payload:
+            raise HTTPException(status_code=409, detail={
+                "kind": "unsafe_payload",
+                "msg": f"LAYOUT payload 要係 {expect_payload}（收到 {payload!r}）；拒絕刪檔",
             })
 
         payload_result: dict[str, Any] = {

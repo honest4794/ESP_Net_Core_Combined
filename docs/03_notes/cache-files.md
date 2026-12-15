@@ -15,8 +15,8 @@
 > 全部退役，boot 清走；payload 格式不變（layout 除外，ver 4→5）。
 > 格式／API 細節見 [`cache-dictionary.md`](cache-dictionary.md)。
 >
-> **驗證**：本輪板＋Web live validation 摘要見 §10.3；最終 build／OTA 數字由 lead 補入
-> `status.md`。**舊 final v2（`.ncc` 年代）數字唔可以當成本輪結果**；正文唔會把舊 plan／舊 status
+> **驗證**：本輪板＋Web live validation 摘要見 §10.3；最終 build／OTA 數字見 `status.md`
+> §7.780–§7.783。**舊 final v2（`.ncc` 年代）數字唔可以當成本輪結果**；正文唔會把舊 plan／舊 status
 > 數字當成現況。
 >
 > **相關**：[`cache-dictionary.md`](cache-dictionary.md)（NCDICT v1 設計）、
@@ -562,7 +562,7 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
 | WebMaster 刪 `LAYOUT` entry | API 刪 payload → 送 `0xF06F`；owner reload 後重建（derived cache 可能返嚟） |
 | 刪 `layout_<mode_id:04x>.ncst`（Web／手動） | 下次 load miss → rebuild重建同一 path；字典 entry 由 owner upsert（如舊 entry 仍在，cleanup 會先 reconcile） |
 | 刪 `names.ncst` | 字典由四層 JSON 重建；**保留 layout**（只有壞格式 `INVALID_STATE` 才 drop layout） |
-| 刪 `keys.ncst` | 開機 init 重建 fixed 8；dynamic `MODE`／`LAYOUT` 由 paint cleanup／prebuild／apply 重新 discover；payload 檔本身仍在（fixed 立即 VALID）；最壞 miss 一次 |
+| 刪 `keys.ncst` | 開機 init 重建 fixed 8；dynamic `MODE`／`LAYOUT` 由 paint cleanup／prebuild／apply 重新 discover；fixed payload 仍在（立即 VALID），但 layout payload 會被 cleanup 當 orphan 清走再由 prebuild／apply 重建（大口 layout 會 rebuild；派生 cache 代價） |
 | `modes==0` | cleanup 清走全部 `LAYOUT`／`MODE`（mode 表空）＋layout 檔；`PX_LAYOUT` EMPTY |
 
 ---
@@ -752,11 +752,11 @@ python3 tools/cache_admin.py ./keys.ncst
 
 | 情境 | 行為 | 可觀察性 |
 |---|---|---|
-| 派生 cache 缺失 | 當 miss 重建；行為同冇 cache 一樣 | `status cache`（EMPTY／DEFAULT）＋log；字典 fixed `EMPTY`（`refresh_fixed`） |
+| 派生 cache 缺失 | 當 miss 重建；行為同冇 cache 一樣 | `status cache`（EMPTY／DEFAULT）＋log；字典 fixed `EMPTY`（init re-stat／caller `refresh_fixed`；冇自動 caller） |
 | cache 壞 magic／版本／size／CRC | 當 miss／重建；corrupt 檔：NCRED 由 loader 刪、state 由 JSON 重建、store 用 `.bak`；刪檔要 forget | log W；manifest 唔留 ghost |
-| `keys.ncst` 缺失／header 壞／CRC 壞／record 唔合法／duplicate | init 重建 fixed 8；dynamic（MODE／LAYOUT）由 owner 重新 discover；舊 dynamic metadata 丟失但 payload 仍在（fixed 立即 VALID） | log W「keys.ncst ... → 重建」；Web `/api/cache` `ok:false` 或重建後正常 |
+| `keys.ncst` 缺失／header 壞／CRC 壞／record 唔合法（含 kind→payload 錯）／duplicate | init 重建 fixed 8；dynamic（MODE／LAYOUT）由 owner 重新 discover；fixed payload 仍在（立即 VALID）；layout payload 會被 cleanup 清走再重建 | log W「keys.ncst ... → 重建」；Web `/api/cache` `ok:false` 或重建後正常 |
 | 字典 save 失敗（空間／IO） | RAM 已更新；回 false＋log W；下次 mutation／init 再試；唔可以扮成功 | log W；`touch`／`upsert`／`remove` 回 false；Web 可能見舊字典 |
-| 字典 record payload 名唔安全（`/`、`\`、`..`） | load 當壞檔重建；`upsert` 拒絕 | log W；caller 回 false |
+| 字典 record payload 名唔安全（`/`、`\`、`..`）／kind→payload 唔對（LAYOUT 指向 fixed 檔／另一 id／MODE 有 payload） | load 當壞檔重建（成個字典）；`upsert` 拒絕；`remove(..., true)` 亦拒絕 fixed payload 名（defense-in-depth，唔會刪 `store.ncst` 等） | log W；caller 回 false；Web 409／`bad_dictionary` |
 | 字典 remove fixed／pinned／authoritative | 拒絕、log W、回 false；Web 409 | log；API detail |
 | layout key／ver 唔夾 | 當 miss 重建（同 path 覆寫）；舊 entry 由 cleanup 清；唔影響播放 | log；manifest SET 新 size／SHA；字典 `source_fp` 更新 |
 | NCRED key 唔夾（fingerprint／version） | miss／rebuild；**保留檔案**（唔算壞檔） | log；rebuild 成功後 SET |
@@ -838,9 +838,9 @@ python3 tools/cache_admin.py ./keys.ncst
 | 上傳 ack 偶發遺失 | 舊已知問題（`.part` 指紋修正後正常上傳唔即時 reload；重載／多 mode 預建仍偶見 timeout）；未根因 | 唔影響 cache 正確性，但上傳體驗待查。 |
 | manager 限制 | 冇跨任務鎖／seqlock；dual-decoder command handler static buffers；owner data snapshot 問題；manifest append-only 膨脹 | 同 final v2；見 §0.2／§5.2；未在本輪處理。 |
 | `keys.ncst` 唔入 manifest | 刻意設計；只讀 manifest 嘅工具見唔到字典 | Web 快取頁直接讀；`cache_admin.py` 直接讀；manifest 唔係 cache 清單唯一真相。 |
-| WebMaster delete MODE | 刪 entry 唔改來源；mode JSON 仍在 → cleanup 再 upsert | 真正刪 mode 要刪來源 JSON；文件已明示。 |
+| WebMaster delete MODE | **拒絕**（API 409 `mode_entry_not_deletable`／UI 停用 Delete）；MODE 跟來源 JSON | 真正刪 mode 要刪來源 JSON；Web 只支援刪 LAYOUT payload（invalidation／重建）。 |
 | 舊文件／舊圖 | `px-cache-plan.md`、`cache-plan-history.md`、`status.md` §7.770–§7.779、歷史 HTML 圖仍有 `.ncc` 舊制內容 | 已標歷史／superseded；現況睇本檔＋`cache-dictionary.md`。 |
-| 板驗證範圍 | 見 §10.3；舊數字唔可以搬 | 最終驗證由 lead 補 `status.md`。 |
+| 板驗證範圍 | 見 §10.3；舊數字唔可以搬 | 最終驗證見 `status.md` §7.780–§7.783。 |
 
 ---
 
@@ -885,12 +885,12 @@ python -m pytest -q
   （UI registry header／pages）、NCSCHED（items／frames／CRC）、NCDICT（字典）、
   NCMANIF／NCMODES／NCNAMES／NCLAYOUT／NCSTATE／NCSTORE；未知 magic 唔標「權威」。
 - 本文件最後更新時跑 `python -m pytest web_tools/webmaster/tests/test_cache_tool.py -q` →
-  **38 passed**；`test_ncbin.py` **32 passed**。全套數量（**403 passed + 2 skipped**，共 405）見
+  **39 passed**；`test_ncbin.py` **32 passed**。全套數量（**404 passed + 2 skipped**，共 406）見
   [`web_tools/README.md`](../../web_tools/README.md)。
 
 ### 10.3 上板／Web live validation（本輪摘要）
 
-Lead 已完成嘅 live validation（詳細 build／OTA／最終數字由 lead 補 `status.md`）：
+Lead 已完成嘅 live validation（詳細 build／OTA／最終數字見 `status.md` §7.780–§7.783）：
 
 1. **OTA** 後 dictionary 有 **10 entries**（8 fixed ＋ `MODE/1` ＋ `LAYOUT/1`）；
 2. `POST /api/cache/verify` clean；
@@ -943,7 +943,7 @@ Lead 已完成嘅 live validation（詳細 build／OTA／最終數字由 lead �
 | [`px-cache-plan.md`](../00_pm/px-cache-plan.md) | **歷史** final v2（`.ncc` 年代）；已被統一 dictionary 取代 | 想知 2026-12-15 final v2 嘅設計背景；**唔好照做** |
 | [`04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md) | 更舊 plan（2026-12-14；已過時） | 追溯舊計劃；**唔好照做** |
 | [`status.md`](../00_pm/status.md) §7.770–§7.779 | **過程記錄**（2026-12-14～15；`.ncc` 年代／舊 API） | 查舊上板／舊發現；唔係現況 |
-| [`status.md`](../00_pm/status.md) 最新段 | 本輪最終驗證數字（由 lead 補） | 要最新 build／OTA／上板數字 |
+| [`status.md`](../00_pm/status.md) 最新段 | 本輪最終驗證數字（§7.780–§7.783） | 要最新 build／OTA／上板數字 |
 | [`state-storage-format.md`](state-storage-format.md) | NCSTATE／NCSTORE／NCMANIF／NCMODES／NCNAMES／NCCFGC／NCRED／NCSCHED／NCDICT 格式 | 改格式／解 blob |
 | [`pixel-storage-layout.md`](pixel-storage-layout.md) | pixel 路徑／副檔名／NCLAYOUT ver 5／NCNAMES | 改 pixel 儲存 |
 | [`../../web_tools/README.md`](../../web_tools/README.md) | WebMaster 快取頁／API 操作 | 用 Web 睇／刪／verify cache |

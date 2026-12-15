@@ -6,7 +6,7 @@
  *   · summary（by kind／state）＋ filter／search 表格（age 用 device uptime 計）；
  *   · entry 詳情（MODE attr[0..3] = name_id／mapping_id／assets_hash／layout_key）；
  *   · Refresh（GET）、Scan／Reconcile（0xF06F＋0x200B）、Verify（存在／大小／檔頭）、
- *     Delete（只准 dynamic／非 pinned；刪 payload 後送 0xF06F 令 owner reconcile）。
+ *     Delete（只准 LAYOUT dynamic payload；MODE 跟來源 JSON；刪 payload 後送 0xF06F）。
  *
  * 依賴：`api`／`$`／`state`／`toast`／`fmtBytes`／`fmtUptime`／`logLine`（00-core 等）。
  * 冇 build step；所有 selector 對應 index.html 的靜態 DOM。
@@ -365,7 +365,7 @@ const CachePage = (function () {
       return;
     }
     title.textContent = `${e.kind_name} / ${e.id}`;
-    title.className = "chip" + (e.removable ? " led" : "");
+    title.className = "chip" + (e.deletable ? " led" : "");
     if (e.path && e.payload) {
       dl.href = `/api/file?path=${encodeURIComponent(e.path)}`;
       dl.download = e.payload;
@@ -376,12 +376,13 @@ const CachePage = (function () {
       dl.removeAttribute("href");
     }
     const dictOk = !S.data || S.data.ok !== false;
-    const canDelete = !!e.removable && dictOk;
+    const canDelete = !!e.deletable && dictOk;
     del.disabled = !canDelete;
     del.title = canDelete
       ? `刪除 ${e.kind_name}/${e.id}：刪 payload → 送 0xF06F 令 owner reconcile`
       : (e.removable ? "字典損壞／未驗證通過：唔可以喺呢度刪"
-        : "fixed／pinned／非 dynamic 項唔可以喺呢度刪");
+        : (e.kind_name === "mode" ? "MODE 跟來源 JSON，唔可以只刪字典 entry"
+          : "fixed／pinned／非 dynamic 項唔可以喺呢度刪"));
 
     const rows = [
       ["kind", `${e.kind_name}（${e.kind}）`],
@@ -436,9 +437,11 @@ const CachePage = (function () {
     } else if (!dictOk) {
       body.appendChild(el("p", "muted",
         "字典損壞（CRC／格式唔對）：唔可以喺 WebMaster 刪，等 firmware 重建 keys.ncst 先。"));
-    } else if (!e.payload) {
+    } else if (e.kind_name === "mode") {
       body.appendChild(el("p", "muted",
-        "MODE entry 冇 payload：刪除只會送 0xF06F，等 owner reconcile 移除字典 entry。"));
+        "MODE entry 跟來源 /pixel/modes/<mode>.json；要移除請刪來源 mode JSON 再 reload（cleanup 會清 MODE／LAYOUT）。"));
+    } else if (!e.payload) {
+      body.appendChild(el("p", "muted", "呢個 entry 冇 payload，唔可以喺 WebMaster 刪。"));
     }
   }
 
@@ -640,14 +643,14 @@ const CachePage = (function () {
     if (!state.connected) { toast("未連線", "warn"); return; }
     const e = selectedEntry();
     if (!e) return;
-    if (!e.removable) {
-      toast("呢個 entry 唔可以刪（fixed／pinned／非 dynamic）", "warn");
+    if (!e.deletable) {
+      toast(e.kind_name === "mode"
+        ? "MODE 跟來源 JSON，唔可以只刪字典 entry；請刪 /pixel/modes/<mode>.json"
+        : "呢個 entry 唔可以刪（fixed／pinned／非 dynamic）", "warn");
       return;
     }
-    const what = e.payload ? `payload /cache/${e.payload}` : "（MODE 冇 payload）";
-    const extra = e.kind_name === "layout"
-      ? "\n\nLAYOUT 係可重建 cache：paint 下次需要時會重新 build。"
-      : (!e.payload ? "\n\nMODE 冇 payload：只會送 0xF06F 等 owner reconcile。" : "");
+    const what = `payload /cache/${e.payload}`;
+    const extra = "\n\nLAYOUT 係可重建 cache：paint 下次需要時會重新 build。";
     if (!confirm(`刪除 ${e.kind_name} / id=${e.id}？\n\n會刪 ${what}，再送 0xF06F（pixel reload）令 owner reconcile 字典 entry。${extra}`)) {
       return;
     }

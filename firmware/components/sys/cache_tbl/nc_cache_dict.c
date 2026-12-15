@@ -240,12 +240,73 @@ static bool kind_ok(nc_cache_kind_t kind)
     return kind > NC_CACHE_KIND_NONE && kind < NC_CACHE_KIND_MAX;
 }
 
-static bool entry_sane(const nc_cache_dict_entry_t *e)
+// 後面定義（legacy sweep 共用）；load／upsert 都要用嚟驗 kind→payload。
+static bool is_canonical_layout_name(const char *fn);
+static bool is_layout_like_name(const char *fn);
+
+// 字典唔可以指向／刪除 fixed payload（包括 store.ncst 權威 DB）。正常 owner 唔會
+// 寫出呢種 entry；呢層係 defense-in-depth：就算有人上傳畸形 keys.ncst，都唔會令
+// cleanup／Web delete 誤刪 fixed 檔。
+static bool protected_payload_name(const char *p)
+{
+    if (p == NULL || p[0] == '\0') {
+        return false;
+    }
+    if (strcmp(p, NC_CACHE_DICT_FILE) == 0) {
+        return true;
+    }
+    for (size_t i = 0; i < FIXED_N; i++) {
+        if (strcmp(p, k_fixed[i].payload) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// LAYOUT entry 嘅 payload 一定要對應自己嘅 id（canonical 4 位 hex；load 時亦接受
+// 舊未補零十進位名 migration）。咁樣畸形 entry 唔可以指向另一個 mode 嘅 layout 檔。
+static bool layout_payload_matches_id(const char *p, uint32_t id, bool strict)
+{
+    if (p == NULL || id > 0xFFFFu) {
+        return false;
+    }
+    char canonical[NC_CACHE_DICT_PAYLOAD_MAX];
+    const int n = snprintf(canonical, sizeof canonical, "layout_%04x.ncst", (unsigned)id);
+    if (n > 0 && (size_t)n < sizeof canonical && strcmp(p, canonical) == 0) {
+        return true;
+    }
+    if (strict) {
+        return false;
+    }
+    char legacy[NC_CACHE_DICT_PAYLOAD_MAX];
+    const int ln = snprintf(legacy, sizeof legacy, "layout_%u.ncst", (unsigned)id);
+    return ln > 0 && (size_t)ln < sizeof legacy && strcmp(p, legacy) == 0;
+}
+
+// strict=true：owner upsert（LAYOUT 一定要 canonical `layout_<id:04x>.ncst`；
+// MODE 一定冇 payload）；strict=false：load（接受舊未補零 `layout_<id>.ncst` migration）。
+static bool entry_sane(const nc_cache_dict_entry_t *e, bool strict)
 {
     if (e == NULL || !kind_ok(e->kind)) {
         return false;
     }
     if (!payload_name_ok(e->payload)) {
+        return false;
+    }
+    if (e->kind == NC_CACHE_KIND_LAYOUT) {
+        if (e->id > 0xFFFFu || protected_payload_name(e->payload)) {
+            return false;
+        }
+        return layout_payload_matches_id(e->payload, e->id, strict);
+    }
+    if (e->kind == NC_CACHE_KIND_MODE) {
+        return e->payload[0] == '\0';
+    }
+    // 其餘現時全部係 fixed kind；payload 只可以係已知 fixed 名（或空，等 merge_fixed 校正）。
+    if (fixed_for(e->kind, e->id) == NULL) {
+        return false;
+    }
+    if (e->payload[0] != '\0' && !protected_payload_name(e->payload)) {
         return false;
     }
     return true;
@@ -543,7 +604,7 @@ static bool load_file(void)
         }
         memcpy(e.payload, p + 52, NC_CACHE_DICT_PAYLOAD_MAX);
         e.payload[NC_CACHE_DICT_PAYLOAD_MAX - 1] = '\0';
-        if (!entry_sane(&e) || find_index(e.kind, e.id) != UINT32_MAX) {
+        if (!entry_sane(&e, false) || find_index(e.kind, e.id) != UINT32_MAX) {
             dict_free(buf);
             ESP_LOGW(TAG, "keys.ncst record %u 唔合法／重複 → 重建", (unsigned)i);
             return false;
@@ -707,6 +768,13 @@ static bool is_legacy_cache_name(const char *fn)
     // layout_*.ncst：boot 清走；paint cleanup 亦會處理（4 位舊十進位撞 canonical
     // 嘅極端情況由 dictionary／mode reconcile 分辨）。
     if (is_layout_like_name(fn) && !is_canonical_layout_name(fn)) {
+        return true;
+    }
+    // 上次 atomic save 中途斷電留低嘅 `.ncst.tmp`（keys／layout／manifest…）：
+    // boot 冇人寫緊，清走免得佔 FAT；正式 `.ncst`／`.bak` 唔碰。
+    static const char tmp_suffix[] = ".ncst.tmp";
+    const size_t tl = sizeof(tmp_suffix) - 1u;
+    if (nl > tl && strcmp(fn + nl - tl, tmp_suffix) == 0) {
         return true;
     }
     return is_legacy_hex_layout(fn);
@@ -918,10 +986,16 @@ bool nc_cache_dict_upsert(const nc_cache_dict_entry_t *in)
 {
     DICT_LOCK();
     bool ok = false;
-    if (!s_ready || !ensure_alloc() || in == NULL || !entry_sane(in)) {
+    if (!s_ready || !ensure_alloc() || in == NULL || !kind_ok(in->kind) ||
+        !payload_name_ok(in->payload)) {
         goto out;
     }
     const cache_dict_fixed_t *f = fixed_for(in->kind, in->id);
+    if (f == NULL && !entry_sane(in, true)) {
+        ESP_LOGW(TAG, "upsert 拒絕唔合法 dynamic entry：%s/%u payload=%s",
+                 nc_cache_dict_kind_name(in->kind), (unsigned)in->id, in->payload);
+        goto out;
+    }
     const uint32_t idx = find_index(in->kind, in->id);
     nc_cache_dict_entry_t *e;
     if (idx != UINT32_MAX) {
@@ -992,6 +1066,11 @@ bool nc_cache_dict_remove(nc_cache_kind_t kind, uint32_t id, bool delete_payload
         (e->flags & NC_CACHE_F_PINNED) != 0 || (e->flags & NC_CACHE_F_AUTHORITATIVE) != 0) {
         ESP_LOGW(TAG, "拒絕 remove 固定／pinned key %s/%u", nc_cache_dict_kind_name(kind),
                  (unsigned)id);
+        goto out;
+    }
+    if (protected_payload_name(e->payload)) {
+        ESP_LOGW(TAG, "拒絕 remove 指向 fixed payload 嘅 entry：%s/%u payload=%s",
+                 nc_cache_dict_kind_name(kind), (unsigned)id, e->payload);
         goto out;
     }
     if (delete_payload && e->payload[0] != '\0') {

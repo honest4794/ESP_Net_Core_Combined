@@ -1067,8 +1067,11 @@ static void layout_cache_legacy_sweep(void)
         const size_t ol = sizeof(LAYOUT_CACHE_OLD) - 1;
         const bool legacy_ext = (nl > ol && strcmp(fn + nl - ol, LAYOUT_CACHE_OLD) == 0);
         const bool legacy_key = nc_px_layout_cache_file_key(fn, NULL);
+        // dict 未 ready 時只清 legacy／非 canonical layout 名；canonical layout_*.ncst
+        // 保留，apply 仍可按 path＋header key 重用（唔好因為一時 OOM 全部重建）。
         const bool layout_like = layout_cache_name_like(fn);
-        if (!legacy_ext && !legacy_key && !layout_like) {
+        const bool old_layout = layout_like && !nc_px_layout_cache_payload_mode(fn, NULL);
+        if (!legacy_ext && !legacy_key && !old_layout) {
             continue;
         }
         char path[192];
