@@ -6,7 +6,7 @@
 > **快取系統（cache）入口**：最終權威 → [`03_notes/cache-files.md`](03_notes/cache-files.md)；
 > final 設計 → [`00_pm/px-cache-plan.md`](00_pm/px-cache-plan.md)；
 > 舊 plan 歷史 → [`04_evolution/cache-plan-history.md`](04_evolution/cache-plan-history.md)；
-> 最終驗證數字 → [`00_pm/status.md`](00_pm/status.md) §7.778（2026-12-15 clean build／OTA／上板已填；未觸發項目有明示）。
+> 最終驗證數字 → [`00_pm/status.md`](00_pm/status.md) §7.778–§7.779（2026-12-15 clean build／OTA／上板＋layout `.ncc` GC 修正已填；未觸發項目有明示）。
 
 ## 五個分類怎麼選
 

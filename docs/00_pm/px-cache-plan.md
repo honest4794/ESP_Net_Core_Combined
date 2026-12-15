@@ -130,6 +130,11 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
   pixel key 失效→舊 `.ncc` 404＋清理；store／schedule auto-index；LRU（1 KB 測試 build）。
   **未驗** append fail／overflow／SHA fail（fault injection）、大 layout SHA 時間、預設動態
   預算下 LRU；另有上傳 ack 偶發遺失（重試成功，未根因）。
+- **2026-12-15 晚追加（用家指出）**：layout `.ncc` 喺刪 mode／modes=0／load 失敗／runtime
+  新 key 時會累積舊檔；已重現並修（`f39b622e`，集中 GC helper；上板驗：刪 mode → 0 個 `.ncc`、
+  orphan boot 清除、key 變只剩新檔）。**`.ncst` 單一 container 未做**：per-key `.ncc`
+  要 GC，單一 `.ncst` 係「重建=覆寫」但整檔重寫／LRU／遷移成本高；等用家拍板。詳見
+  `status.md` §7.779、`cache-files.md` §6.1／§8.3。
 - **環境**：IDF v6.1.1（三環境統一）；記錄要寫 `fw`／`app`／`idf`／板 cid／image sha256
   （見 `AGENTS.md` §0.5／鐵律 12）。
 

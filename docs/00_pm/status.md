@@ -11,6 +11,9 @@
 >   舊 plan（2026-12-14，已過時）→ [`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
 > - **最終驗證數字**（build／OTA／上板／host 全綠）→ 本頁文末 **§7.778 final 段**
 >   （2026-12-15 clean build／OTA／上板已填；未上板／未觸發項目有明示）。
+> - **追加修正（2026-12-15 晚）**：用家指出 layout `.ncc` 喺刪 mode／重建時會累積；
+>   已重現並修正（`f39b622e`：集中 layout cache GC，覆蓋 modes=0／px=0／load 失敗／
+>   runtime 新 key）。詳見 **§7.779**；`.ncst` 單一檔方案未做，等用家決定。
 > - ⚠ **§7.770–§7.777 係 2026-12-14～15 嘅過程記錄**（中間狀態；舊 manager 有 KV／data／get、
 >   layout 用 `assets_gen`、cfg ver 1、UI cache 永遠 miss、`schedule.ncc` 未入索引等）。
 >   **唔係現況**；睇現況只讀 cache-files.md＋本頁 §1–§6＋§7.778。
@@ -23825,6 +23828,50 @@ ModeTest 映像 **1,654,688 B（0x193fa0）**、sha256 `cd5704bd…`；`make.py 
 > app `a81cb0c4`）用嚟驗 key 失效／store／schedule／record 壞 CRC；final 重 build
 > （sha `b76c50e0…`／app `87e3b009`）再驗 7/7 valid／layout 300 B／cfg hit／state fast；
 > LRU 用 1 KB 測試 build（dirty sha `07ea60fd…`／app `1216c09f`）。code 相同。
+> ⚠ 呢節嘅「舊 key cleanup」只覆蓋經 prebuild 嘅路徑；**刪晒 mode／runtime 新 key 嘅
+> 累積漏洞**喺之後由用家指出，見 §7.779。
 
 **已知 remaining**：見 cache-files.md §7（pixel 並發 snapshot、decode tick I/O、manager lock、
 dual-decoder command handler static buffers、manifest 膨脹、cfg 只覆蓋 cfg domain 等）。
+
+### 7.779 2026-12-15（layout `.ncc` 累積修正：GC 補洞；`.ncst` 取捨）— final 追加
+
+> **狀態**：已重現、已修、已上板驗（code `f39b622e`）。`.ncst` 統一方案**未做**，等用家決定。
+
+**問題（用家指出）**：重建／刪 mode 時舊 `/cache/<key>.ncc` 唔會被移除，會不斷累積。
+
+**重現**：board 上原本有 `/cache/e0d52c27.ncc`；刪 `/pixel/modes/demo_eyes.json` 之後，
+檔案仍然 200、manifest 仍然有、log 冇 `cache 清理`。之後再建新 key 就多一份。
+
+**根因（唔係單一漏 call，係 GC 覆蓋唔齊）**：
+- `cache_cleanup_stale()` 只在 `cache_prebuild_missing()` 內；而 `cache_prebuild_missing()`
+  喺 `modes==0`／`px==0`／allocation 失敗時 early-return。
+- `content_reload()`／`content_start()` 喺 load 失敗／冇 mode 時，喺 prebuild 之前 return。
+- runtime `content_apply_mode_locked()` 重建新 key（例如 NCE 值流長度變）之後冇 GC。
+- 所以：刪晒 mode、冇 mode 開機、load 失敗、runtime key 變 → 舊 `.ncc` 永久留低；
+  每次 rebuild 就多一份。之前只驗「改 used effect → 經 prebuild cleanup」路徑，覆蓋不足。
+
+**修正（`f39b622e`）**：
+- `cache_cleanup_stale(keys, nkeys, keep_key)`：容許 `nkeys==0`＝全部清；`keep_key` 保護
+  剛寫入嘅 key（NCE 並發）；舊 `.layout` 照清；每次刪檔 `forget_file` → manifest DEL。
+- 新增 `layout_cache_cleanup_current(keep_key)`：按目前所有 mode 計有效 key；
+  `modes==0`／`px==0`／四層 load 失敗 → 全清。
+- 呼叫點：`content_start()`、`content_reload()`（load 後、所有 early-return 前）、
+  `cache_prebuild_missing()` 開頭、`content_apply_mode_locked()` rebuild 後（keep ckey）。
+- `PX_LAYOUT` slot 同步 clear（唔會再顯示 valid 但檔案已冇）。
+
+**上板驗（clean `f39b622e`）**：
+- Build 1,677,840 B（0x199a10）、app `5a07f4c6`、sha256 `d4a85e9b…`、OTA 33.14 s；
+  fw `f39b622e`、cid `0xEAB4`、rst 3。
+- 有 mode：1 個 `.ncc`（300 B）；改 used effect `eyes.step` → 只剩新 `2c8c7f56.ncc`，
+  舊 `e0d52c27.ncc` 404；刪 mode → **0 個 `.ncc`**、`px_layout=empty`、manifest 冇、
+  log `cache 清理：刪走 1 個無效 key（有效 key=0、keep=00000000）`；boot 前放 orphan
+  `deadbeef.ncc`（冇 mode）→ reboot 後 404、manifest 冇；re-add mode → 1 個 `.ncc`、
+  **7/7 valid**；reboot 後 cfg HIT（parse 0、load 2780）、manifest 24 項。
+
+**`.ncst` 取捨（用家指出；未做）**：
+- per-key `.ncc` 係 content-addressed 多檔，天生要 GC；今次補齊 lifecycle 後唔會累積，
+  但仍然係「多檔＋GC 邏輯」，將來加新路徑要記得叫 cleanup。
+- 如果要求「重建＝覆寫、唔使靠 GC」，就應該改 **layout 單一 `.ncst` container**
+  （或固定檔名）；代價：整份 container 重寫（大 mode ~460 KB、多 mode 可到 MB 級）、
+  LRU 要以 record／整檔計、遷移＋測試；未做，等用家拍板。

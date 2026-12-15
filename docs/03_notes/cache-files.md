@@ -515,6 +515,18 @@ owner 寫完檔 ──► nc_cache_tbl_note_file("/cache/x")   （刪除 → for
 > [`04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)；
 > 唔好再照舊 plan 做。
 
+### 6.1 `.ncc` 同單一 `.ncst` 嘅取捨（2026-12-15 用家再提出）
+
+- **`.ncc` 現行方式**：content-addressed、每個組合一個檔；好處係 load 一個檔、獨立
+  atomic save、可以按 key／mode 做 cleanup／LRU、唔使重寫大量資料。
+  代價係**天生要 GC**：key 一變、mode 刪除、modes=0、load 失敗、runtime NCE key 變，
+  都要清舊檔；2026-12-15 發現有幾條路徑漏咗，已由 `f39b622e` 補齊（見 §8.3）。
+- **單一 layout `.ncst` container**（用家原本偏好）：重建時覆寫同一個檔，冇 per-key
+  舊檔累積；NCMANIF 只一條 entry。代價：每次 save 要重寫整份 container
+  （大 mode ~460 KB、多 mode 可到 MB 級）、LRU 要按 record 計、要新格式／遷移／測試；
+  亦要小心斷電時整份 cache 消失（可重建，但下次要重建全部）。
+- **現況**：未改統一 `.ncst`；`.ncc` GC 已補齊並上板驗。要唔要轉 container 等用家拍板。
+
 ---
 
 ## 7. 已知 remaining debt／風險（honest；final v2 仍未做／未驗；已驗項目列邊界）
@@ -533,6 +545,7 @@ owner 寫完檔 ──► nc_cache_tbl_note_file("/cache/x")   （刪除 → for
 | 舊 plan／舊 status 歷史 | §7.770–§7.777 保留作過程記錄（好多中間狀態／舊 API 已過時） | 以本檔＋status final 段為準；見 §10 |
 | 大 layout 單檔上限 | `FILE_KB=0` 實務 8 MB；真正護欄係動態總預算；最大實測 ~460 KB | 唔係格式上限；`PREBUILD_MAX=0` 會預建全部 mode（開機成本） |
 | manifest reconcile 板上 | clean build 已驗：刪 manifest → reconcile scan 重建；寫壞 header → scan 重建；**record-level 壞 CRC（flip 最後 byte）→ log `記錄壞／截斷` → scan 重建 27 項** | append fail／SHA fail／overflow 需要 fault injection，只有 host／code review；未逐一上板 |
+| layout `.ncc` 累積／GC 覆蓋 | **2026-12-15 用家指出並重現**：刪 mode／modes=0／load 失敗／runtime 新 key 時舊 `.ncc` 唔清；已修（`f39b622e`，集中 GC helper；見 §8.3） | 而家所有 lifecycle 路徑都有 GC；但 per-key `.ncc` 仍係多檔＋GC 設計，將來加新路徑要記得叫 cleanup；若要求「重建=覆寫」需改單一 layout `.ncst`（未做） |
 | pixel asset 上傳 ack 遺失 | `.part` 指紋修正後，正常上傳唔再即時 reload；但重載／多 mode 預建期間仍偶爾見 `FILE_BEGIN`／`FILE_CHUNK` 等 ack timeout（board session 30 s 自動 abort；重試後成功；5 mode LRU 測試 2/5 PUT client 25 s timeout 但 board 完成） | 未根因；懷疑 NC4／USB reply 或 WebMaster request timeout 同 reload／log 重疊；唔影響 cache 正確性，但上傳體驗要再查 |
 
 > 以上列「未做／未驗」同「已驗但邊界」；唔係「做咗但文件冇寫」；任何新 claim 要附實測或標明未量。
@@ -610,6 +623,28 @@ bash tools/hosttest/run_all.sh
   （dirty sha `07ea60fd…`／app `1216c09f`）。code 相同。
 - 上板數字只可信「同一板、同一映像、同一 IDF」；跨版本／跨機唔可以比。記錄要寫
   `fw`／`app`／`idf`／板 cid／image sha256。
+
+### 8.3 追加：layout `.ncc` 累積修正（`f39b622e`；2026-12-15 晚）
+
+- **用家指出**：重建／刪 mode 時舊 `/cache/<key>.ncc` 唔移除，會累積。
+- **重現**：刪 `/pixel/modes/demo_eyes.json` 後 `/cache/e0d52c27.ncc` 仍 200、manifest 仍在。
+- **根因**：`cache_cleanup_stale` 只喺 `cache_prebuild_missing`；而 prebuild 喺
+  `modes==0`／`px==0`／alloc 失敗 early-return；`content_reload`／`content_start`
+  喺 load 失敗／冇 mode 時喺 prebuild 前 return；runtime `content_apply_mode_locked`
+  rebuild 新 key 後冇 GC。
+- **修正**：`cache_cleanup_stale(..., keep_key)` 支援 `nkeys==0`（全清）＋keep；
+  `layout_cache_cleanup_current(keep_key)` 按目前所有 mode 計有效 key；`modes==0`／
+  `px==0`／load 失敗全清；呼叫於 `content_start`、`content_reload`（early-return 前）、
+  `cache_prebuild_missing` 開頭、`content_apply_mode_locked` rebuild 後；`PX_LAYOUT`
+  slot 同步 clear。
+- **上板驗**（clean `f39b622e`：1,677,840 B／app `5a07f4c6`／sha `d4a85e9b…`／
+  OTA 33.14 s）：
+  - 有 mode → 1 個 `.ncc`；改 `eyes.step` → 只剩新 `2c8c7f56.ncc`，舊 404；
+  - 刪 mode → **0 個 `.ncc`**、layout empty、manifest 冇、log
+    `cache 清理：刪走 1 個無效 key（有效 key=0、keep=00000000）`；
+  - 冇 mode 時放 orphan `deadbeef.ncc` 再 reboot → 404、manifest 冇；
+  - re-add mode → 1 個 `.ncc`、**7/7 valid**；reboot cfg HIT（parse 0、load 2780）、manifest 24。
+- **`.ncst`**：未改單一 container；取捨見 §6.1。
 
 ---
 
