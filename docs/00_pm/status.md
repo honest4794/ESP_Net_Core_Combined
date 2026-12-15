@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名；§7.780–§7.781 final 驗證已填）。
+> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正；§7.780–§7.782 final 驗證已填）。
 
 > **最新狀態（2026-12-15）**
 > - **快取系統（Option A，統一 cache key 字典）**：所有 cache 一律 `.ncst`；`/data/cache/keys.ncst`
@@ -17,6 +17,9 @@
 > - **最終驗證數字**（clean build／OTA／上板／Web live／host 全綠）→ 本頁文末 **§7.781**
 >   （2026-12-15 clean `b06b981c`，4 位 hex 檔名）；§7.780 係同日較早 `751973b3` 首版
 >   Option A 驗證（當時檔名 `layout_1.ncst`）；未觸發項目有明示。
+> - **WebMaster 機器檔檢視器修正（§7.782，`1242ebdb`）**：`NCCFGC`（cfg 快照）／`NCRED`／
+>   `NCSCHED`／`NCDICT` 已登記；未知 magic 唔再扮「權威（唔可重建）」；`cfg.ncst` 顯示
+>   可重建 cache、key_all／key_hw_drv／5 個 config 檔／3880 B payload／10 個 section／CRC。
 > - **追加修正（2026-12-15 晚）**：用家指出 layout `.ncc` 喺刪 mode／重建時會累積；
 >   已重現並修正（`f39b622e`：集中 layout cache GC，覆蓋 modes=0／px=0／load 失敗／
 >   runtime 新 key）。詳見 **§7.779**；之後用家拍板 Option A 統一 dictionary＋全 `.ncst`
@@ -24017,3 +24020,62 @@ manifest fault injection／大 layout SHA 未重測、上傳偶發錯誤未根�
 
 **Commit**：本地 commit **`b06b981c`**（code＋tests＋tools＋Web＋docs；未 push）；本節
 status 更新為下一個 docs commit。
+
+### 7.782 2026-12-15（WebMaster 機器檔檢視器：登記 NCCFGC／NCRED／NCSCHED／NCDICT；未知唔再扮「權威」）— final
+
+> **狀態**：已修、已測、WebMaster 已重啟並 live 驗（code commit **`1242ebdb`**；未 push）。
+> 無 firmware 改動／無 OTA；板上仍然係 `b06b981c`／app `19c92130`。
+
+**用家指出**：IDE 打開 `/cache/cfg.ncst`，檢視器顯示「✗ 有問題／magic: NCCFGC／未登記的格式／
+權威（唔可重建）／錯誤：magic 唔認得」。問 `/cache/cfg.ncst` 係咩。
+
+**`/cache/cfg.ncst` 係咩**
+
+- **NCCFGC ver 2＝cfg 開機快照 cache**（`nc_cfg_load.c`），**派生／可重建，唔係權威**。
+  權威來源係 `/config/{system,tasks,resources,hardware,driver}.json`＋state override；只有
+  `/cache/store.ncst`（NCSTORE）係 PINNED／AUTHORITATIVE。
+- 76 B header：`key_all`（全部 config layer raw hash）、`key_hw_drv`、`n_files`、
+  `payload_bytes`、`total_bytes`、payload CRC、`sizes[10]`；payload 係 parse 完、套 state／
+  merge／CID **之前**嘅 5 個 cfg struct＋5 個 stat（3,880 B；板上總檔 3,956 B）。
+- 開機 key／size／struct size／CRC 全部夾 → 跳過 JSON parse 直接用 snapshot；唔夾 → 由
+  `/config/*.json` 重建，背景 tick 再 atomic 寫返；刪檔只會 miss 一次再重建（見 cache-files.md §2.1）。
+- 所以 manifest／cache 頁見到 `/cache/cfg.ncst` 係正常；佢唔係「未登記嘅神秘檔」，
+  只係舊 Web 檢視器登記表未追上本輪新增嘅 cache 格式。
+
+**修正**
+
+- `web_tools/webmaster/ncbin.py`：登記現行全部 cache magic：
+  - `NCCFGC`：解 76 B header＋10 個 section（system／tasks／resources／hardware／devices＋
+    5 個 stat；size／offset）、payload CRC、ver／hdr_size／total／sizes 檢查；
+  - `NCRED`：32 B header＋header CRC／payload CRC＋UI registry pages（id／title／desc／
+    category／order／fat／hidden／mtime／size）；
+  - `NCSCHED`：32 B header＋items（ms／off／len）＋frames_len＋CRC 檢查；
+  - `NCDICT`：重用 `nccachedict.parse()`（entries／flags／state／owner／generation）；
+  - 未知 magic：`rebuildable=None`（唔再係 false），`identity` 保持「未登記的格式」。
+- `86-ncbin.js`：`rebuildable===true` → 「可重建（cache）」；`false` → 「權威（唔可重建）」；
+  `null／undefined` → 「重建性未知（未登記格式）」；新增 cfg／NCRED／NCSCHED／NCDICT 說明、
+  `key_all`／`key_hw_drv`／`n_items`／`frames_len`／`hdr_crc`／`records_crc` 等 header rows、
+  header CRC badge。
+- 文件：`cache-files.md` §2.1（cfg 係派生 cache＋Web 檢視器會顯示咩）、
+  `state-storage-format.md` §6（WebMaster 已登記現行 magic；未知唔扮權威）、
+  `web_tools/README.md`（IDE 機器檔檢視器支援清單）。
+
+**驗證**
+
+- `test_ncbin.py`：**32 passed**（新增 NCCFGC／NCRED／NCSCHED／NCDICT 正常＋壞 CRC／壞 header CRC、
+  unknown `rebuildable is None`、JS badge 靜態檢查）；full Web suite **403 passed、2 skipped**
+  （27.96 s）；`node --check 86-ncbin.js` OK。
+- Live：WebMaster 重啟後 `/api/ncbin?path=/cache/cfg.ncst` → `kind=nccfg`、`valid=true`、
+  `rebuildable=true`、0 error、10 sections；其餘 `/cache/{ui_registry,keys,modes,names,manifest,state,layout_0001}.ncst`
+  全部 `valid=true`、`rebuildable=true`。
+- Browser live（`?file=/cache/cfg.ncst#ide`）：顯示「✓ 全部驗證通過／magic: NCCFGC／
+  cfg 開機快照（config cache；可重建）／可重建（cache）／payload CRC ✓」，header 見到
+  `key_all=0xc60f8b90`、`key_hw_drv=0xf7ec0e21`、5 個 config 檔、payload 3,880 B、total 3,956 B、
+  10 個 section；並有「cfg 開機快照…派生 cache（唔係權威資料）」說明；冇再出現「未登記／權威」錯誤。
+
+**限制**：Web 檢視器只解 header／metadata（cfg payload 係 C struct raw bytes，唔逐欄 decode；
+NCLAYOUT 只解 header）；`payload_crc` 對 NCCFGC／NCRED／NCSCHED／NCLAYOUT 會重算，NCDICT 顯示
+records CRC。原本 §7.781 嘅限制不變。
+
+**Commit**：本地 commit **`1242ebdb`**（WebMaster＋tests＋docs；未 push）；本節 status
+更新為下一個 docs commit。
