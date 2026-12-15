@@ -192,6 +192,35 @@ static void test_step(void)
     nc_px_layout_free(&l);
 }
 
+// ── [3b] range 係 group 的子集（group 大過 range；唔可以因為 tmp 太細而 skip）──
+static void test_range_subset_of_group(void)
+{
+    printf("[3b] range 子集（group 32、range 0:16）\n");
+    nc_px_asset_t asset;
+    make_asset(&asset, "breathe", 64);
+    nc_px_asset_tbl_t assets = { .n = 1, .cap = 1,
+                                  .item = (nc_px_asset_t[]){ asset } };
+    const nc_px_hw_inv_t inv[] = { { .hw = NC_PX_HW_WS2812, .base = 0, .px = 32 } };
+
+    nc_px_group_sel_t sel[] = { { .hw = NC_PX_HW_WS2812, .slice = ":" } };
+    nc_px_group_t group = { .id = 1, .name = "full", .sel = sel, .nsel = 1 };
+    nc_px_map_t map = { .id = 1, .name = "matrix", .group = &group, .ngroups = 1 };
+    nc_px_mode_entry_t entry = {
+        .group = "full", .effect = "breathe", .write = NC_PX_WRITE_RGB,
+        .has_range = true, .start = 0, .stop = 16, .step = 0,
+    };
+    nc_px_mode_t mode = { .id = 1, .name = "m", .nentry = 1, .entry = &entry };
+
+    nc_px_layout_t l;
+    check(nc_px_layout_build(&mode, &map, &assets, inv, 1, &l) == ESP_OK,
+          "layout 建立（group 大過 range 都要成功）");
+    check(l.njobs == 1 && l.skipped == 0 && l.skip_empty == 0,
+          "1 個 job、冇 skip");
+    check(l.nruns == 1 && l.run[0].dst == 0 && l.run[0].src == 0 && l.run[0].count == 16,
+          "16 條：dst 0..15 / src 0..15");
+    nc_px_layout_free(&l);
+}
+
 // ── [4] 重疊寫（R 與 G 兩個 job 打同一批燈）──
 static void test_overlap(void)
 {
@@ -1012,6 +1041,7 @@ int main(void)
     test_single_chain();
     test_reverse();
     test_step();
+    test_range_subset_of_group();
     test_overlap_same_channel();
     test_apply4();
     test_apply_range();

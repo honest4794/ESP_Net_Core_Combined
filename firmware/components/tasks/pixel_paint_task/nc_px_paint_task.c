@@ -95,6 +95,20 @@ static uint32_t px_fnv_str(uint32_t h, const char *s)
     return h;
 }
 
+// 上傳期間 file_action 會先寫 `<name>.part`，確認後才 rename 成正式檔。
+// `.part`／`.tmp`／`.bak` 唔係來源內容；如果計入 fingerprint，寫入開始就會
+// 觸發無謂 reload（同 decode 上傳／FAT 寫入重疊，曾令 FILE_CHUNK ACK timeout）。
+static bool px_tree_name_ignored(const char *n)
+{
+    if (n == NULL || n[0] == '.') {
+        return true;
+    }
+    const size_t l = strlen(n);
+    return (l >= 5 && strcmp(n + l - 5, ".part") == 0) ||
+           (l >= 4 && (strcmp(n + l - 4, ".tmp") == 0 ||
+                       strcmp(n + l - 4, ".bak") == 0));
+}
+
 static uint32_t px_tree_fp(const char *base)
 {
     if (base == NULL || base[0] == '\0') {
@@ -115,7 +129,7 @@ static uint32_t px_tree_fp(const char *base)
         }
         struct dirent *de;
         while ((de = readdir(d)) != NULL) {
-            if (de->d_name[0] == '.') {
+            if (px_tree_name_ignored(de->d_name)) {
                 continue;
             }
             char fp[256];

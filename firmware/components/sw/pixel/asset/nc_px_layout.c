@@ -400,6 +400,7 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
         int16_t  step;
         uint32_t off;          // 在 index pool 的位置
         uint32_t n;            // 實際展開數
+        uint32_t full_need;    // 這個 group 喺 inv 入面嘅完整數量（range 之前）
     } ent_src_t;
 
     ent_src_t *src = (ent_src_t *)lalloc((size_t)mode->nentry * sizeof(ent_src_t));
@@ -408,6 +409,7 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
     }
     uint32_t nent = 0;
     uint32_t total_need = 0;
+    uint32_t total_full = 0;
     for (uint32_t e = 0; e < mode->nentry; e++) {
         const nc_px_mode_entry_t *en = &mode->entry[e];
         const nc_px_asset_t *asset = find_asset(
@@ -435,12 +437,13 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
             out->skip_bad_write++;
             continue;
         }
-        uint32_t need = group_count(group, inv, ninv);
-        if (need == 0) {
+        const uint32_t full_need = group_count(group, inv, ninv);
+        if (full_need == 0) {
             out->skipped++;
             out->skip_empty++;
             continue;
         }
+        uint32_t need = full_need;
         if (en->has_range) {
             need = slice_count(en->start, en->stop, en->step, need);
         }
@@ -458,7 +461,9 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
         src[nent].step = en->step;
         src[nent].off = 0;
         src[nent].n = 0;
+        src[nent].full_need = full_need;
         total_need += need;
+        total_full += full_need;
         nent++;
     }
     if (nent == 0) {
@@ -492,7 +497,9 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
 
     // ── 2. 配記憶體 ──
     uint32_t *pool = (uint32_t *)lalloc((size_t)total_need * sizeof(uint32_t));
-    uint32_t *tmp = (uint32_t *)lalloc((size_t)total_need * sizeof(uint32_t));
+    // tmp 係 group_fill 的完整展開（range 之前）；range 只會令 total_need 變細，
+    // 所以唔可以用 total_need 做 tmp 上限（group 64、range 0:16 會 fill 唔落 → 靜靜 skip）。
+    uint32_t *tmp = (uint32_t *)lalloc((size_t)total_full * sizeof(uint32_t));
     uint32_t *counts = (uint32_t *)lalloc((size_t)px * sizeof(uint32_t));
     uint32_t *cursor = (uint32_t *)lalloc((size_t)px * sizeof(uint32_t));
     uint16_t *e_job = (uint16_t *)lalloc((size_t)total_need * sizeof(uint16_t));
@@ -564,7 +571,7 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
         }
 
         // 展開 group → tmp；有 range 就在 tmp 上取子序列，再放入 pool
-        uint32_t n = group_fill(src[e].group, inv, ninv, tmp, total_need);
+        uint32_t n = group_fill(src[e].group, inv, ninv, tmp, total_full);
         if (n == 0) {
             out->skipped++;
             out->skip_empty++;
