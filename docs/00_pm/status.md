@@ -1,20 +1,22 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A；§7.780 final 驗證已填）。
+> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名；§7.780–§7.781 final 驗證已填）。
 
 > **最新狀態（2026-12-15）**
 > - **快取系統（Option A，統一 cache key 字典）**：所有 cache 一律 `.ncst`；`/data/cache/keys.ncst`
 >   （NCDICT v1）做 `(kind, id)` 共用字典（fixed 8 predeclare＋dynamic `MODE`／`LAYOUT`）；
->   layout 改 `layout_<mode_id>.ncst`（NCLAYOUT ver 5；same-mode_id 覆寫、唔再累積）；
->   舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 退役、boot sweep；manifest 排除 `keys.ncst`；
+>   layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例：`layout_0001.ncst`；NCLAYOUT ver 5；
+>   same-mode_id 覆寫、唔再累積）；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零
+>   `layout_1.ncst` 退役、boot sweep；manifest 排除 `keys.ncst`；
 >   WebMaster 快取頁 `#cache`＋`/api/cache*`、`tools/cache_admin.py` 對應工具；host **45 支**。
 >   **現行權威文件 → [`../03_notes/cache-files.md`](../03_notes/cache-files.md)＋
 >   [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md)**；
 >   舊 final v2（`.ncc` 年代）設計 → [`px-cache-plan.md`](px-cache-plan.md)（已標歷史）；
 >   更舊 plan → [`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
-> - **最終驗證數字**（clean build／OTA／上板／Web live／host 全綠）→ 本頁文末 **§7.780**
->   （2026-12-15 clean `751973b3`；未觸發項目有明示）。
+> - **最終驗證數字**（clean build／OTA／上板／Web live／host 全綠）→ 本頁文末 **§7.781**
+>   （2026-12-15 clean `b06b981c`，4 位 hex 檔名）；§7.780 係同日較早 `751973b3` 首版
+>   Option A 驗證（當時檔名 `layout_1.ncst`）；未觸發項目有明示。
 > - **追加修正（2026-12-15 晚）**：用家指出 layout `.ncc` 喺刪 mode／重建時會累積；
 >   已重現並修正（`f39b622e`：集中 layout cache GC，覆蓋 modes=0／px=0／load 失敗／
 >   runtime 新 key）。詳見 **§7.779**；之後用家拍板 Option A 統一 dictionary＋全 `.ncst`
@@ -23882,10 +23884,11 @@ dual-decoder command handler static buffers、manifest 膨脹、cfg 只覆蓋 cf
   （或固定檔名）；代價：整份 container 重寫（大 mode ~460 KB、多 mode 可到 MB 級）、
   LRU 要以 record／整檔計、遷移＋測試；未做，等用家拍板。
 
-### 7.780 2026-12-15（統一 cache key 字典 Option A：NCDICT＋全 `.ncst`＋`layout_<mode_id>`＋WebMaster 快取工具）— final
+### 7.780 2026-12-15（統一 cache key 字典 Option A：NCDICT＋全 `.ncst`＋`layout_<mode_id>`＋WebMaster 快取工具）— 首版
 
 > **狀態**：已落地、已 clean build、已 OTA、已上板＋Web live 驗證（code commit **`751973b3`**；
-> 未 push）。本節係**現況**；§7.770–§7.779 係舊制／過程記錄。
+> 未 push）。**⚠ 後續 §7.781 已將 layout 檔名改為 4 位 hex（`layout_<mode_id:04x>.ncst`）；本節
+> `layout_1.ncst` 係當時 build 名稱。** 本節保留作首版 Option A 驗證記錄；**現況睇 §7.781**。
 > 權威文件：[`../03_notes/cache-files.md`](../03_notes/cache-files.md)（總權威）、
 > [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md)（NCDICT 格式／API／lifecycle）。
 
@@ -23974,3 +23977,43 @@ key = `(kind, id)`、按屬性查找；payload 全部 ID-addressed `.ncst`；`.n
 **Commit**：本地 commit **`751973b3`**（code＋WebMaster＋tools＋docs；未 push）；本節
 status 更新為下一個 docs commit。`.ncc` 年代（§7.778–§7.779）嘅 build／OTA 數字只作舊制記錄，
 唔可以當成本輪結果。
+
+### 7.781 2026-12-15（layout 檔名補正：mode ID 4 位 hex → `layout_<mode_id:04x>.ncst`）— final 補正
+
+> **狀態**：已落地、已 clean build、已 OTA、已上板＋Web API 驗證（code commit **`b06b981c`**；
+> 未 push）。本節**取代 §7.780 嘅檔名**（其餘 Option A 設計不變）；§7.780 保留作首版記錄。
+
+**用家要求**：mode ID 係 4 位，layout 檔名也要 4 位（唔要 `layout_1.ncst`）。
+
+**改動**
+
+- layout payload 命名：`layout_<mode_id:04x>.ncst`（4 位 hex）；例：mode `1` → `layout_0001.ncst`、
+  mode `10` → `layout_000a.ncst`、mode `65535` → `layout_ffff.ncst`；`>0xFFFF` 拒絕。
+- `nc_px_layout_cache_payload_name()`／`nc_cache_dict_default_payload()` 同步用 `%04x`；
+  `nc_px_layout_cache_payload_mode()` **strict** 只認 4 位小寫 hex；舊未補零
+  `layout_1.ncst`／大寫／5 位 hex 唔當新 layout。
+- Migration／cleanup：`nc_cache_dict_init()` boot sweep 同 paint cleanup 清走舊未補零／非 canonical
+  `layout_*.ncst`＋forget；舊 dictionary `LAYOUT` entry payload 名對唔上 → reconcile remove
+  舊檔 → prebuild 重建 canonical 新檔。舊 4 位十進位撞 canonical（例如舊 `layout_1000.ncst`）
+  嘅極端情況由 dictionary `LAYOUT` entry／mode reconcile 分辨（見 cache-dictionary.md §9）。
+- Host tests（`pxLayout_test`／`cacheDict_test`）、WebMaster fixtures／tests、`cache_admin.py`、
+  docs 全部同步 4 位 hex；`cache-files.md` §8.2／§9、`cache-dictionary.md` §9／§12 補充 migration。
+
+**最終驗證（2026-12-15；clean build `b06b981c`／clean OTA／上板）**
+
+| 項目 | 結果 |
+|---|---|
+| Host | `bash tools/hosttest/run_all.sh` → **45/45**（`pxLayout_test` 驗 `layout_0001`／`layout_000a`／`layout_ffff`、拒舊未補零／大寫／5 位；`cacheDict_test` 驗 default 4 位、舊未補零／非 canonical 清走、canonical `layout_0007` 保留） |
+| Web tests | full suite **394 passed、2 skipped**；`test_cache_tool.py` 38 passed（fixtures 改 `layout_0007` 等）；`cache_admin.py --selftest` 33 checks OK；live board dump（10 entries／9 payloads、`layout_0001.ncst` layout_key OK）→ `result: OK`、exit 0 |
+| Build／OTA | clean `b06b981c`；ModeTest **1,687,968 B（0x19c1a0）**；image sha256 **`963583205c53a2576ad1b9bd5bcff2b8d0cbbec9e26620f3fb3219276de73128`**；OTA **31.99 s**；`applied=true`；fw **`b06b981c`**；app **`19c92130`**；idf v6.1.1；log `artifacts/logs/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest_2026_12_15_16_11_31.log`。另用 dirty `5aafea78-dirty`／app `f011f9a8`／sha `0aed865c…`／OTA 33.14 s 先驗舊名 migration（code 相同）。 |
+| 上板（clean） | cid **60084（0xEAB4）**；fw `b06b981c`／app `19c92130`／rst 3；`status cache` **7/7 valid**；cfg **HIT**（hit=1、parse_us=0、raw_us=11615、load_us=4103）；dictionary **10 entries**、`keys.ncst` 872 B、gen 77、CRC ok；`MODE/1` attrs 不變；`LAYOUT/1` payload **`layout_0001.ncst`** 300 B、source_fp `0x89edde77`、ver 5；manifest **24 項**（cache 6 檔，冇 `layout_1.ncst`）；`/api/cache/verify` **0 error** |
+| 舊名 migration | 注入舊 dictionary（`LAYOUT/1` payload=`layout_1.ncst`）＋舊 `layout_1.ncst` → reboot：`layout_1.ncst` **404**、`layout_0001.ncst` 300 B 重建、dictionary payload 更新為 canonical、manifest 只列新檔、verify clean（dirty 同 clean build 都驗過） |
+| 同 ID 覆寫 | effects `eyes.step` 2→3 → **同一個 `layout_0001.ncst`** 覆寫、source_fp `0x44d4aaeb`、冇多出 layout 檔；改返 → source_fp 返 `0x89edde77`、verify clean |
+| OTA／資料 | 呢次改動共 2 次 OTA（dirty 驗 migration、clean 最終）；**OTA factory reset `/data`**，由 backup 還原 config／pixel／ui 測試 assets（期間見過 `err_busy`／write timeout，重試／預設檔／重連後齊；舊已知上傳問題，未根因） |
+
+**限制**：同 §7.780（pixel 來源仍 boot 掃 JSON、LRU 新制未自然觸發、store／schedule 今次仍 empty、
+manifest fault injection／大 layout SHA 未重測、上傳偶發錯誤未根因）。4 位 hex 檔名改動唔影響
+§7.780 嘅其餘設計／語義。
+
+**Commit**：本地 commit **`b06b981c`**（code＋tests＋tools＋Web＋docs；未 push）；本節
+status 更新為下一個 docs commit。

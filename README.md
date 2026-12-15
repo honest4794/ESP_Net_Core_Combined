@@ -241,7 +241,8 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
   NCLAYOUT ver 5、same-mode_id 覆寫唔再累積）。`store.ncst` 權威 DB／pinned；`sys/cache_tbl`
   registry／diagnostics（7 slots）；NCMANIF CRC／validate／reconcile；cache 檔自動入索引（SET／DEL）；
   cfg snapshot ver 2、UI NCRED ver 2；host 45 支（權威＝`tools/hosttest/run_all.sh`）。
-  WebMaster 快取頁＋`/api/cache*` 配套工具；最終 build／上板數字見 status §7.780。
+  WebMaster 快取頁＋`/api/cache*` 配套工具；最終 build／上板數字見 status §7.780–§7.781
+  （layout 檔名 4 位 hex 補正見 §7.781）。
 
 **歷史基準（唔係現況）**：ESP32-P4 乙太網早期量測（2026-11）純 TCP 7.4／7.1 MB/s；
 NC4 over TCP PUSH 收斂模式 **6.0–6.4 MB/s**（1K/4K/8K 差距 <3%），跨核 hub 交換 2.0 µs/次、
