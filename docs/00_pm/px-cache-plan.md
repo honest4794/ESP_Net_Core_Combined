@@ -10,7 +10,7 @@
 > 入面嘅 Task 步驟／`assets_gen`／KV／`data`／32 KB 等假設**已過時**，唔好再照做。
 >
 > **最終驗證數字**（build／OTA／上板／host 全綠）→
-> [`status.md`](status.md) final 段（lead 填；`<!-- FINAL-VERIFY -->`）。
+> [`status.md`](status.md) §7.778（2026-12-15 clean build／OTA／上板已填；未觸發項目有明示）。
 >
 > **最後更新**：2026-12-15（final v2 落地）。
 
@@ -41,7 +41,8 @@
   UI registry：`nc_cache_load` 用 `key->version`（唔再硬 compare `NC_CACHE_VERSION`），
   NCRED **ver 2** 真正 hit；corrupt 檔刪除後 forget；key 唔夾保留檔等 rebuild。
 - **Host tests**：`run_all` **44 支**（新增 `cacheFile_test`）；`policy.json` expected=44。
-  最終全綠結果見 status final（待 lead 填）；`<!-- FINAL-VERIFY: run_all 最終全綠結果；最終 build／OTA／上板數字見 status final -->`
+  最終全綠：**44/44**（2026-12-15）；最終 build／OTA／上板數字見
+  [`status.md`](status.md) §7.778。
 
 **未做／remaining**：見 [`cache-files.md`](../03_notes/cache-files.md) §7（pixel 並發 snapshot、
 decode tick I/O、manager lock、dual-decoder command handler static buffers、manifest 膨脹、
@@ -102,7 +103,7 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 
 | 範圍 | 狀態 | 備註 |
 |---|---|---|
-| Phase A：7-slot 狀態表＋`status cache` | ✅ 2026-12-14 | 當時只接 2/7；現已 7/7；由 manager 演進到 final |
+| Phase A：7-slot 狀態表＋`status cache` | ✅ 2026-12-14 | 當時只接 2/7；現時 7 個 slot 全部有 owner／接線；實際 valid／default／empty 視來源（clean build 空 `/data/pixel` → px_assets／px_names default、px_layout empty）；由 manager 演進到 final |
 | Task B：`assets_gen` 入 layout key | ✅→**已撤回**（final v2） | D3：改內容 hash；`assets_gen` 移除 |
 | Task C：FAT 事件＋指紋＋STALE 自動 reload | ✅ | 自動失效唔靠 `0xF06F` |
 | Task D：單一 writer＝owner 閘 | ✅ | owner gate；publish 錯誤 owner → denied |
@@ -110,7 +111,7 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 | Task F：cfg 開機 cache | ✅ | final ver 2、snapshot、重試、atomic |
 | 統一檔案索引（auto-index） | ✅ | cache 檔寫完／刪除自動 SET／DEL；final 加 CRC／validate／reconcile |
 | Option A 架構決策 | ✅ 2026-12-15 | 見 §3 D1／`cache-files.md` §6 |
-| final v2 收尾（manager cleanup／layout key／manifest／cfg/UI／store-schedule index） | ✅ 2026-12-15（設計＋實作） | 最終 build／上板數字：`status.md` final 段 `<!-- FINAL-VERIFY -->` |
+| final v2 收尾（manager cleanup／layout key／manifest／cfg/UI／store-schedule index） | ✅ 2026-12-15（設計＋實作＋host／build／OTA／上板） | clean `0314bc90`／OTA 32.45 s／cfg hit 14.9 ms／state fast 3.44 ms／manifest 17 項／刪及壞 manifest 自動重建；layout `.ncc`／LRU／store／schedule 上板未觸發（見 `status.md` §7.778） |
 
 ---
 
@@ -118,14 +119,15 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
 
 - **最終權威文件**（行為／操作／failure／debt／tests）：
   [`../03_notes/cache-files.md`](../03_notes/cache-files.md)。
-- **最終驗證數字／上板記錄**：[`status.md`](status.md) final 段（lead 填；`<!-- FINAL-VERIFY -->`）。
+- **最終驗證數字／上板記錄**：[`status.md`](status.md) §7.778（2026-12-15 clean build `0314bc90`／OTA／上板；未觸發項目有明示）。
 - **過程記錄**：[`status.md`](status.md) §7.770–§7.777（2026-12-14～15；中間狀態，唔係現況）。
 - **歷史 plan**：[`../04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md)。
 - **Host tests**：`bash tools/hosttest/run_all.sh`（final **44 支**；權威＝`run_all.sh` TESTS；
-  `policy.json` expected=44）。最終全綠：待 lead 填 `<!-- FINAL-VERIFY: 最終全綠 -->`
-- **上板應驗項目**（詳細 checklist 見 `cache-files.md` §8.2）：7/7 valid、cfg hit／parse 0、
-  state fast、UI cache ver 2 hit、manifest 自動入索引（含 store／schedule）、
-  改 map／effects／pixel_hint → 舊 `.ncc` cleanup→DEL、新 key SET、刪 manifest→reconcile scan。
+  `policy.json` expected=44）。最終全綠：**44/44**（2026-12-15）。
+- **上板結果**（詳細見 `cache-files.md` §8.2）：已驗 cfg hit／parse 0、state fast、UI cache
+  ver 2 穩定、manifest 自動入索引（cfg／state／ui_registry）、刪 manifest／壞 header →
+  reconcile scan 重建；**未觸發** layout `.ncc`／LRU／pixel key 失效／store／schedule
+  auto-index（clean build `/data/pixel` 空、CP-F ModeTest 冇 sched task、DB n=0）。
 - **環境**：IDF v6.1.1（三環境統一）；記錄要寫 `fw`／`app`／`idf`／板 cid／image sha256
   （見 `AGENTS.md` §0.5／鐵律 12）。
 
