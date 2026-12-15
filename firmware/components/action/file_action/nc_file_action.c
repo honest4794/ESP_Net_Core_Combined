@@ -950,7 +950,7 @@ static bool manq_push(uint8_t op, const char *path_raw, uint32_t size,
 }
 
 // ── firmware-created cache 檔自動入索引（經 cache_tbl file hook）──
-// 以前 cfg.ncst／modes.ncst／names.ncst／layout_<mode_id>.ncst 由 firmware 開機後才寫，
+// 以前 cfg.ncst／modes.ncst／names.ncst／layout_<mode_id:04x>.ncst 由 firmware 開機後才寫，
 // 開機那次 FILE_SCAN 未見到 → WebMaster Files 要手動重建／重生才見到路徑。
 // （舊版 names.ncc／layout `.ncc` 已淘汰；legacy 檔由 owner 清走＋forget，唔再由索引處理。）
 // 而家 cache owner 寫完檔叫 nc_cache_tbl_note_file()，hook 只排隊；decode tick

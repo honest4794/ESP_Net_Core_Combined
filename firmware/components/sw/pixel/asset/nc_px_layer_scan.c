@@ -461,8 +461,8 @@ static bool join_path(char *out, size_t cap, const char *a, const char *b)
 }
 
 // 字典壞檔重建（ID 可能重排）時清走 layout cache，避免舊 name_id 對錯。
-// Option A：dictionary 的 LAYOUT／MODE entries（payload = layout_<mode_id>.ncst）
-// 一齊清；另外掃走舊 <8hex>.ncc／*.layout migration 殘留。
+// Option A：dictionary 的 LAYOUT／MODE entries（payload = layout_<mode_id:04x>.ncst）
+// 一齊清；另外掃走任何 layout_*.ncst（含舊未補零名）＋舊 <8hex>.ncc／*.layout。
 #if defined(ESP_PLATFORM)
 static void drop_layout_cache(void)
 {
@@ -495,8 +495,9 @@ static void drop_layout_cache(void)
         const size_t nl = strlen(fn);
         const size_t ol = sizeof(NC_PX_CACHE_OLD_LAYOUT) - 1;
         const bool legacy = (nl > ol && strcmp(fn + nl - ol, NC_PX_CACHE_OLD_LAYOUT) == 0);
-        const bool new_layout = nc_px_layout_cache_payload_mode(fn, NULL);
-        if (!legacy && !new_layout && !nc_px_layout_cache_file_key(fn, NULL)) {
+        const bool layout_like = (nl > 12u && strncmp(fn, "layout_", 7) == 0 &&
+                                  strcmp(fn + nl - 5, ".ncst") == 0);
+        if (!legacy && !layout_like && !nc_px_layout_cache_file_key(fn, NULL)) {
             continue;
         }
         char path[SCAN_PATH_LEN];

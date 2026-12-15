@@ -80,7 +80,7 @@
 
 | 文件 | 內容 |
 |---|---|
-| [cache-files.md](03_notes/cache-files.md) | **快取系統現行權威文件（2026-12-15 Option A）**：定義／不變量、manager（registry／diagnostics，唔係 owner；無 data／KV）、7 slots、`keys.ncst` 字典＋全部 `.ncst` 檔案表（cfg ver2／state／store 權威／modes ver3／ui_registry NCRED ver2／names／`layout_<mode_id>` NCLAYOUT ver5／schedule／manifest）、失效／索引／reconcile、clear／rebuild／delete／verify、failure semantics、remaining debt、tests、新 cache checklist |
+| [cache-files.md](03_notes/cache-files.md) | **快取系統現行權威文件（2026-12-15 Option A）**：定義／不變量、manager（registry／diagnostics，唔係 owner；無 data／KV）、7 slots、`keys.ncst` 字典＋全部 `.ncst` 檔案表（cfg ver2／state／store 權威／modes ver3／ui_registry NCRED ver2／names／`layout_<mode_id:04x>` NCLAYOUT ver5／schedule／manifest）、失效／索引／reconcile、clear／rebuild／delete／verify、failure semantics、remaining debt、tests、新 cache checklist |
 | [cache-dictionary.md](03_notes/cache-dictionary.md) | **統一 cache key 字典（NCDICT v1）設計與現況**：Option A、wire format、kinds／flags／attrs、fixed vs dynamic、lifecycle／API、owner／payload 對照、MODE／LAYOUT reconcile、legacy migration、WebMaster API／UI、host tests、限制 |
 | [driver-layer.md](03_notes/driver-layer.md) | **驅動與匯流排層（`driver/` / `bus/`）**：舊專案 `slave/driver/*_drv.py` 怎麼落地；**`bus/` 是通用匯流排（NC4／LED(SPI)／LCD(I80) 都係它的 personality，唔綁 NC4）**；driver／bus／sys 三層判準、六條 driver 規則、遷移順序 |
 | [ui-style-directions-2026-12-06.md](03_notes/ui-style-directions-2026-12-06.md) | **UI 風格提案（2026-12-06；已選 RenderDock 玻璃膠囊）**：RenderDock／A股 AMOLED／餃子游三系，各 2 頁 320×240 HTML 設計稿（`ui_design/targets/`）＋色板／節奏／LVGL 落地需求 |

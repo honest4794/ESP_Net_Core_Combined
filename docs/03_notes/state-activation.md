@@ -12,7 +12,7 @@
 
 > 定案補充（2026-11-26）：**state manager 只有一個持久格式 `NCSTATE`（`state.ncst`）**，
 > 內部自描述（type/len/key）；pixel layout 快取係唯一例外
-> （`NCLAYOUT` ver 5，`/data/cache/layout_<mode_id>.ncst`；content key 存 header／字典；
+> （`NCLAYOUT` ver 5，`/data/cache/layout_<mode_id:04x>.ncst`；content key 存 header／字典；
 > 舊 `.ncc`／`.layout` 已退役）。
 > 2026-12-07 補：同一個信封多一個 magic `NCSTORE`（`/data/cache/store.ncst`）裝
 > **唔可以重建的用家資料**（WiFi 憑證）——`NCSTATE` 仍然係唯一的「狀態值」格式。

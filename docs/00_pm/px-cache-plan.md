@@ -3,7 +3,7 @@
 > ## ⚠ 已被取代（2026-12-15 後續：統一 cache key 字典／Option A）
 >
 > **現況唔再係呢份**：所有 cache 檔已改為 **ID-addressed `.ncst`**；新增共用字典
-> `/data/cache/keys.ncst`（NCDICT v1）；layout 改 `layout_<mode_id>.ncst`（NCLAYOUT ver 5）；
+> `/data/cache/keys.ncst`（NCDICT v1）；layout 改 `layout_<mode_id:04x>.ncst`（NCLAYOUT ver 5）；
 > 舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 已退役（boot 清走）。
 >
 > - **現況權威** → [`../03_notes/cache-files.md`](../03_notes/cache-files.md)
@@ -156,7 +156,7 @@ file_action 驗證／reconcile／重建；layout `.ncc` 保留（Option A）但�
   新 key 時會累積舊檔；已重現並修（`f39b622e`，集中 GC helper；上板驗：刪 mode → 0 個 `.ncc`、
   orphan boot 清除、key 變只剩新檔）。**`.ncst` 單一 container 未做**：per-key `.ncc`
   要 GC，單一 `.ncst` 係「重建=覆寫」但整檔重寫／LRU／遷移成本高；當時等用家拍板。其後用家
-  拍板**統一 cache key 字典（全 `.ncst`、`layout_<mode_id>.ncst`）**，見
+  拍板**統一 cache key 字典（全 `.ncst`、`layout_<mode_id:04x>.ncst`）**，見
   [`../03_notes/cache-dictionary.md`](../03_notes/cache-dictionary.md) 同
   [`../03_notes/cache-files.md`](../03_notes/cache-files.md) §8。本段只作過程記錄。
 - **環境**：IDF v6.1.1（三環境統一）；記錄要寫 `fw`／`app`／`idf`／板 cid／image sha256

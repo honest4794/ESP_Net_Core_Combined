@@ -51,7 +51,7 @@ typedef enum {
     NC_CACHE_KIND_MODE_CATALOG,     // modes.ncst           fixed
     NC_CACHE_KIND_NAME_DICT,        // names.ncst           fixed
     NC_CACHE_KIND_FILE_INDEX,       // manifest.ncst        fixed, INDEX
-    NC_CACHE_KIND_LAYOUT,           // layout_<mode_id>.ncst dynamic, EVICTABLE
+    NC_CACHE_KIND_LAYOUT,           // layout_<mode_id:04x>.ncst dynamic, EVICTABLE
     NC_CACHE_KIND_MODE,             // mode metadata (id=mode_id; no payload) dynamic
     NC_CACHE_KIND_MAX,
 } nc_cache_kind_t;
@@ -117,7 +117,7 @@ const char *nc_cache_dict_flag_name(uint16_t flag);
 // 取自 dictionary entry（或 fixed/default 命名規則）的 payload full path。
 // 唔會創建；entry 冇 payload 時回 false。
 bool nc_cache_dict_payload_path(nc_cache_kind_t kind, uint32_t id, char *out, size_t cap);
-// 預設 payload basename（fixed table 或 layout_<id>.ncst）；未知 kind＝false。
+// 預設 payload basename（fixed table 或 layout_<id:04x>.ncst）；未知 kind＝false。
 bool nc_cache_dict_default_payload(nc_cache_kind_t kind, uint32_t id, char *out, size_t cap);
 
 // ── mutation（自動保存 keys.ncst；回 false = 參數錯／固定項／容量／save 失敗）──

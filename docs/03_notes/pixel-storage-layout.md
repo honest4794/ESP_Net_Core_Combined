@@ -5,7 +5,7 @@
 >
 > **2026-12-15 更新（統一 cache key 字典／Option A）**：所有 cache 檔都係 `.ncst`；
 > `/data/cache/keys.ncst`（NCDICT v1）係共用 key 字典；layout 改
-> `layout_<mode_id>.ncst`（NCLAYOUT ver 5）；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 已退役，
+> `layout_<mode_id:04x>.ncst`（NCLAYOUT ver 5）；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 已退役，
 > boot 會清走。完整 cache 檔案表（`keys.ncst`／cfg／state／store／modes／manifest／ui_registry／
 > names／layout／schedule）、格式、owner、可重建性、自動入 NCMANIF、GC／LRU、失效／reconcile、
 > failure semantics 見 **[cache-files.md](cache-files.md)**；NCDICT 格式／API／owner contract 見
@@ -22,7 +22,7 @@
                   modes.ncst（NCMODES ver 3）／manifest.ncst（NCMANIF ver 1）
                   ui_registry.ncst（NCRED ver 2）
                   names.ncst（NCNAMES ver 1 名稱字典 cache）
-                  layout_<mode_id>.ncst（NCLAYOUT ver 5 layout cache）
+                  layout_<mode_id:04x>.ncst（NCLAYOUT ver 5 layout cache）
                   schedule.ncst（NCSCHED ver 1；有 schedule 才出現）
   pixel/
     effects/      *.json（來源）＋ *.nce（編譯效果）
@@ -43,7 +43,7 @@
 | `.json` | 來源／設定 | `pixel/effects`、`pixel/map`、`pixel/modes`、`registry`、`config`、`ui`、`schedule.json` | 唔好隨手刪 | 使用者可讀可改；cache 嘅 source of truth |
 | `.nce` | 編譯效果模組 | `pixel/effects` | 可重新編譯 | `ncm` 產物；loader 用 `.nce` 認 effect |
 | `.nct` | 編譯 task 模組 | `tasks` | 可重新編譯 | `ncm` 產物；loader 用 `.nct` 認 task |
-| `.ncst` | **全部 cache**（state／index／cfg／layout／字典） | `/data/cache` | 除 `store.ncst` 外可重建 | 用 header magic 分辨：`NCDICT`／`NCCFGC`／`NCSTATE`／`NCSTORE`（**權威**）／`NCRED`／`NCSCHED`／`NCMODES`／`NCNAMES`／`NCMANIF`／`NCLAYOUT`；layout 檔名 `layout_<mode_id>.ncst` |
+| `.ncst` | **全部 cache**（state／index／cfg／layout／字典） | `/data/cache` | 除 `store.ncst` 外可重建 | 用 header magic 分辨：`NCDICT`／`NCCFGC`／`NCSTATE`／`NCSTORE`（**權威**）／`NCRED`／`NCSCHED`／`NCMODES`／`NCNAMES`／`NCMANIF`／`NCLAYOUT`；layout 檔名 `layout_<mode_id:04x>.ncst` |
 | `.ncc`／`.ncr` | 舊 cache（已退役） | 舊 `/data/cache` | 可刪 | 舊 `names.ncc`／`schedule.ncc`／`<8hex>.ncc`／`ui_registry.ncr`；boot sweep 清走＋`forget_file`；loader 唔再接受 |
 | `.layout`／`.ncd` | 更舊 cache（已退役） | 舊 `/pixel/cache`、`/data/pixel/cache` | 可刪 | 由 migration 清走；見到要 `forget_file`，唔再被 loader 接受 |
 | `.part` | atomic 寫入暫存 | 目標檔旁邊 | 可刪 | crash 後殘留可清；唔入索引 |
@@ -73,16 +73,16 @@ cache/store.ncst             # NCSTORE ver 2（權威 DB；PINNED／AUTHORITATIV
 cache/modes.ncst             # NCMODES ver 3
 cache/ui_registry.ncst       # NCRED ver 2
 cache/names.ncst             # NCNAMES ver 1
-cache/layout_<mode_id>.ncst  # NCLAYOUT ver 5（content key 入 header／字典 source_fp）
+cache/layout_<mode_id:04x>.ncst  # NCLAYOUT ver 5（content key 入 header／字典 source_fp）
 cache/schedule.ncst          # NCSCHED ver 1
 cache/manifest.ncst          # NCMANIF ver 1
 ```
 
 - 同一個 cache 根 `/data/cache`；**身份由 header magic 決定**，唔靠檔名或目錄猜；`keys.ncst`
   再將 `(kind, id)` 對應到 payload 檔名。
-- layout 檔名係 **mode id**（`layout_<mode_id>.ncst`），唔再係 content key；內容身份由 header
+- layout 檔名係 **mode id**（`layout_<mode_id:04x>.ncst`），唔再係 content key；內容身份由 header
   `key`＋字典 `LAYOUT.source_fp` 決定；內容一變 → 同一個檔覆寫，唔會累積多個 content-key 檔。
-  cleanup／trim 只認 `layout_<mode_id>.ncst`；fixed `.ncst`（`keys.ncst`／`cfg.ncst`／
+  cleanup／trim 只認 `layout_<mode_id:04x>.ncst`；fixed `.ncst`（`keys.ncst`／`cfg.ncst`／
   `manifest.ncst`／…）同 legacy `.ncc`／`.layout` 分開處理（legacy 只清走）。
 - 刪 `names.ncst`（`NOT_FOUND`）／`NO_MEM`／I/O 失敗 = 重建字典、**保留 layout cache**；
   **只有字典壞格式（`INVALID_STATE`）**才連 dictionary `LAYOUT`／`MODE` entries＋layout 檔一齊清
@@ -108,7 +108,7 @@ offset  size  field
 24      ...   records: id u32 + len u16 + pad u16 + UTF-8 bytes
 ```
 
-### `NCLAYOUT`（layout，`layout_<mode_id>.ncst`，**ver 5**）
+### `NCLAYOUT`（layout，`layout_<mode_id:04x>.ncst`，**ver 5**）
 
 ```text
 offset  size  field
@@ -129,8 +129,9 @@ offset  size  field
   `NC_PX_LAYOUT_CACHE_VER`（5）＋ NCE runtime 值數；**冇 `assets_gen`**。
 - `assets_hash`（`nc_px_layout_assets_hash()`）覆蓋：kind、name_id、nseg、pixel_hint、step、
   spacing、offset、speed、reverse、全部 segment 欄位。
-- 檔名 `layout_<mode_id>.ncst`（id 用十進位）；字典 `LAYOUT` entry：`id=mode_id`、
-  `source_fp=key`、`payload=layout_<mode_id>.ncst`、`payload_ver=5`。同一個 mode id 覆寫同一個
+- 檔名 `layout_<mode_id:04x>.ncst`（4 位 hex；例：`layout_0001.ncst`、`layout_000a.ncst`；
+  舊未補零名如 `layout_1.ncst` 由 boot／cleanup 清走）；字典 `LAYOUT` entry：`id=mode_id`、
+  `source_fp=key`、`payload=layout_<mode_id:04x>.ncst`、`payload_ver=5`。同一個 mode id 覆寫同一個
   檔；`nc_px_layout_cache_file_key()` 只係 legacy strict 8-hex `<key>.ncc` 辨認（migration 清走用）。
 - `version` 唔夾 → 當舊格式重建；layout 的 `key` 唔夾目前組合 → rebuild 並覆寫同一個檔；
   payload 長度／CRC 唔對 → 當壞檔重建；所以改錯名／放錯 type 都唔會靜靜解讀成另一種表。
@@ -157,7 +158,7 @@ record 84 B： kind u16 | flags u16 | owner u16 | state u8 | payload_ver u8 |
 ```bash
 xxd -l 16 /cache/keys.ncst        # NCDICT
 xxd -l 16 /cache/names.ncst       # NCNAMES
-xxd -l 16 /cache/layout_1.ncst    # NCLAYOUT（實際檔名跟 mode id）
+xxd -l 16 /cache/layout_0001.ncst    # NCLAYOUT（實際檔名跟 mode id）
 xxd -l 16 /cache/schedule.ncst    # NCSCHED
 xxd -l 16 /cache/ui_registry.ncst # NCRED
 xxd -l 16 /cache/cfg.ncst         # NCCFGC

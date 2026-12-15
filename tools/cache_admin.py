@@ -4,7 +4,7 @@
 Option A 之後所有 cache 檔都係 `/data/cache/*.ncst`：
   · `keys.ncst` = NCDICT v1 共用字典（fixed 8＋dynamic MODE／LAYOUT）；
   · payload = ID-addressed `.ncst`（cfg／state／store／ui_registry／schedule／modes／
-    names／manifest／layout_<mode_id>）；
+ names／manifest／layout_<mode_id:04x>）；
   · 舊 `.ncc`／`.ncr`／`.layout`／`.ncd` 已退役，目錄模式會 warn。
 
 用法（唔使板；純 Python stdlib；只讀檔）：
@@ -17,7 +17,7 @@ Option A 之後所有 cache 檔都係 `/data/cache/*.ncst`：
 
   # 3) 單一或多個 payload
   python3 tools/cache_admin.py /cache/cfg.ncst /cache/ui_registry.ncst
-  python3 tools/cache_admin.py /cache/layout_1.ncst
+  python3 tools/cache_admin.py /cache/layout_0001.ncst
 
   # 4) 內建 fixture selftest（唔需要任何裝置檔）
   python3 tools/cache_admin.py --selftest
@@ -1381,8 +1381,8 @@ def _mk_dictionary(sizes: dict[str, int], empty_kinds: set[int] | None = None) -
                              0x11111111, 0, 0, 2, 0, now,
                              [42, 43, 0x22222222, 0xCAFEBABE], ""))
     recs.append(_dict_record(9, F_DYNAMIC | F_DERIVED | F_EVICTABLE, 3, 1, 5, 1,
-                             0xCAFEBABE, sizes.get("layout_1.ncst", 0), 0, 1, 0,
-                             now, [], "layout_1.ncst"))
+                             0xCAFEBABE, sizes.get("layout_0001.ncst", 0), 0, 1, 0,
+                             now, [], "layout_0001.ncst"))
     body = b"".join(recs)
     crc = _crc32(body)
     hdr = _HDR_STRUCT.pack(NCDICT_MAGIC, 1, 32, 84, 0, len(recs), 7, crc, now)
@@ -1411,7 +1411,7 @@ def _selftest() -> int:
             "modes.ncst": _mk_modes(),
             "names.ncst": _mk_names(),
             "manifest.ncst": _mk_manif(),
-            "layout_1.ncst": _mk_layout(),
+            "layout_0001.ncst": _mk_layout(),
         }
         sizes = {name: len(data) for name, data in payloads.items()}
         for name, data in payloads.items():
@@ -1431,7 +1431,7 @@ def _selftest() -> int:
         check(len(clean["payload_checks"]) == 9, "payload checks 應 9")
         check(all(not any(i["level"] == "error" for i in c["issues"])
                   for c in clean["payload_checks"]), "payload checks 唔應該有 error")
-        lay = [c for c in clean["payload_checks"] if c["payload"] == "layout_1.ncst"]
+        lay = [c for c in clean["payload_checks"] if c["payload"] == "layout_0001.ncst"]
         check(len(lay) == 1 and lay[0].get("layout_key_ok") is True,
               "layout header key 要等於 source_fp")
 
@@ -1441,7 +1441,7 @@ def _selftest() -> int:
         rc = inspect_file(d / "cfg.ncst")
         check(rc["ok"] and rc["type"] == "payload" and rc["format"] == "nccfg",
               "單檔 cfg.ncst 要 OK＋nccfg")
-        rl = inspect_file(d / "layout_1.ncst")
+        rl = inspect_file(d / "layout_0001.ncst")
         check(rl["ok"] and rl["fields"].get("key") == 0xCAFEBABE, "layout key 欄位")
         rm = inspect_file(d / "manifest.ncst")
         check(rm["ok"] and rm["fields"].get("records") == 2, "manifest records=2")
@@ -1461,7 +1461,7 @@ def _selftest() -> int:
         check(not rleg["ok"] and rleg["type"] == "legacy", "單獨 legacy 檔要 FAIL")
 
         # 4) 壞 payload CRC：目錄要 FAIL
-        bad = d / "layout_1.ncst"
+        bad = d / "layout_0001.ncst"
         raw = bytearray(bad.read_bytes())
         raw[-1] ^= 0xFF
         bad.write_bytes(bytes(raw))
@@ -1469,7 +1469,7 @@ def _selftest() -> int:
         codes = [i["code"] for i in corrupt["issues"]]
         check(not corrupt["ok"], "壞 layout CRC 目錄要 FAIL")
         check("payload_crc" in codes, "壞 layout CRC 要有 payload_crc issue")
-        bad.write_bytes(payloads["layout_1.ncst"])
+        bad.write_bytes(payloads["layout_0001.ncst"])
 
         # 5) 壞字典 CRC：單檔 FAIL
         kd = d / "keys.ncst"
@@ -1539,7 +1539,7 @@ def _selftest() -> int:
         check(not mm["payload_ok"] and any(i["code"] == "magic_mismatch"
                                            for i in mm["issues"]),
               "cfg payload 當 layout 要 FAIL＋magic_mismatch")
-        vm = validate_payload(payloads["layout_1.ncst"], expected_kind="layout",
+        vm = validate_payload(payloads["layout_0001.ncst"], expected_kind="layout",
                               expected_ver=4)
         check(not vm["payload_ok"] and any(i["code"] == "version_mismatch"
                                            for i in vm["issues"]),

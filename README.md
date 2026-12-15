@@ -236,7 +236,8 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
   Studio＋真 LVGL wasm）、TFT／pixel 管線已落地；詳細現況與量測見 status。
 - **快取系統（Option A，2026-12-15）**：所有 cache 一律 `.ncst`；共用 key 字典
   `/data/cache/keys.ncst`（NCDICT v1）＋ID-addressed payload（fixed 8：cfg／state／store／
-  ui_registry／schedule／modes／names／manifest；dynamic：MODE metadata＋`layout_<mode_id>.ncst`、
+  ui_registry／schedule／modes／names／manifest；dynamic：MODE metadata＋`layout_<mode_id:04x>.ncst`
+  （4 位 hex，例：`layout_0001.ncst`；舊未補零名 boot 清走）、
   NCLAYOUT ver 5、same-mode_id 覆寫唔再累積）。`store.ncst` 權威 DB／pinned；`sys/cache_tbl`
   registry／diagnostics（7 slots）；NCMANIF CRC／validate／reconcile；cache 檔自動入索引（SET／DEL）；
   cfg snapshot ver 2、UI NCRED ver 2；host 45 支（權威＝`tools/hosttest/run_all.sh`）。

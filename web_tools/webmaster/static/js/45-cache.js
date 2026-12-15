@@ -412,7 +412,7 @@ const CachePage = (function () {
         rows.push([`attr[${i}]`, v ? `${v}（${hex32(v)}）` : "0"]);
       }
       if (e.kind_name === "layout") {
-        rows.push(["註", "LAYOUT：id = mode_id；source_fp = layout content key；payload = layout_<mode_id>.ncst"]);
+        rows.push(["註", "LAYOUT：id = mode_id；source_fp = layout content key；payload = layout_<mode_id:04x>.ncst"]);
       }
     }
     body.appendChild(kvTable(rows));

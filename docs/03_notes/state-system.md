@@ -7,10 +7,10 @@
 > 歷史演進見 git log。
 >
 > **2026-12-15 更新（統一 cache key 字典）**：cache 系統（所有 `.ncst`、`/data/cache/keys.ncst`
-> NCDICT v1、manager 7 slots、layout ver 5／`layout_<mode_id>.ncst`、manifest 索引／reconcile、
+> NCDICT v1、manager 7 slots、layout ver 5／`layout_<mode_id:04x>.ncst`、manifest 索引／reconcile、
 > 操作、failure semantics、remaining debt、tests）嘅**最終權威**係 [`cache-files.md`](cache-files.md)；
 > 字典格式／API 見 [`cache-dictionary.md`](cache-dictionary.md)。下面 §1 嘅「pixel layout 例外」
-> 路徑已改為 `/data/cache/layout_<mode_id>.ncst`（NCLAYOUT ver 5；content key 存 header／字典
+> 路徑已改為 `/data/cache/layout_<mode_id:04x>.ncst`（NCLAYOUT ver 5；content key 存 header／字典
 > `source_fp`）；舊 `/pixel/cache/<key>.layout` 只係歷史。量測（§6／§10）係 2026-11 當時數字，
 > 唔係現況。
 
@@ -21,7 +21,7 @@
 **設定同狀態只有一個持久格式：`NCSTATE`**（檔案 `state.ncst`，magic `"NCSTATE\0"`），
 內部**自描述**、**sparse**（只存同出廠預設唔同嘅值）、有 `src_hash` 版本核對、
 有 `.bak` last-known-good；pixel 的 layout 快取係唯一例外
-（`NCLAYOUT` ver 5，`/data/cache/layout_<mode_id>.ncst`；content key 存 header／字典；見
+（`NCLAYOUT` ver 5，`/data/cache/layout_<mode_id:04x>.ncst`；content key 存 header／字典；見
 [`cache-files.md`](cache-files.md) §2.8／§4）。
 `store.ncst`（`NCSTORE`）係權威用家 DB（唔可以重建；§13），唔屬派生 cache。
 **激活（邊個 unit 會用）在生成期決定**，由 ncportgen 編成 `nc_port.c` 的 const 表。
@@ -242,7 +242,7 @@ python3 tools/state_dump.py --port /dev/cu.PORT   # 會下載 state.ncst＋/conf
 | 真正改值時的 762 ms 寫檔 | ⚠ 已知 | 值一樣已避免；可再考慮延後到 boot 後寫 |
 | `status` 命中率／歷史統計 | ⏸ 未做 | 現時只有本次開機結果 |
 | SPI records 實機 | ✅ 程式有 | Matrix SPI enable=0 → 唔寫（sparse） |
-| pixel layout 快取 | ✅ 已有 | `NCLAYOUT` **ver 5**／`/data/cache/layout_<mode_id>.ncst`（content key 存 header／字典；FAT 預算／LRU；dictionary `LAYOUT` entry）；state 例外；見 cache-files.md §2.8／§4 |
+| pixel layout 快取 | ✅ 已有 | `NCLAYOUT` **ver 5**／`/data/cache/layout_<mode_id:04x>.ncst`（content key 存 header／字典；FAT 預算／LRU；dictionary `LAYOUT` entry）；state 例外；見 cache-files.md §2.8／§4 |
 | 曾計劃但取消 | ❌ | `NCB2`／`NCC2`／`PXA2`（文件保留防撞名） |
 
 ---
@@ -265,6 +265,6 @@ python3 tools/state_dump.py --port /dev/cu.PORT   # 會下載 state.ncst＋/conf
 | 名 | 意思 | 狀態 |
 |---|---|---|
 | **NCSTATE**（`state.ncst`） | 狀態／設定值機器版 | ✅ 實作中 |
-| **NCLAYOUT**（`layout_<mode_id>.ncst`，ver 5） | pixel layout 快取 | ✅ 已有（舊 `.ncc`／`.layout` 已退役） |
+| **NCLAYOUT**（`layout_<mode_id:04x>.ncst`，ver 5） | pixel layout 快取 | ✅ 已有（舊 `.ncc`／`.layout` 已退役） |
 | JSON | 人手改的源頭 | ✅ 一直用 |
 | NCB2／NCC2／PXA2 | 曾計劃的其他格式 | ❌ 取消／暫緩 |

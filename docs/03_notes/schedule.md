@@ -80,7 +80,7 @@ schedule task ──push 整幀──► nc4_bus("nctx") ──► decodeN（本
    （tmp → rename；舊檔留 `.bak`）。壞 cache **唔會靜默生效**：CRC 或結構唔對就重建。
 4. 寫入成功後 `nc_cache_tbl_note_file("/cache/schedule.ncst")` → 自動入 NCMANIF；
    同時 `nc_cache_dict_touch(SCHEDULE, 0, source_fp=FNV-1a(size,mtime), ver=1, VALID, 0)`；
-   失敗／`.tmp`／`.bak` 唔 note。layout cleanup／trim 只認 `layout_<mode_id>.ncst`
+   失敗／`.tmp`／`.bak` 唔 note。layout cleanup／trim 只認 `layout_<mode_id:04x>.ncst`
    （migration 清舊 `<8hex>.ncc`／`.layout`），**一定唔會**把 `schedule.ncst` 當 layout 刪或
    計入 layout bytes。
 5. 舊 `schedule.ncc`（＋`.ncc.bak`／`schedule.tmp`）開機清走＋`forget_file("/cache/schedule.ncc")`；

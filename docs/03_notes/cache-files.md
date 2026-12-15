@@ -11,7 +11,7 @@
 >
 > **本輪變化（2026-12-15，統一 cache key 字典／Option A）**：所有 cache 檔改為 `.ncst`；
 > 新增 `/data/cache/keys.ncst`（NCDICT v1）共用 key 字典；layout 由 content-key `<8hex>.ncc`
-> 改為 `layout_<mode_id>.ncst`（NCLAYOUT ver 5）；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`
+> 改為 `layout_<mode_id:04x>.ncst`（NCLAYOUT ver 5）；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`
 > 全部退役，boot 清走；payload 格式不變（layout 除外，ver 4→5）。
 > 格式／API 細節見 [`cache-dictionary.md`](cache-dictionary.md)。
 >
@@ -41,7 +41,7 @@ reconcile／重建。
 | 類 | 位置／例子 | 地位 | 可以刪？ |
 |---|---|---|---|
 | **來源（source of truth）** | `/data/config/*.json`、`/data/pixel/**/*.json`、`/data/ui/**/*.json`、`/data/schedule.json` | 人改／來源；cache 一定由佢重建 | 由用家決定 |
-| **派生 cache（payload）** | `/cache/cfg.ncst`、`state.ncst`、`modes.ncst`、`ui_registry.ncst`、`names.ncst`、`layout_<mode_id>.ncst`、`schedule.ncst`、`manifest.ncst` | 可重建；壞／缺只係 miss／慢一次 | ✅ 安全（會自動重建） |
+| **派生 cache（payload）** | `/cache/cfg.ncst`、`state.ncst`、`modes.ncst`、`ui_registry.ncst`、`names.ncst`、`layout_<mode_id:04x>.ncst`、`schedule.ncst`、`manifest.ncst` | 可重建；壞／缺只係 miss／慢一次 | ✅ 安全（會自動重建） |
 | **權威用家 DB** | `/cache/store.ncst`（＋`.bak`） | **唔可以重建**（WiFi 憑證、last mode 等，只可由 API 改） | ❌ **唔可以當 cache 刪** |
 | **索引** | `/cache/keys.ncst`（NCDICT v1）、`/cache/manifest.ncst`（NCMANIF） | 索引／字典；自己唔入 NCMANIF；`keys.ncst` 可由 fixed descriptors＋owner 重建 | ✅ 刪咗會重建（dynamic entries 由 owner 重新 discover） |
 
@@ -59,9 +59,9 @@ reconcile／重建。
    當 miss 重建，**唔可以**阻止開機或用來源資料；重建完行為同冇 cache 一樣。
 4. **ID-addressed，唔用 content-key 檔名**：所有 payload 用 ID／固定名（`cfg.ncst`、
    `state.ncst`、`store.ncst`、`ui_registry.ncst`、`schedule.ncst`、`modes.ncst`、`names.ncst`、
-   `manifest.ncst`、`layout_<mode_id>.ncst`）。Layout 嘅**內容身份**仍然由 content key 決定，
+   `manifest.ncst`、`layout_<mode_id:04x>.ncst`）。Layout 嘅**內容身份**仍然由 content key 決定，
    但 key 存喺 header（`NCLAYOUT.key`）＋字典 `LAYOUT.source_fp`，唔再係檔名；內容一變 →
-   同一個 `layout_<mode_id>.ncst` 被覆寫（唔會累積舊 content-key 檔）。MODE metadata 存喺字典
+   同一個 `layout_<mode_id:04x>.ncst` 被覆寫（唔會累積舊 content-key 檔）。MODE metadata 存喺字典
    `MODE` entry（`id=mode_id`；attrs 見 [`cache-dictionary.md`](cache-dictionary.md) §4.4）。
 5. **字典係 key index，唔係 payload**：`keys.ncst`（NCDICT v1）只保管
    `(kind, id)` → flags／owner／state／source_fp／payload basename／size／ver／CRC／attrs；
@@ -73,8 +73,8 @@ reconcile／重建。
    刪除（cleanup／LRU／migration／corrupt unlink）後 `nc_cache_tbl_forget_file(path)`；
    manifest 唔可以留 ghost entry。**`keys.ncst` 同 `manifest.ncst` 自己唔入索引**（note_normalize／
    scan filter）；`keys.ncst` 唔 note、`manifest.ncst` 自己亦唔 note。
-8. **Layout 有 FAT 護欄**：`layout_<mode_id>.ncst` 係「派生＋持久化＋自己 FAT 預算／LRU」嘅例外
-   （見 §4）；清理／trim 只認 `layout_<mode_id>.ncst`（＋migration 清舊 `.ncc`／`.layout`），
+8. **Layout 有 FAT 護欄**：`layout_<mode_id:04x>.ncst` 係「派生＋持久化＋自己 FAT 預算／LRU」嘅例外
+   （見 §4）；清理／trim 只認 `layout_<mode_id:04x>.ncst`（＋migration 清舊 `.ncc`／`.layout`），
    **唔可以**碰 `keys.ncst`／`cfg.ncst`／`manifest.ncst`／其他 fixed `.ncst`。
 9. **Manager 狀態係診斷**：`state/key/gen/hit/miss/bytes/denied` 係最佳努力；
    跨任務讀寫冇 lock／seqlock，`status cache` 可能短暫唔一致；唔可以用嚟做同步或正確性判斷。
@@ -224,7 +224,7 @@ STALE ──owner clear────────────▶ EMPTY
 - **fixed（8 個，predeclare，id=0，唔可以 remove）**：`cfg` → `cfg.ncst`、`state` → `state.ncst`、
   `store` → `store.ncst`、`ui_registry` → `ui_registry.ncst`、`schedule` → `schedule.ncst`、
   `mode_catalog` → `modes.ncst`、`name_dict` → `names.ncst`、`file_index` → `manifest.ncst`；
-- **dynamic**：`layout`（`id=mode_id` → `layout_<mode_id>.ncst`，EVICTABLE）、
+- **dynamic**：`layout`（`id=mode_id` → `layout_<mode_id:04x>.ncst`，EVICTABLE）、
   `mode`（`id=mode_id` → 冇 payload；attrs `name_id`／`mapping_id`／`assets_hash`／`layout_key`）；
 - 字典 init 早過 cfg boot（`main.c` `ph_storage()`：`storage_init()` 後 `nc_cache_dict_init("/data/cache")`）；
 - `keys.ncst` 自己係索引：**唔入 NCMANIF**；WebMaster 快取頁直接下載佢；`cache_tbl` note filter 跳過；
@@ -244,7 +244,7 @@ STALE ──owner clear────────────▶ EMPTY
 | `/cache/modes.ncst`（＋`.bak`） | `/data/cache/modes.ncst` | `NCMODES\0` **ver 3**；20 B header＋records_crc | mode catalog | ✅ | ✅ `save_now()` | 冇 | local scan／remote 查詢／clear；來源＝`/pixel/modes` 或 remote |
 | `/cache/ui_registry.ncst` | `/data/cache/ui_registry.ncst` | **`NCRED\0\0\0` ver 2**（32 B header）＋payload（`UI_REG_CACHE_VER=2`） | lvgl | ✅ | ✅ `save_registry_cache()` | 冇 | registry init／tick 有變；來源＝embedded＋`/ui/pages/*.json` |
 | `/cache/names.ncst` | `/data/cache/names.ncst` | `NCNAMES\0` **ver 1**；header＋records＋payload CRC | pixel_paint | ✅ | ✅ `names_save()` | cleanup／trim **跳過** | 四層 pixel JSON 掃描後字典有 dirty 才寫 |
-| `/cache/layout_<mode_id>.ncst` | `/data/cache/layout_<mode_id>.ncst` | `NCLAYOUT` **ver 5**；44 B header＋aprog／job／run＋payload CRC | pixel_paint | ✅ | ✅ 成功寫入；刪除 → DEL | **LRU（mtime）＋cleanup（失效／刪 mode）**；只認 `layout_<mode_id>.ncst` | 開機 prebuild／切 mode／reload；來源＝mode＋map＋px＋assets＋NCE；同一 mode id 覆寫同一個檔 |
+| `/cache/layout_<mode_id:04x>.ncst` | `/data/cache/layout_<mode_id:04x>.ncst` | `NCLAYOUT` **ver 5**；44 B header＋aprog／job／run＋payload CRC | pixel_paint | ✅ | ✅ 成功寫入；刪除 → DEL | **LRU（mtime）＋cleanup（失效／刪 mode）**；只認 `layout_<mode_id:04x>.ncst` | 開機 prebuild／切 mode／reload；來源＝mode＋map＋px＋assets＋NCE；同一 mode id 覆寫同一個檔 |
 | `/cache/schedule.ncst`（＋`.bak`） | `/data/cache/schedule.ncst` | `NCSCHED\0` **ver 1**；32 B header＋items＋完整 NC4 幀 | schedule | ✅ | ✅ 成功寫入後 note | cleanup／trim **跳過** | 開機 stat JSON 對 size／mtime；來源＝`/schedule.json` |
 | `/cache/manifest.ncst` | `/data/cache/manifest.ncst` | `NCMANIF\0` **ver 1**；16 B header＋逐筆 CRC records | file_action | ✅（scan 重建） | ❌ 自己唔入索引 | 只由 full scan 重寫 compact | 上傳／刪除／cache note hook／reconcile；見 §5.2 |
 | `*.tmp`／`*.bak`／`*.part`／`*.esptmp` | 同目錄 | 暫存／備份 | 各 owner | — | ❌ 永遠唔入索引 | — | atomic 寫入過程；`.bak` 係 last-known-good（state／store／modes／schedule／UI 等） |
@@ -340,11 +340,11 @@ STALE ──owner clear────────────▶ EMPTY
   layout**（舊「刪 names→清 cache」講法已作廢）。
 - 字典：`NAME_DICT` fixed entry；load 成功（`source_fp=name count`）／save 成功 → `touch(... payload_ver=1, VALID, crc=0)`。
 - 舊 `names.ncd`／`names.ncc` cleanup 時要 `forget_file`。
-- **layout cleanup／trim 唔碰 `names.ncst`**（只認 `layout_<mode_id>.ncst`＋legacy `.ncc`／`.layout`）。
+- **layout cleanup／trim 唔碰 `names.ncst`**（只認 `layout_<mode_id:04x>.ncst`＋legacy `.ncc`／`.layout`）。
 
-### 2.8 `layout_<mode_id>.ncst`（NCLAYOUT ver 5）
+### 2.8 `layout_<mode_id:04x>.ncst`（NCLAYOUT ver 5）
 
-- 路徑：`/data/cache/layout_<mode_id>.ncst`；magic `NCLAYOUT`；**ver 5**。
+- 路徑：`/data/cache/layout_<mode_id:04x>.ncst`；magic `NCLAYOUT`；**ver 5**。
 - Header（44 B）：magic、ver、**key（content key）**、px、naprog、njobs、nruns、nvals、
   payload_bytes、CRC。payload＝aprog（含 variable-length segments）＋job＋run；
   `nc_px_layout_load()` 驗 magic／ver／key／payload 長度／CRC／表長度，唔夾 →
@@ -358,9 +358,9 @@ STALE ──owner clear────────────▶ EMPTY
     全部 segment 欄位（type／f／l_max／l_lim／phi／end_f／pulse）；唔 hash 顯示用指針同
     `seg_off`。改 `pixel_hint` 會令 key 變。
   - NCE runtime 值數唔在 `assets_hash` 內，所以另行入 key。
-  - 任何內容輸入變 → content key 變 → 同一個 `layout_<mode_id>.ncst` header key 唔夾 →
+  - 任何內容輸入變 → content key 變 → 同一個 `layout_<mode_id:04x>.ncst` header key 唔夾 →
     rebuild 並覆寫同一個檔；字典 `LAYOUT.source_fp` 更新為新 key。
-- 字典：`LAYOUT` dynamic entry（`id=mode_id`、`payload=layout_<mode_id>.ncst`、`source_fp=content key`、
+- 字典：`LAYOUT` dynamic entry（`id=mode_id`、`payload=layout_<mode_id:04x>.ncst`、`source_fp=content key`、
   `payload_ver=5`、flags `DYNAMIC|DERIVED|EVICTABLE`）；另外 `MODE` dynamic entry（attrs）。
 - 寫入：`layout_cache_save()` 先 `layout_cache_trim()` 檢查預算，再 `nc_px_layout_save()`
   **atomic**（寫 `<path>.tmp` → remove 舊檔 → rename；失敗清 tmp）；**成功才** `note_file(path)`。
@@ -416,6 +416,8 @@ STALE ──owner clear────────────▶ EMPTY
   - `/manifest.json`（舊 JSON manifest）→ 由 NCMANIF 取代，scan 成功後 remove；
     `/data/cache/manifest.ncst` 係唯一索引檔。
   - 舊 `.ncc`／`.ncr`／`.layout`／`.ncd` → `nc_cache_dict_init()` sweep＋各 owner 清理（見 §5.3）。
+  - 舊 layout 未補零名（`layout_1.ncst` 等）／任何非 canonical 4 位 hex 嘅 `layout_*.ncst` →
+    dict boot sweep／paint cleanup 清走＋forget；新 canonical `layout_<mode_id:04x>.ncst` 保留。
 - 舊 `.layout`／`names.ncd`／`names.ncc`／`schedule.ncc`／`ui_registry.ncr`／`<8hex>.ncc`
   唔再被 loader 接受；見到就當舊 cache 清／重建。
 
@@ -435,7 +437,7 @@ STALE ──owner clear────────────▶ EMPTY
 | `mode_catalog` | 0 | fixed | `modes.ncst` | PREDECLARED｜DERIVED | `mode` | 3 | `s_gen`（未寫過用 source） |
 | `name_dict` | 0 | fixed | `names.ncst` | PREDECLARED｜DERIVED | `pixel_paint` | 1 | name count |
 | `file_index` | 0 | fixed | `manifest.ncst` | PREDECLARED｜DERIVED｜INDEX | `file_action` | 1 | manifest `mtime ^ size` |
-| `layout` | `mode_id` | dynamic | `layout_<mode_id>.ncst` | DYNAMIC｜DERIVED｜EVICTABLE | `pixel_paint` | 5 | content key |
+| `layout` | `mode_id` | dynamic | `layout_<mode_id:04x>.ncst` | DYNAMIC｜DERIVED｜EVICTABLE | `pixel_paint` | 5 | content key |
 | `mode` | `mode_id` | dynamic | `""`（冇 payload） | DYNAMIC｜DERIVED | `mode` | 0 | mode hash；attrs 見 §4.3 |
 
 - `source_fp` 係**每個 domain 自己定義嘅不透明指紋**，唔可以跨 domain 比較；`payload_crc` 現時只有
@@ -454,7 +456,8 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
 
 ### 4.1 檔名、key、版本
 
-- `NC_PX_LAYOUT_CACHE_VER` = **5**；payload 名 `layout_<mode_id>.ncst`（十進位 mode id）；
+- `NC_PX_LAYOUT_CACHE_VER` = **5**；payload 名 `layout_<mode_id:04x>.ncst`（4 位 hex；例：mode 1 →
+  `layout_0001.ncst`、mode 10 → `layout_000a.ncst`；舊未補零名如 `layout_1.ncst` 只作 migration 清走）；
   helper `nc_px_layout_cache_payload_name()`／`nc_px_layout_cache_payload_mode()`；
 - header 仍然存 content key（`NCLAYOUT.key`）；字典 `LAYOUT.source_fp = content key`；
   **content key 唔再係檔名**；
@@ -466,7 +469,7 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
 
 ### 4.2 Load／build／save
 
-- **Load**：`nc_px_layout_load(&layout, path, computed_key, assets)`；path＝`layout_<mode_id>.ncst`。
+- **Load**：`nc_px_layout_load(&layout, path, computed_key, assets)`；path＝`layout_<mode_id:04x>.ncst`。
   驗 magic／ver 5／header key == computed_key／payload 長度／CRC／表長度；任何唔夾 →
   `INVALID_STATE` → caller rebuild。
 - **Rebuild**：`nc_px_layout_build(mode, map, assets, inv, 1, &layout)`；成功 → 如 cache bytes
@@ -500,11 +503,11 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
    - 計到 key → 記入有效 (mode_id, key) 清單；計唔到 → log warning，唔列入有效清單。
 3. 移除 mode 表已經冇嘅 `MODE` entries（`delete_payload=false`）。
 4. 逐 `LAYOUT` entry：只保留「mode 仍在 + `source_fp` == 目前 key + `payload` ==
-   `layout_<mode_id>.ncst` + payload 檔存在」；否則 `remove(LAYOUT, mode_id, true)`（unlink payload
+   `layout_<mode_id:04x>.ncst` + payload 檔存在」；否則 `remove(LAYOUT, mode_id, true)`（unlink payload
    ＋forget；entry 清走）；失敗 log warning 並保留（下輪再試）。
 5. 掃 `/data/cache`：
    - 舊 `<8hex>.ncc`／`*.layout` → `unlink`＋forget；
-   - `layout_<mode_id>.ncst`：只保留「dictionary 有 `LAYOUT` entry、payload 名對、mode 仍在」；
+   - `layout_<mode_id:04x>.ncst`：只保留「dictionary 有 `LAYOUT` entry、payload 名對、mode 仍在」；
      否則 unlink＋forget。
 6. 有刪檔／`!any` 時 log「cache 清理：layout 刪走 N 個檔（有效 mode=...、MODE=...、LAYOUT=...）」。
 
@@ -527,9 +530,9 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
   `MODE` entries，再掃走 `layout_*.ncst`／舊 `<8hex>.ncc`／`*.layout`＋forget；name_id 可能重排，
   唔可以再用舊 layout。`NOT_FOUND`／NO_MEM／I/O 失敗**唔會**清 layout。
 
-### 4.4 預算／LRU（只針對 `layout_<mode_id>.ncst`）
+### 4.4 預算／LRU（只針對 `layout_<mode_id:04x>.ncst`）
 
-- `layout_cache_scan()` 只計 `layout_<mode_id>.ncst`；fixed `.ncst`／`keys.ncst`／`manifest.ncst`／
+- `layout_cache_scan()` 只計 `layout_<mode_id:04x>.ncst`；fixed `.ncst`／`keys.ncst`／`manifest.ncst`／
   `*.tmp`／`*.bak` 一律唔計、唔碰。
 - 單檔上限：`NETCORE_PIXEL_LAYOUT_CACHE_FILE_KB`（>0 用該 KB；未設／0 → **8 MB** 實務上限；
   最大 layout 實測 ~460 KB；唔係 32 KB）。
@@ -538,7 +541,7 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
   OTA 暫存）。FAT 剩餘 − 96 KB ≤ 0 → 唔存（log）。
 - `layout_cache_save()`：`need = payload_bytes + 128 B overhead`；`layout_cache_trim(need, skip=path)`：
   超預算就按 mtime 最舊逐個 unlink（skip 剛要寫嘅檔）；每次刪檔 →
-  `nc_cache_tbl_forget_file()` → manifest DEL；如果檔名係 `layout_<mode_id>.ncst` →
+  `nc_cache_tbl_forget_file()` → manifest DEL；如果檔名係 `layout_<mode_id:04x>.ncst` →
   `nc_cache_dict_remove(LAYOUT, mode_id, false)`（entry 清走；payload 已 unlink，唔再 forget）；
   刪到夠或冇檔可刪；刪唔到 → log error、回 false（唔存）。
 - LRU 係大 mode 安全網；刪咗由 prebuild／apply 重建。`PREBUILD_MAX=0`＝全部預建（開機成本）。
@@ -549,10 +552,10 @@ Owner：`pixel_paint`（layout）＋ `mode`（`MODE` metadata owner 欄位）；
 
 | 操作 | 會發生咩 |
 |---|---|
-| 刪 `/pixel/modes/<mode>.json` → reload／boot | `load_all` 冇該 mode → cleanup 移除 `MODE`／`LAYOUT` entries、unlink `layout_<mode_id>.ncst`＋forget → manifest DEL；Web `/api/cache` 少 entries；`/api/cache/verify` clean（本輪上板驗過：刪 demo mode → 8 fixed entries、`layout_1.ncst` 404、manifest DEL；restore → entries 返嚟） |
-| 改 effects／map／mode 內容 → reload | content key 變 → cleanup 清舊 `LAYOUT`／payload；apply／prebuild 用**同一個** `layout_<mode_id>.ncst` 重建（header key／`source_fp` 更新）；冇多出 layout 檔（本輪上板驗過） |
+| 刪 `/pixel/modes/<mode>.json` → reload／boot | `load_all` 冇該 mode → cleanup 移除 `MODE`／`LAYOUT` entries、unlink `layout_<mode_id:04x>.ncst`＋forget → manifest DEL；Web `/api/cache` 少 entries；`/api/cache/verify` clean（本輪上板驗過：刪 demo mode → 8 fixed entries、`layout_0001.ncst` 404、manifest DEL；restore → entries 返嚟） |
+| 改 effects／map／mode 內容 → reload | content key 變 → cleanup 清舊 `LAYOUT`／payload；apply／prebuild 用**同一個** `layout_<mode_id:04x>.ncst` 重建（header key／`source_fp` 更新）；冇多出 layout 檔（本輪上板驗過） |
 | WebMaster 刪 `LAYOUT` entry | API 刪 payload → 送 `0xF06F`；owner reload 後重建（derived cache 可能返嚟） |
-| 刪 `layout_<mode_id>.ncst`（Web／手動） | 下次 load miss → rebuild重建同一 path；字典 entry 由 owner upsert（如舊 entry 仍在，cleanup 會先 reconcile） |
+| 刪 `layout_<mode_id:04x>.ncst`（Web／手動） | 下次 load miss → rebuild重建同一 path；字典 entry 由 owner upsert（如舊 entry 仍在，cleanup 會先 reconcile） |
 | 刪 `names.ncst` | 字典由四層 JSON 重建；**保留 layout**（只有壞格式 `INVALID_STATE` 才 drop layout） |
 | 刪 `keys.ncst` | 開機 init 重建 fixed 8；dynamic `MODE`／`LAYOUT` 由 paint cleanup／prebuild／apply 重新 discover；payload 檔本身仍在（fixed 立即 VALID）；最壞 miss 一次 |
 | `modes==0` | cleanup 清走全部 `LAYOUT`／`MODE`（mode 表空）＋layout 檔；`PX_LAYOUT` EMPTY |
@@ -650,7 +653,7 @@ owner 寫完檔 ──► nc_cache_tbl_note_file("/cache/x")   （刪除 → for
 4. `ph_storage()` 尾：publish `cfg` slot（VALID／DEFAULT）。
 5. pixel load：`/pixel` 掃描 → names（`names.ncst`；touch `NAME_DICT`）＋assets（`px_assets`／
    `px_names`）；`layout_cache_cleanup_current()` reconcile `MODE`／`LAYOUT`；prebuild／切 mode
-   建 layout（`layout_<mode_id>.ncst`）；`px_layout` publish 套用中嘅 key。
+   建 layout（`layout_<mode_id:04x>.ncst`）；`px_layout` publish 套用中嘅 key。
 6. UI registry init：load `ui_registry.ncst`（miss／壞 → rebuild；legacy `.ncr` 清走；touch
    `UI_REGISTRY`）；publish `ui_pages`。
 7. mode catalog boot：讀 `modes.ncst`（touch `MODE_CATALOG`）；publish `px_mode_catalog`。
@@ -698,7 +701,7 @@ python3 tools/cache_admin.py /path/to/cache_dir
 
 # 單一 payload（magic／ver／payload CRC／header CRC 等）
 python3 tools/cache_admin.py /cache/cfg.ncst /cache/ui_registry.ncst
-python3 tools/cache_admin.py /cache/layout_1.ncst
+python3 tools/cache_admin.py /cache/layout_0001.ncst
 
 # 內建 fixture selftest（唔需要任何裝置檔）
 python3 tools/cache_admin.py --selftest
@@ -725,9 +728,9 @@ python3 tools/cache_admin.py ./keys.ncst
 | 強制重建 modes | 刪 `/cache/modes.ncst` → reboot | pixel 掃描／remote 會再寫；成功後 note＋touch |
 | 強制重建 UI registry | 刪 `/cache/ui_registry.ncst` → reboot | embedded＋FAT 重建；成功後 note＋touch；若壞檔被 loader 刪 → forget＋重建 |
 | 強制重建 names | 刪 `/cache/names.ncst` → reboot | 字典重建；**壞格式**才連 layout 一齊清（帶 forget）；`NO_MEM`／I/O／`NOT_FOUND` 唔清 layout |
-| 清走 layout cache | Web 快取頁刪 `LAYOUT` entry；或刪 `/cache/layout_<mode_id>.ncst`；或用 cleanup／LRU | 下次切 mode／prebuild／reload 重建；每刪一個 → `forget_file` → manifest DEL；WebMaster delete 後 owner reload 會重建（derived cache 返嚟）；不想重建就刪 mode 來源 |
-| 清 stale layout | 改 effects／map／mode 內容 → reload／reboot | content key 變；cleanup 清舊 `LAYOUT` entry＋payload；同一個 `layout_<mode_id>.ncst` 重建＋SET；冇多檔累積 |
-| 刪 mode（真正移除） | 刪 `/pixel/modes/<mode>.json` → reload／reboot | cleanup 清 `MODE`／`LAYOUT` entries、`layout_<mode_id>.ncst` 刪＋forget → manifest DEL；Web 快取頁少 entries；本輪上板驗過 |
+| 清走 layout cache | Web 快取頁刪 `LAYOUT` entry；或刪 `/cache/layout_<mode_id:04x>.ncst`；或用 cleanup／LRU | 下次切 mode／prebuild／reload 重建；每刪一個 → `forget_file` → manifest DEL；WebMaster delete 後 owner reload 會重建（derived cache 返嚟）；不想重建就刪 mode 來源 |
+| 清 stale layout | 改 effects／map／mode 內容 → reload／reboot | content key 變；cleanup 清舊 `LAYOUT` entry＋payload；同一個 `layout_<mode_id:04x>.ncst` 重建＋SET；冇多檔累積 |
+| 刪 mode（真正移除） | 刪 `/pixel/modes/<mode>.json` → reload／reboot | cleanup 清 `MODE`／`LAYOUT` entries、`layout_<mode_id:04x>.ncst` 刪＋forget → manifest DEL；Web 快取頁少 entries；本輪上板驗過 |
 | 重建 manifest | WebMaster `/api/scan`／`FILE_SCAN`；或刪 `/cache/manifest.ncst` | scan 重新全樹寫 compact manifest（skip `keys.ncst`）；刪 manifest 後下次 tick 自動 reconcile scan 重建（唔係 DEL stub） |
 | 清 state cache | 刪 `/cache/state.ncst` → reboot | 由 config JSON 重建；舊檔變 `.bak`；成功後 note＋touch（唔影響 `store.ncst`） |
 | 清全部 cache（**危險**） | 唔好直接 `rm /cache/*` | 會連 **`store.ncst`（WiFi 憑證／last mode）** 一齊清；只可以清派生檔，**必須保留 `store.ncst`（同 `.bak`）**。可清派生清單：`cfg.ncst`／`state.ncst`（可重建）／`ui_registry.ncst`／`modes.ncst`／`names.ncst`／`schedule.ncst`／`layout_*.ncst`／`manifest.ncst`／`keys.ncst`（keys 可由 fixed＋owner 重建）。**唔好當 `keys.ncst` 係 user data**，但 delete 佢會令 dynamic metadata 短暫消失（owner 重建）。 |
@@ -782,14 +785,14 @@ python3 tools/cache_admin.py ./keys.ncst
 ### 8.2 本輪（統一 cache key 字典／Option A）
 
 - **所有 cache 檔 `.ncst`**；`keys.ncst`（NCDICT v1）做共用 key index；fixed 8 個 predeclare；
-  dynamic `MODE`／`LAYOUT`；layout 改 `layout_<mode_id>.ncst`（content key 入 header／`source_fp`）；
+  dynamic `MODE`／`LAYOUT`；layout 改 `layout_<mode_id:04x>.ncst`（content key 入 header／`source_fp`）；
   舊 `.ncc`／`.ncr`／`.layout`／`names.ncd` 退役＋boot sweep；payload 格式不變（layout ver 5）。
 - **原因**：舊制檔名／副檔名唔一致、WebMaster 要掃 manifest／檔名；content-key 檔名令 cleanup／
   GC 容易漏；用 dict 可以統一講 key 屬性、owner、state、layout attrs，並令 layout 用 ID 命名、
   重建＝覆寫同一個檔。
 - **代價／邊界**：
   - `keys.ncst` 係多一個索引檔（雖然唔入 manifest）；字典每次 mutation 整份重寫；
-  - layout 仍然每個 mode 一個檔（`layout_<mode_id>.ncst`），唔係單一 container；受 FAT 預算／LRU
+  - layout 仍然每個 mode 一個檔（`layout_<mode_id:04x>.ncst`），唔係單一 container；受 FAT 預算／LRU
     保護；舊 key 唔會累積但每個 mode 仍有一個檔；
   - fixed `source_fp`／`payload_crc` 仍然係 domain-defined／多數 0；verify 深度有限；
   - pixel 來源仍然 boot 掃 JSON；字典只持久化 metadata，唔係 pixel catalog。
@@ -797,13 +800,14 @@ python3 tools/cache_admin.py ./keys.ncst
   persistent blob，或者 dictionary 整份重寫成本變成問題 → 重新評估；目前先保持簡單、可重建。
 - **2026-12-15 後續檢視（用家確認維持現時方案）**：再討論過「所有 payload 合併成一個
   container、內部做 record 分區」；結論係**維持 per-ID payload**（fixed 8 個 `.ncst`＋
-  `layout_<mode_id>.ncst`）＋共用 `keys.ncst`。原因：layout 124 B–460 KB，重建／LRU／
+  `layout_<mode_id:04x>.ncst`）＋共用 `keys.ncst`。原因：layout 124 B–460 KB，重建／LRU／
   eviction 需要逐個檔 atomic 覆寫或 unlink；合併 container 要 append＋compaction 或 COW，
   會返到 GC／大檔重寫／寫入放大；`store`（pinned 權威）同 `cfg`／`state` 早期讀取亦唔應該
   同 evictable layout 綁在同一個可重寫檔；單一 mode 讀取用 offset table 可以做到相近速度，
   唔係改 container 嘅決定性理由。若日後目標係減少檔案數／單一 backup artifact，先考慮
   **hybrid B（只合併 layout container）**或 export bundle，唔係全合一 C。
-- **`layout_1.ncst` 命名**：`1` 係 mode ID（board 上 `demo_eyes`＝id 1），唔係 content hash；
+- **`layout_0001.ncst` 命名**：`1` 係 mode ID（board 上 `demo_eyes`＝id 1），唔係 content hash；
+  檔名固定 4 位 hex（`layout_<mode_id:04x>.ncst`；舊未補零 `layout_1.ncst` 已退役、boot 清走）；
   同一 mode 重建覆寫同一檔。要更易讀可以喺 Web／manifest 顯示 mode 名，唔需要改檔名
   （mode 改名亦唔會令 cache 路徑失效）。
 
@@ -855,9 +859,9 @@ bash tools/hosttest/run_all.sh
   | 測試 | 覆蓋 |
   |---|---|
   | `cache_test` | manager registry／owner 閘／publish／gen／bytes／STALE／clear／lookup ops／`on_path_changed` 前綴矩陣（含 exact 根、`/cache` 唔 mark 源 slot）／status JSON 契約（無 `n`）／note ring（容量 16、filter 包括 `keys.ncst`、normalize、SET→DEL 次序、drops） |
-  | `cacheDict_test`（新） | NCDICT：legacy sweep（`.ncc`／`.ncr`／`.layout`／`.ncd` 清走、`.ncst` 保留）；8 fixed descriptors／owner／flags；payload path／default 命名；fixed touch 欄位／gen；unchanged touch；fixed upsert 保護；fixed／pinned remove 拒絕；LAYOUT dynamic（size／state／gen）；MODE attrs；stale；save→load 持久化；payload traversal 拒絕；dynamic remove（連 payload unlink）；壞 CRC → rebuild fixed 8＋清 dynamic；touch missing payload → `refresh_fixed` EMPTY |
+  | `cacheDict_test`（新） | NCDICT：legacy sweep（`.ncc`／`.ncr`／`.layout`／`.ncd`＋舊未補零 `layout_1.ncst` 清走；canonical `layout_0007.ncst`／`.ncst` 保留）；8 fixed descriptors／owner／flags；payload path／default 命名（`layout_0007`／`layout_000a`；>0xFFFF 拒絕）；fixed touch 欄位／gen；unchanged touch；fixed upsert 保護；fixed／pinned remove 拒絕；LAYOUT dynamic（size／state／gen）；MODE attrs；stale；save→load 持久化；payload traversal 拒絕；dynamic remove（連 payload unlink）；壞 CRC → rebuild fixed 8＋清 dynamic；touch missing payload → `refresh_fixed` EMPTY |
   | `cacheFile_test` | NCRED：key version 2 save→load、fingerprint 唔夾（保留檔／stale）、key=NULL、header／payload CRC 壞刪檔、缺檔、atomic save／`.bak` |
-  | `pxLayout_test` | NCLAYOUT：key 敏感度（pixel_hint／kind／name_id／step／spacing／offset／speed／reverse／全部 seg 欄位／ver／NCE 值數）、content-only key；新 `layout_<mode_id>.ncst` 命名／逆向解析；legacy strict 8-hex `.ncc` 只作 migration；atomic save／load；[3b] range 子集 regression |
+| `pxLayout_test` | NCLAYOUT：key 敏感度（pixel_hint／kind／name_id／step／spacing／offset／speed／reverse／全部 seg 欄位／ver／NCE 值數）、content-only key；新 `layout_<mode_id:04x>.ncst` 命名（4 位 hex，`layout_0001`／`layout_000a`／`layout_ffff`；拒舊未補零）／逆向解析；legacy strict 8-hex `.ncc` 只作 migration；atomic save／load；[3b] range 子集 regression |
   | `ncManif_test` | NCMANIF：SET／DEL／FLAG、`nc_manif_find`、`nc_manif_validate`、壞 CRC、截斷／尾段垃圾、SET→DEL 次序 |
   | `modecat_test`／`stateFile_test` | 已 link `nc_cache_dict.c`：NCMODES／NCSTATE save／load 喺 dictionary 未 init 時 touch 係安全 no-op；dict init 後 touch 行為（經 dictionary lifecycle 覆蓋） |
   | `pxScan_test`／`nameDict_test`／`stateBlob_test`／`stateStore_test`／`ncStore_test`／`cfgstruct_test` | pixel 掃描／NCNAMES／NCSTATE／NCSTORE／cfg parser／struct（FAT cleanup／cfg cache codec 只喺板／部分未直接測） |
@@ -883,11 +887,14 @@ Lead 已完成嘅 live validation（詳細 build／OTA／最終數字由 lead �
 1. **OTA** 後 dictionary 有 **10 entries**（8 fixed ＋ `MODE/1` ＋ `LAYOUT/1`）；
 2. `POST /api/cache/verify` clean；
 3. 經 Web 刪 `LAYOUT` → payload 刪 → reload 後由 owner 重建；
-4. 刪 demo mode（來源）→ **8 fixed entries**、`layout_1.ncst` 404、manifest 有 DEL；
+4. 刪 demo mode（來源）→ **8 fixed entries**、`layout_0001.ncst` 404、manifest 有 DEL；
    restore mode → `MODE`／`LAYOUT` entries 返嚟；
-5. 改 effects step → 同一個 `layout_1.ncst` 被覆寫、`source_fp` 變成新 content key；
+5. 改 effects step → 同一個 `layout_0001.ncst` 被覆寫、`source_fp` 變成新 content key；
    冇多出 layout 檔；
 6. 舊 `.ncc`／`.ncr`／`.layout` 殘留已清走。
+7. 舊 layout 未補零名／舊 dictionary（`LAYOUT/1` payload=`layout_1.ncst`）→ boot 後 `layout_1.ncst`
+   **404**、`layout_0001.ncst` 300 B 重建、dictionary `LAYOUT/1` payload 更新為 canonical 4 位名、
+   manifest 只列新檔、verify clean（2026-12-15 補驗）。
 
 **未見本輪記錄（唔好當已驗）**：LRU 新制自然觸發、append fail／overflow／SHA fail fault injection、
 大 layout SHA 時間、上傳 ack 偶發遺失；舊 final v2 數字（`status.md` §7.778–§7.779）只係

@@ -312,7 +312,10 @@ bool nc_cache_dict_default_payload(nc_cache_kind_t kind, uint32_t id, char *out,
         return n > 0 && (size_t)n < cap;
     }
     if (kind == NC_CACHE_KIND_LAYOUT) {
-        const int n = snprintf(out, cap, "layout_%u.ncst", (unsigned)id);
+        if (id > 0xFFFFu) {
+            return false;
+        }
+        const int n = snprintf(out, cap, "layout_%04x.ncst", (unsigned)id);
         return n > 0 && (size_t)n < cap;
     }
     if (kind == NC_CACHE_KIND_MODE) {
@@ -634,7 +637,7 @@ bool nc_cache_dict_save(void)
     return true;
 }
 
-// ── 舊格式 cache 檔 migration（.ncc／.ncr／.layout／names.ncd）──────────
+// ── 舊格式 cache 檔 migration（.ncc／.ncr／.layout／names.ncd／舊 layout_<id>）──
 // Option A 之後所有 cache 一律 `.ncst`；舊檔唔會再被讀，所以 boot 時一次過
 // 清走（同時 forget → manifest DEL）。舊 content-key layout 係 strict 8-hex
 // `<key>.ncc`／`.layout`；固定舊名：names.ncc／names.ncd／schedule.ncc／ui_registry.ncr。
@@ -658,6 +661,29 @@ static bool is_legacy_hex_layout(const char *fn)
     return false;
 }
 
+// 新 layout 命名：layout_<mode_id:04x>.ncst（4 位小寫 hex，共 16 字元）。
+static bool is_canonical_layout_name(const char *fn)
+{
+    if (fn == NULL || strlen(fn) != 16u || strncmp(fn, "layout_", 7) != 0 ||
+        strcmp(fn + 11, ".ncst") != 0) {
+        return false;
+    }
+    for (size_t i = 7; i < 11u; i++) {
+        const char c = fn[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool is_layout_like_name(const char *fn)
+{
+    const size_t n = (fn != NULL) ? strlen(fn) : 0;
+    return n > 12u && strncmp(fn, "layout_", 7) == 0 &&
+           strcmp(fn + n - 5, ".ncst") == 0;
+}
+
 static bool is_legacy_cache_name(const char *fn)
 {
     static const char *const exact[] = {
@@ -674,6 +700,13 @@ static bool is_legacy_cache_name(const char *fn)
     static const char old_layout[] = ".layout";
     const size_t ol = sizeof(old_layout) - 1u;
     if (nl > ol && strcmp(fn + nl - ol, old_layout) == 0) {
+        return true;
+    }
+// 舊版 layout_<mode_id>.ncst（未補零）／任何唔係 canonical 4 位 hex
+// （layout_<mode_id:04x>.ncst）嘅
+    // layout_*.ncst：boot 清走；paint cleanup 亦會處理（4 位舊十進位撞 canonical
+    // 嘅極端情況由 dictionary／mode reconcile 分辨）。
+    if (is_layout_like_name(fn) && !is_canonical_layout_name(fn)) {
         return true;
     }
     return is_legacy_hex_layout(fn);

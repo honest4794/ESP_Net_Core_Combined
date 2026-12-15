@@ -138,7 +138,7 @@ def clean_fixture(client) -> dict:
         E(K_CFG, flags=FIXED_FLAGS, owner=1, payload_ver=2, source_fp=0x11112222,
           payload_size=len(cfg), payload="cfg.ncst", gen=4, built_us=1200, updated_ms=1000),
         E(K_LAYOUT, id=7, flags=DYNAMIC_FLAGS | F_EVICTABLE, owner=3, payload_ver=5,
-          source_fp=0x33334444, payload_size=len(layout), payload="layout_7.ncst",
+          source_fp=0x33334444, payload_size=len(layout), payload="layout_0007.ncst",
           gen=2, built_us=2300, updated_ms=2000),
         E(K_MODE, id=7, flags=DYNAMIC_FLAGS, owner=5, source_fp=0x55556666,
           attr=[11, 22, 0x77778888, 0x33334444], payload=""),
@@ -146,7 +146,7 @@ def clean_fixture(client) -> dict:
     blob = nccachedict.encode(entries, generation=9, updated_ms=3000)
     put(client, "/cache/keys.ncst", blob)
     put(client, "/cache/cfg.ncst", cfg)
-    put(client, "/cache/layout_7.ncst", layout)
+    put(client, "/cache/layout_0007.ncst", layout)
     assert client.post("/api/scan").status_code == 200
     return {"blob": blob, "entries": entries, "cfg": cfg, "layout": layout}
 
@@ -160,7 +160,7 @@ def test_parse_manual_golden_bytes():
     r1 = rec(K_CFG, FIXED_FLAGS, 1, 1, 2, 0, 0x01020304, len(cfg), 0xAABBCCDD,
              3, 100, 500, (0, 0, 0, 0), b"cfg.ncst")
     r2 = rec(K_LAYOUT, DYNAMIC_FLAGS | F_EVICTABLE, 3, 1, 5, 7, 0x12345678,
-             len(layout), 0, 2, 200, 600, (0, 0, 0, 0), b"layout_7.ncst")
+             len(layout), 0, 2, 200, 600, (0, 0, 0, 0), b"layout_0007.ncst")
     r3 = rec(K_MODE, DYNAMIC_FLAGS, 5, 1, 0, 7, 0x55556666, 0, 0, 1, 300, 700,
              (5, 6, 0xAAAABBBB, 0xCCCCDDDD), b"")
     blob = mkdict([r1, r2, r3], generation=42, updated_ms=777)
@@ -253,7 +253,7 @@ def test_parse_reserved_nonzero_is_warning_not_error():
 def test_parse_truncated_and_trailing_bytes():
     r1 = rec(K_CFG, FIXED_FLAGS, 1, 1, 2, 0, 1, 48, 0, 1, 10, 20, payload=b"cfg.ncst")
     r2 = rec(K_LAYOUT, DYNAMIC_FLAGS, 3, 1, 5, 7, 2, 64, 0, 1, 30, 40,
-             payload=b"layout_7.ncst")
+             payload=b"layout_0007.ncst")
     blob = mkdict([r1, r2], generation=3, updated_ms=99)
 
     tr = nccachedict.parse(blob[:-10])
@@ -272,7 +272,7 @@ def test_parse_truncated_and_trailing_bytes():
 
 def test_parse_bad_crc_keeps_entries_but_invalid():
     r1 = rec(K_LAYOUT, DYNAMIC_FLAGS, 3, 1, 5, 7, 2, 64, 0, 1, 30, 40,
-             payload=b"layout_7.ncst")
+             payload=b"layout_0007.ncst")
     blob = bytearray(mkdict([r1], generation=3, updated_ms=99))
     blob[nccachedict.HDR_SIZE + 31] ^= 0xFF          # 改 built_us 的最後 byte
     res = nccachedict.parse(bytes(blob))
@@ -295,15 +295,15 @@ def test_parse_record_validation():
     assert unsafe["entries"] == []
 
     dup = nccachedict.parse(mkdict([
-        rec(K_LAYOUT, DYNAMIC_FLAGS, 3, 1, 5, 7, 0, 0, 0, 1, 1, 1, payload=b"layout_7.ncst"),
-        rec(K_LAYOUT, DYNAMIC_FLAGS, 3, 1, 5, 7, 0, 0, 0, 1, 2, 2, payload=b"layout_7.ncst"),
+        rec(K_LAYOUT, DYNAMIC_FLAGS, 3, 1, 5, 7, 0, 0, 0, 1, 1, 1, payload=b"layout_0007.ncst"),
+        rec(K_LAYOUT, DYNAMIC_FLAGS, 3, 1, 5, 7, 0, 0, 0, 1, 2, 2, payload=b"layout_0007.ncst"),
     ]))
     assert dup["ok"] is False
     assert "duplicate_key" in [i["code"] for i in dup["issues"]]
     assert len(dup["entries"]) == 1
 
     unknown = nccachedict.parse(mkdict([
-        rec(K_LAYOUT, 0x80, 99, 9, 5, 1, 0, 0, 0, 1, 0, 0, payload=b"layout_1.ncst"),
+        rec(K_LAYOUT, 0x80, 99, 9, 5, 1, 0, 0, 0, 1, 0, 0, payload=b"layout_0001.ncst"),
     ]))
     assert unknown["ok"] is True                  # 未知 owner／state／flag 只 warning
     codes = {i["code"] for i in unknown["issues"]}
@@ -324,7 +324,7 @@ def test_parse_record_validation():
 
 
 def test_payload_name_safety():
-    for good in ("cfg.ncst", "layout_7.ncst", "names.ncst", "a-b_c.1.ncst"):
+    for good in ("cfg.ncst", "layout_0007.ncst", "names.ncst", "a-b_c.1.ncst"):
         assert nccachedict.safe_payload_name(good) == good
     assert nccachedict.safe_payload_name("") == ""
     assert nccachedict.safe_payload_name("", allow_empty=False) is None
@@ -460,7 +460,7 @@ def test_cache_get_fixture_entries_and_summary(client):
     entries = j["entries"]
     assert [e["kind_name"] for e in entries] == ["cfg", "layout", "mode"]
     assert [e["removable"] for e in entries] == [False, True, True]
-    assert entries[1]["path"] == "/cache/layout_7.ncst"
+    assert entries[1]["path"] == "/cache/layout_0007.ncst"
     assert entries[2]["payload"] == "" and entries[2]["path"] is None
     assert entries[2]["attrs_named"]["name_id"] == 11
     assert entries[2]["attrs_named"]["layout_key"] == 0x33334444
@@ -484,7 +484,7 @@ def test_cache_scan_triggers_both_commands(client):
     # 0x200B 冇 ack：manifest 應該已經重建，見到 keys.ncst 同 payload
     m = client.get("/api/manifest").json()["data"]
     assert "/cache/keys.ncst" in m
-    assert "/cache/layout_7.ncst" in m
+    assert "/cache/layout_0007.ncst" in m
 
 
 def test_cache_scan_safe_when_reload_fails(client, monkeypatch):
@@ -515,22 +515,22 @@ def test_cache_scan_safe_when_reload_fails(client, monkeypatch):
 # ══════════════════════════════════════════════════════════════════════
 def test_cache_delete_dynamic_layout(client):
     clean_fixture(client)
-    assert (sim_root(client) / "cache" / "layout_7.ncst").is_file()
+    assert (sim_root(client) / "cache" / "layout_0007.ncst").is_file()
     r = client.post("/api/cache/delete", json={"kind": "layout", "id": 7})
     assert r.status_code == 200
     j = r.json()
     assert j["ok"] is True and j["partial"] is False
     assert j["kind"] == K_LAYOUT and j["kind_name"] == "layout" and j["id"] == 7
     assert j["payload"] == {
-        "name": "layout_7.ncst", "path": "/cache/layout_7.ncst",
+        "name": "layout_0007.ncst", "path": "/cache/layout_0007.ncst",
         "existed": True, "deleted": True,
     }
     assert j["reload"]["reply_cmd"] == "0xF070"
-    assert j["entry"]["payload"] == "layout_7.ncst"
-    assert not (sim_root(client) / "cache" / "layout_7.ncst").exists()
-    assert client.get("/api/file?path=/cache/layout_7.ncst").status_code == 404
+    assert j["entry"]["payload"] == "layout_0007.ncst"
+    assert not (sim_root(client) / "cache" / "layout_0007.ncst").exists()
+    assert client.get("/api/file?path=/cache/layout_0007.ncst").status_code == 404
     m = client.get("/api/manifest").json()["data"]
-    assert "/cache/layout_7.ncst" not in m
+    assert "/cache/layout_0007.ncst" not in m
 
 
 def test_cache_delete_accepts_numeric_string_kind_and_id(client):
@@ -538,7 +538,7 @@ def test_cache_delete_accepts_numeric_string_kind_and_id(client):
     r = client.post("/api/cache/delete", json={"kind": "9", "id": "7"})
     assert r.status_code == 200, r.text
     assert r.json()["kind"] == K_LAYOUT and r.json()["id"] == 7
-    assert not (sim_root(client) / "cache" / "layout_7.ncst").exists()
+    assert not (sim_root(client) / "cache" / "layout_0007.ncst").exists()
 
 
 def test_cache_delete_mode_entry_without_payload(client):
@@ -555,7 +555,7 @@ def test_cache_delete_mode_entry_without_payload(client):
 
 def test_cache_delete_already_missing_payload(client):
     clean_fixture(client)
-    r = client.post("/api/file/delete", json={"path": "/cache/layout_7.ncst"})
+    r = client.post("/api/file/delete", json={"path": "/cache/layout_0007.ncst"})
     assert r.status_code == 200
     r = client.post("/api/cache/delete", json={"kind": "layout", "id": 7})
     assert r.status_code == 200
@@ -574,13 +574,13 @@ def test_cache_delete_rejects_fixed_pinned_and_non_dynamic(client):
         E(K_STORE, flags=FIXED_FLAGS | F_PINNED | F_AUTHORITATIVE, owner=7,
           payload_ver=2, payload_size=len(store), payload="store.ncst"),
         E(K_LAYOUT, id=1, flags=DYNAMIC_FLAGS | F_PINNED, owner=3, payload_ver=5,
-          payload_size=len(lay), payload="layout_1.ncst"),
+          payload_size=len(lay), payload="layout_0001.ncst"),
         E(K_LAYOUT, id=2, flags=F_DERIVED, owner=3, payload_ver=5,
-          payload_size=len(lay), payload="layout_2.ncst"),
+          payload_size=len(lay), payload="layout_0002.ncst"),
     ]
     put(client, "/cache/keys.ncst", nccachedict.encode(entries, generation=1))
     for name, data in (("cfg.ncst", cfg), ("store.ncst", store),
-                       ("layout_1.ncst", lay), ("layout_2.ncst", lay)):
+                       ("layout_0001.ncst", lay), ("layout_0002.ncst", lay)):
         put(client, f"/cache/{name}", data)
     assert client.post("/api/scan").status_code == 200
 
@@ -601,7 +601,7 @@ def test_cache_delete_rejects_fixed_pinned_and_non_dynamic(client):
     assert det["kind"] == "protected_entry" and "非 dynamic" in det["msg"]
 
     # 全部被拒：檔案一個都冇少
-    for name in ("cfg.ncst", "store.ncst", "layout_1.ncst", "layout_2.ncst"):
+    for name in ("cfg.ncst", "store.ncst", "layout_0001.ncst", "layout_0002.ncst"):
         assert (sim_root(client) / "cache" / name).is_file()
 
 
@@ -662,7 +662,7 @@ def test_cache_delete_partial_when_reload_fails(client, monkeypatch):
     assert j["reload"]["ok"] is False
     assert j["detail"]["kind"] == "reload_failed"
     assert [i["code"] for i in j["issues"]] == ["reload_failed"]
-    assert not (sim_root(client) / "cache" / "layout_7.ncst").exists()
+    assert not (sim_root(client) / "cache" / "layout_0007.ncst").exists()
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -706,17 +706,17 @@ def test_cache_verify_reports_all_issue_types(client):
         E(K_STATE, flags=FIXED_FLAGS, owner=7, payload_ver=2, payload_size=len(state_missing),
           payload="state.ncst"),
         E(K_LAYOUT, id=7, flags=DYNAMIC_FLAGS | F_EVICTABLE, owner=3, payload_ver=5,
-          payload_size=len(lay7), payload="layout_7.ncst"),
+          payload_size=len(lay7), payload="layout_0007.ncst"),
         E(K_LAYOUT, id=8, flags=DYNAMIC_FLAGS | F_EVICTABLE, owner=3, payload_ver=5,
-          payload_size=len(lay8) - 4, payload="layout_8.ncst"),
+          payload_size=len(lay8) - 4, payload="layout_0008.ncst"),
         E(K_LAYOUT, id=9, flags=DYNAMIC_FLAGS | F_EVICTABLE, owner=3, payload_ver=5,
-          payload_size=len(lay9), payload="layout_9.ncst"),
+          payload_size=len(lay9), payload="layout_0009.ncst"),
     ]
     put(client, "/cache/keys.ncst", nccachedict.encode(entries, generation=1))
     put(client, "/cache/cfg.ncst", cfg_badver)
-    put(client, "/cache/layout_7.ncst", lay7)
-    put(client, "/cache/layout_8.ncst", lay8)
-    put(client, "/cache/layout_9.ncst", lay9)
+    put(client, "/cache/layout_0007.ncst", lay7)
+    put(client, "/cache/layout_0008.ncst", lay8)
+    put(client, "/cache/layout_0009.ncst", lay9)
     put(client, "/cache/orphan.ncst", b"orphan")
     put(client, "/cache/legacy.ncc", b"legacy")
     put(client, "/cache/legacy.layout", b"legacy")
@@ -795,12 +795,12 @@ def _manifest_fixture(client, manifest_paths=("cfg", "layout")) -> dict:
     """真 firmware 路徑：`/cache/manifest.ncst`（NCMANIF）＋ FILE_INDEX entry。"""
     cfg = pblob(M_CFG, 2, size=48)
     layout = pblob(M_LAYOUT, 5, width="u32", size=64)
-    all_files = {"cfg": ("/cache/cfg.ncst", cfg), "layout": ("/cache/layout_7.ncst", layout)}
+    all_files = {"cfg": ("/cache/cfg.ncst", cfg), "layout": ("/cache/layout_0007.ncst", layout)}
     entries = [
         E(K_CFG, flags=FIXED_FLAGS, owner=1, payload_ver=2, payload_size=len(cfg),
           payload="cfg.ncst"),
         E(K_LAYOUT, id=7, flags=DYNAMIC_FLAGS | F_EVICTABLE, owner=3, payload_ver=5,
-          payload_size=len(layout), payload="layout_7.ncst"),
+          payload_size=len(layout), payload="layout_0007.ncst"),
     ]
     manifest_files = [all_files[k] for k in manifest_paths]
     manif = ncmanif_blob(manifest_files)
@@ -810,7 +810,7 @@ def _manifest_fixture(client, manifest_paths=("cfg", "layout")) -> dict:
     ))
     put(client, "/cache/keys.ncst", nccachedict.encode(entries, generation=4))
     put(client, "/cache/cfg.ncst", cfg)
-    put(client, "/cache/layout_7.ncst", layout)
+    put(client, "/cache/layout_0007.ncst", layout)
     put(client, "/cache/manifest.ncst", manif)
     return {"entries": entries, "manifest": manif, "cfg": cfg, "layout": layout}
 

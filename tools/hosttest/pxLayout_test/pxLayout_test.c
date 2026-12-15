@@ -739,25 +739,35 @@ static void test_cache_key(void)
 }
 
 
-// ── [15] layout cache 檔名規則：新 layout_<mode_id>.ncst；legacy <8hex>.ncc 只作 migration ──
+// ── [15] layout cache 檔名規則：layout_<mode_id:04x>.ncst（4 位 hex）；legacy <8hex>.ncc 只作 migration ──
 static void test_cache_file_key(void)
 {
-    printf("[15] layout cache 檔名（layout_<mode_id>.ncst；legacy <8hex>.ncc migration）\n");
+    printf("[15] layout cache 檔名（layout_<mode_id:04x>.ncst；legacy <8hex>.ncc migration）\n");
     char nm[64];
     uint32_t mid = 0;
-    check(nc_px_layout_cache_payload_name(7, nm, sizeof nm) && strcmp(nm, "layout_7.ncst") == 0,
-          "payload name = layout_7.ncst");
-    check(nc_px_layout_cache_payload_name(65535, nm, sizeof nm) && strcmp(nm, "layout_65535.ncst") == 0,
-          "payload name = layout_65535.ncst");
-    check(nc_px_layout_cache_payload_mode("layout_7.ncst", &mid) && mid == 7u,
-          "layout_7.ncst → mode 7");
-    check(nc_px_layout_cache_payload_mode("layout_65535.ncst", &mid) && mid == 65535u,
-          "layout_65535.ncst → mode 65535");
+    check(nc_px_layout_cache_payload_name(1, nm, sizeof nm) && strcmp(nm, "layout_0001.ncst") == 0,
+          "payload name = layout_0001.ncst");
+    check(nc_px_layout_cache_payload_name(7, nm, sizeof nm) && strcmp(nm, "layout_0007.ncst") == 0,
+          "payload name = layout_0007.ncst");
+    check(nc_px_layout_cache_payload_name(10, nm, sizeof nm) && strcmp(nm, "layout_000a.ncst") == 0,
+          "mode 10（0x000a）→ layout_000a.ncst（4 位 hex）");
+    check(nc_px_layout_cache_payload_name(65535, nm, sizeof nm) && strcmp(nm, "layout_ffff.ncst") == 0,
+          "payload name = layout_ffff.ncst");
+    check(!nc_px_layout_cache_payload_name(65536, nm, sizeof nm), "mode id > 0xFFFF 回 false");
+    check(nc_px_layout_cache_payload_mode("layout_0007.ncst", &mid) && mid == 7u,
+          "layout_0007.ncst → mode 7");
+    check(nc_px_layout_cache_payload_mode("layout_000a.ncst", &mid) && mid == 10u,
+          "layout_000a.ncst → mode 10");
+    check(nc_px_layout_cache_payload_mode("layout_ffff.ncst", &mid) && mid == 65535u,
+          "layout_ffff.ncst → mode 65535");
     check(!nc_px_layout_cache_payload_mode("schedule.ncst", NULL), "schedule.ncst 唔當 layout");
+    check(!nc_px_layout_cache_payload_mode("layout_7.ncst", NULL), "舊未補零 layout_7.ncst 唔當新 layout");
     check(!nc_px_layout_cache_payload_mode("layout_.ncst", NULL), "冇 id 唔收");
-    check(!nc_px_layout_cache_payload_mode("layout_7.ncc", NULL), "舊 .ncc 唔當新 layout");
-    check(!nc_px_layout_cache_payload_mode("layout_7.ncst.bak", NULL), ".bak 唔收");
-    check(!nc_px_layout_cache_payload_mode("layout_x.ncst", NULL), "非數字 id 唔收");
+    check(!nc_px_layout_cache_payload_mode("layout_0007.ncc", NULL), "舊 .ncc 唔當新 layout");
+    check(!nc_px_layout_cache_payload_mode("layout_0007.ncst.bak", NULL), ".bak 唔收");
+    check(!nc_px_layout_cache_payload_mode("layout_000g.ncst", NULL), "非 hex id 唔收");
+    check(!nc_px_layout_cache_payload_mode("layout_000A.ncst", NULL), "大寫唔係 canonical 4 位小寫 hex");
+    check(!nc_px_layout_cache_payload_mode("layout_00001.ncst", NULL), "5 位 hex 唔收");
     check(!nc_px_layout_cache_payload_mode(NULL, NULL), "NULL 唔收");
     check(!nc_px_layout_cache_payload_name(7, NULL, 0), "cap 0 回 false");
     /* legacy content-key recognizer（migration 清理用） */

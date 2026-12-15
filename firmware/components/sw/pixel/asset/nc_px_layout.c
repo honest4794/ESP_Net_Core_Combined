@@ -1554,13 +1554,13 @@ uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t)
     return h;
 }
 
-// 新 layout payload：`layout_<mode_id>.ncst`（id 用十進位；字典 key = (LAYOUT, mode_id)）。
+// 新 layout payload：`layout_<mode_id:04x>.ncst`（4 位 hex；字典 key = (LAYOUT, mode_id)）。
 bool nc_px_layout_cache_payload_name(uint32_t mode_id, char *out, size_t cap)
 {
-    if (out == NULL || cap == 0) {
+    if (out == NULL || cap == 0 || mode_id > 0xFFFFu) {
         return false;
     }
-    const int n = snprintf(out, cap, "layout_%u.ncst", (unsigned)mode_id);
+    const int n = snprintf(out, cap, "layout_%04x.ncst", (unsigned)mode_id);
     return n > 0 && (size_t)n < cap;
 }
 
@@ -1570,18 +1570,20 @@ bool nc_px_layout_cache_payload_mode(const char *name, uint32_t *mode_id_out)
         return false;
     }
     const char *p = name + 7;
-    if (*p < '0' || *p > '9') {
-        return false;
-    }
     uint32_t v = 0;
-    while (*p >= '0' && *p <= '9') {
-        if (v > 429496729u) {
+    for (int i = 0; i < 4; i++) {
+        const char c = p[i];
+        uint32_t d;
+        if (c >= '0' && c <= '9') {
+            d = (uint32_t)(c - '0');
+        } else if (c >= 'a' && c <= 'f') {
+            d = (uint32_t)(c - 'a' + 10);
+        } else {
             return false;
         }
-        v = v * 10u + (uint32_t)(*p - '0');
-        p++;
+        v = (v << 4) | d;
     }
-    if (strcmp(p, ".ncst") != 0) {
+    if (strcmp(p + 4, ".ncst") != 0) {
         return false;
     }
     if (mode_id_out != NULL) {
@@ -1591,7 +1593,7 @@ bool nc_px_layout_cache_payload_mode(const char *name, uint32_t *mode_id_out)
 }
 
 // 舊 content-key layout：strict 8-hex `<key>.ncc`（只作 migration 清理辨認；
-// 新 layout 係 layout_<mode_id>.ncst；舊 schedule.ncc／names.ncc／*.tmp／*.bak／
+// 新 layout 係 layout_<mode_id:04x>.ncst；舊 schedule.ncc／names.ncc／*.tmp／*.bak／
 // *.layout 一律唔認）。
 bool nc_px_layout_cache_file_key(const char *name, uint32_t *key_out)
 {

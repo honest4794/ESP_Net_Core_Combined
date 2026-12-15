@@ -72,6 +72,11 @@ int main(void)
     make_file(dir, "DEADBEEF.ncc.bak", "old-layout");
     make_file(dir, "deadbeef.ncc.tmp", "old-layout");
     make_file(dir, "old.layout", "old-layout");
+    /* 舊 layout 未補零名／非 canonical 4 位 hex 要清；canonical layout_0007.ncst 要保留 */
+    make_file(dir, "layout_1.ncst", "old-unpadded");
+    make_file(dir, "layout_12.ncst", "old-unpadded");
+    make_file(dir, "layout_000A.ncst", "old-uppercase");
+    make_file(dir, "layout_0007.ncst", "new-canonical");
     make_file(dir, "keep.ncst", "new");
     char cfgpay[256];
     snprintf(cfgpay, sizeof cfgpay, "%s/cfg.ncst", dir);
@@ -90,8 +95,11 @@ int main(void)
           !file_exists(dir, "schedule.tmp") && !file_exists(dir, "ui_registry.ncr") &&
           !file_exists(dir, "ui_registry.ncr.bak") && !file_exists(dir, "deadbeef.ncc") &&
           !file_exists(dir, "DEADBEEF.ncc.bak") && !file_exists(dir, "deadbeef.ncc.tmp") &&
-          !file_exists(dir, "old.layout"), "legacy .ncc／.ncr／.layout 清走");
-    CHECK(file_exists(dir, "keep.ncst") && file_exists(dir, "cfg.ncst"),
+          !file_exists(dir, "old.layout") && !file_exists(dir, "layout_1.ncst") &&
+          !file_exists(dir, "layout_12.ncst") && !file_exists(dir, "layout_000A.ncst"),
+          "legacy .ncc／.ncr／.layout／舊 layout 名清走");
+    CHECK(file_exists(dir, "keep.ncst") && file_exists(dir, "cfg.ncst") &&
+          file_exists(dir, "layout_0007.ncst"),
           "新 .ncst 唔會被 legacy sweep 誤刪");
     CHECK(nc_cache_dict_total() == 8, "8 個 fixed entries（實得 %u）",
           (unsigned)nc_cache_dict_total());
@@ -144,18 +152,22 @@ int main(void)
     /* payload 路徑／預設命名 */
     char path[256];
     CHECK(nc_cache_dict_default_payload(NC_CACHE_KIND_LAYOUT, 7, path, sizeof path) &&
-          strcmp(path, "layout_7.ncst") == 0, "layout default name");
+          strcmp(path, "layout_0007.ncst") == 0, "layout default name（4 位 hex）");
+    CHECK(nc_cache_dict_default_payload(NC_CACHE_KIND_LAYOUT, 10, path, sizeof path) &&
+          strcmp(path, "layout_000a.ncst") == 0, "layout id 10 → layout_000a.ncst");
+    CHECK(!nc_cache_dict_default_payload(NC_CACHE_KIND_LAYOUT, 65536, path, sizeof path),
+          "layout id > 0xFFFF 冇 default");
     CHECK(!nc_cache_dict_default_payload(NC_CACHE_KIND_CFG, 1, path, sizeof path),
           "fixed 非 0 id 冇 default");
     CHECK(nc_cache_dict_payload_path(NC_CACHE_KIND_LAYOUT, 7, path, sizeof path) &&
-          strstr(path, "/layout_7.ncst") != NULL, "layout payload path 預設");
+          strstr(path, "/layout_0007.ncst") != NULL, "layout payload path 預設");
     CHECK(nc_cache_dict_payload_path(NC_CACHE_KIND_CFG, 0, path, sizeof path) &&
           strstr(path, "/cfg.ncst") != NULL, "cfg payload path");
 
     /* dynamic LAYOUT entry（mode_id=7）＋ payload file */
-    make_file(dir, "layout_7.ncst", "LAYOUT7");
+    make_file(dir, "layout_0007.ncst", "LAYOUT7");
     nc_cache_dict_entry_t le;
-    fill_entry(&le, NC_CACHE_KIND_LAYOUT, 7, "layout_7.ncst",
+    fill_entry(&le, NC_CACHE_KIND_LAYOUT, 7, "layout_0007.ncst",
                NC_CACHE_F_DYNAMIC | NC_CACHE_F_DERIVED | NC_CACHE_F_EVICTABLE,
                NC_CACHE_TBL_OWNER_PIXEL_PAINT, 0xCAFEBABEu);
     le.attr[0] = 0;
@@ -219,7 +231,7 @@ int main(void)
 
     /* remove dynamic：LAYOUT delete_payload 會 unlink＋entry 消失；MODE 保留 payload */
     CHECK(nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, 7, true), "remove LAYOUT/7");
-    CHECK(!file_exists(dir, "layout_7.ncst"), "LAYOUT payload unlink");
+    CHECK(!file_exists(dir, "layout_0007.ncst"), "LAYOUT payload unlink");
     CHECK(nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, 7) == NULL, "LAYOUT entry 消失");
     CHECK(!nc_cache_dict_remove(NC_CACHE_KIND_LAYOUT, 7, false), "重複 remove false");
     CHECK(nc_cache_dict_remove(NC_CACHE_KIND_MODE, 7, false), "remove MODE/7");

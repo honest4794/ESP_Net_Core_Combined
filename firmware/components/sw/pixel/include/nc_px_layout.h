@@ -108,7 +108,7 @@ void nc_px_layout_free(nc_px_layout_t *l);
 // key = 完整內容輸入（mode 內容 hash＋map 內容 hash＋px＋assets 內容 hash＋格式版本
 //       ＋`.nce` runtime 值數）；唔夾就當快取失效（回 ESP_ERR_INVALID_STATE）。
 // 讀取時用 assets 表把 asset 名稱指回真實 asset（program 已編譯，原樣帶回）。
-#define NC_PX_LAYOUT_CACHE_VER 5u   // 5: 統一 cache dictionary；payload 檔名 layout_<mode_id>.ncst
+#define NC_PX_LAYOUT_CACHE_VER 5u   // 5: 統一 cache dictionary；payload 檔名 layout_<mode_id:04x>.ncst
 // 所有 derived cache 共用 `.ncst`；內容用 header magic 分辨。
 #define NC_CACHE_ROOT             "/data/cache"   // 全系統 derived cache（pixel＋config 共用）
 #define NC_PX_CACHE_EXT          ".ncst"
@@ -121,7 +121,8 @@ void nc_px_layout_free(nc_px_layout_t *l);
 // 效果表內容指紋（layout key 的輸入）：kind／pixel_hint／name_id／nseg／
 // step／spacing／offset／speed／reverse／全部 segment 欄位；唔 hash 顯示用指針。
 uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t);
-// 新 layout payload 名：`layout_<mode_id>.ncst`；逆向解析 mode_id。
+// 新 layout payload 名：`layout_<mode_id:04x>.ncst`（4 位 hex，同 mode ID 一樣）；
+// 例：mode 1 → layout_0001.ncst、mode 10 → layout_000a.ncst。逆向解析只認 canonical 4 位。
 bool     nc_px_layout_cache_payload_name(uint32_t mode_id, char *out, size_t cap);
 bool     nc_px_layout_cache_payload_mode(const char *name, uint32_t *mode_id_out);
 // 舊 content-key layout `<8hex>.ncc`（只作 migration 清理辨認；新 code 唔再用）。
