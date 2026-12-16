@@ -24383,5 +24383,11 @@ records CRC。原本 §7.781 嘅限制不變。
   effect 751.1 明顯高過本機）；兩邊 asset／workload 不同，absolute 不可互比，本機新
   effect 273.5 同 WSL 新 255.3 接近。`lvgl_loop` 兩次都升（WSL +137.8／本機 +178.1），
   不屬 render_task，未能歸因。
+- **`lcd_out` −44.2 唔係工作量減少**：feature commit 冇改 `lcd_encode`／`lcd_out` 兩個
+  loop（`lcd_out_loop` 兩版逐字相同；`render_task.c` 的 diff 只在 include、`px_ready_t`、
+  `lane_encode`／`lane_submit`、`px_push_loop`）。90 s 內處理 `draws` 舊 4,339／新 4,332、
+  pixels 舊 2,821,021／新 2,802,146（−0.67%）、平均 650.2／646.8 px per page；工作基本
+  一樣。lcd_out windows 舊 [889.4, 934.9, 919.4]／新 [875.2, 906.4, 874.4] 有重疊、舊版
+  自身 spread 45.5 ms；Δ 約 30 µs/page，屬 scheduling／量測抖動，**唔可以當成節省**。
 - **未做**：冇再重複第二輪 A/B；effect 為甚麼 WSL 舊值高（751.1）／本機低（231.7）未
   根因；仍未有 mode manager 專用 host test、effect 消費 mode／step。
