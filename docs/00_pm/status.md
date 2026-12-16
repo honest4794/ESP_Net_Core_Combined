@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正＋cache 最終審計 close-out＋cache 正式收尾；§7.780–§7.784 final 驗證已填）。
+> 細節都連到對應文件。**最後更新**：2026-12-17（mode schedule × subscriber mirror 完成＋board mode matrix 88/88；見 §7.788。以下保留 12-15／12-16 前序。）
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -19,6 +19,12 @@
 > render loops 合計 1,649.1→1,691.9 ms／30 s（+42.8 ms＝+0.143%）；`paint` +243.6 ms／30 s。
 > 第二輪（old2／new2）`lcd_out` 仍重複下降，但主要集中 `<1 KB` 細頁 `out_us`（每頁
 > 511.6→477.5 µs）；屬 shared-core1 時序效應，唔係 display 做少咗工作。
+>
+> **2026-12-17 mode schedule × subscriber mirror（§7.788）**：`nc_px_content` 每 tick
+> 發佈唯讀 current／next＋token＋steps＋play_state；effect 同 LVGL 各有 local mirror
+> 自己數步／對比，冇 completion callback。Host **46/46**、ModeTest board **88/88**
+> （所有 mode 指令＋pause／off／delay／on_end／auto_play queue／broadcast 邊界）；
+> image 1,691,440 B、app `d06cc411`。
 
 > **最新狀態（2026-12-15）**
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
@@ -24408,3 +24414,94 @@ records CRC。原本 §7.781 嘅限制不變。
     render loops 合計仍係 +42.8 ms／30 s（本機）。直接成本以 push 為準。
 - **未做**：effect 為甚麼 WSL 舊值高（751.1）／本機低（231.7／234.4）未根因；lcd_out
   細頁 timing 的隔離實驗未做；仍未有 mode manager 專用 host test、effect 消費 mode／step。
+
+### 7.788 2026-12-17（mode schedule × subscriber mirror；host 46/46、board matrix 88/88）— 本機 final
+
+> **結論**：mode manager 現在每 tick 發佈一份唯讀 schedule：**current／next mode＋
+> token＋steps_total＋frame_ms＋play_state**。`pixel_effect_task` 同 `lvgl_task`
+> 各自 maintain local mirror／自己數步／每一步對比；**冇 completion callback**。
+> Manager 仍然係唯一 queue owner，仍然用 paint ring 的 observed step 前進（上階段
+> 已定案，不變）；paint／encode 仍然係流水線。Host **46/46**（新 `modeState_test`
+> 62 checks）；上板 ModeTest **88/88** matrix；最終 build `fw=bb0e0ab3-dirty`／
+> `app=d06cc411`（本機、未 push）。
+
+- **新增共享層** `firmware/components/sys/mode/nc_mode_state.{h,c}`（`mode` component）：
+  - `nc_mode_state_t`：`seq`（seqlock 版本）、`token`、`mode`、`frame_ms`、manager 的
+    `step`／`steps_total`、`next_mode`／`next_steps_total`／`next_token`、`play_state`、
+    `on_end`、`flags`（next valid）。Publisher 單 writer（manager）；reader 用 seqlock
+    取 coherent snapshot，可以跨 task/core 讀。
+  - `nc_mode_mirror_t`：subscriber 私有 cache（local token／mode／step／total／next）。
+    `nc_mode_mirror_sync()` 處理：manager 正常換 instance → RESYNC；local 自己 advance
+    前一格、manager 之後追上 → **唔重複 reset**；same token 換 mode → 跟 manager；
+    manager 跑前／跳 → resync；next 更新 → NEXT；play_state／on_end → STATE；mode 0 → STOP；
+    local 到 total → ADVANCE（有 next）或 END（等 manager）。全部 event 係
+    edge-triggered；mode=0 每 tick publish 唔會重發 STOP（初版 bug 修復）。
+  - `nc_mode_mirror_step(n)`：subscriber 自己畀「我做了一/幾步」；step 到 total 時
+    有 next 就自己轉（local token／mode＝next，step=0）；冇 next 就 clamp 並回 END。
+    pause／stopped／mode 0 唔計；unknown total（0）唔自己 switch。
+- **Manager 發佈**（`nc_px_content.c`）：
+  - `s_c.token` 每次成功 `nc_content_apply_done()`（新 apply 或 RESTART，包括同一個
+    mode 重播）先 +1；`next_token = token + 1`。
+  - `peek_next_mode()`／`qview_t` 用 queue 副本預覽 next：play_count 重播、single queue
+    on_end next/stop、registry q_scan／appear／play_loop／play_interval 語義；唔改
+    q_idx／q_pass／appear。
+  - **pending apply window**：`q_scan(true)` 可能已推前一格、但 token 未 +1；next 用
+    `s_applying` 覆蓋（即將 apply 嘅 mode），避免 subscriber 預測到再下一格而 apply 後
+    要 RESYNC。
+  - `publish_schedule()` 在 push loop 每 tick（`nc_content_tick()`）尾 publish；
+    mode 0／fallback／stopped 唔發 NEXT_VALID。
+- **Effect subscriber**（`pixel_effect_task`）：每圈 sync mirror；每個成功 publish 的
+  視覺幀 `nc_mode_mirror_step(1)`；自己到 total → 停產等 manager token 追上（亦等
+  play_state／mode 換）；唔會送 completion。manager 發新 token 後解除；同步／reload
+  都測試過。manager observed step 路線保持不變。
+- **LVGL subscriber**（`nc_ui_spec.c`）：`nc_ui_tick()` 每 tick 做 `ui_mode_mirror_tick()`：
+  sync schedule 後用自己 elapsed ms ÷ frame_ms 累積 local step；計時卡 current／step／
+  total 同 CP 綠點用 mirror；冇 pixel／冇 mirror mode 時舊 weak `nc_px_paint_*` 或目錄
+  預覽 fallback。Subscriber 沒有 completion；manager 唔知 LVGL 數到邊。
+- **測試**：
+  - Host `bash tools/hosttest/run_all.sh` → **46/46**；`modeState_test` **62 passed,
+    0 failed**（publisher roundtrip／seq、INIT、self-count advance、local-ahead
+    idempotence、manager ahead resync、same-token／same-mode new token、END→next-late、
+    pause／stop／off、unknown total、STOP event 唔重發）。
+  - Board `python3 tools/mode_matrix_test.py --base http://127.0.0.1:8011` →
+    **88/88 passed**（最後一輪；`artifacts/mode_matrix_result_final.txt`）。
+    涵蓋：`0x3101` type0/1/2（temporary 7 modes）、`0x3107` 名／total_ms／unknown、
+    `0x3103` elapsed/running、`0x3105` 5-byte／2-byte／type0／brightness ignore／
+    unknown id／type2／empty payload／delay 到／pending 覆蓋／pause 取消 pending、
+    `0x3106` pause／off／empty→pause／重複 off／恢復、`0xF06D` 1-byte／2-byte／
+    missing／unknown、`0xF06F`、`0xF087` query/set loop next stop／invalid 保持值、
+    `on_end` loop／stop／next、reload 後 registry on_end、broadcast `0x3105`／
+    `0x3106`（addr 0xFFFF）、`0x3102`／`0x3108` local feed 忽略、self-fetch 2 modes、
+    catalog reload、auto_play registry queue（mmqa→mmqb→mmqc→mmqa，play_count=2，
+    play_loop=1 pass2 skip）、mirror health（0.8 s window：effect self-step 3、
+    LVGL self-step 3、RESYNC 0、STOP flood 0）。
+  - 手動補充：用 `0xF085` self-fetch 把 source 轉 remote 後，`0x3102` feed 7 個
+    ids、再 `0xF085`（7 modes）→ 1.27 s `ok=1 n=7 named=7 src=2`；`0xF06F` 回復
+    local（2 modes）。所以之前「7 modes self-fetch timeout」係 WebMaster link 偶發
+    重試，不是 7-mode bug。
+  - 上板 build：`python3 make.py build ESP32-S3-Control-Panel-F --project
+    ESP32-S3-Control-Panel-F-ModeTest --no-doctor`（macOS `IDF_PATH=~/esp/esp-idf`，
+    idf v6.1.1）；image 1,691,440 B（0x19cf30），sha256
+    `9003023ae3e20998c41d5c401f66ff1412f18859eb498d4106e530101cedf3c1`；log
+    `artifacts/logs/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest_2026_12_17_00_27_15.log`。
+    先 release WebMaster port，用 IDF esptool v5.7 app-only `write_flash 0x20000`、
+    watchdog reset；新 app `d06cc411` boot 時因 firmware hash 變 reset `/data`，
+    再還原 4 個 pixel seed 檔（config／ui hash 相同）→ manifest 24。板 CP-F cid
+    `0x9830`、fps ≈47–48、fail／drops 0。
+  - 過程修正：首版 mirror `mode=0` 每 tick 都回 STOP（log 洪水；修成 active→mode 0
+    才 STOP）；mirror sync local-ahead／same token idempotence；`s_applying` next 覆蓋。
+- **限制／未做**：
+  - LVGL 用自己 elapsed（frame_ms 累積）計時；實際 pipeline fps 低於名義 50 時，
+    local step 會早 manager 少少（本次 ~0.4–0.6 s／5.12 s 圈；log 見 UI self-step 先、
+    manager token 後追上）；已確認唔會因此重複 reset。舊「UI 倒數只跟 observed step」
+    的精確性在 viewer 上變成近似；`0x3103`／manager 仍係 observed step 的精確值。
+    用家已接受時間差。
+  - effect local step 到 total 會停產等 token；正常 boot／set／reload／auto queue 測過，
+    未做長時間 soak／極端 delayed manager 測試。
+  - `hold_ms` 整體時間精度、`play_interval` 獨立 sequence 未有逐項 assertion（play_count、
+    play_loop、on_end、auto_play queue 有）。
+  - 外部 GPIO 0/1 控制 adapter 仍未實作／未定 pin 語義；UI confirm 仍然直接
+    `nc_px_paint_request_mode()`（未經 NC4 internal queue）。Mode 指令本身已全部走
+    NC4 / action queue；要統一外部入口仲欠這部分。
+  - WebMaster file upload 偶爾 timeout waiting `0x2002`／`0xF06F` reload 慢（舊已知）；
+    matrix 用 retry／等待，不是本次 firmware regression。

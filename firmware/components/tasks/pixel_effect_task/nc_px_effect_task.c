@@ -29,6 +29,7 @@
 #include "nc_px_effect_hook.h"   // 效果插件 tick（ncm 載入器註冊）
 #include "nc_px_nce.h"     // .nce 值流信箱
 #include "nc_task.h"
+#include "nc_mode_state.h" // mode schedule subscriber（2026-12-16）
 
 static const char *TAG = "px_effect";
 
@@ -52,6 +53,7 @@ static TaskHandle_t s_effect_task;         // 呢條 loop（ack 時叫醒它）
 static uint8_t s_next_slot;
 static uint32_t s_seq;
 static uint32_t s_step;
+static nc_mode_mirror_t s_mode_mirror;   // effect 自己的 mode state cache（自己數步）
 
 static nc_pipe_effect_frame_t s_pub_frame;
 
@@ -405,6 +407,7 @@ static void effect_loop(void *arg)
 {
     (void)arg;
     s_effect_task = xTaskGetCurrentTaskHandle();
+    nc_mode_mirror_init(&s_mode_mirror);
 
     if (s_mtx == NULL) {
         s_mtx = xSemaphoreCreateMutex();
@@ -420,6 +423,36 @@ static void effect_loop(void *arg)
         const nc_px_effect_tick_fn_t tick = nc_px_effect_tick_hook();
         if (tick != NULL) {
             tick();
+        }
+        // Mode subscriber：讀 manager 發佈的 current/next + token + steps。
+        // 唔收 completion、唔回報；effect 自己 count，每一步之前／之後對比。
+        nc_mode_state_t ms;
+        if (nc_mode_state_get(&ms)) {
+            const uint32_t mev = nc_mode_mirror_sync(&s_mode_mirror, &ms);
+            if ((mev & (NC_MODE_MIRROR_EV_INIT | NC_MODE_MIRROR_EV_RESYNC |
+                        NC_MODE_MIRROR_EV_ADVANCE | NC_MODE_MIRROR_EV_STOP |
+                        NC_MODE_MIRROR_EV_END)) != 0u) {
+                ESP_LOGI(TAG, "mode mirror ev=0x%02x → token=%u mode=0x%04x step=%u/%u",
+                         (unsigned)mev, (unsigned)s_mode_mirror.token,
+                         (unsigned)s_mode_mirror.mode, (unsigned)s_mode_mirror.step,
+                         (unsigned)s_mode_mirror.steps_total);
+            }
+            // 自己一步完而 manager 未追上（local 跑前一個 token）、暫停／熄燈、
+            // 或者已經數完而未知 next：等 manager 發佈新 token／state。
+            if (ms.seq != 0u && s_mode_mirror.initialized) {
+                const bool blocked =
+                    (ms.mode == 0u) ||
+                    (s_mode_mirror.token != ms.token) ||
+                    (s_mode_mirror.mode != ms.mode) ||
+                    (s_mode_mirror.play_state != NC_MODE_PLAY_PLAYING) ||
+                    (s_mode_mirror.steps_total > 0u &&
+                     s_mode_mirror.step >= s_mode_mirror.steps_total);
+                if (blocked) {
+                    nc_task_beat();
+                    vTaskDelay(pdMS_TO_TICKS(1));
+                    continue;
+                }
+            }
         }
         // snapshot 直接寫入工作副本（PSRAM；唔喺棧上開 17 KB）
         if (nc_pipe_aprog_snapshot(&s_set)) {
@@ -514,6 +547,17 @@ static void effect_loop(void *arg)
             xSemaphoreGive(s_mtx);
         }
         nc_task_beat();
+        // 自己數一步（每個成功 publish 的視覺幀）；鏡像會喺到 total 時自己 advance
+        // 去 cached next token，然後等 manager 真正追上（見上面 gate）。
+        {
+            const uint32_t step_ev = nc_mode_mirror_step(&s_mode_mirror, 1u);
+            if ((step_ev & (NC_MODE_MIRROR_EV_ADVANCE | NC_MODE_MIRROR_EV_END)) != 0u) {
+                ESP_LOGI(TAG, "mode self-step ev=0x%02x → token=%u mode=0x%04x step=%u/%u",
+                         (unsigned)step_ev, (unsigned)s_mode_mirror.token,
+                         (unsigned)s_mode_mirror.mode, (unsigned)s_mode_mirror.step,
+                         (unsigned)s_mode_mirror.steps_total);
+            }
+        }
         if (nc_pipe_stats_burn_active()) {
             taskYIELD();
         } else if (!wait_slot(0) && !wait_slot(1)) {

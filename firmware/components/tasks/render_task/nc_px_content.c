@@ -28,6 +28,7 @@
 #include "nc_px_content.h"
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
+#include "nc_mode_state.h"
 
 static const char *TAG = "px_content";
 
@@ -50,6 +51,7 @@ typedef struct {
     uint32_t steps_total;
     uint16_t frame_ms;
     uint16_t epoch;           // paint plan_gen（ring header gen）；分清同 mode 重播
+    uint32_t token;           // playback instance token（subscriber 用；每次成功 apply/restart +1）
     uint32_t mode_frames;
     bool     auto_play;
     uint8_t  on_end;
@@ -218,6 +220,181 @@ static const nc_px_mode_t *q_scan(bool mutate, uint32_t *slot_out)
         return m;
     }
     return NULL;
+}
+
+// ── next preview（唔改 queue；subscriber schedule 用）────────────
+// 同 handle_mode_end 的 play_count／on_end／q_scan 規則對齊，但用副本運算，
+// 唔改 q_idx／q_pass／appear。Subscriber 自己 advance 時靠呢個 next token/mode。
+typedef struct {
+    bool     registry;
+    uint16_t single_id;
+    uint32_t pass;
+    uint32_t idx;
+    uint32_t cur_slot;
+    struct { uint16_t id; uint16_t n; } appear[Q_APPEARS_MAX];
+    uint8_t  nappear;
+} qview_t;
+
+static uint32_t qview_len(const qview_t *v)
+{
+    const nc_px_show_t *reg = nc_px_show();
+    if (v->registry) {
+        return (reg != NULL) ? reg->nlist : 0u;
+    }
+    return (v->single_id != 0) ? 1u : 0u;
+}
+
+static const nc_px_mode_t *qview_mode_at(const qview_t *v, uint32_t i)
+{
+    if (v->registry) {
+        const nc_px_show_t *reg = nc_px_show();
+        if (reg == NULL || i >= reg->nlist) {
+            return NULL;
+        }
+        return nc_px_mode_find_id(reg->list_ids[i]);
+    }
+    return mode_find_by_id(v->single_id);
+}
+
+static uint32_t qview_appear_get(const qview_t *v, uint16_t id)
+{
+    for (uint32_t i = 0; i < v->nappear; i++) {
+        if (v->appear[i].id == id) {
+            return v->appear[i].n;
+        }
+    }
+    return 0;
+}
+
+static void qview_appear_bump(qview_t *v, uint16_t id)
+{
+    for (uint32_t i = 0; i < v->nappear; i++) {
+        if (v->appear[i].id == id) {
+            v->appear[i].n++;
+            return;
+        }
+    }
+    if (v->nappear < Q_APPEARS_MAX) {
+        v->appear[v->nappear].id = id;
+        v->appear[v->nappear].n = 1;
+        v->nappear++;
+    }
+}
+
+static bool qview_should(const qview_t *v, const nc_px_mode_t *m, uint32_t pass)
+{
+    if (m == NULL || m->play_loop == 0) {
+        return false;
+    }
+    const uint32_t iv = (uint32_t)m->play_interval + 1u;
+    if (iv != 0u && ((pass - 1u) % iv) != 0u) {
+        return false;
+    }
+    if (m->play_loop > 0 && qview_appear_get(v, m->id) >= (uint32_t)m->play_loop) {
+        return false;
+    }
+    return true;
+}
+
+static const nc_px_mode_t *qview_scan(const qview_t *v)
+{
+    const uint32_t n = qview_len(v);
+    if (n == 0) {
+        return NULL;
+    }
+    uint32_t idx = v->idx;
+    uint32_t pass = v->pass;
+    for (uint32_t k = 0; k < n; k++) {
+        const uint32_t slot = idx;
+        idx = slot + 1u;
+        if (idx >= n) {
+            idx = 0;
+            pass++;
+        }
+        const nc_px_mode_t *m = qview_mode_at(v, slot);
+        if (qview_should(v, m, pass)) {
+            return m;
+        }
+    }
+    return NULL;
+}
+
+static void qview_promote_after(qview_t *v, const nc_px_mode_t *cur)
+{
+    const nc_px_show_t *reg = nc_px_show();
+    if (reg == NULL || reg->nlist == 0) {
+        return;
+    }
+    uint32_t slot = 0;
+    bool found = false;
+    if (cur != NULL) {
+        for (uint32_t i = 0; i < reg->nlist; i++) {
+            if (reg->list_ids[i] == cur->name_id) {
+                slot = i;
+                found = true;
+                break;
+            }
+        }
+    }
+    v->registry = true;
+    v->single_id = 0;
+    v->pass = 1;
+    v->nappear = 0;
+    v->cur_slot = slot;
+    v->idx = found ? (slot + 1u) : 0u;
+    if (v->idx >= reg->nlist) {
+        v->idx = 0;
+        v->pass++;
+    }
+    if (cur != NULL) {
+        qview_appear_bump(v, cur->id);
+    }
+}
+
+static const nc_px_mode_t *peek_next_mode(const nc_px_mode_t *cur, bool *replay)
+{
+    if (replay != NULL) {
+        *replay = false;
+    }
+    if (!s_c.ready || s_c.fallback || s_c.cur_id == 0 || cur == NULL) {
+        return NULL;
+    }
+    const int16_t pc = cur->play_count;
+    if (pc < 0 || s_c.q_repeat < (uint32_t)pc) {
+        if (replay != NULL) {
+            *replay = true;
+        }
+        return cur;
+    }
+    if (!s_c.q_registry && s_c.on_end == NC_PX_ON_END_STOP) {
+        return NULL;
+    }
+    qview_t v;
+    memset(&v, 0, sizeof v);
+    v.registry = s_c.q_registry;
+    v.single_id = s_c.q_single_id;
+    v.pass = s_c.q_pass;
+    v.idx = s_c.q_idx;
+    v.cur_slot = s_c.q_cur_slot;
+    v.nappear = s_c.nappear;
+    memcpy(v.appear, s_c.appear, sizeof v.appear);
+    if (!s_c.q_registry && s_c.on_end == NC_PX_ON_END_NEXT) {
+        qview_promote_after(&v, cur);
+    }
+    const nc_px_mode_t *next = qview_scan(&v);
+    if (next == NULL) {
+        if (s_c.on_end == NC_PX_ON_END_STOP) {
+            return NULL;
+        }
+        if (replay != NULL) {
+            *replay = true;
+        }
+        return cur;
+    }
+    if (next->id == cur->id && replay != NULL) {
+        *replay = true;
+    }
+    return next;
 }
 
 static void play_start_single(const nc_px_mode_t *mode)
@@ -449,6 +626,40 @@ static void refresh_registry(void)
     s_c.end_hold_ms = (reg != NULL) ? reg->hold_ms : 0u;
 }
 
+// 發佈 subscriber 用的唯讀 schedule（current/next + token + steps）。
+// 唔係 callback、唔等 completion；subscribers 自己 cache／compare／數步。
+static void publish_schedule(void)
+{
+    nc_mode_state_t st;
+    memset(&st, 0, sizeof st);
+    st.token = s_c.token;
+    st.mode = (s_c.cur_id != 0) ? mode_proto_tag(s_c.cur_id) : 0u;
+    st.frame_ms = s_c.frame_ms;
+    st.step = s_c.steps_played;
+    st.steps_total = s_c.steps_total;
+    st.play_state = s_c.play_state;
+    st.on_end = s_c.on_end;
+    if (s_c.ready && !s_c.fallback && s_c.cur_id != 0 &&
+        s_c.play_state != NC_CONTENT_STOPPED) {
+        const nc_px_mode_t *cur = mode_find_by_id(s_c.cur_id);
+        // 有 request 仲未 apply_done 時，q_scan() 通常已經推咗 queue／q_repeat
+        // 亦可能已被快照時改咗；呢段窗口嘅「下一個 instance」一定要係即將
+        // apply 嘅 mode（s_applying），唔可以係佢之後再下一格。否則 subscriber
+        // 可能提前 advance 去錯 mode，apply 完又要 RESYNC（違反 token 一次過
+        // 對比嘅設計）。token 仍然係 current+1，apply_done 成功時先實現。
+        const nc_px_mode_t *next = (s_applying != NULL)
+                                       ? s_applying
+                                       : peek_next_mode(cur, NULL);
+        if (next != NULL) {
+            st.flags |= NC_MODE_STATE_NEXT_VALID;
+            st.next_mode = mode_proto_tag(next->id);
+            st.next_steps_total = nc_px_mode_steps(next);
+            st.next_token = s_c.token + 1u;
+        }
+    }
+    nc_mode_state_publish(&st);
+}
+
 // ── 生命週期 ───────────────────────────────────────────────────
 esp_err_t nc_content_boot_after_scan(const char *dir)
 {
@@ -477,6 +688,7 @@ esp_err_t nc_content_start_mode(const nc_px_mode_t *mode, bool registry)
 void nc_content_tick(void)
 {
     if (!s_c.paint_ready) {
+        publish_schedule();
         return;
     }
     // 0x3106：暫停／熄燈
@@ -516,6 +728,7 @@ void nc_content_tick(void)
         !s_c.end_done) {
         handle_mode_end();
     }
+    publish_schedule();
 }
 
 // ── paint ↔ content ────────────────────────────────────────────
@@ -558,6 +771,7 @@ void nc_content_apply_done(bool ok, uint16_t epoch, uint32_t steps_total)
     s_c.fallback = false;
     s_c.white = (m != NULL && m->white <= 100) ? m->white : 0;
     s_c.epoch = epoch;
+    s_c.token++;
     note_mode(m);
     refresh_timing(m, steps_total, !restart);
 }

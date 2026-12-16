@@ -16,6 +16,7 @@
 // 未知 type／token／key／action／缺字一律大聲報錯，唔會靜默畫錯。
 #include "nc_ui_spec.h"
 #include "nc_mode_catalog.h"
+#include "nc_mode_state.h"
 #include "nc_state_db.h"
 #include "esp_timer.h"
 
@@ -2659,32 +2660,111 @@ void nc_ui_request_reload(void)
     s_reload_req = true;
 }
 
-// 計時卡：由 pixel 管線的「步數」推實際時間。
-// 效果一直係用步（視覺幀）定義 —— 實際時間 = 步數 × frame_interval_ms；
-// 唔用 wall clock（fps 飄／環 drop 都唔會令倒數講錯）。模式多過一圈就每圈重新倒數。
+// ── mode schedule subscriber（lvgl_task 自己嘅 local mirror）────────────
+// 用家定案（2026-12-16）：manager 發佈 current/next + token + steps；LVGL
+// 自己 cache、自己數步、每一步對比；唔收 manager 嘅 completion 通知。
+static nc_mode_mirror_t s_ui_mode_mirror;
+static uint32_t s_ui_mode_last_ms;
+static uint32_t s_ui_mode_acc_ms;
+
+static uint16_t ui_mode_current_mode(void)
+{
+    if (s_ui_mode_mirror.initialized && s_ui_mode_mirror.mode != 0u) {
+        return s_ui_mode_mirror.mode;
+    }
+    return (nc_px_paint_current_mode != NULL) ? nc_px_paint_current_mode() : 0u;
+}
+
+static void ui_mode_mirror_tick(uint32_t now_ms)
+{
+    if (!s_ui_mode_mirror.initialized) {
+        nc_mode_mirror_init(&s_ui_mode_mirror);
+    }
+    nc_mode_state_t st;
+    if (nc_mode_state_get(&st)) {
+        const uint32_t ev = nc_mode_mirror_sync(&s_ui_mode_mirror, &st);
+        if ((ev & (NC_MODE_MIRROR_EV_INIT | NC_MODE_MIRROR_EV_RESYNC |
+                   NC_MODE_MIRROR_EV_ADVANCE | NC_MODE_MIRROR_EV_STOP |
+                   NC_MODE_MIRROR_EV_END)) != 0u) {
+            ESP_LOGI(TAG, "mode mirror ev=0x%02x → token=%u mode=0x%04x step=%u/%u",
+                     (unsigned)ev, (unsigned)s_ui_mode_mirror.token,
+                     (unsigned)s_ui_mode_mirror.mode,
+                     (unsigned)s_ui_mode_mirror.step,
+                     (unsigned)s_ui_mode_mirror.steps_total);
+        }
+        if ((ev & (NC_MODE_MIRROR_EV_INIT | NC_MODE_MIRROR_EV_RESYNC |
+                   NC_MODE_MIRROR_EV_ADVANCE)) != 0u) {
+            s_ui_mode_acc_ms = 0u;
+        }
+    }
+    const uint32_t dt = (s_ui_mode_last_ms == 0u) ? 0u
+                                                    : (now_ms - s_ui_mode_last_ms);
+    s_ui_mode_last_ms = now_ms;
+    if (s_ui_mode_mirror.initialized && s_ui_mode_mirror.mode != 0u &&
+        s_ui_mode_mirror.play_state == NC_MODE_PLAY_PLAYING) {
+        uint32_t dtc = dt;
+        if (dtc > 1000u) {
+            dtc = 1000u;
+        }
+        const uint32_t fms = s_ui_mode_mirror.frame_ms
+                                 ? s_ui_mode_mirror.frame_ms : 20u;
+        s_ui_mode_acc_ms += dtc;
+        const uint32_t n = s_ui_mode_acc_ms / fms;
+        if (n > 0u) {
+            s_ui_mode_acc_ms -= n * fms;
+            const uint32_t stev = nc_mode_mirror_step(&s_ui_mode_mirror, n);
+            if ((stev & (NC_MODE_MIRROR_EV_ADVANCE | NC_MODE_MIRROR_EV_END)) != 0u) {
+                ESP_LOGI(TAG, "mode self-step ev=0x%02x → token=%u mode=0x%04x step=%u/%u",
+                         (unsigned)stev, (unsigned)s_ui_mode_mirror.token,
+                         (unsigned)s_ui_mode_mirror.mode,
+                         (unsigned)s_ui_mode_mirror.step,
+                         (unsigned)s_ui_mode_mirror.steps_total);
+            }
+        }
+    } else {
+        s_ui_mode_acc_ms = 0u;
+    }
+}
+
+// 計時卡：由 mode schedule mirror 的 current step／total 推實際時間。
+// 2026-12-16 用家定案：mode manager 只發佈 current/next + token + total；
+// subscriber（LVGL）自己 cache、自己數步、每一步對比。呢個 mirror 用
+// frame_ms 自己累積（唔再問 manager 的 observed step），所以係「自己數」；
+// token／mode 換就重 sync。冇 pixel 管線／冇 mode 時仍退回目錄預覽。
 static void cp_update_timer(void)
 {
     if (!s_cp_active) {
         return;
     }
-    // CP-F 正式 project（display-only）冇 pixel 管線：weak symbol NULL。
-    // 呢種板嘅計時卡用「目錄所選 mode 的長度」做 UI 預覽倒數。
+    // mode schedule 有 current mode 時，計時卡用 LVGL 自己的 mirror／count；
+    // 冇 pixel 管線（display-only）就沿用 weak wrapper／目錄預覽。
+    const bool has_mirror = s_ui_mode_mirror.initialized &&
+                            s_ui_mode_mirror.mode != 0u;
     const bool has_paint = (nc_px_paint_steps_played != NULL);
-    const uint32_t played = has_paint ? nc_px_paint_steps_played() : 0u;
-    uint32_t total = (has_paint && nc_px_paint_steps_total != NULL)
-                         ? nc_px_paint_steps_total() : 0u;
-    const uint32_t fms = (has_paint && nc_px_paint_interval_ms != NULL)
-                             ? nc_px_paint_interval_ms() : 20u;
-    uint16_t cur = (has_paint && nc_px_paint_current_mode != NULL)
-                       ? nc_px_paint_current_mode() : 0u;
-    const uint8_t ps = (has_paint && nc_px_paint_play_state != NULL)
-                           ? nc_px_paint_play_state() : 0u;
+        uint32_t played = 0;
+    uint32_t total = 0;
+    uint32_t fms = 20u;
+    uint16_t cur = 0;
+    uint8_t ps = 0;
+    if (has_mirror) {
+        played = s_ui_mode_mirror.step;
+        total = s_ui_mode_mirror.steps_total;
+        fms = s_ui_mode_mirror.frame_ms ? s_ui_mode_mirror.frame_ms : 20u;
+        cur = s_ui_mode_mirror.mode;
+        ps = s_ui_mode_mirror.play_state;
+    } else if (has_paint) {
+        played = nc_px_paint_steps_played();
+        total = (nc_px_paint_steps_total != NULL) ? nc_px_paint_steps_total() : 0u;
+        fms = (nc_px_paint_interval_ms != NULL) ? nc_px_paint_interval_ms() : 20u;
+        cur = (nc_px_paint_current_mode != NULL) ? nc_px_paint_current_mode() : 0u;
+        ps = (nc_px_paint_play_state != NULL) ? nc_px_paint_play_state() : 0u;
+    }
     bool preview = false;
     // 冇 pixel 管線（production／display-only）一定走目錄預覽。
     // 有管線但**冇任何播放中嘅 mode**（cur==0 或 total==0，例如面板只餵過目錄、
     // 未有真 /pixel/modes 資產）都退回目錄預覽 —— 否則計時卡永遠 00:00 待機，
     // 用家餵咗 mode 都見唔到倒數。真實播放中（cur/total 有值）就照跟步數。
-    if (!has_paint || cur == 0 || total == 0) {
+    if ((!has_mirror && !has_paint) || cur == 0 || total == 0) {
         const uint32_t n = nc_mode_catalog_count();
         if (n > 0) {
             // 用「已確認」嘅 active mode，唔用游標：轉旋鈕調節期間倒數要停住，
@@ -2863,6 +2943,7 @@ void nc_ui_tick(uint32_t now_ms)
     if (!s_loaded) {
         return;
     }
+    ui_mode_mirror_tick(now_ms);
     nc_ui_registry_tick(now_ms);
     page_timers_poll();
     static uint32_t s_reg_gen_seen;
@@ -2902,8 +2983,7 @@ void nc_ui_tick(uint32_t now_ms)
         if ((uint32_t)(now_ms - s_cp_seen_ms) >= period) {
             s_cp_seen_ms = now_ms;
             const int n = cp_mode_count();
-            const uint16_t cur = (nc_px_paint_current_mode != NULL)
-                                     ? nc_px_paint_current_mode() : 0;
+            const uint16_t cur = ui_mode_current_mode();
             const int32_t secs = (left > 0) ? (left + 999) / 1000 : -1;
             const uint32_t gen = nc_mode_catalog_gen();
             if (n != s_cp_seen_n || cur != s_cp_seen_cur || secs != s_cp_seen_secs ||
@@ -3319,9 +3399,9 @@ static void cp_draw_wheel(void)
     }
     if (s_cp_cursor >= n) s_cp_cursor = n - 1;
     if (s_cp_active_idx >= n) s_cp_active_idx = n - 1;
-    // 真正播放中的 mode（有 pixel 管線才問得到）優先決定綠點。
-    if (nc_px_paint_current_mode != NULL) {
-        const uint16_t cur = nc_px_paint_current_mode();
+    // 真正播放中的 mode（mode schedule mirror）優先決定綠點。
+    {
+        const uint16_t cur = ui_mode_current_mode();
         if (cur != 0) {
             for (int i = 0; i < n; i++) {
                 const nc_mode_ent_t *e = nc_mode_catalog_at((uint32_t)i);

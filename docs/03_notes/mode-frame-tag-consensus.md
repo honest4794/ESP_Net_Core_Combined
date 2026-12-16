@@ -1,6 +1,7 @@
-# 模式生命週期移入 render_task＋pixel ring mode/step tag（共識＋實作，2026-12-16）
+# 模式生命週期移入 render_task＋pixel ring mode/step tag（共識＋實作，2026-12-16；schedule mirror 2026-12-17）
 
 > **狀態：** 2026-12-16 已實作＋host build／上板驗證；CPU 量測見 §12。
+> **2026-12-17：** mode schedule × subscriber mirror 已實作、host 46/46、上板 matrix 88/88，見 §13。
 > 目的：固定資料契約同 ownership，並驗證呢個設計可以流暢支援
 > **LVGL（display 路徑）** 同 **pixel_effect_task（效果器）**。
 > 相關文件：`task-boundaries.md`、`state-ownership-plan.md`、`pixel-renderer.md`。
@@ -516,3 +517,106 @@ CP-F、ModeTest、控制面板 UI（`control_panel`）＋mode 1 `demo_eyes` 重�
   用 wall-clock，日常 mode 步數仍由 paint commit 決定。
 - `step` 係 u16（內部 u32）；`mode` 協議 id 用低 8 位；`gen` epoch 用低 16 位；
   冇加 65535 步硬限制（按用家定案）。
+
+---
+
+## 13. Mode schedule × subscriber mirror（2026-12-17）
+
+> 用家在同日較早定案：mode manager 主要做 queue，同埋「話畀訂閱者知」現在／下一個 mode
+> 同總步數；`pixel_effect_task`、`lvgl_task` 各自 cache、自己數自己的步、對比後自己
+> 行動。**唔用 completion callback／唔回報**。Paint／encode 仍然係流水線；manager
+> 自己嘅 observed step（paint 寫 ring metadata）保留，因為用家已確認「寫 step 的是
+> pixel_paint_task」。
+
+### 13.1 Shared state（`firmware/components/sys/mode/nc_mode_state.{h,c}`）
+
+- `nc_mode_state_t`（publisher → subscribers 唯讀）：
+  `seq`、`token`、`mode`（protocol id，0=off）、`frame_ms`、
+  `step`／`steps_total`（manager 自己的 observed progress）、
+  `next_mode`／`next_steps_total`／`next_token`（`flags` NEXT_VALID）、
+  `play_state`、`on_end`。
+- Publisher 單 writer：`nc_mode_state_publish()` 用 sequence lock（odd seq＝寫緊）；
+  `nc_mode_state_get()` 可以跨 task/core 取 coherent snapshot。Snapshot 係 derived state，
+  queue 仍只在 `nc_px_content`。
+- `nc_mode_mirror_t` 係 subscriber 私有 cache + local step：
+  - `nc_mode_mirror_sync()` 只喺 snapshot／seq 有變時處理，回傳 bitmask event。
+  - `nc_mode_mirror_step(n)` 係「subscriber 自己做完 n 步」。到 total 有 next 就
+    local token/mode switch（ADVANCE）；冇 next 就 clamp＋END，等 manager。
+  - pause／stopped／mode 0 唔 step；`steps_total=0`（未知）唔自己 switch。
+- Events：`INIT`（第一次 sync）、`RESYNC`（manager current 變／local 跟）、
+  `ADVANCE`（local 自己到下一 instance）、`NEXT`（next info 變）、`STATE`
+  （play_state／on_end／frame_ms 變）、`STOP`（active → mode 0）、`END`
+  （local 到頂但未知 next）。全部 edge-triggered；mode 0 每 tick publish 只會第一次
+  發 STOP（初版每 tick STOP 的 log flood 已修）。
+
+### 13.2 Token／next 規則（避免同 mode 重播被誤讀）
+
+- Manager `s_c.token` 只喺 `nc_content_apply_done(ok=true)` 成功後 +1（新 apply 或
+  RESTART、同一 mode 重播都係新 instance）；`next_token = token + 1`。
+- `peek_next_mode()` 用 `qview_t` 副本計 next：play_count 重播、single queue 的
+  on_end next/stop、registry q_scan／appear／play_loop／play_interval；唔改 queue
+  state。`q_scan(true)` 實際執行的規則保持原樣。
+- **Pending apply window**：mode end 後 `q_scan(true)` 已推前，但 apply_done 未到、
+  token 未 +1。呢段時間 publisher 用 `s_applying` 當 next（即將 apply 嘅 mode），
+  唔用 queue 再下一格；token 仍係 current+1。避免 subscriber 提早 advance 去錯
+  mode、apply 後要 RESYNC。
+- Mirror idempotence：
+  - local 自己 advance 去 token T+1（manager 仍 T）：見 `m->token == st->token + 1`
+    → 保留 local current，唔將 manager 嘅 next（= local current）當再下一格。
+  - manager 之後追上 T+1（token/mode 一樣）：同 instance，唔再 reset local step；
+    只更新 next（NEXT）。
+  - manager 前過 local 或跳多過一格（例如外來 set）：RESYNC 去 manager current/step。
+  - 同 token 但 mode 唔同：以 manager 為準（token 重用／預測落空）→ RESYNC。
+  - mode 0：STOP（只由 active 轉入時）＋local step/next 清；next valid 只在
+    current 存在、ready、未 stop 時發。
+- Manager 的 `step` 欄位仍然係 observed step（paint ring）；subscriber step 係自己
+  數，唔靠 manager step 去 drive；呢個欄位只做 snapshot／比較／重 sync 參考。
+
+### 13.3 Subscriber 怎樣用
+
+- **pixel_effect_task**：每圈 `nc_mode_state_get()`＋`nc_mode_mirror_sync()`；每次
+  成功 publish 一個視覺幀後 `nc_mode_mirror_step(1)`。當自己到 total（mirror ADVANCE
+  或 END）、mode 0、paused/stopped、或 local token／mode 未同 manager 對上 →
+  停產等 manager token；新 token 出現先繼續。冇 completion 送出。
+  Manager token 在 paint apply_done 之後（下一個 push tick publish）才追上；effect
+  會提早停喺自己 total（等於通常 paint 已經到 total／freeze），避免多產 frame。
+- **lvgl_task**（實際喺 `nc_ui_spec.c` 的 `nc_ui_tick()`）：每 tick sync mirror，用
+  自己 elapsed（`now_ms - last`）÷ `frame_ms` 累積 local step；`cp_update_timer()`／
+  CP 綠點改讀 mirror current mode/step/total；冇 pixel／mirror 冇 mode 就 舊 weak
+  `nc_px_paint_*` → catalog preview fallback。UI 自己數的時間特性見 §13.5。
+- Paint／encode／ring contract 冇改；observed step→manager→queue→apply 既路線保留。
+
+### 13.4 驗證（2026-12-17，本機 final）
+
+- Host：`bash tools/hosttest/run_all.sh` → 46/46；新增
+  `tools/hosttest/modeState_test` 62 checks（publisher roundtrip／seq、self-step、
+  same-mode new token、manager ahead／behind、END→next-late、pause／stop／off、
+  unknown total、STOP event 重發 regression）。
+- Board：`python3 tools/mode_matrix_test.py --base http://127.0.0.1:8011` →
+  **88/88**（firmware `fw=bb0e0ab3-dirty`、app `d06cc411`；log 見 status §7.788）。
+  覆蓋 mode 指令（0x3101/0x3103/0x3105/0x3106/0x3107/0xF06D/0xF06F/0xF087）、
+  payload／type／id／empty 邊界、delay／pending 覆蓋／pause 取消 pending、on_end
+  loop/stop/next、broadcast 0x3105/0x3106、local feed 忽略、self-fetch、
+  auto_play queue（mmqa→mmqb→mmqc→mmqa、play_count=2、play_loop=1 skip）。
+- Mirror health window（0.8 s 正常 loop）：`effect self-step 3`、`LVGL self-step 3`、
+  `RESYNC 0`、`STOP-event flood 0`；effect 同 LVGL 都自己 advance 先、manager token
+  後追上，冇重複 reset。Manual：self-fetch 2 → remote，feed 7 ids → 0xF085 7 modes
+  reply `ok=1 n=7 named=7 src=2`（1.27 s），再 reload 返 local 2 modes。
+- 相關上板 build/image：1,691,440 B（0x19cf30）、sha
+  `9003023ae3e20998c41d5c401f66ff1412f18859eb498d4106e530101cedf3c1`。
+
+### 13.5 限制／未做
+
+- LVGL elapsed-based local step 係 **approximate**：pipeline 實際 fps 低於 nominal 50
+  時，mirror 會早 manager 到大約 0.4–0.6 s／5.12 s 圈（log 見到 UI self-step 先、
+  manager token 後追上）。冇重複 reset，manager 0x3103 仍準；但舊「UI 倒數只由
+  observed step 推」的精確性已唔存在（用家接受時間差）。
+- Effect 到 local total 後停產等 manager token；正常 boot／set／reload／auto
+  queue 過，未做長時間 soak／manager 嚴重延遲 stress。
+- `hold_ms` timing、`play_interval` 獨立 sequence 未逐項 assert；queue 基本語義
+  （play_count／play_loop／on_end／auto_play）有。
+- 外部 GPIO 0/1 adapter 仍未實作（pin／edge／debounce／local-vs-broadcast 未定）；
+  UI confirm 仍直接 call `nc_px_paint_request_mode()`，未經 NC4 內部 command queue。
+  Mode 指令本身已全部經 NC4 action queue；外部入口統一仲有呢部分未做。
+- WebMaster file upload 仍偶爾 timeout waiting 0x2002／reload 慢，測試 script 用
+  retry／等待；唔係今次 firmware 改動。

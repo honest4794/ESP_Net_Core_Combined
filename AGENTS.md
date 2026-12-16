@@ -4,7 +4,7 @@
 > 這個專案，**先由頭讀到落尾**，再開始改任何東西。細節文件在 `docs/`，但方向、鐵律、
 > 工作流程、最常踩的坑全部在這一份。
 >
-> **最後更新**：2026-12-15（**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 8＋dynamic `MODE`／`LAYOUT`）；layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例 `layout_0001.ncst`；NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零 `layout_<id>.ncst` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字見 `status.md` §7.780–§7.784。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
+> **最後更新**：2026-12-17（mode schedule × subscriber mirror 已完成／測試見 `status.md` §7.788 及 `docs/03_notes/mode-frame-tag-consensus.md` §13；以下保留前序：**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 8＋dynamic `MODE`／`LAYOUT`）；layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例 `layout_0001.ncst`；NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零 `layout_<id>.ncst` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字見 `status.md` §7.780–§7.784。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 >
 > **2026-12-16 更新（模式生命週期 → render_task＋ring mode/step tag）**：
@@ -17,6 +17,8 @@
 > CP-F display-only build OK；上板 mode／pause／off／set mode 通過；量測 push loop
 > 增加約 36.9 ms／30 s（1.23 ms/s、0.123% 一個 core），render loops 合計約 −21.1 ms／30 s
 > （−0.070% core，因 `lcd_out` 少約 50 ms）。詳見 `docs/03_notes/mode-frame-tag-consensus.md` §12。
+>
+> **2026-12-17 更新（mode schedule × subscriber mirror）**：`render_task` mode manager 每 tick 發佈唯讀 `nc_mode_state_t`（current／next mode＋token＋steps_total＋frame_ms＋play_state；seqlock）。`token` 每次成功 apply／restart +1（同 mode 重播都 +1），`next_token=token+1`；有 pending apply 時 next 用 `s_applying`，避免 queue 已推前一格嘅暫態錯 next。Subscribers `pixel_effect_task`／`lvgl_task` 各自用 `nc_mode_mirror_t` cache 自己數步／對比，冇 completion callback：effect 到 `steps_total` 自己停產等 manager token 追上；LVGL 用自己 elapsed×frame_ms 累積驅動計時卡／綠點。Manager 仍用 paint ring observed step 決定 queue（不變）。Host **46/46**（新 `modeState_test` 62 checks）；ModeTest **88/88** board matrix（所有 mode 指令＋pause／off／delay／on_end／auto_play queue／broadcast 邊界）；build `fw=bb0e0ab3-dirty`／app `d06cc411`；文件 `docs/03_notes/mode-frame-tag-consensus.md` §13／`docs/00_pm/status.md` §7.788。
 
 ---
 
@@ -140,7 +142,7 @@ python3 tools/nc4.py --port /dev/cu.usbmodemXXXX status tasks
 ### 做測試
 
 ```bash
-# 主機測試（唔需要板；45 支，全部 -Werror）
+# 主機測試（唔需要板；46 支，全部 -Werror）
 bash tools/hosttest/run_all.sh
 
 # 上板 smoke
@@ -270,7 +272,7 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
 bash tools/hosttest/run_all.sh
 ```
 
-- 45 支測試（`cfg_test` … `cacheDict_test`；權威清單＝`run_all.sh` 的 `TESTS`），全部 `-Wall -Wextra -Werror`。
+- 46 支測試（`cfg_test` … `cacheDict_test`、`modeState_test`；權威清單＝`run_all.sh` 的 `TESTS`），全部 `-Wall -Wextra -Werror`。
 - 每次跑之前會 `rm -rf <test>/build`，所以 header 改動唔會被舊 binary 遮住。
 - **唔好只跑你改的那一支**；共用 header／codec／config 的影響經常在別處爆。
 - 測試失敗先修，唔好「先 commit 再算」。
@@ -962,11 +964,11 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
 bash tools/hosttest/run_all.sh
 ```
 
-- **45 支**（權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS` 變數；改測試請改那裡，
+- **46 支**（權威清單＝`tools/hosttest/run_all.sh` 的 `TESTS` 變數；改測試請改那裡，
   唔好在此重抄一份）。全部 `-Wall -Wextra -Werror`；失敗先修，唔好選擇性跑。
-- ⚠ 數字要講清楚：`tools/hosttest/*/run.sh` 有 **49 支**，`run_all.sh` 跑 **45 支**；
+- ⚠ 數字要講清楚：`tools/hosttest/*/run.sh` 有 **50 支**，`run_all.sh` 跑 **46 支**；
   其餘 4 支係**量測 bench**（`gamma_bench`、`program_bench`、`pxMap_bench`、`sin_bench`），
-  唔係正確性測試，所以唔入 run_all。講「45/45」係指 run_all；總數係 49 支，兩者唔好混。
+  唔係正確性測試，所以唔入 run_all。講「46/46」係指 run_all；總數係 50 支，兩者唔好混。
 
 ### 12.2 上板 smoke test
 
@@ -1064,7 +1066,7 @@ python3 tools/nc4.py --port <PORT> status mem
 > 先 `python3 tools/tenv.py brief`；plan 說 `blocked`／`unknown` 的 lane **唔可以當驗證過**。
 > 回報時貼 `python3 tools/tenv.py stamp`。
 
-1. `bash tools/hosttest/run_all.sh` → 45/45。
+1. `bash tools/hosttest/run_all.sh` → 46/46。
 2. `make.py build ...` → rc=0。
 3. `tools/ota.py` → 推上板（唔使 BOOT）。
 4. `status sys`／`status tasks`／相關 0xF0xx → 數字＋正確性閘門。
@@ -1083,7 +1085,7 @@ python3 tools/nc4.py --port <PORT> status mem
 ### 14.5 Definition of Done
 
 - [ ] 功能／修正符合原 Task 的驗收條件。
-- [ ] Host tests 全綠（45/45）。
+- [ ] Host tests 全綠（46/46）。
 - [ ] 目標 board／project 建置成功。
 - [ ] 有上板驗證（或明确標示未上板）。
 - [ ] 逐 byte／checksum 類正確性閘門有過。
@@ -1547,3 +1549,4 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-15 | **cache 系統最終審計＋close-out（P1 加固）**：獨立 audit → P0 零、可收尾；修 P1：字典 load／upsert 驗 kind→payload（LAYOUT 要對 id、load 接受舊未補零 migration；MODE 冇 payload；其他只可 fixed）、`remove(...,true)` 拒絕 fixed payload、畸形字典重建（唔再可能借 cleanup／delete 刪 `store.ncst` 等）；dict 未 ready fallback sweep 只清 legacy／非 canonical；`.ncst.tmp` boot sweep；WebMaster 只可刪 LAYOUT（MODE 409／UI 停用）、sim FILE_SCAN filter 對齊；補測試 unchanged touch／protected payload／keys.ncst filter／deleted semantics；改正 dictionary rebuild／refresh_fixed／MODE delete 文件。commit `b156900b`；host 45/45、Web 404 passed＋2 skipped（cache 39／ncbin 32）、cache_admin 33；clean build 1,688,640 B／`3321fa24`／app `52dc0e79`／OTA 32.08 s；上板：10 entries、verify clean、cfg hit、7/7 valid、manifest 24 冇 keys；畸形字典（LAYOUT/7→cfg.ncst）被拒、cfg 3956 B 保留、tmp 404；舊 layout migration 重測 layout_1 404／layout_0001 300 B。status §7.783。 | lead（AI） |
 | 2026-12-15 | **下一階段 state producer／控制範圍方向（草案）**：唯讀審計 → 今日「所有成員可經 state manager 讀 status」**未成立**（6 個 production component 有 state 依賴、production getter 只有 main、26 value／260 struct key、read API 冇 per-key state／source／producer）；0x1103 可寫任何 schema key；多 writer／重複真相（log_debug、last mode、on_end、wifi cred、persist 語義）。提案：per-leaf 一個 producer；schema 加 producer／write／persist／apply 生成 C 表；task `controls[]` claim（唔放 tasks.json）；`nc_state_read()`／status 給所有人；owner-only write＋request；先 read／manifest／claim／shadow，pilot `log_debug_mode`（nclog）或 `mode/last_mode`；cache dictionary owner 完全分開。未改 firmware；文件 [`docs/00_pm/state-ownership-plan.md`](docs/00_pm/state-ownership-plan.md)；commit `3321fa24`。 | lead（AI） |
 | 2026-12-16 | **mode manager 搬入 render_task＋pixel ring mode/step tag**：`nc_px_content`＋action 由 effect 搬 render；ring header `mode`（0xFFFF 中性）／`step`（u16）＋`nc_px_ring_hdr()`；paint 本地步數權威＋寫 tag＋到 total 停，render push loop tick／由 ready metadata observe／到頂發布下一 mode；effect 只 evaluate aprog；修 `nc_px_ring_abort()` SLOT_FREE 字面 `\n` bug；UI 相容層保留。Host 45/45、pixel_test 415；ModeTest／Matrix-LED-Textkit／display-only build OK；上板 mode loop／pause／off／set mode／display fps48 fail0 drops0 errors0；CPU（3×30 s，active UI＋demo_eyes）push 中位 165.6→202.5 ms/30 s（+36.9 ms、+0.123% core），render loops 合計 1,672.3→1,651.2 ms/30 s（−0.070% core），effect 751.1→255.3 ms，paint 1,978.7→2,293.2 ms；文件 [`docs/03_notes/mode-frame-tag-consensus.md`](docs/03_notes/mode-frame-tag-consensus.md) §12。 | lead（AI） |
+| 2026-12-17 | **mode schedule × subscriber mirror**：`nc_mode_state.{h,c}` seqlock publisher（current/next＋token＋steps＋play_state）＋純 `nc_mode_mirror_t`；manager 每 tick publish、token 只在成功 apply/restart +1、next 預覽對齊 queue＋pending `s_applying` override；effect 自己數／到 total 停產等 token、LVGL 自己 time-step／mode 顯示用 mirror；唔收 completion；修 STOP-event flood。Host 46/46（modeState 62）；board matrix 88/88；app `d06cc411`；未做 GPIO adapter／UI confirm 入 queue。status §7.788、`docs/03_notes/mode-frame-tag-consensus.md` §13。 | lead（AI） |
