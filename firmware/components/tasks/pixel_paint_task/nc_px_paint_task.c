@@ -1,4 +1,5 @@
-// nc_px_paint_task.c — 四層管線第二段 pixel_paint_task（抖動＋配對＋上色）。
+// nc_px_paint_task.c — 四層管線第二段 pixel_paint_task（抖動＋配對＋上色；
+// 2026-12-16 起亦係步數權威／ring header mode+step writer）。
 //
 // 2026-11-25 四層四任務：
 //   pixel_effect_task（值流）→ **pixel_paint_task**（本檔）→ pixel_encode_task（編碼）→
@@ -7,7 +8,8 @@
 // 本檔只做：
 //   · /data/pixel 四層 → 建 plan／layout；
 //   · 每幀拿 effect 最新值流 → 按 group/range/write 配對（抖動在內圈：apply_dither／apply4）
-//     → white mix → 寫 prd 環；0xF06B／0xF06D／0xF06F 指令。
+//     → white mix → 寫 prd 環（hdr mode／step／epoch）；計每 mode 的 steps_done／
+//     steps_total，到頂就停；0xF06B 快照。
 // 唔 encode、唔 submit、唔碰硬件；環由 render_task（公用輸出層）建立／登記。
 //
 // 為什麼獨立 component：四層資料係「用戶內容」（Web UI 上傳、可改、可換 mode），
@@ -70,8 +72,7 @@
 #include "nc_cache_dict.h"   // 統一 cache key 字典（Option A：.ncst ID-addressed）
 #include "nc_mode_catalog.h"   // 模式目錄：local 掃描嘅結果餵返唯一一本
 #include "nc_px_paint_api.h"
-#include "nc_px_content.h"   // 效果層（模式生命週期）
-#include "nc_px_paint_hook.h"   // 我哋實作、效果層叫的回呼   // UI／本機入口（同 0x3105 語義）
+#include "nc_px_content.h"   // render_task 的 mode manager（request／observed step）
 #include "nc_px_layout.h"
 #include "nc_px_show.h"
 #include "nc_render.h"
@@ -176,7 +177,8 @@ static uint32_t px_tree_fp(const char *base)
 // ═══════════════════════ 狀態 ═══════════════════════
 // plan（~4.4 KB）、asset 表（~8.4 KB）都放 static：唔可以放棧（on_start 由任務管理器
 // 的 boot 路徑呼叫）。canvas 按環的 px 用 heap 配（8×8 = 256 B）。
-// 播放狀態／步數／佇列等模式生命週期喺效果層（nc_px_content）；paint 只負責畫。
+// 模式生命週期喺 render_task 的 nc_px_content；paint 負責 layout／配對／抖動／
+// ring commit，亦係步數權威＋ ring header mode／step 的 writer。
 
 typedef struct {
     bool           ready;       // plan 建好、可以逐幀合成
@@ -186,6 +188,9 @@ typedef struct {
     uint32_t       px;          // 環的 px（= inventory 的 px）
     uint8_t       *canvas;      // px × 4（固定 PSRAM）；fallback/未 ready 時可為 NULL
     uint32_t       step;        // 逐幀遞增的全域步數（動畫時間；舊路徑未再使用）
+    uint16_t       mode_tag;    // 實際 layout 的協議 mode id（ring metadata）
+    uint32_t       steps_done;  // 本視覺幀已 commit 幾步（ring step＝steps_done+1）
+    uint32_t       steps_total; // 本 mode 一輪幾步（0 = 未知／不限）
     uint8_t        white;       // 0..100；mode JSON 的 white／white_mix
     uint32_t       commits;     // 成功提交的幀數（= 0xF06B 的 seq）
     uint32_t       busy;        // 環滿而跳過的次數（自報 drops）
@@ -228,7 +233,7 @@ static show_state_t s_content = {
 };
 
 // 2026-12-08 任務邊界：模式狀態（pending／目前 mode／步數／on_end／play_state）
-// 搬去效果層（nc_px_content）。paint 唔再存一份；下面係舊 API 的相容層。
+// 搬去 nc_px_content（render_task）。paint 唔再存一份；下面係舊 API 的相容層。
 static uint32_t s_last_apply_us;
 
 uint16_t nc_px_paint_current_mode(void)
@@ -622,17 +627,19 @@ static void snapshot_publish(const uint8_t *rgbw, uint32_t px, uint32_t seq)
 // 表頭：src = BUILTIN（畫面由韌體算，唔係主機 push）、ts = 算完的時間、
 // drops = 自己因為環滿跳過的幀數（環的帳面會顯示）。
 // 交棒：槽內容已經寫好，只補表頭＋commit（零拷貝）。
-static bool ring_commit_slot(nc_px_hdr_t *hdr)
+static bool ring_commit_slot(nc_px_hdr_t *hdr, uint16_t mode, uint16_t step, uint16_t epoch)
 {
     if (s_content.q == NULL) {
         return false;
     }
     if (hdr != NULL) {
         hdr->ts_us = (uint32_t)esp_timer_get_time();
-        hdr->gen = 0;
+        hdr->gen = epoch;
         hdr->src = NC_PX_SRC_BUILTIN;
         hdr->flags = 0;
         hdr->drops = s_content.busy;
+        hdr->mode = mode;
+        hdr->step = step;
     }
     nc_px_ring_commit(s_content.q);
     s_content.commits++;
@@ -655,10 +662,14 @@ static bool content_frame_freeze(void)
     memcpy(p, s_content.canvas, (size_t)s_content.px * NC_PX_BPP);
     if (hdr != NULL) {
         hdr->ts_us = (uint32_t)esp_timer_get_time();
-        hdr->gen = 0;
+        const bool tag_ok = s_content.ready && !s_content.fallback &&
+                            s_content.mode_tag != 0;
+        hdr->gen = tag_ok ? (uint16_t)s_plan_gen : 0;
         hdr->src = NC_PX_SRC_BUILTIN;
         hdr->flags = 0;
         hdr->drops = s_content.busy;
+        hdr->mode = tag_ok ? s_content.mode_tag : NC_PX_MODE_NONE;
+        hdr->step = tag_ok ? (uint16_t)s_content.steps_done : NC_PX_STEP_NONE;
     }
     nc_px_ring_commit(s_content.q);
     s_content.commits++;
@@ -688,6 +699,12 @@ static bool content_frame_once(void)
         if (s_eff_frame.plan_gen != s_plan_gen) {
             return false;                 // plan 剛換，effect 未趕上
         }
+        // Ring tag：實際 layout mode + 下一個視覺幀的 1-based step。
+        // 4 子幀共用同一個 tag；成功 commit 完整一幀後才由 loop 加 steps_done。
+        const uint16_t tag_mode = (s_content.mode_tag != 0)
+                                      ? s_content.mode_tag : NC_PX_MODE_NONE;
+        const uint16_t tag_step = (uint16_t)(s_content.steps_done + 1u);
+        const uint16_t tag_epoch = (uint16_t)s_plan_gen;
         const uint32_t lat_us = ((uint32_t)esp_timer_get_time() > s_eff_frame.t_pub_us)
                                 ? (uint32_t)esp_timer_get_time() - s_eff_frame.t_pub_us : 0;
 #if CONFIG_NETCORE_PIXEL_SUBFRAMES > 1
@@ -723,7 +740,7 @@ static bool content_frame_once(void)
                 memcpy(s_content.canvas, sp, (size_t)s_content.px * NC_PX_BPP);
             }
             const int64_t t2 = esp_timer_get_time();
-            if (!ring_commit_slot(hp)) {
+            if (!ring_commit_slot(hp, tag_mode, tag_step, tag_epoch)) {
                 nc_pipe_stats_full();
                 return false;
             }
@@ -774,7 +791,7 @@ static bool content_frame_once(void)
             memcpy(s_content.canvas, p, (size_t)s_content.px * NC_PX_BPP);
         }
         const int64_t w1 = esp_timer_get_time();
-        if (!ring_commit_slot(hdr)) {
+        if (!ring_commit_slot(hdr, tag_mode, tag_step, tag_epoch)) {
             nc_pipe_stats_full();
             return false;
         }
@@ -804,6 +821,8 @@ static bool content_frame_once(void)
         hdr->src = NC_PX_SRC_BUILTIN;
         hdr->flags = NC_PX_F_CLEAR;
         hdr->drops = s_content.busy;
+        hdr->mode = NC_PX_MODE_NONE;
+        hdr->step = NC_PX_STEP_NONE;
     }
     nc_px_ring_commit(s_content.q);
     s_content.commits++;
@@ -812,6 +831,7 @@ static bool content_frame_once(void)
 }
 
 static void content_prepare_next(void);
+static void content_restart_current(void);
 static esp_err_t content_swap_next(const nc_px_mode_t *mode);
 // reload 揀 mode 用（模式表喺 pixel asset；生命週期仍由 content 擁有）。
 static const nc_px_mode_t *mode_find_by_id(uint16_t id)
@@ -832,12 +852,15 @@ static void content_set_fallback(const char *why)
 {
     s_content.ready = false;
     s_content.fallback = true;
+    s_content.mode_tag = 0;
+    s_content.steps_done = 0;
+    s_content.steps_total = 0;
     if (s_content.canvas != NULL && s_content.px != 0) {
         memset(s_content.canvas, 0, (size_t)s_content.px * NC_PX_BPP);
     }
     snprintf(s_content.fallback_why, sizeof(s_content.fallback_why), "%s",
              (why != NULL) ? why : "?");
-    nc_content_note_fallback();        // 效果層同步（0x3103／UI 老實回 0）
+    nc_content_note_fallback();        // mode manager 同步（0x3103／UI 老實回 0）
     ESP_LOGW(TAG, "%s → fallback：每幀填黑（render 會顯示黑；開機照常）", why);
 }
 
@@ -871,6 +894,9 @@ static void content_state_reset(void)
     s_content.q = NULL;
     s_content.px = 0;
     s_content.step = 0;
+    s_content.mode_tag = 0;
+    s_content.steps_done = 0;
+    s_content.steps_total = 0;
     s_content.white = 0;
     s_content.commits = 0;
     s_content.busy = 0;
@@ -1509,6 +1535,9 @@ static esp_err_t content_swap_next(const nc_px_mode_t *mode)
     (void)hot_flat_place(&s_content.layout);
     s_content.white = (mode->white > 100) ? 100 : mode->white;
     s_content.step = 0;
+    s_content.mode_tag = (uint16_t)(0x0100u | (mode->id & 0xFFu));
+    s_content.steps_done = 0;
+    s_content.steps_total = nc_px_mode_steps(mode);
     s_content.ready = true;
     s_content.fallback = false;
     content_next_reset();
@@ -1654,6 +1683,9 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
     snprintf(s_content.mode_name, sizeof(s_content.mode_name), "%s",
              nc_px_name_dict_global_str(mode->name_id));
     s_content.step = 0;
+    s_content.mode_tag = (uint16_t)(0x0100u | (mode->id & 0xFFu));
+    s_content.steps_done = 0;
+    s_content.steps_total = nc_px_mode_steps(mode);
     if (s_content.layout.flat_err != 0) {
         ESP_LOGW(TAG, "6 B 表建唔到（%s）：行 runs（熱路徑會慢）",
                  esp_err_to_name((esp_err_t)s_content.layout.flat_err));
@@ -1704,7 +1736,7 @@ static esp_err_t content_apply_mode_locked(const nc_px_mode_t *mode)
 
 // 0xF06F：重新掃四層，按目前 mode 名重建 plan（名唔存在 → registry list[0]）。
 // 0xF06F：重新掃四層（layer 表由 paint 任務擁有 → 一定喺呢個任務掃），
-// 成功之後交效果層（content）餵目錄、揀 mode、起佇列；下一步由 loop apply。
+// 成功之後交 mode manager（content）餵目錄、揀 mode、起佇列；下一步由 loop apply。
 static esp_err_t content_reload(void)
 {
     if (s_content.pixel_dir[0] == '\0' || s_plan_mtx == NULL) {
@@ -1773,7 +1805,7 @@ static esp_err_t content_apply_mode(const nc_px_mode_t *mode)
 }
 
 // ═══════════════════════ paint loop（只做畫）═══════════════════════
-// 模式決策（揀邊隻、幾時換、幾時停）喺效果層 nc_px_content；
+// 模式決策（揀邊隻、幾時換、幾時停）喺 render_task 的 nc_px_content；
 // 呢個 loop 每圈做四件事：收 reload／收 apply／畫一格或凍結／預建下一張。
 static void content_loop(void *arg)
 {
@@ -1784,7 +1816,7 @@ static void content_loop(void *arg)
             vTaskDelay(pdMS_TO_TICKS(100));      // render 未起：閒著等
             continue;
         }
-        // 0xF06F：效果層排 reload；layer 表由 paint 擁有 → 一定喺呢個任務重掃。
+        // 0xF06F：mode manager 排 reload；layer 表由 paint 擁有 → 一定喺呢個任務重掃。
         if (nc_content_take_reload()) {
             (void)content_reload();
         }
@@ -1808,22 +1840,36 @@ static void content_loop(void *arg)
                 }
             }
         }
-        // 效果層要求換 mode → 喺呢個任務建 layout（plan／asset 都係 paint 擁有）。
-        const nc_px_mode_t *apply = nc_content_take_apply();
-        if (apply != NULL) {
-            const bool ok = (content_apply_mode(apply) == ESP_OK);
-            if (!ok) {
-                ESP_LOGW(TAG, "套用 mode 失敗 → fallback");
-            }
-            nc_content_apply_done(ok);
-            if (!ok) {
-                content_set_fallback("plan 冇有效 job");
+        // render_task mode manager 要求 apply／restart／off → 由 paint 自己任務做；
+        // manager 唔會跨 task 拿 plan lock。
+        nc_content_req_t req;
+        if (nc_content_take_request(&req)) {
+            if (req.kind == NC_CONTENT_REQ_APPLY) {
+                const bool ok = (req.mode != NULL) &&
+                                (content_apply_mode(req.mode) == ESP_OK);
+                if (!ok) {
+                    ESP_LOGW(TAG, "套用 mode 失敗 → fallback");
+                }
+                nc_content_apply_done(ok, (uint16_t)s_plan_gen, s_content.steps_total);
+                if (!ok) {
+                    content_set_fallback("plan 冇有效 job");
+                }
+            } else if (req.kind == NC_CONTENT_REQ_RESTART) {
+                content_restart_current();
+                nc_content_apply_done(true, (uint16_t)s_plan_gen, s_content.steps_total);
+            } else if (req.kind == NC_CONTENT_REQ_OFF) {
+                content_set_fallback("MODE_STOP action=1（熄燈）");
             }
         }
-        const bool frozen = !nc_content_should_paint();
+        const bool content_frozen = !nc_content_should_paint();
+        // Paint 自己守住「本 mode 已播夠 steps_total」：唔再產生超過一圈的 frame。
+        // 換場決策仍然由 render_task 的 mode manager 收到 observed step 後發布。
+        const bool own_done = (s_content.steps_total > 0 &&
+                               s_content.steps_done >= s_content.steps_total);
+        const bool frozen = content_frozen || own_done;
         const bool ok = frozen ? content_frame_freeze() : content_frame_once();
         if (ok && !frozen) {
-            nc_content_step_done();      // 實際送出一格 = 效果行了一步（content 記數）
+            s_content.steps_done++;
         }
         nc_task_beat();
         if (!ok) {
@@ -1839,13 +1885,8 @@ static void content_loop(void *arg)
     }
 }
 
-// ── 效果層（nc_px_content）叫的回呼；實作仍然喺 paint（layout／plan／canvas）──
-esp_err_t nc_px_paint_apply_mode(const nc_px_mode_t *mode)
-{
-    return content_apply_mode(mode);
-}
-
-void nc_px_paint_restart_plan(void)
+// ── 重播目前 mode：只 bump plan gen／重發 aprog，唔重建 layout ──────────
+static void content_restart_current(void)
 {
     if (s_plan_mtx != NULL && xSemaphoreTake(s_plan_mtx, portMAX_DELAY) != pdTRUE) {
         return;
@@ -1853,16 +1894,13 @@ void nc_px_paint_restart_plan(void)
     s_last_eff_seq = 0;
     s_sf_seq = 0;
     s_sf_done = 0;
+    s_content.steps_done = 0;
+    s_content.step = 0;
     s_plan_gen++;
     nc_pipe_aprog_publish(s_content.layout.aprog, s_content.layout.naprog, s_plan_gen);
     if (s_plan_mtx != NULL) {
         xSemaphoreGive(s_plan_mtx);
     }
-}
-
-void nc_px_paint_fallback(const char *why)
-{
-    content_set_fallback(why);
 }
 
 static void content_start_pipeline(void)
@@ -1990,12 +2028,14 @@ static void content_start_pipeline(void)
             why = "registry auto_play 次序";
         }
     }
-    // 套用第一個 mode：開機唔想黑一幀 → 即刻 take_apply＋apply（同步）。
+// 套用第一個 mode：開機唔想黑一幀 → 即刻 take_request＋apply（同步）。
     const bool registry = auto_play && reg != NULL && reg->nlist > 0;
     (void)nc_content_start_mode(mode, registry);
-    const nc_px_mode_t *ap = nc_content_take_apply();
-    const bool ok = (ap != NULL) && (content_apply_mode(ap) == ESP_OK);
-    nc_content_apply_done(ok);
+    nc_content_req_t req;
+    const bool ok = nc_content_take_request(&req) &&
+                    req.kind == NC_CONTENT_REQ_APPLY && req.mode != NULL &&
+                    (content_apply_mode(req.mode) == ESP_OK);
+    nc_content_apply_done(ok, (uint16_t)s_plan_gen, s_content.steps_total);
     if (!ok) {
         content_set_fallback("plan 冇有效 job（effect／group 名對唔上？）");
         return;

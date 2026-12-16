@@ -52,6 +52,7 @@ static esp_err_t lcd_pipe_init(void);
 
 #include "nc_task.h"
 #include "sdkconfig.h"
+#include "nc_px_content.h"
 
 #if CONFIG_NETCORE_PIXEL
 
@@ -678,6 +679,9 @@ typedef struct {
     uint8_t  lane;
     uint32_t slot;
     uint32_t seq;
+    uint16_t mode;      // ring header snapshot（paint commit 時寫入）
+    uint16_t step;
+    uint16_t epoch;
 } px_ready_t;
 
 static struct {
@@ -793,9 +797,21 @@ static void lane_encode(int idx)
     }
     ln->last_seq = seq;
 
+    const nc_px_hdr_t *meta = nc_px_ring_hdr(ln->q, seq);
+    const px_ready_t r = {
+        .lane = (uint8_t)idx,
+        .slot = slot,
+        .seq = seq,
+        .mode = (meta != NULL) ? meta->mode : NC_PX_MODE_NONE,
+        .step = (meta != NULL) ? meta->step : NC_PX_STEP_NONE,
+        .epoch = (meta != NULL) ? meta->gen : 0,
+    };
     const int64_t t0 = esp_timer_get_time();
     if (!ln->be->encode(ln->be, slot)) {
         s_px.st.fail++;
+#if CONFIG_NETCORE_CONTENT
+        nc_content_observe(r.mode, r.epoch, r.step);
+#endif
         if (payload != NULL) {
             nc_px_ring_release(ln->q, seq);   // 編不了就立刻還格（不可以洩漏）
         }
@@ -803,11 +819,14 @@ static void lane_encode(int idx)
     }
     s_px.st.enc_us = (uint32_t)(esp_timer_get_time() - t0);
 
-    const px_ready_t r = { .lane = (uint8_t)idx, .slot = slot, .seq = seq };
     if (xQueueSend(s_px.ready, &r, 0) != pdTRUE) {
         // 理論上唔會（queue 位先 check）；真係撞到就直接 submit，唔可以 release
         // 環格之外仲留住後端的 DMA 槽（會永久洩漏）。明示計數，唔靜默丟。
-        if (!ln->be->submit(ln->be, slot, seq)) {
+        const bool ok = ln->be->submit(ln->be, slot, seq);
+#if CONFIG_NETCORE_CONTENT
+        nc_content_observe(r.mode, r.epoch, r.step);
+#endif
+        if (!ok) {
             nc_px_ring_release(ln->q, seq);
             s_px.st.fail++;
         } else {
@@ -827,7 +846,11 @@ static void lane_submit(const px_ready_t *r)
         return;
     }
     const int64_t t0 = esp_timer_get_time();
-    if (!ln->be->submit(ln->be, r->slot, r->seq)) {
+    const bool ok = ln->be->submit(ln->be, r->slot, r->seq);
+#if CONFIG_NETCORE_CONTENT
+    nc_content_observe(r->mode, r->epoch, r->step);
+#endif
+    if (!ok) {
         nc_px_ring_release(ln->q, r->seq);
         s_px.st.fail++;
         return;
@@ -1010,6 +1033,11 @@ static void px_push_loop(void *arg)
         if (xQueueReceive(s_px.ready, &r, pdMS_TO_TICKS(10)) == pdTRUE) {
             lane_submit(&r);
         }
+#if CONFIG_NETCORE_CONTENT
+        // Mode manager tick 喺 render push context（同 submit／reclaim 一樣）；
+        // 步數由 ring metadata 的 observed step 經 nc_content_observe() 傳入。
+        nc_content_tick();
+#endif
         nc_task_beat();
     }
 }

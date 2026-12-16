@@ -32,7 +32,9 @@ typedef struct {
     uint8_t  src;
     uint8_t  flags;
     uint32_t drops;
-    uint8_t  _rsv[8];
+    uint16_t mode;
+    uint16_t step;
+    uint8_t  _rsv[4];
 } prd_hdr_t;
 
 _Static_assert(sizeof(prd_hdr_t) == NC_PX_HDR_BYTES, "prd_hdr_t 必須同 nc_px_hdr_t 一樣大");

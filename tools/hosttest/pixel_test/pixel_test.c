@@ -109,6 +109,34 @@ static void test_ring(void)
     const nc_px_hdr_t *h = NULL;
     CHECK(nc_px_ring_peek(&q, &h, NULL) == NULL);
 
+    section("環：mode/step metadata");
+    uint32_t mseq = 0;
+    nc_px_hdr_t *mh = NULL;
+    uint8_t *mp = nc_px_ring_begin_ex(&q, &mh);
+    CHECK(mp != NULL && mh != NULL);
+    if (mh != NULL) {
+        mh->mode = 0x0102;
+        mh->step = 17;
+        mh->gen = 9;
+        mh->src = NC_PX_SRC_BUILTIN;
+    }
+    nc_px_ring_commit(&q);
+    CHECK(nc_px_ring_peek(&q, &h, &mseq) != NULL);
+    CHECK_EQ(h->mode, 0x0102);
+    CHECK_EQ(h->step, 17);
+    CHECK_EQ(h->gen, 9);
+    CHECK(nc_px_ring_hdr(&q, mseq) == h);
+    CHECK(nc_px_ring_hdr(&q, mseq + 100u) == NULL);
+    nc_px_ring_release(&q, mseq);
+    CHECK(nc_px_ring_hdr(&q, mseq) == NULL);
+
+    CHECK(nc_px_ring_put(&q, frame, NC_PX_SRC_HOST, 1));
+    CHECK(nc_px_ring_peek(&q, &h, &mseq) != NULL);
+    CHECK_EQ(h->mode, NC_PX_MODE_NONE);
+    CHECK_EQ(h->step, NC_PX_STEP_NONE);
+    CHECK_EQ(h->src, NC_PX_SRC_HOST);
+    nc_px_ring_release(&q, mseq);
+
     section("環：參數檢查");
     nc_pixel_q_t bad;
     CHECK(nc_px_ring_init(&bad, &(nc_px_ring_cfg_t){
@@ -836,5 +864,3 @@ int main(void)
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }
-
-

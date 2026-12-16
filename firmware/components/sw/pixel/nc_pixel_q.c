@@ -137,6 +137,9 @@ static uint8_t *ring_begin(nc_pixel_q_t *q, nc_px_hdr_t **out_hdr)
     }
     // 表頭先清一次：seq 是最後的發布旗標（0 = 未提交），其餘欄位由 put_ts 填。
     memset(slot_hdr(q, i), 0, NC_PX_HDR_BYTES);
+    // mode/step 預設係中性；paint 等認得 mode 的 producer 之後再覆蓋。
+    slot_hdr(q, i)->mode = NC_PX_MODE_NONE;
+    slot_hdr(q, i)->step = NC_PX_STEP_NONE;
     atomic_store(&q->state[i], SLOT_FILLING);
     if (out_hdr != NULL) {
         *out_hdr = slot_hdr(q, i);
@@ -177,7 +180,8 @@ void nc_px_ring_abort(nc_pixel_q_t *q)
         return;
     }
     const uint32_t i = atomic_load(&q->wr) % q->slots;
-    memset(slot_hdr(q, i), 0, NC_PX_HDR_BYTES);   // 清掉 seq（發布旗標）`n    atomic_store(&q->state[i], SLOT_FREE);  // 游標不動：下一幀仍然寫同一格
+    memset(slot_hdr(q, i), 0, NC_PX_HDR_BYTES);   // 清掉 seq（發布旗標）
+    atomic_store(&q->state[i], SLOT_FREE);        // 游標不動：下一幀仍然寫同一格
     atomic_store(&q->busy, 0);
 }
 
@@ -209,6 +213,23 @@ bool nc_px_ring_put(nc_pixel_q_t *q, const uint8_t *rgbw, uint8_t src, uint16_t 
     }
     // 不帶時戳：用 seq 造一個單調遞增值（100 ms 一格），保證「比上一格新」。
     return nc_px_ring_put_ts(q, rgbw, src, gen, (atomic_load(&q->seq) + 1u) * 100000u);
+}
+
+const nc_px_hdr_t *nc_px_ring_hdr(const nc_pixel_q_t *q, uint32_t seq)
+{
+    if (q == NULL || seq == 0 || q->slots == 0) {
+        return NULL;
+    }
+    const uint32_t i = (seq - 1u) % q->slots;
+    if (atomic_load(&q->state[i]) != SLOT_READY) {
+        return NULL;
+    }
+    const nc_px_hdr_t *h = slot_hdr(q, i);
+    if (atomic_load_explicit((const _Atomic uint32_t *)hseq((nc_px_hdr_t *)h),
+                             memory_order_acquire) != seq) {
+        return NULL;
+    }
+    return h;
 }
 
 // ── 渲染器 ──

@@ -3,7 +3,18 @@
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
 > 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正＋cache 最終審計 close-out＋cache 正式收尾；§7.780–§7.784 final 驗證已填）。
 
+> **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
+> pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
+> 用 observed step 發布下一 mode。Host 45/45、pixel_test 415、三種 build OK；上板 mode／
+> pause／off／set mode 通過；CPU 量測見 **§7.785**（push +36.9 ms／30 s＝+0.123% core；
+> render loops 合計 −21.1 ms／30 s）。最新驗證數字／限制全部在 §7.785。
+
 > **最新狀態（2026-12-15）**
+> - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
+>   `nc_px_content_action.c` 由 `pixel_effect_task` 搬 `render_task`；`nc_px_hdr_t`
+>   加 `mode`（0xFFFF 中性）／`step`（u16；4 子幀共用）／`gen` epoch；paint 寫 tag
+>   同計步（到 total 停），render push loop tick／observe／到頂發布下一 mode；effect
+>   只 evaluate aprog。**未 push**。
 > - **快取系統（Option A，統一 cache key 字典）**：所有 cache 一律 `.ncst`；`/data/cache/keys.ncst`
 >   （NCDICT v1）做 `(kind, id)` 共用字典（fixed 8 predeclare＋dynamic `MODE`／`LAYOUT`）；
 >   layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例：`layout_0001.ncst`；NCLAYOUT ver 5；
@@ -24193,3 +24204,68 @@ records CRC。原本 §7.781 嘅限制不變。
   task 定 module 做 producer、legacy NVS 去留。詳見草案 §6。
 - **Push**：`b156900b`、`3321fa24`、`c09a6000` 及更早 `1242ebdb`／`37202fc2` 全部本地、
   **未 push**；要 push 請另外講。
+
+### 7.785 2026-12-16（mode manager → render_task＋pixel ring mode/step tag＋CPU 量測）— final
+
+> **結論**：模式生命週期（之前住 `pixel_effect_task` 的 `nc_px_content`）已搬入
+> **`render_task`**；pixel ring header 每格自帶 `mode`／`step`（兩個 u16，共 32 bit），
+> paint 仍然係步數權威，render 由 ready metadata 的 observed step 到頂後發布下一
+> mode／cycle。**本地 commit、未 push。**
+
+- **實作**：
+  - `firmware/components/tasks/pixel_effect_task/nc_px_content.{c,h}` 與
+    `nc_px_content_action.c` → `tasks/render_task/`；effect loop 唔再叫
+    `nc_content_tick()`；`nc_render_task.c` 的 `px_push_loop()` 每圈叫 tick；
+    `nc_content_observe()` 由 render 的 ready metadata 更新 observed step（idempotent）。
+  - `nc_px_hdr_t`：`mode` u16（`0xFFFF`＝中性）＋`step` u16（0＝冇；1-based 視覺幀）；
+    header 仍 24 B、payload offset 64、slot 大小不變；`nc_px_ring_begin()` 預設中性；
+    新增 `nc_px_ring_hdr(q,seq)`；engine `prd_hdr_t` mirror 同步。
+  - Paint：本地 `mode_tag／steps_done／steps_total`；commit 前寫 `hdr->mode`／`step`／
+    `gen`（`s_plan_gen` 低 16 位 epoch），4 子幀共用；到 `steps_total` freeze／停；
+    `nc_content_take_request()` 接 APPLY／RESTART／OFF，`nc_content_apply_done(ok, epoch,
+    steps_total)` 回報；舊 paint hook 頭已刪；`nc_px_paint_*` UI 相容層保留。
+  - Render：`px_ready_t` 帶 mode／step／epoch snapshot；submit／encode-failure／direct
+    fallback 都會 observe；mode manager tick 放 push loop（唔加 loop，
+    `NC_TASK_LOOPS_MAX` 仍 3）。
+  - 順手修 `nc_px_ring_abort()`：`SLOT_FREE` 嗰句之前被字面 `\n` 打斷變註解，abort 後格
+    卡 FILLING；新 host test 暴露後已修。
+- **測試／build**：
+  - Host `bash tools/hosttest/run_all.sh` → **45/45**；`pixel_test` **415 passed, 0 failed**
+    （新增 mode/step metadata、`ring_hdr()`、abort 重用）。
+  - WSL `idf=v6.1.1` build OK：CP-F ModeTest（pixel＋content＋LCD）、Matrix-LED-Textkit
+    （pixel＋content）、CP-F display-only。
+- **上板（CP-F cid EAB4，ModeTest）**：
+  - 舊 baseline `fw=3321fa24`／`app=52dc0e79`；新 `fw=c514c87f-dirty`／
+    `app=93886330`（WSL 建置）。新 image boot OK；mode 1 160 步 × 20 ms＝3.2 s
+    播放／重播正常；`0x3103` running、steps 前進；`0x3106 action=0/1` pause／off
+    （steps 0）、`0x3105` set mode 恢復 running；LVGL fps 48、`fail=0`、
+    `flush_fail=0`、`pipe.drops=0`、`pipe.fail=0`、`ui.errors=0`。
+  - OTA factory reset 後由 `.devtmp/board-backup-2026-12-16/`（18 檔案）還原，
+    manifest hash 全對上。
+- **CPU 量測**（WebMaster `GET /api/status?keys=rt`，3×30 s windows、reboot 後；
+  CP-F ModeTest、active `control_panel` UI＋mode 1 `demo_eyes` 重播；兩 image 資料相同；
+  display draws delta 舊 4,331／90 s、新 4,277／90 s，workload 對得上；`idf=v6.1.1 (WSL)`）：
+
+  | task（30 s median） | 舊 `3321fa24` | 新 `c514c87f-dirty` | Δ |
+  |---|---:|---:|---:|
+  | `push` | 165.6 ms（0.551% core） | 202.5 ms（0.674% core） | **+36.9 ms／30 s＝+1.23 ms/s＝+0.123% 一個 core** |
+  | `lcd_encode` | 590.6 ms | 587.7 ms | −2.9 ms |
+  | `lcd_out` | 912.5 ms | 862.7 ms | −49.7 ms |
+  | render loops 合計 | 1,672.3 ms（5.57% core） | 1,651.2 ms（5.50% core） | **−21.1 ms／30 s＝−0.070% core** |
+  | `effect` | 751.1 ms | 255.3 ms | −495.9 ms |
+  | `encode` | 243.7 ms | 251.4 ms | +7.7 ms |
+  | `paint` | 1,978.7 ms | 2,293.2 ms | +314.5 ms |
+  | `lvgl_loop` | 6,866.8 ms | 7,004.6 ms | +137.8 ms |
+  | `swdraw` | 4,370.2 ms | 4,301.9 ms | −68.3 ms |
+
+  - 直接答目標：**render_task 的 push loop 增加約 36.9 ms／30 s（1.23 ms 每秒、
+    0.123% 一個 core、約 0.062% 兩核總容量）**；push 三個 window 舊 160.1／171.3／
+    160.0 ms、新 200.3／202.5／208.8 ms，範圍唔重疊。
+  - 整條 render_task：push 加、`lcd_out` 少約 50 ms，合計反而 −21.1 ms／30 s
+    （−0.070% core，未計其他 task 的 ≤0.46% noise）；effect 因 tick 搬走減約 495.9 ms／30 s。
+    量測檔（本機、唔入 git）：`artifacts/mode_cpu_baseline_active.json`（舊）／
+    `artifacts/mode_cpu_after.json`（新）。
+- **限制／未做**：冇 mode manager 狀態機專用 host test；effect 未消費 mode／step
+  （effect pool 冇 metadata；read-only state 另設計）；tick 在 push loop，最壞約 10 ms
+  queue-wait 精度；`step` u16（內部 u32）、`mode` 用協議低 8 位、`gen` epoch u16；
+  冇加 65535 硬限制。文件：[`mode-frame-tag-consensus.md`](../03_notes/mode-frame-tag-consensus.md) §12。

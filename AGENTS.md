@@ -6,6 +6,17 @@
 >
 > **最後更新**：2026-12-15（**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 8＋dynamic `MODE`／`LAYOUT`）；layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例 `layout_0001.ncst`；NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零 `layout_<id>.ncst` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字見 `status.md` §7.780–§7.784。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
+>
+> **2026-12-16 更新（模式生命週期 → render_task＋ring mode/step tag）**：
+> `nc_px_content.{c,h}`／`nc_px_content_action.c` 由 `pixel_effect_task` 搬入
+> `render_task`；`render_task` push loop 每圈叫 `nc_content_tick()`，effect task 唔再
+> 管模式。`nc_px_hdr_t` 加 `mode`＋`step` 兩個 u16（header 仍 24 B），paint 係唯一
+> ring writer／步數權威（commit 時寫 mode／step／epoch，到 `steps_total` 停）；
+> render 由 ready metadata 叫 `nc_content_observe()`，observed step 到頂後發布下一個
+> mode／cycle。Host 45/45、pixel_test 415 passed；ModeTest／Matrix-LED-Textkit／
+> CP-F display-only build OK；上板 mode／pause／off／set mode 通過；量測 push loop
+> 增加約 36.9 ms／30 s（1.23 ms/s、0.123% 一個 core），render loops 合計約 −21.1 ms／30 s
+> （−0.070% core，因 `lcd_out` 少約 50 ms）。詳見 `docs/03_notes/mode-frame-tag-consensus.md` §12。
 
 ---
 
@@ -745,7 +756,8 @@ pixel_encode_task（core 由 tasks.json；order 11）
   └─ 取最新格 → 該硬件格式（I80 bus word／SPI bit／RMT symbol／PARLIO word）
      → 入「格索引」隊列（8 格，唔 copy）
         │
-render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／節拍的主人）
+render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／節拍的主人；
+             push loop 亦跑 nc_px_content 模式 manager）
   └─ DMA 完成還格 → submit → I80／SPI／RMT／PARLIO → 燈
      lcd_out loop：lvgl_task 交頁面 job → stage 鏈 → nc_tft_submit → TFT 面板
 ```
@@ -760,6 +772,13 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
 - `pixel_effect_task`／`pixel_paint_task` 只在 `CONFIG_NETCORE_CONTENT=y` 存在；
   `pixel_encode_task`／`render_task` 屬 `CONFIG_NETCORE_PIXEL`，release 都有；
   `render_task` 係公用輸出層（LCD 共用），唔屬 pixel 系列。
+- **Mode manager（2026-12-16）**：`nc_px_content` 同六條模式指令搬入 `render_task`
+  （push loop 叫 tick）；`pixel_paint_task` 仍然係 layout＋抖動＋配對＋ring commit，
+  亦係步數權威（每視覺幀 `steps_done++`，寫 `nc_px_hdr_t.mode/step/gen`，到
+  `steps_total` 停）；render 讀 ring metadata 的 observed step，滿足後發布下一個
+  mode／cycle。`pixel_effect_task` 只 evaluate aprog。LVGL 的 `lcd_encode`／`lcd_out`
+  loop 保持獨立；`NC_TASK_LOOPS_MAX` 仍係 3。詳細見
+  [`mode-frame-tag-consensus.md`](docs/03_notes/mode-frame-tag-consensus.md)。
 - **LCD／TFT 通道（S2a，2026-12-09）**：`lvgl_task` 只生產頁面 job（2 個整頁 slot、
   PSRAM）；`render_task` 的 display backend 擁有 panel boot、stage 鏈、OSD overlay、
   背光、`nc_tft_submit`。詳細邊界見 [`task-boundaries.md`](docs/03_notes/task-boundaries.md)
@@ -1527,3 +1546,4 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-15 | **WebMaster 機器檔檢視器修正（用家指出 cfg.ncst 顯示「未登記／權威」）**：`ncbin.py` 登記 NCCFGC（cfg 開機快照：76 B header＋10 sections＋CRC）／NCRED（UI registry：32 B header＋hdr/payload CRC＋pages）／NCSCHED（items＋frames）／NCDICT（字典）；未知 magic 回 `rebuildable=None`，`86-ncbin.js` 標「重建性未知（未登記格式）」而唔扮「權威（唔可重建）」；cfg 顯示 key_all／key_hw_drv／n_files／payload_bytes／total_bytes／sections＋「派生 cache、來源 /config/*.json」說明。測試：`test_ncbin.py` 32 passed、full Web 403 passed＋2 skipped；live `/api/ncbin` 8 個 cache 檔全部 valid／rebuildable，browser UI 開 `/cache/cfg.ncst` 顯示 ✓ 冇 error。commit `1242ebdb`；無 firmware 改動／無 OTA；status §7.782。 | lead（AI） |
 | 2026-12-15 | **cache 系統最終審計＋close-out（P1 加固）**：獨立 audit → P0 零、可收尾；修 P1：字典 load／upsert 驗 kind→payload（LAYOUT 要對 id、load 接受舊未補零 migration；MODE 冇 payload；其他只可 fixed）、`remove(...,true)` 拒絕 fixed payload、畸形字典重建（唔再可能借 cleanup／delete 刪 `store.ncst` 等）；dict 未 ready fallback sweep 只清 legacy／非 canonical；`.ncst.tmp` boot sweep；WebMaster 只可刪 LAYOUT（MODE 409／UI 停用）、sim FILE_SCAN filter 對齊；補測試 unchanged touch／protected payload／keys.ncst filter／deleted semantics；改正 dictionary rebuild／refresh_fixed／MODE delete 文件。commit `b156900b`；host 45/45、Web 404 passed＋2 skipped（cache 39／ncbin 32）、cache_admin 33；clean build 1,688,640 B／`3321fa24`／app `52dc0e79`／OTA 32.08 s；上板：10 entries、verify clean、cfg hit、7/7 valid、manifest 24 冇 keys；畸形字典（LAYOUT/7→cfg.ncst）被拒、cfg 3956 B 保留、tmp 404；舊 layout migration 重測 layout_1 404／layout_0001 300 B。status §7.783。 | lead（AI） |
 | 2026-12-15 | **下一階段 state producer／控制範圍方向（草案）**：唯讀審計 → 今日「所有成員可經 state manager 讀 status」**未成立**（6 個 production component 有 state 依賴、production getter 只有 main、26 value／260 struct key、read API 冇 per-key state／source／producer）；0x1103 可寫任何 schema key；多 writer／重複真相（log_debug、last mode、on_end、wifi cred、persist 語義）。提案：per-leaf 一個 producer；schema 加 producer／write／persist／apply 生成 C 表；task `controls[]` claim（唔放 tasks.json）；`nc_state_read()`／status 給所有人；owner-only write＋request；先 read／manifest／claim／shadow，pilot `log_debug_mode`（nclog）或 `mode/last_mode`；cache dictionary owner 完全分開。未改 firmware；文件 [`docs/00_pm/state-ownership-plan.md`](docs/00_pm/state-ownership-plan.md)；commit `3321fa24`。 | lead（AI） |
+| 2026-12-16 | **mode manager 搬入 render_task＋pixel ring mode/step tag**：`nc_px_content`＋action 由 effect 搬 render；ring header `mode`（0xFFFF 中性）／`step`（u16）＋`nc_px_ring_hdr()`；paint 本地步數權威＋寫 tag＋到 total 停，render push loop tick／由 ready metadata observe／到頂發布下一 mode；effect 只 evaluate aprog；修 `nc_px_ring_abort()` SLOT_FREE 字面 `\n` bug；UI 相容層保留。Host 45/45、pixel_test 415；ModeTest／Matrix-LED-Textkit／display-only build OK；上板 mode loop／pause／off／set mode／display fps48 fail0 drops0 errors0；CPU（3×30 s，active UI＋demo_eyes）push 中位 165.6→202.5 ms/30 s（+36.9 ms、+0.123% core），render loops 合計 1,672.3→1,651.2 ms/30 s（−0.070% core），effect 751.1→255.3 ms，paint 1,978.7→2,293.2 ms；文件 [`docs/03_notes/mode-frame-tag-consensus.md`](docs/03_notes/mode-frame-tag-consensus.md) §12。 | lead（AI） |

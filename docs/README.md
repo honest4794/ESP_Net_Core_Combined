@@ -16,10 +16,10 @@
 | **00_pm** 項目管理 | 想知道「做到哪、接下來做什麼」的人 | 現況、路線圖、決策與待辦 | 34 |
 | **01_protocol** 協議層 | 對接方 / 寫 transport / 寫 PC 工具的人 | NC4 在哪些通道上跑、每個通道要自己做什麼 | 4 |
 | **02_guides** 使用教學 | 要 build / 燒錄 / 跑測試 / 選連線 / 改設定 / 改 UI 的人 | 工具怎麼用、測試怎麼跑、**每台機的測試環境怎樣識別**、連線怎麼選、**設定放哪怎樣生效**、**可以設定什麼**、**UI 設計怎樣迭代**、數字怎麼判讀 | 13 |
-| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 130 |
+| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 131 |
 | **04_evolution** 進化日誌 | 想知道「為什麼變快、試過什麼、失敗過什麼」的人 | 時間線、每步數字、負結果、量測點 | 4 |
 
-> 份數＝該目錄 Markdown 檔數（2026-12-15 清點）；`00_pm` 另有 7 個 HTML／圖檔、`03_notes`／`04_evolution` 另有圖檔。
+> 份數＝該目錄 Markdown 檔數（2026-12-16 清點）；`00_pm` 另有 7 個 HTML／圖檔、`03_notes`／`04_evolution` 另有圖檔。
 
 > **趕時間先看**：[00_pm/status.md](00_pm/status.md) —— 一頁涵蓋「已驗證的數字、已定案的架構、還沒做的事、要測的場景」。
 
@@ -90,6 +90,7 @@
 | [rgb-matrix-dither.md](03_notes/rgb-matrix-dither.md) | **8×8 WS2812 矩陣（I80 ＋ 分區時間抖動）**：GPIO14 一條鏈、4 MHz／5 cycles 的 WS2812 波形、7,936 B ≈ 1.98 ms → 450 fps 閘門、8.8 定點＋誤差回饋抖動、8 區不同 rate／phase、`0xF060` 指令與上板驗證次序；**測試任務，未上板** |
 | [pixel-subframe-modes.md](03_notes/pixel-subframe-modes.md) | **子幀模式（8-bit ↔ 10-bit 抖動）點開**：現況要改 4 處（3 個要重 build）、兩個獨立輸入（visual_fps／dither_bits）推導其餘、線時間 ≤ 子幀週期的物理上限、`CONFIG_NETCORE_PIXEL_FPS` 語義衝突、半自動設計與實作清單；**設計稿，未實作** |
 | [pixel-paint-cost-2026-12-02.md](03_notes/pixel-paint-cost-2026-12-02.md) | **paint（配對＋清格）成本拆帳**：16×600 由 5.3 ms 變 18.6 ms 的真機量測、兩個量法陷阱（`pair` 係加總、`apply` 包住 `clear`）、撤回「單通道唔清格」的代價、**清格改成每環格一次＋無重疊 layout 寫整 word** 的設計與改動位置、回家重試與驗收門檻；**設計稿，code 未改** |
+| [mode-frame-tag-consensus.md](03_notes/mode-frame-tag-consensus.md) | **模式生命週期 → render_task＋pixel ring mode/step tag（2026-12-16 已實作＋上板）**：header `mode`／`step` 兩個 u16（0xFFFF 中性）、paint commit 步數權威／4 子幀共用 tag、render push loop observe＋換場；LVGL／效果器影響、限制同 CPU 量測（push +0.123% core、render loops 合計 −0.070% core）見 §12 |
 | [net-lines.md](03_notes/net-lines.md) | **統一網絡線路 TCP／UDP／WS → nc4_bus**：read/send 介面、單一 parser、S3 WiFi 上板 RTT（TCP 12.2 ms／UDP 11.9 ms／WS 21.4 ms）、burst 限制、P4 後續 |
 | [ota-web.md](03_notes/ota-web.md) | **網絡 OTA 與網頁 v0**：`POST /ota` raw `.bin`、`GET /` 最小頁、`/config.json`；**已上板：`/` 200、`/ota` 0.1.1→0.1.2**；安全只限可信 LAN |
 | [file-transfer.md](03_notes/file-transfer.md) | **CDC FAT（檔案指令）**：`0x2001–0x200B`（含 `FILE_SCAN` + `/manifest.json`）；`.part`→sha256→`.bak` 的寫入流程、pending／confirm／undo、FAT 擁有權、UI 對接欄位；**給冇 USB driver、只得 CDC 的 MCU** |

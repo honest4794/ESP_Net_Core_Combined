@@ -4,9 +4,14 @@
 > **2026-12-09（S2a）**：`lvgl_task` 已經變成純生產者（LVGL 頁面 job），stage 鏈／panel
 > submit／亮度全部搬入 `render_task` 的 display backend；兩個整頁 slot（PSRAM）重疊。
 > 下面 §1 係 `ab4088a` 的歷史快照；**現況**見 §1.1、`docs/00_pm/status.md` §7.743。
+> **2026-12-16**：模式生命週期 `nc_px_content` 已由 `pixel_effect_task` 搬入
+> `render_task`（mode manager＋push-loop tick）；paint 仍然係 layout／抖動／配對／
+> ring commit，亦係步數權威＋ ring `mode/step` metadata writer；effect 只 evaluate
+> aprog。下面 §1.1／§2／§3 的 P1（模式生命週期→效果層）係 **2026-12-08 歷史**；
+> 現況見 §1.2 同 [`mode-frame-tag-consensus.md`](mode-frame-tag-consensus.md)。
 
 
-> **一句話**：模式生命週期搬去**效果層**（`pixel_effect_task`）；`display` 只做「一頁一頁
+> **2026-12-08 歷史一句話**（已被上面 2026-12-16 更新取代）：模式生命週期搬去**效果層**（`pixel_effect_task`）；`display` 只做「一頁一頁
 > 生產＋提交緩衝」；`render` 接管**所有輸出硬件**（pixel I80／SPI／RMT／PARLIO ＋
 > TFT 專用 LCD 通道）；`pixel_paint_task` 只剩**配對＋抖動**。
 
@@ -51,6 +56,20 @@
   `spi_master` TX underflow（上板實測 42% 頁報廢）。
 - **量測**：滾動頁率 13.4→18.5 頁/s（+38%）、靜止 14.1→20.6（+46%）；host 41/41、
   `fail=0`（status §7.743）。
+
+### 1.2 現況（2026-12-16 mode manager 搬入 render_task 之後）
+
+| 任務 | 現在真正做什麼 |
+|---|---|
+| `pixel_effect_task` | 只 evaluate aprog → 12-bit 值流；唔再叫 `nc_content_tick()`、唔管模式生命週期。 |
+| `pixel_paint_task` | layout／抖動／配對／ring commit；**步數權威**：本地 `steps_done` 每視覺幀 +1，commit 前寫 ring header `mode`／`step`／`gen`（4 子幀共用），到 `steps_total` freeze／停；收 render mode manager 的 APPLY／RESTART／OFF request。 |
+| `pixel_encode_task` | 環 acquire → backend encode → `px_ready_t`（帶 mode／step／epoch snapshot）→ ready queue；實際 `nc_render_encode_tick()` code 住 render_task component 但喺 encode task context 執行。 |
+| `render_task` | 環／lane／backend／節拍／LCD；push loop submit／reclaim 後叫 `nc_content_tick()`；由 ready metadata 叫 `nc_content_observe()`，observed step 到 total 後發布下一 mode／cycle。Mode manager／六條模式指令住呢個 component。 |
+| `lvgl_task` | LVGL／UI 頁面生產者；display job 唔帶 ring mode/step；UI 仍經 `nc_px_paint_*` 相容 API 讀 mode／步數。 |
+
+> Ring header 的 `mode`／`step` 只屬於 pixel ring；`pixel_effect_task` 上游仍用
+> effect pool（`nc_pipe_effect_frame_t`，冇 mode／step）。要 effect 消費模式狀態
+> 需要另加 read-only publish（見 consensus §4.1／§12.4）。
 
 ---
 

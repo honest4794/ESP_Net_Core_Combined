@@ -63,7 +63,7 @@ Record     ： id u16 | maxF u16 | steps u32 | name_len u8 | name[name_len]  (ve
 | pixel 任務（有 pixel） | `nc_px_layer_load_all()` 成功後 → `nc_mode_catalog_set_local()`（source=local，立即落盤；每筆帶 `steps`＝`nc_px_mode_steps()`） |
 | 自我取得／遠端（面板） | `0x3101` 清單 → `0x3107` 逐一收名＋`total_ms` → **一次過** `set_remote()`（source=remote；名／步數已 staging，無中間空目錄；步數 = total_ms ÷ interval） |
 | `0x3101 / 0x3107` 回答端 | 只讀目錄（**唔再依賴 pixel 任務**）；`0x3107` 的 `total_ms = steps × frame_interval_ms` |
-| UI（模式卡／計時） | 只讀目錄＋paint 的即時步數（開機 restore、`last_mode` 另存 store.ncst） |
+| UI（模式卡／計時） | 只讀目錄＋mode manager 的即時 observed 步數（paint 寫 ring `mode/step`，render 觀察；開機 restore、`last_mode` 另存 store.ncst） |
 
 ## 6. 開機次序（舊專案踩過的坑）
 
@@ -135,8 +135,9 @@ Record     ： id u16 | maxF u16 | steps u32 | name_len u8 | name[name_len]  (ve
   header 顯示 `steps_sum`。
 ### 9b. 播放參數（2026-12-08 對齊 mp pixel_task）
 
-mode JSON（除咗 `maxF`）仲有三個「循環／次」參數，全部由 paint 的播放佇列處理
-（`nc_px_layer.c` parse → `nc_px_paint_task.c` 的 `q_should()`／`q_scan()`）：
+mode JSON（除咗 `maxF`）仲有三個「循環／次」參數，全部由 mode manager 的播放佇列處理
+（`nc_px_layer.c` parse → `render_task/nc_px_content.c` 的 `q_should()`／`q_scan()`；
+2026-12-16 由 paint 搬入 render_task）：
 
 | 參數 | 預設 | 意義 |
 |---|---|---|

@@ -33,6 +33,12 @@ extern "C" {
 #define NC_PX_SRC_NCM      2           // `.nce` 外掛效果
 #define NC_PX_SRC_HOST     3           // 主機推送
 
+// Ring frame metadata（2026-12-16）：每格自帶「屬於邊個 mode、mode 內第幾步」。
+// mode 用協議命名空間（LED = 0x01xx）；0xFFFF 代表唔屬於任何 mode／中性 frame。
+// step 係視覺幀報數（1-based；0 = 冇）；權威由 paint commit 時寫入，consumer 只讀。
+#define NC_PX_MODE_NONE    0xFFFFu
+#define NC_PX_STEP_NONE    0u
+
 // 一格 / 一條環幾個 B（plan 宣告與測試共用；兩邊一定算得一樣）
 static inline uint32_t nc_px_payload_off(void) { return NC_PX_PAGE_BYTES; }
 
@@ -54,6 +60,8 @@ static inline uint32_t nc_px_ring_bytes(uint32_t px, uint32_t n)
 //   gen      換場代數（`.nce` 換模組、改效果…）。+1 = 整格重載。
 //   src/flags  只給狀態顯示用。
 //   drops    生產者因為環滿丟掉的幀數（給帳面）。
+//   mode     協議 mode id；0xFFFF = 無 mode／中性。
+//   step     mode 內視覺幀報數；4 子幀共用同一個值；0 = 冇。
 typedef struct {
     uint32_t seq;
     uint32_t ts_us;
@@ -61,7 +69,9 @@ typedef struct {
     uint8_t  src;
     uint8_t  flags;
     uint32_t drops;
-    uint8_t  _rsv[8];
+    uint16_t mode;
+    uint16_t step;
+    uint8_t  _rsv[4];
 } nc_px_hdr_t;
 
 _Static_assert(sizeof(nc_px_hdr_t) == NC_PX_HDR_BYTES, "nc_px_hdr_t 必須 24 B（ABI）");
@@ -153,6 +163,9 @@ bool     nc_px_ring_put_ts(nc_pixel_q_t *q, const uint8_t *rgbw, uint8_t src, ui
 //   生命週期：指標有效到下一次 commit 覆蓋同一格為止 —— 環是 SPSC 且格數 ≥ 2，
 //   而後端一定在「同一輪」內編碼完。
 const uint8_t *nc_px_ring_peek(nc_pixel_q_t *q, const nc_px_hdr_t **hdr, uint32_t *out_seq);
+// 由 seq 找回該格 header（O(1)；seq 對應格仍然 READY 才會回；其他情況回 NULL）。
+// 用途：encode 已 takeover 一格、未 release 之前 snapshot mode／step。
+const nc_px_hdr_t *nc_px_ring_hdr(const nc_pixel_q_t *q, uint32_t seq);
 // 用完就還（seq = 剛才交出去的格）
 void           nc_px_ring_release(nc_pixel_q_t *q, uint32_t seq);
 

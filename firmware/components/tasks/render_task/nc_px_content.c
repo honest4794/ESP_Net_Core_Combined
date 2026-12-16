@@ -1,14 +1,19 @@
-// nc_px_content.c — 模式／內容生命週期（效果層）。
+// nc_px_content.c — 模式生命週期（render_task 內；2026-12-16 由效果層搬入）。
 //
-// 語義照抄 2026-12-08 喺 pixel_paint_task 調好的版本（copy-move，唔重寫行為）：
+// 語義照抄 2026-12-08 喺 pixel_paint_task 調好的版本：
 //   · registry list 次序／單一 mode 佇列（mp `_apply_target` 語義）
 //   · play_loop／play_count／play_interval／maxF（步數＝視覺幀）
 //   · on_end：loop（預設）／next／stop（凍結最後一格、唔熄燈）
 //   · 圈尾保持：registry.json 的 `hold_ms`（預設 0＝即轉；計時卡到 00:00／bar 0 就轉場）
 //   · 步數 × frame_interval_ms = 時間（唔用 wall clock）
 //
-// 跨任務只用手勢旗標：apply request（content→paint）、apply done／step done／
-// paint ready（paint→content）。狀態本體淨係 content 任務改。
+// 跨任務只用手勢旗標：apply／restart／off request（manager→paint）、
+// apply done／paint ready（paint→manager）、observed step（render→manager）。
+// 步數權威＝paint 成功 commit 一個視覺幀；render 只由 ring metadata 觀察，唔另計。
+#include "sdkconfig.h"
+
+#if CONFIG_NETCORE_CONTENT
+
 #include <stdio.h>
 #include <string.h>
 
@@ -18,11 +23,11 @@
 
 #include "nc_cfg.h"
 #include "nc_mode_catalog.h"
+#include "nc_pixel_core.h"
 #include "nc_px_asset.h"
 #include "nc_px_content.h"
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
-#include "nc_px_paint_hook.h"
 
 static const char *TAG = "px_content";
 
@@ -44,6 +49,7 @@ typedef struct {
     uint32_t steps_played;
     uint32_t steps_total;
     uint16_t frame_ms;
+    uint16_t epoch;           // paint plan_gen（ring header gen）；分清同 mode 重播
     uint32_t mode_frames;
     bool     auto_play;
     uint8_t  on_end;
@@ -66,11 +72,27 @@ static content_t s_c;
 // ── 跨任務旗標（單字／bool，volatile）────────────────────────────
 static const nc_px_mode_t *volatile s_apply_req;   // content→paint：要套用的 mode
 static const nc_px_mode_t *volatile s_applying;    // 套用中的 mode（apply_done 用）
+static volatile uint8_t  s_apply_kind;             // nc_content_req_kind_t
+static volatile bool     s_applying_restart;       // 呢次 apply_done 係重播
 static volatile uint16_t s_pending_mode = 0xFFFF;  // 排隊中的 mode（raw id）
 static volatile uint32_t s_pending_start_ms;       // 幾時可以套（0x3105 start_delay_ms）
 static volatile bool     s_pending_stop;
 static volatile uint8_t  s_pending_stop_action;
 static volatile bool     s_reload_req;
+
+static uint16_t mode_proto_tag(uint16_t raw_id)
+{
+    return (raw_id != 0) ? (uint16_t)(0x0100u | (raw_id & 0xFFu)) : 0u;
+}
+
+// Manager→paint request：先寫 mode／restart flag，最後才寫 kind（publish flag）。
+static void request_mode(const nc_px_mode_t *mode, nc_content_req_kind_t kind)
+{
+    s_applying = mode;
+    s_applying_restart = (kind == NC_CONTENT_REQ_RESTART);
+    s_apply_req = mode;
+    s_apply_kind = (uint8_t)kind;
+}
 
 // ── 工具 ───────────────────────────────────────────────────────
 static const nc_px_mode_t *mode_find_by_id(uint16_t id)
@@ -251,11 +273,13 @@ static void play_start_registry(const nc_px_mode_t *start)
 }
 
 // ── 計時（步數 → 時間）──────────────────────────────────────────
-static void refresh_timing(const nc_px_mode_t *mode)
+static void refresh_timing(const nc_px_mode_t *mode, uint32_t steps_total, bool reset_repeat)
 {
     s_c.steps_played = 0;
-    s_c.steps_total = nc_px_mode_steps(mode);
-    s_c.q_repeat = 1;
+    s_c.steps_total = steps_total;
+    if (reset_repeat) {
+        s_c.q_repeat = 1;
+    }
     s_c.mode_frames = 0;
     s_c.play_state = NC_CONTENT_PLAYING;
     s_c.holding = false;
@@ -269,15 +293,11 @@ static void refresh_timing(const nc_px_mode_t *mode)
              (unsigned)((mode != NULL) ? mode->maxF : 0u));
 }
 
-// 重播目前 mode：步數歸零＋效果相位重啟（paint 負責 bump plan gen）。
+// 重播目前 mode：交 restart request 俾 paint（bump plan gen、步數歸零）；manager
+// 等 apply_done 收到新 epoch 才 reset observed step／play_state。
 static void restart_current(const nc_px_mode_t *mode)
 {
-    s_c.steps_played = 0;
-    s_c.mode_frames = 0;
-    s_c.play_state = NC_CONTENT_PLAYING;
-    s_c.holding = false;
-    s_c.end_done = false;
-    nc_px_paint_restart_plan();
+    request_mode(mode, NC_CONTENT_REQ_RESTART);
     ESP_LOGI(TAG, "重播 mode：%s（第 %u 次、pass %u%s）",
              (mode != NULL) ? nc_px_name_dict_global_str(mode->name_id) : "?",
              (unsigned)s_c.q_repeat, (unsigned)s_c.q_pass,
@@ -391,8 +411,7 @@ static void handle_mode_end(void)
     // 換場：佇列已經由 q_scan(true) 推進；交 apply request 俾 paint 建 layout，
     // 成功之後 apply_done() 會重置計時（唔喺呢度改佇列，否則次序會走樣）。
     s_c.q_repeat = 1;
-    s_applying = next;
-    s_apply_req = next;
+    request_mode(next, NC_CONTENT_REQ_APPLY);
     ESP_LOGI(TAG, "auto_play：%s → %s（pass %u、slot %u、loop=%d count=%d int=%u）",
              nc_px_name_dict_global_str(cur != NULL ? cur->name_id : 0),
              nc_px_name_dict_global_str(next->name_id),
@@ -451,8 +470,7 @@ esp_err_t nc_content_start_mode(const nc_px_mode_t *mode, bool registry)
     } else {
         play_start_single(mode);
     }
-    s_applying = mode;
-    s_apply_req = mode;
+    request_mode(mode, NC_CONTENT_REQ_APPLY);
     return ESP_OK;
 }
 
@@ -472,7 +490,7 @@ void nc_content_tick(void)
             s_c.steps_total = 0;
             s_c.end_done = false;
             s_c.holding = false;
-            nc_px_paint_fallback("MODE_STOP action=1（熄燈）");
+            request_mode(NULL, NC_CONTENT_REQ_OFF);
         } else if (s_c.ready && !s_c.fallback) {
             s_c.play_state = NC_CONTENT_PAUSED;
             ESP_LOGI(TAG, "MODE_STOP action=0 → 暫停（保持最後一格、mode %u）",
@@ -488,8 +506,7 @@ void nc_content_tick(void)
             const nc_px_mode_t *next = mode_find_by_id(pending);
             if (next != NULL) {
                 play_start_single(next);    // 手動選 mode＝單一佇列（mp _apply_target）
-                s_applying = next;
-                s_apply_req = next;
+                request_mode(next, NC_CONTENT_REQ_APPLY);
             }
         }
     }
@@ -502,16 +519,23 @@ void nc_content_tick(void)
 }
 
 // ── paint ↔ content ────────────────────────────────────────────
-const nc_px_mode_t *nc_content_take_apply(void)
+bool nc_content_take_request(nc_content_req_t *out)
 {
-    const nc_px_mode_t *m = s_apply_req;
-    if (m != NULL) {
-        s_apply_req = NULL;
+    const uint8_t kind = s_apply_kind;
+    if (kind == NC_CONTENT_REQ_NONE) {
+        return false;
     }
-    return m;
+    const nc_px_mode_t *m = s_apply_req;
+    s_apply_kind = NC_CONTENT_REQ_NONE;
+    s_apply_req = NULL;
+    if (out != NULL) {
+        out->kind = (nc_content_req_kind_t)kind;
+        out->mode = m;
+    }
+    return true;
 }
 
-void nc_content_apply_done(bool ok)
+void nc_content_apply_done(bool ok, uint16_t epoch, uint32_t steps_total)
 {
     if (!ok) {
         s_c.ready = false;
@@ -523,27 +547,36 @@ void nc_content_apply_done(bool ok)
         s_c.cur_id = 0;
         s_c.holding = false;
         s_applying = NULL;
+        s_applying_restart = false;
         return;
     }
     const nc_px_mode_t *m = s_applying;
+    const bool restart = s_applying_restart;
     s_applying = NULL;
+    s_applying_restart = false;
     s_c.ready = true;
     s_c.fallback = false;
     s_c.white = (m != NULL && m->white <= 100) ? m->white : 0;
+    s_c.epoch = epoch;
     note_mode(m);
-    refresh_timing(m);
+    refresh_timing(m, steps_total, !restart);
 }
 
-void nc_content_step_done(void)
+void nc_content_observe(uint16_t mode, uint16_t epoch, uint16_t step)
 {
     if (!s_c.ready || s_c.fallback) {
         return;
     }
-    if (s_c.play_state != NC_CONTENT_PLAYING || s_c.holding) {
+    if (s_c.cur_id == 0 || s_c.epoch != epoch) {
+        return;                        // 未 apply／舊 epoch 的 frame：唔計
+    }
+    if (mode != mode_proto_tag(s_c.cur_id)) {
+        return;                        // 舊 mode／中性 frame：唔屬於目前 mode 進度
+    }
+    if (step == NC_PX_STEP_NONE || (uint32_t)step <= s_c.steps_played) {
         return;
     }
-    s_c.steps_played++;
-    s_c.mode_frames++;
+    s_c.steps_played = step;
 }
 
 void nc_content_note_paint_ready(bool ready)
@@ -556,6 +589,7 @@ void nc_content_note_fallback(void)
     s_c.ready = false;
     s_c.fallback = true;
     s_c.cur_id = 0;
+    s_c.epoch = 0;
     s_c.steps_played = 0;
     s_c.steps_total = 0;
     s_c.end_done = false;
@@ -704,3 +738,5 @@ void nc_content_set_on_end(uint8_t v)
         s_c.on_end = v;
     }
 }
+
+#endif  // CONFIG_NETCORE_CONTENT

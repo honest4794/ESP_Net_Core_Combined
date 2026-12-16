@@ -81,7 +81,7 @@ renderer 每次 peek 會取最新一格並假消費較舊的格，所以一次 t
 | 東西 | 位置 | 說明 |
 |---|---|---|
 | `nc_pixel_q_t` | `sw/pixel/include/nc_pixel_core.h` | 環本體（純資料，可放 stack）；**不配置記憶體**，用 plan 交付的區域 |
-| `nc_px_hdr_t` | 同上 | 每格 24 B 表頭（seq／ts／gen／src／flags／drops） |
+| `nc_px_hdr_t` | 同上 | 每格 24 B 表頭（seq／ts／gen／src／flags／drops／mode／step／4 B 保留；mode/step 2026-12-16 新增） |
 | 環註冊表 | `sw/pixel/nc_pixel_registry.c` | `nc_px_ring_register/find/count/at`；render 登記、pixel 按名找回 |
 | `nc_pixel_backend_t` | `tasks/render_task/include/nc_render.h` | 後端 ops：acquire／encode／submit／reclaim／json；`ring` 由 `bind_lanes()` 設定 |
 | `nc_px_codec_cfg_t` | `nc_pixel_core.h` | 格式、波形（pclk／bit_cells／t0h／t1h）、抖動位數、區大小 |

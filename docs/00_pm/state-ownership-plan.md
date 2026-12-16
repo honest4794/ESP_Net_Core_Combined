@@ -5,6 +5,13 @@
 > 一個 producer」。呢份只係方向＋接口提案，唔係現況描述；現況證據見 §1／§6。
 > 對應 cache 系統已另行收尾（`status.md` §7.783）；**cache dictionary 嘅 owner 同
 > 呢個 state producer 係兩套唔同嘅概念，唔好纏埋**（§5）。
+>
+> **2026-12-16 現況更新**：模式生命週期 `nc_px_content`（含播放佇列、on_end、六條
+> 模式指令）已由 `pixel_effect_task` 搬入 **`render_task`**；步數權威係 paint commit
+> （ring `mode/step` metadata），render push loop 用 observed step 發布下一個 mode。
+> 下面草案的 `content` producer 目前對應 **`render_task` 的 mode manager**
+> （`pixel_effect_task` 只做 aprog）；producer id 要唔要併入 `render` 仍然係 Phase 1
+> 前要拍板嘅事。詳見 [`../03_notes/mode-frame-tag-consensus.md`](../03_notes/mode-frame-tag-consensus.md)。
 
 ## 0.0 接手摘要（2026-12-15，下一個對話框用）
 
@@ -113,7 +120,7 @@ boot import／JSON 改），唔好一次過塞入 NCSTATE store。
     { "id": "nclog",    "desc": "log subsystem" },
     { "id": "render",   "task": "render_task" },
     { "id": "lvgl",     "task": "lvgl_task" },
-    { "id": "content",  "task": "pixel_effect_task" },
+    { "id": "content",  "task": "render_task" },   // mode manager（2026-12-16 由 pixel_effect_task 搬入）
     { "id": "mode",     "component": "sys/mode" },
     { "id": "cred",     "component": "state/nc_cred" }
   ],
@@ -156,7 +163,8 @@ boot import／JSON 改），唔好一次過塞入 NCSTATE store。
   `producer == 該 producer` 嘅全部 keys（由 generator 計，唔手寫 range）。
 - Task manager 在 `declare_all`／`attach` claim、`on_stop` release；`status tasks`
   顯示 controls；duplicate claim／跨 task 重疊 → boot log error＋拒絕。
-- 例子：`render_task`→`render`；`lvgl_task`→`lvgl`；`pixel_effect_task`→`content`；
+- 例子：`render_task`→`render`（output loops）；`render_task` 的 mode manager→`content`；
+  `lvgl_task`→`lvgl`；`pixel_effect_task` 不再有 content；
   `nclog`→`nclog`；`mode` module init→`mode`；`cred`→`cred`；`main`→`identity`。
 - `.nct`／`.nce` 將來：第一 slice 唔好俾 plugin claim 固定 producer；dynamic
   `0xF0` keys 另設計 claim／allowlist（現時 WAMR 未接、test-only）。

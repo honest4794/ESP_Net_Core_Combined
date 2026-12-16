@@ -1,12 +1,14 @@
-// nc_px_content_action.c — 模式指令（效果層；2026-12-08 由 pixel_paint_task 搬入）。
+// nc_px_content_action.c — 模式指令（render_task 的 mode manager；2026-12-16 搬入）。
 //
-// 為什麼搬：`0x3105 MODE_SET`／`0x3106 MODE_STOP`／`0xF06D SHOWMODE`／`0xF06F RELOAD`／
-// `0xF087 PLAY_END` 係「模式生命週期」的指令，之前住喺配對層（paint）只係歷史遺留；
-// 用家定案：效果管理屬效果層。而家 handler 同 action table 都在呢個 component，
-// paint 完全唔再識呢五條指令。
+// `0x3103/0x3105/0x3106/0xF06D/0xF06F/0xF087` 係模式生命週期指令，跟 manager
+// 一齊住 render_task；paint／effect 唔再處理呢六條。
 //
 // 協議語義照抄（mp schema）：MODE_SET 冇 ACK、MODE_STOP 0=暫停／1=熄燈、
 // 0xF087 查詢／設定 on_end、0xF06F 只排隊（真正重掃由 paint 喺自己任務做）。
+#include "sdkconfig.h"
+
+#if CONFIG_NETCORE_CONTENT
+
 #include <stdio.h>
 #include <string.h>
 
@@ -222,3 +224,5 @@ static const nc_bcast_rule_t s_content_bcast_rules[] = {
     { CMD_MODE_STOP, NC_ACT_BCAST_EXEC_SILENT },
 };
 NC_ACTION_BCAST_DEF(s_content_bcast_rules);
+
+#endif  // CONFIG_NETCORE_CONTENT

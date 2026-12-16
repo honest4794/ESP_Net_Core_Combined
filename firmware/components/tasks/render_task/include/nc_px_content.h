@@ -1,18 +1,14 @@
-// nc_px_content.h — 模式／內容生命週期（效果層擁有；2026-12-08 用家定案）。
+// nc_px_content.h — 模式生命週期（mode manager；render_task 擁有；2026-12-16）。
 //
-// 為什麼要抽出來：以前「模式表／播放佇列／on_end／步數計時」全部住喺
-// pixel_paint_task（配對＋抖動層），令 paint 同時做「揀播邊隻」同「點畫」。
-// 用家定案：**效果管理屬效果層**；paint 只做 layout＋配對＋抖動。
-//
-// 分工：
-//   · 本模組（由 pixel_effect_task 的 loop 每圈叫 nc_content_tick()）：
-//     模式表、registry 次序／單一 mode 佇列、on_end、步數與計時、目錄 feed、
-//     播放狀態（PLAYING／PAUSED／STOPPED）、圈尾保持。
-//   · pixel_paint_task：收到 nc_content_take_apply() 的 mode → 建 layout；每頁
-//     配對＋抖動；成功送出一頁就叫 nc_content_step_done()。
-//
-// 兩邊都係任務：所有狀態改動都喺**自己任務**做，跨任務只用單字／旗標握手
-// （apply request、step done、ready／fallback），唔共享可變結構。
+// 2026-12-16 用家定案：模式生命週期搬入 render_task，因為 renderer 係睇 ring
+// mode/step metadata、判斷步數滿足後發布下一個 mode 的地方。分工：
+//   · render_task：模式選擇／queue／on_end／pending／hold／play_state／catalog feed；
+//     nc_content_tick() 由 render push loop 叫；ring observed step 由 render 經
+//     nc_content_observe() 傳入。
+//   · pixel_paint_task：layout＋配對＋抖動＋ring commit；步數權威係 paint commit，
+//     佢自己持每 mode 的 steps_done／steps_total，寫 ring header 的 mode/step，
+//     到 total 就停。Paint 用 nc_content_take_request() 收 apply／restart／off 請求。
+//   · pixel_effect_task：只 evaluate aprog／plan；唔再叫 content tick。
 #pragma once
 
 #include <stdbool.h>
@@ -29,13 +25,26 @@ extern "C" {
 // 播放狀態（同舊 paint API 一致）
 enum { NC_CONTENT_PLAYING = 0, NC_CONTENT_PAUSED = 1, NC_CONTENT_STOPPED = 2 };
 
+// mode manager → paint 的 request（paint 自己任務消費；manager 唔直接拿 paint lock）。
+typedef enum {
+    NC_CONTENT_REQ_NONE = 0,
+    NC_CONTENT_REQ_APPLY,     // 建／切去 mode（可能用預建 next layout）
+    NC_CONTENT_REQ_RESTART,   // 同一個 mode 重播：bump plan gen、步數歸零
+    NC_CONTENT_REQ_OFF,       // 熄燈：paint fallback 黑畫面、tag = 0xFFFF
+} nc_content_req_kind_t;
+
+typedef struct {
+    nc_content_req_kind_t kind;
+    const nc_px_mode_t   *mode;   // APPLY／RESTART 用；OFF = NULL
+} nc_content_req_t;
+
 // ── 生命週期 ────────────────────────────────────────────────────
 // paint 掃完四層（喺 paint 任務做，因為 layer 表由 paint／effect 共用、
 // 唔可以同時被另一任務重掃）之後叫：餵目錄＋揀起播 mode＋排 apply。
 // `dir` = /data/pixel（content 保存，reload 用）。
 esp_err_t nc_content_boot_after_scan(const char *dir);
 
-// effect loop 每圈叫：處理 pending mode／stop、圈尾保持、換場。
+// render push loop 每圈叫：處理 pending mode／stop、圈尾保持、換場。
 void nc_content_tick(void);
 
 // paint 掃完四層之後由 paint 叫：揀起播 mode＋排佇列＋排 apply。
@@ -46,12 +55,14 @@ esp_err_t nc_content_start_mode(const nc_px_mode_t *mode, bool registry);
 void nc_content_reload(void);
 
 // ── paint ↔ content 握手 ────────────────────────────────────────
-// paint 每圈問：有冇新 mode 要套用？有就回 pointer（並清掉 request），冇就 NULL。
-const nc_px_mode_t *nc_content_take_apply(void);
-// paint 回報：layout 建好（ok=true）／失敗（ok=false）。
-void nc_content_apply_done(bool ok);
-// paint 每成功送出一頁／一格就回報（= 效果行了一步）。
-void nc_content_step_done(void);
+// paint 每圈問：有冇 apply／restart／off 請求？有就交一個出來並清掉。
+bool nc_content_take_request(nc_content_req_t *out);
+// paint 回報 layout 建好（ok=true）／失敗（ok=false），同埋 paint 的實際
+// steps_total／新 epoch（plan_gen），manager 用它們 reset observed 計時。
+void nc_content_apply_done(bool ok, uint16_t epoch, uint32_t steps_total);
+// render_task：由 ring ready item 的 metadata 更新 observed step（idempotent）。
+// 只接受目前 mode＋目前 epoch 的 frame；4 子幀／i80 chunk 重複同一個 step 唔會再加。
+void nc_content_observe(uint16_t mode, uint16_t epoch, uint16_t step);
 // paint 匯報自己狀態（ring／canvas 未 ready 時 content 唔會推進）。
 void nc_content_note_paint_ready(bool ready);
 void nc_content_note_fallback(void);
