@@ -13,6 +13,10 @@
 > WebMaster OTA（61.61 s）→ factory reset 後還原 17 個 config／pixel／ui 檔 →
 > mode 1↔2／pause／off／set mode／0xF087／0xF06F 通過；display fps 48、
 > fail／drops／errors 0。詳見 **§7.786**。
+>
+> **2026-12-16 本機 A/B CPU 覆驗（§7.787）**：`c514c87f` vs `0ab0f723`（同一板／同一還原
+> 資料／3×30 s）：render `push` 159.0→209.0 ms／30 s（**+50.0 ms＝+0.167% 一個 core**），
+> render loops 合計 1,649.1→1,691.9 ms／30 s（+42.8 ms＝+0.143%）；`paint` +243.6 ms／30 s。
 
 > **最新狀態（2026-12-15）**
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
@@ -24320,6 +24324,64 @@ records CRC。原本 §7.781 嘅限制不變。
   timeout），之後兩次 upload 回 `err_busy`；等 30 s session timeout 後重試成功。
   `0xF06F` reload 後第一個 `0x3103` 查詢 5 s timeout，下一個查詢即正常。屬舊已知的 upload
   ack timeout／reload 需時，今次冇改 code。
-- **未做**：冇重做舊 image 的 A/B CPU 量測（以 §7.785 WSL 數據為準；本機 asset 同 WSL 板
-  不同：只有 breathe／color 兩 modes）；mode manager 專用 host test、effect 消費
-  mode／step 仍待做。
+- **後續**：舊 image 的 A/B CPU 量測已於 §7.787 補做（本機 asset 只有 breathe／color 兩
+  modes）；mode manager 專用 host test、effect 消費 mode／step 仍待做。
+
+### 7.787 2026-12-16（macOS 本機 A/B CPU 覆驗 `c514c87f` vs `0ab0f723`：render push +0.167% core）— 本機 final
+
+> **結論**：同一塊 CP-F（cid `0x9830`）、同一份還原 `/data`、同一 workload
+> （`control_panel` UI＋mode 1 `breathe` 重播）之下，用 macOS `idf=v6.1.1` 建置的前一版
+> `c514c87f` 同最新版 `0ab0f723` 各做 3×30 s window（reboot 後開始），量
+> `GET /api/status?keys=rt` 的 `run` delta。**render_task `push` loop 中位數
+> 159.0→209.0 ms／30 s（+50.0 ms＝+1.67 ms/s＝+0.167% 一個 core）**，三個 window
+> 舊 [167.2, 154.2, 159.0]／新 [204.4, 209.0, 221.5] 唔重疊。render loops
+> （push＋lcd_encode＋lcd_out）逐 window 合計中位數 1,649.1→1,691.9 ms／30 s
+> （+42.8 ms＝+0.143% 一個 core）。**只改文件，冇改 code；本地 commit、未 push。**
+
+- **Image**：舊 `.devtmp/mode_cpu_old_c514c87f.bin`（1,688,064 B、sha256
+  `7a537e08fe73c271c160eff68fa580647c2129d83a572618ae26d611520ac1e0`、`fw=c514c87f`／
+  `app=1a61869d`）；新 `.devtmp/mode_cpu_new_0ab0f723.bin`（1,688,832 B、sha256
+  `4a95cfb29292cfcc6721bdbb7302cd6a96fc07460f3208ba3b7e393589c53cc8`、`fw=0ab0f723`／
+  `app=5552d452`）。舊＝feature 前一 commit（`c514c87f`；之後到 `0ab0f723` 之前只有 docs，
+  code 同 §7.785 舊 baseline `3321fa24` 一樣）；新＝feature commit。兩個都係 macOS
+  `idf=v6.1.1` 本機 build。
+- **方法**：每個 image：OTA（factory reset）→ 還原 17 個 config／pixel／ui 檔（hash 驗過）→
+  reboot → 等開機 → `0x3105` 設 mode 1 → settle 3 s → 90 s 內每 30 s 取一次
+  `rt`／`display`／`sys`（`X-Actor: ai`）。量測檔：`artifacts/mode_cpu_mac_old.json`／
+  `artifacts/mode_cpu_mac_new.json`（本機、唔入 git）。board：CP-F cid `0x9830`、
+  `control_panel`、fps 46–49。
+- **Workload 對照**：mode 1 `breathe`（256 步×20 ms＝5,120 ms）重播，UI page
+  `control_panel`；sampling 邊界 steps 舊 155/123/91/59、新 153/110/66/22（兩張都行過
+  mode 圈尾）。`draws` 每 30 s 舊 [1446, 1449, 1444]／新 [1436, 1454, 1442]，
+  90 s 合計 4,339 vs 4,332（−0.16%）；draws 同 mode 節奏對得上。
+- **Task CPU（30 s window median，ms／30 s）**：
+
+  | task | 舊 `c514c87f` | 新 `0ab0f723` | Δ | Δ（一個 core） |
+  |---|---:|---:|---:|---:|
+  | `push` | 159.0 | **209.0** | **+50.0** | **+0.167%** |
+  | `lcd_encode` | 570.8 | 600.8 | +30.0 | +0.100% |
+  | `lcd_out` | 919.4 | 875.2 | −44.2 | −0.147% |
+  | **render loops 合計** | **1,649.1** | **1,691.9** | **+42.8** | **+0.143%** |
+  | `paint` | 2,075.2 | 2,318.8 | +243.6 | +0.812% |
+  | `effect` | 231.7 | 273.5 | +41.8 | +0.139% |
+  | `encode` | 236.1 | 252.2 | +16.1 | +0.054% |
+  | `lvgl_loop` | 6,831.0 | 7,009.1 | +178.1 | +0.594% |
+  | `swdraw` | 4,255.3 | 4,340.2 | +84.9 | +0.283% |
+  | `decode0` | 1,098.2 | 1,081.3 | −17.0 | −0.057% |
+
+  - `render loops 合計`＝每個 window 先加 `push`＋`lcd_encode`＋`lcd_out` 再取中位數；
+    windows 舊 [1,627.4, 1,676.2, 1,649.1]／新 [1,680.4, 1,720.9, 1,691.9]。
+  - 直接答：**`render_task` 的 `push` loop 增加約 50.0 ms／30 s（1.67 ms 每秒、0.167% 一個
+    core、0.083% 兩核總容量）**；`lcd_encode`／`lcd_out` 一加一減，render loops 淨
+    +42.8 ms／30 s（0.143% 一個 core）。三個 push window 範圍唔重疊（舊 max 167.2 <
+    新 min 204.4）。
+- **同 §7.785（WSL）對照**：方向一致——push 增加（WSL +36.9 ms／30 s＝+0.123% core；
+  本機 +50.0 ms＝+0.167%）、`lcd_out` 減少（WSL −49.7；本機 −44.2）、`paint` 增加
+  （WSL +314.5；本機 +243.6）。`lcd_encode` 今次 +30.0（WSL −2.9），所以 render loops
+  合計由 WSL 的 −21.1 變成 +42.8；lcd 兩個 loop 每次量都有數十 ms 擺動，直接成本應以
+  `push` 為準。`effect` 本機 231.7→273.5（+41.8），**重現唔到** WSL 的 −495.9（WSL 舊
+  effect 751.1 明顯高過本機）；兩邊 asset／workload 不同，absolute 不可互比，本機新
+  effect 273.5 同 WSL 新 255.3 接近。`lvgl_loop` 兩次都升（WSL +137.8／本機 +178.1），
+  不屬 render_task，未能歸因。
+- **未做**：冇再重複第二輪 A/B；effect 為甚麼 WSL 舊值高（751.1）／本機低（231.7）未
+  根因；仍未有 mode manager 專用 host test、effect 消費 mode／step。
