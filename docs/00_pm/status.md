@@ -17,6 +17,8 @@
 > **2026-12-16 本機 A/B CPU 覆驗（§7.787）**：`c514c87f` vs `0ab0f723`（同一板／同一還原
 > 資料／3×30 s）：render `push` 159.0→209.0 ms／30 s（**+50.0 ms＝+0.167% 一個 core**），
 > render loops 合計 1,649.1→1,691.9 ms／30 s（+42.8 ms＝+0.143%）；`paint` +243.6 ms／30 s。
+> 第二輪（old2／new2）`lcd_out` 仍重複下降，但主要集中 `<1 KB` 細頁 `out_us`（每頁
+> 511.6→477.5 µs）；屬 shared-core1 時序效應，唔係 display 做少咗工作。
 
 > **最新狀態（2026-12-15）**
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
@@ -24383,11 +24385,26 @@ records CRC。原本 §7.781 嘅限制不變。
   effect 751.1 明顯高過本機）；兩邊 asset／workload 不同，absolute 不可互比，本機新
   effect 273.5 同 WSL 新 255.3 接近。`lvgl_loop` 兩次都升（WSL +137.8／本機 +178.1），
   不屬 render_task，未能歸因。
-- **`lcd_out` −44.2 唔係工作量減少**：feature commit 冇改 `lcd_encode`／`lcd_out` 兩個
-  loop（`lcd_out_loop` 兩版逐字相同；`render_task.c` 的 diff 只在 include、`px_ready_t`、
-  `lane_encode`／`lane_submit`、`px_push_loop`）。90 s 內處理 `draws` 舊 4,339／新 4,332、
-  pixels 舊 2,821,021／新 2,802,146（−0.67%）、平均 650.2／646.8 px per page；工作基本
-  一樣。lcd_out windows 舊 [889.4, 934.9, 919.4]／新 [875.2, 906.4, 874.4] 有重疊、舊版
-  自身 spread 45.5 ms；Δ 約 30 µs/page，屬 scheduling／量測抖動，**唔可以當成節省**。
-- **未做**：冇再重複第二輪 A/B；effect 為甚麼 WSL 舊值高（751.1）／本機低（231.7）未
-  根因；仍未有 mode manager 專用 host test、effect 消費 mode／step。
+- **`lcd_out` 下降第二輪確認可重複，但唔係 display 做少咗工作**：feature commit 冇改
+  `lcd_encode`／`lcd_out` 兩個 loop（`lcd_out_loop` 兩版逐字相同；`render_task.c` 的 diff
+  只在 include、`px_ready_t`、`lane_encode`／`lane_submit`、`px_push_loop`）。第二輪
+  （old2／new2；每個 image 重開機後再 3×30 s、同樣還原資料／workload）：
+  - `lcd_out`：第一輪 919.4→875.2 ms／30 s，第二輪 921.0→885.7 ms／30 s →
+    下降重複出現（−35 至 −44 ms／30 s）。
+  - 90 s 工作量：`status pages` 總頁數 4,358→4,325（−0.8%）、pixels
+    5,653,574→5,598,784（−1.0%）、平均約 650 px/page 一樣；細頁
+    `<1 KB` 2,634→2,624 頁、per-page bytes 503.2→503.1 一樣。
+  - 成本差主要集中 `<1 KB` 細頁的 `out_us`：per-page **511.6→477.5 µs
+    （−34.1 µs、−6.7%）**；`<4 KB` per-page 579.9→579.7 µs 一樣；`<48 KB`
+    2,643→2,604 µs（−1.5%）。細頁 `stage_us` 95.8→94.2 µs 只 −1.8%，所以唔係
+    stage／像素工作少咗。
+  - 所有 render loops（push／lcd_encode／lcd_out）同 pixel paint／encode 都釘 core1；
+    新 feature 令 core1 忙（第二輪兩核 busy 17,297→17,887 ms／30 s、push +52.8、
+    paint +220.2、lvgl_loop +165.4），mode manager tick 亦由 core0 effect 搬入 core1
+    push。合理工作假說：**shared-core1 scheduling／page→band handoff 時序改變**，令
+    lcd_out 細頁輸出 window 變短（加上 wait／interrupt 時間可能歸到其他 task），而唔係
+    display 做少咗工作。呢個係間接效應，**未做隔離實驗**（例如暫時關 pixel 任務再 A/B）。
+  - 因此**唔可以**將 `lcd_out` 的 −44.2 當成 feature 的節省去減 `push` 的 +50.0；
+    render loops 合計仍係 +42.8 ms／30 s（本機）。直接成本以 push 為準。
+- **未做**：effect 為甚麼 WSL 舊值高（751.1）／本機低（231.7／234.4）未根因；lcd_out
+  細頁 timing 的隔離實驗未做；仍未有 mode manager 專用 host test、effect 消費 mode／step。
