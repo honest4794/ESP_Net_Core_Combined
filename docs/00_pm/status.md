@@ -8,6 +8,11 @@
 > 用 observed step 發布下一 mode。Host 45/45、pixel_test 415、三種 build OK；上板 mode／
 > pause／off／set mode 通過；CPU 量測見 **§7.785**（push +36.9 ms／30 s＝+0.123% core；
 > render loops 合計 −21.1 ms／30 s）。最新驗證數字／限制全部在 §7.785。
+>
+> **2026-12-16 本機覆驗**：macOS `idf=v6.1.1` 重建 `0ab0f723`（image 1,688,832 B）→
+> WebMaster OTA（61.61 s）→ factory reset 後還原 17 個 config／pixel／ui 檔 →
+> mode 1↔2／pause／off／set mode／0xF087／0xF06F 通過；display fps 48、
+> fail／drops／errors 0。詳見 **§7.786**。
 
 > **最新狀態（2026-12-15）**
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
@@ -24269,3 +24274,52 @@ records CRC。原本 §7.781 嘅限制不變。
   （effect pool 冇 metadata；read-only state 另設計）；tick 在 push loop，最壞約 10 ms
   queue-wait 精度；`step` u16（內部 u32）、`mode` 用協議低 8 位、`gen` epoch u16；
   冇加 65535 硬限制。文件：[`mode-frame-tag-consensus.md`](../03_notes/mode-frame-tag-consensus.md) §12。
+
+### 7.786 2026-12-16（macOS 本機重建＋WebMaster OTA 覆驗 `0ab0f723`：mode／pause／off／set mode、資料還原）— 本機 final
+
+> **結論**：最新 commit `0ab0f723` 已在 macOS（`idf=v6.1.1`）重新建置並 OTA 上 CP-F
+> （cid `0x9830`）；factory reset 後還原 `/data`，模式生命週期（render_task 模式
+> manager、ring mode/step tag）在本機板重現通過：mode 1↔2、pause、off、set mode、
+> 0xF087 查詢、0xF06F reload 全部正常；LVGL fps 48、fail／drops／errors 0。
+> **只改文件，冇改 code；本地 commit、未 push（`0ab0f723` 本身已在 origin）。**
+
+- **建置**（macOS，`IDF_PATH=~/esp/esp-idf`）：`python3 make.py build
+  ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor`；
+  `PROJECT_VER=0ab0f723`（clean tree）；image **1,688,832 B（0x19c500）**、sha256
+  `4a95cfb29292cfcc6721bdbb7302cd6a96fc07460f3208ba3b7e393589c53cc8`；log
+  `artifacts/logs/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest_2026_12_16_20_40_09.log`。
+  `--no-doctor` 係因為 doctor 仍舊報另一個 SuperMini project 的 ring PSRAM 檢查（與今次
+  target 無關）；核對過 sdkconfig.defaults 自 `11825cfc` 起未改。
+- **備份**：OTA 前經 WebMaster `/api/manifest`＋`/api/file` 備份 24 個檔案（config 6、
+  pixel 8、ui 3、cache 7）到 `.devtmp/board-backup-2026-12-16-mac/`（本機、不進 git）；
+  逐檔 SHA-256 與 manifest 一致。
+- **OTA／復原**：`POST /api/firmware?apply=1&expect_chip=esp32s3` → 1,688,832 B、
+  **61.61 s**、applied；factory reset 後 `/data` 只剩 17 個 seed 檔；還原 17 個非 cache
+  檔（config 6＋pixel 8＋ui 3，全部 hash 對上）；重開機後 cache 自動重建：`modes.ncst`
+  （2 modes）、`names.ncst`、`layout_0001.ncst`／`layout_0002.ncst`（各 124 B）、
+  `cfg.ncst`、`ui_registry.ncst`、`state.ncst`；manifest 24 檔（`keys.ncst` 按設計不入
+  manifest）。
+- **板狀態**（新 image）：`fw=0ab0f723`、`app=5552d452`、`idf=v6.1.1`、`rst=3`、cid
+  `0x9830`、`h_int` 約 22 KB；四條 pixel＋`lvgl_task` 都 `level=4`、`started=1`、
+  `running=1`；render loops=3。
+- **模式 smoke**（WebMaster `/api/cmd`）：
+  - `0x3101` MODE_LIST → type=0、count=2、ids=[257,258]；
+  - `0x3103` 初始 → id=1、elapsed=5080／total=5120 ms、running=1；
+  - `0x3105` set mode 2 → id=2、elapsed=1460、running=1；display `steps=73/256`、`ms=20`；
+  - `0x3106 action=0` pause → running=0、id=2、elapsed=1560，等 1.2 s 後仍 1560，
+    display `state=1`；
+  - `0x3106 action=1` off → id=0、elapsed=0、total=0、running=0；display `steps=0`、
+    `state=2`；
+  - `0x3105` set mode 1 → id=1、elapsed=1460、running=1，display `state=0`；
+  - `0xF087` query → `{"ok":1,"on_end":"loop","v":0}`；`0xF06F` reload →
+    `{"ok":1,"queued":"reload"}`，reload 後 mode 仍 id=1、total=5120、running=1。
+  - 最終 health：display `fps=48`、draws +145／3 s、`fail=0`、`flush_fail=0`、pipe
+    `drops=0`、`fail=0`、`puts=cons=3048`、ui `page=control_panel`、`errors=0`、`pages=12`、
+    input `src=pcnt`、`raw=15`。
+- **過程中觀察（非本次 code 改動）**：批量上傳 24 檔期間有一次 file upload 504（ACK
+  timeout），之後兩次 upload 回 `err_busy`；等 30 s session timeout 後重試成功。
+  `0xF06F` reload 後第一個 `0x3103` 查詢 5 s timeout，下一個查詢即正常。屬舊已知的 upload
+  ack timeout／reload 需時，今次冇改 code。
+- **未做**：冇重做舊 image 的 A/B CPU 量測（以 §7.785 WSL 數據為準；本機 asset 同 WSL 板
+  不同：只有 breathe／color 兩 modes）；mode manager 專用 host test、effect 消費
+  mode／step 仍待做。
