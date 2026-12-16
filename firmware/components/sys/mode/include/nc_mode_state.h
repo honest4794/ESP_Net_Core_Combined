@@ -3,8 +3,9 @@
 // 2026-12-16 用家定案（mode manager → subscribers）：
 //   · mode manager（render_task 的 nc_px_content）係唯一 writer，負責 queue，
 //     並發佈 current/next mode 的 id／步數同 playback instance token。
-//   · subscriber（pixel_effect_task、lvgl_task）各自維護 local mirror，自己數
-//     自己的步；每一步對比 manager 發佈的 token/mode/next；唔會回報 completion。
+//   · subscriber 各自維護 local mirror，對比 manager 發佈的 token/mode/next；
+//     唔會回報 completion。effect 自己數步；LVGL fps 同效果步數無關，用
+//     follow_observed mode 每 tick 跟 manager 發佈的 observed step（2026-12-17 修正）。
 //   · token 每進入一個新 playback instance +1（包括同一個 mode 的重播），
 //     subscriber 用 token 分「新一輪」同「同一次」；每個 token 只處理一次。
 //   · 冇 callback／subscribe list；唯讀 snapshot + local compare 就係介面。
@@ -64,6 +65,7 @@ typedef struct {
     uint8_t  on_end;
     uint8_t  next_valid;
     uint8_t  end_reported;
+    uint8_t  follow_observed;  // LVGL：只跟 manager observed step；唔用 elapsed 自己 advance
     bool     initialized;
 } nc_mode_mirror_t;
 
@@ -83,9 +85,15 @@ void     nc_mode_mirror_init(nc_mode_mirror_t *m);
 //   · next 資料更新 → NEXT；local 已到頂而 next 新到 → ADVANCE
 // 回傳 NC_MODE_MIRROR_EV_* bitmask。
 uint32_t nc_mode_mirror_sync(nc_mode_mirror_t *m, const nc_mode_state_t *st);
-// subscriber 自己做了一步（或 n 步）；pause／stopped／mode 0 唔計。
+// effect subscriber 自己做了一步（或 n 步）；pause／stopped／mode 0 唔計。
 // 到 steps_total：有 next 就自己 advance（ADVANCE）；冇就 clamp 並回 END。
+// follow_observed（LVGL）mode 唔用呢個 API（叫都係 no-op）。
 uint32_t nc_mode_mirror_step(nc_mode_mirror_t *m, uint32_t n);
+// 只供畫面 subscriber（LVGL）用：同一個 current instance 時，用 manager 發佈的
+// observed step 對比／校正 local step。LVGL 每 tick 叫，跟 manager 發佈的實際
+// step（唔用 fps／elapsed 自己造步）；token 規則不變。回傳 true＝同 instance。
+bool     nc_mode_mirror_reconcile_step(nc_mode_mirror_t *m,
+                                        const nc_mode_state_t *st);
 
 #ifdef __cplusplus
 }

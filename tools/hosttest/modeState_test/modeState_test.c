@@ -267,6 +267,55 @@ static void test_init_mid_mode_and_unknown_total(void)
     CHECK(m.step == 123u && m.token == 20u && m.mode == 0x0105u);
 }
 
+static void test_follow_observed_lvgl_mode(void)
+{
+    nc_mode_mirror_t m;
+    nc_mode_state_t s = snap(1, 0x0101, 10, NC_MODE_PLAY_PLAYING,
+                             2, 0x0102, 18, NC_MODE_STATE_NEXT_VALID);
+    s.seq = 1;
+    nc_mode_mirror_init(&m);
+    m.follow_observed = 1u;          // LVGL：唔用 elapsed 自己 advance
+    (void)nc_mode_mirror_sync(&m, &s);
+    CHECK(nc_mode_mirror_step(&m, 5u) == 0u);
+    CHECK(m.step == 0u && m.token == 1u);
+
+    s.seq = 2;
+    s.step = 4;
+    CHECK(nc_mode_mirror_reconcile_step(&m, &s));
+    CHECK(m.step == 4u);
+    s.seq = 3;
+    s.step = 10;
+    (void)nc_mode_mirror_sync(&m, &s);
+    CHECK(nc_mode_mirror_reconcile_step(&m, &s));
+    CHECK(m.step == 10u && m.token == 1u);
+    // 再 sync（同一 token／mode、total 已到）唔可以自己 advance（follow mode）。
+    s.seq = 4;
+    uint32_t ev = nc_mode_mirror_sync(&m, &s);
+    CHECK((ev & NC_MODE_MIRROR_EV_ADVANCE) == 0u);
+    CHECK(m.token == 1u);
+    CHECK(nc_mode_mirror_step(&m, 1u) == 0u);
+    CHECK(m.token == 1u);
+
+    // manager 真正 apply 新 token 2 → sync RESYNC，step 跟 manager。
+    s.seq = 5;
+    s.token = 2;
+    s.mode = 0x0102;
+    s.step = 3;
+    s.steps_total = 18;
+    s.next_token = 3;
+    s.next_mode = 0x0101;
+    s.next_steps_total = 10;
+    ev = nc_mode_mirror_sync(&m, &s);
+    CHECK((ev & NC_MODE_MIRROR_EV_RESYNC) != 0u);
+    CHECK(m.token == 2u && m.mode == 0x0102u && m.step == 3u);
+    CHECK(nc_mode_mirror_reconcile_step(&m, &s));
+    CHECK(m.step == 3u);
+    s.mode = 0x0199;
+    CHECK(!nc_mode_mirror_reconcile_step(&m, &s));   // 唔同 mode 唔准校
+    s.mode = 0;
+    CHECK(!nc_mode_mirror_reconcile_step(&m, &s));   // mode 0 唔准校
+}
+
 int main(void)
 {
     test_publisher();
@@ -276,6 +325,7 @@ int main(void)
     test_manager_ahead_and_next_late();
     test_pause_stop_and_off();
     test_init_mid_mode_and_unknown_total();
+    test_follow_observed_lvgl_mode();
     printf("modeState_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-17（mode schedule × subscriber mirror 完成＋board mode matrix 88/88；見 §7.788。以下保留 12-15／12-16 前序。）
+> 細節都連到對應文件。**最後更新**：2026-12-17（mode schedule × subscriber mirror；LVGL timer 已改跟 manager observed step，見 §7.789；board matrix 91/91。以下保留 12-15／12-16 前序。）
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -20,11 +20,12 @@
 > 第二輪（old2／new2）`lcd_out` 仍重複下降，但主要集中 `<1 KB` 細頁 `out_us`（每頁
 > 511.6→477.5 µs）；屬 shared-core1 時序效應，唔係 display 做少咗工作。
 >
-> **2026-12-17 mode schedule × subscriber mirror（§7.788）**：`nc_px_content` 每 tick
-> 發佈唯讀 current／next＋token＋steps＋play_state；effect 同 LVGL 各有 local mirror
-> 自己數步／對比，冇 completion callback。Host **46/46**、ModeTest board **88/88**
-> （所有 mode 指令＋pause／off／delay／on_end／auto_play queue／broadcast 邊界）；
-> image 1,691,440 B、app `d06cc411`。
+> **2026-12-17 mode schedule × subscriber mirror（§7.788；LVGL 更正 §7.789）**：
+> `nc_px_content` 每 tick 發佈唯讀 current／next＋token＋steps＋play_state；
+> effect 自己數步、LVGL 只 cache 跟 manager observed step（唔用 fps／elapsed），
+> 冇 completion callback。Host **46/46**（modeState 78）、ModeTest board **91/91**；
+> 最終 build `fw=c058e313-dirty`／app `4d413c60`、image 1,691,392 B；
+> LVGL token 更新實測 12–16 ms（→§7.789）。
 
 > **最新狀態（2026-12-15）**
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
@@ -24417,6 +24418,8 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.788 2026-12-17（mode schedule × subscriber mirror；host 46/46、board matrix 88/88）— 本機 final
 
+> **⚠ 2026-12-17 修正（用家指出）**：下面「LVGL 用自己 elapsed 計步」嘅描述已被 **§7.789** 取代。LVGL fps 同效果步數／計時無關；LVGL 現在只跟 manager 發佈的 observed step，唔用 elapsed 自己造 step。舊 88/88 係初版，最終 91/91 見 §7.789。
+
 > **結論**：mode manager 現在每 tick 發佈一份唯讀 schedule：**current／next mode＋
 > token＋steps_total＋frame_ms＋play_state**。`pixel_effect_task` 同 `lvgl_task`
 > 各自 maintain local mirror／自己數步／每一步對比；**冇 completion callback**。
@@ -24454,10 +24457,10 @@ records CRC。原本 §7.781 嘅限制不變。
   視覺幀 `nc_mode_mirror_step(1)`；自己到 total → 停產等 manager token 追上（亦等
   play_state／mode 換）；唔會送 completion。manager 發新 token 後解除；同步／reload
   都測試過。manager observed step 路線保持不變。
-- **LVGL subscriber**（`nc_ui_spec.c`）：`nc_ui_tick()` 每 tick 做 `ui_mode_mirror_tick()`：
-  sync schedule 後用自己 elapsed ms ÷ frame_ms 累積 local step；計時卡 current／step／
-  total 同 CP 綠點用 mirror；冇 pixel／冇 mirror mode 時舊 weak `nc_px_paint_*` 或目錄
-  預覽 fallback。Subscriber 沒有 completion；manager 唔知 LVGL 數到邊。
+- **LVGL subscriber**（`nc_ui_spec.c`）：初版用 elapsed 累積 local step；**已於 §7.789
+  改為每 tick `nc_mode_mirror_reconcile_step()` 跟 manager 的 observed step**，唔再
+  用 elapsed／fps。計時卡 current／step／total 同 CP 綠點用 mirror；冇 pixel／冇
+  mirror mode 時舊 weak `nc_px_paint_*` 或目錄預覽 fallback；manager 唔知 LVGL 數到邊。
 - **測試**：
   - Host `bash tools/hosttest/run_all.sh` → **46/46**；`modeState_test` **62 passed,
     0 failed**（publisher roundtrip／seq、INIT、self-count advance、local-ahead
@@ -24491,11 +24494,8 @@ records CRC。原本 §7.781 嘅限制不變。
   - 過程修正：首版 mirror `mode=0` 每 tick 都回 STOP（log 洪水；修成 active→mode 0
     才 STOP）；mirror sync local-ahead／same token idempotence；`s_applying` next 覆蓋。
 - **限制／未做**：
-  - LVGL 用自己 elapsed（frame_ms 累積）計時；實際 pipeline fps 低於名義 50 時，
-    local step 會早 manager 少少（本次 ~0.4–0.6 s／5.12 s 圈；log 見 UI self-step 先、
-    manager token 後追上）；已確認唔會因此重複 reset。舊「UI 倒數只跟 observed step」
-    的精確性在 viewer 上變成近似；`0x3103`／manager 仍係 observed step 的精確值。
-    用家已接受時間差。
+  - LVGL elapsed 計時係初版；**§7.789 已改跟 manager observed step**（token 更新量測
+    12–16 ms，唔再 0.4–0.6 s 領先）。以下限制保留俾 effect 等其餘部分。
   - effect local step 到 total 會停產等 token；正常 boot／set／reload／auto queue 測過，
     未做長時間 soak／極端 delayed manager 測試。
   - `hold_ms` 整體時間精度、`play_interval` 獨立 sequence 未有逐項 assertion（play_count、
@@ -24505,3 +24505,44 @@ records CRC。原本 §7.781 嘅限制不變。
     NC4 / action queue；要統一外部入口仲欠這部分。
   - WebMaster file upload 偶爾 timeout waiting `0x2002`／`0xF06F` reload 慢（舊已知）；
     matrix 用 retry／等待，不是本次 firmware regression。
+
+### 7.789 2026-12-17（更正：LVGL timer 跟 manager observed step，唔再用 elapsed；token lag 12–16 ms）— 本機 final
+
+> **用家指出**：§7.788 用 LVGL 自己 elapsed 計步，實際 fps 低時 5.12 s 圈會早
+> manager 0.4–0.6 s，太高；**LVGL fps 同效果步數／計時無關**，影響應該只係
+> 50–100 ms 左右。已改：LVGL 只 cache manager snapshot；step 每 tick 跟 manager
+> 發佈的 observed step reconcile，唔用 elapsed／fps 造 step；token 亦只跟 manager。
+
+- **實作**：
+  - `nc_mode_mirror_t` 加 `follow_observed`（LVGL 用）；`nc_mode_mirror_sync()` 喺
+    follow 模式下唔再自動 advance；`nc_mode_mirror_step()` 立即 return 0（LVGL
+    唔用 elapsed 造步）。
+  - 新 `nc_mode_mirror_reconcile_step(m, st)`：只喺同 token／同 mode 時，把
+    `st->step`（clamp 到 total）寫入 local mirror step；token／mode 變仍然由 sync
+    的 RESYNC，唔改 token 規則。
+  - `nc_ui_spec.c` 移除 `s_ui_mode_last_ms`／`s_ui_mode_acc_ms`、`nc_mode_mirror_step`
+    elapsed 累積；`ui_mode_mirror_tick()` 每 tick `sync` 後 `reconcile_step`；計時卡
+    同 CP 綠點照用 mirror current／step／total。`0x3103` 本身一路上係 observed step。
+- **測試**：
+  - Host `bash tools/hosttest/run_all.sh` → **46/46**；`modeState_test` **78 passed**
+    （新增 follow_observed 模式：step 唔准自己 advance、reconcile 跟 manager step、
+    同 token 才校、mode 0／唔同 mode 唔校）。
+  - Build：`python3 make.py build ESP32-S3-Control-Panel-F --project
+    ESP32-S3-Control-Panel-F-ModeTest --no-doctor`（macOS、`IDF_PATH=~/esp/esp-idf`）；
+    image **1,691,392 B（0x19cf00）**、sha256
+    `b2a9e1debd6a1560f7ffeea79dfe41478032dda73c477076b0f946480031194b`、
+    `fw=c058e313-dirty`／`app=4d413c60`；log
+    `artifacts/logs/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest_2026_12_17_00_50_38.log`。
+  - 上板（esptool app-only + watchdog reset；firmware hash 變令 /data reset，再還原
+    config／pixel／ui；CP-F cid 0x9830）：`python3 tools/mode_matrix_test.py --base
+    http://127.0.0.1:8011` → **91/91 passed**（`artifacts/mode_matrix_result_observed_fix.txt`）。
+    `t_mirror_health`：LVGL self-step **0**、UI mirror token 更新 **3** 次、
+    effect self-step 仍正常、effect RESYNC 0、STOP flood 0；
+    **LVGL token lag (ms) [16, 12, 16]、max 16 ms ≤ 100 ms**（由 manager
+    `mode 步數` apply log → UI mirror `ev=RESYNC` log；舊途徑已冇 elapsed 領先）。
+  - 最終板狀態：mode list 2、mode 1 running、fps 49、fail／drop 0；manifest 23
+    （backup 的 legacy cache 名退役，17 個 config／pixel／ui 用戶檔齊）。
+- **保留限制**：effect local-step 到 total 停產等 manager token；長時間 soak／
+  manager 嚴重延遲 stress 未做。`hold_ms` timing／`play_interval` 獨立 sequence 未
+  逐項 assert。外部 GPIO 0/1 adapter、UI confirm 經 NC4 internal queue 仍待做。
+  WebMaster upload ACK timeout 偶發（matrix retry）。

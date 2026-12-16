@@ -187,7 +187,8 @@ uint32_t nc_mode_mirror_sync(nc_mode_mirror_t *m, const nc_mode_state_t *st)
     }
 
     // local 已到頂，下一個資料啱啱有；即刻自己 advance（如果係 playing）。
-    if (m->token == st->token && m->mode == st->mode &&
+    if (!m->follow_observed &&
+        m->token == st->token && m->mode == st->mode &&
         m->play_state == NC_MODE_PLAY_PLAYING &&
         m->steps_total > 0u && m->step >= m->steps_total &&
         m->next_valid && m->next_mode != 0u) {
@@ -200,6 +201,9 @@ uint32_t nc_mode_mirror_step(nc_mode_mirror_t *m, uint32_t n)
 {
     if (m == NULL || n == 0u || !m->initialized) {
         return 0;
+    }
+    if (m->follow_observed) {
+        return 0;              // LVGL mirror：step 只跟 manager；唔用 elapsed advance
     }
     if (m->mode == 0u || m->play_state != NC_MODE_PLAY_PLAYING) {
         return 0;
@@ -246,4 +250,23 @@ uint32_t nc_mode_mirror_step(nc_mode_mirror_t *m, uint32_t n)
         }
     }
     return ev;
+}
+
+bool nc_mode_mirror_reconcile_step(nc_mode_mirror_t *m, const nc_mode_state_t *st)
+{
+    if (m == NULL || st == NULL || !m->initialized) {
+        return false;
+    }
+    if (st->mode == 0u || st->token != m->token || st->mode != m->mode) {
+        return false;
+    }
+    uint32_t step = st->step;
+    if (st->steps_total > 0u && step > st->steps_total) {
+        step = st->steps_total;
+    }
+    if (m->step != step) {
+        m->step = step;
+        m->end_reported = 0u;
+    }
+    return true;
 }

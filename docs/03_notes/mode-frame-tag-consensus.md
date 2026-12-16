@@ -1,7 +1,7 @@
 # 模式生命週期移入 render_task＋pixel ring mode/step tag（共識＋實作，2026-12-16；schedule mirror 2026-12-17）
 
 > **狀態：** 2026-12-16 已實作＋host build／上板驗證；CPU 量測見 §12。
-> **2026-12-17：** mode schedule × subscriber mirror 已實作、host 46/46、上板 matrix 88/88，見 §13。
+> **2026-12-17：** mode schedule × subscriber mirror 已實作、host 46/46、上板 matrix 最終 91/91；LVGL 已改跟 manager observed step，見 §13／status §7.789。
 > 目的：固定資料契約同 ownership，並驗證呢個設計可以流暢支援
 > **LVGL（display 路徑）** 同 **pixel_effect_task（效果器）**。
 > 相關文件：`task-boundaries.md`、`state-ownership-plan.md`、`pixel-renderer.md`。
@@ -547,7 +547,9 @@ CP-F、ModeTest、控制面板 UI（`control_panel`）＋mode 1 `demo_eyes` 重�
   `ADVANCE`（local 自己到下一 instance）、`NEXT`（next info 變）、`STATE`
   （play_state／on_end／frame_ms 變）、`STOP`（active → mode 0）、`END`
   （local 到頂但未知 next）。全部 edge-triggered；mode 0 每 tick publish 只會第一次
-  發 STOP（初版每 tick STOP 的 log flood 已修）。
+  發 STOP（初版每 tick STOP 的 log flood 已修）。`follow_observed` flag（LVGL 用）
+  停用 sync auto-advance／`nc_mode_mirror_step`，改為每 tick
+  `nc_mode_mirror_reconcile_step` 跟 manager observed step。
 
 ### 13.2 Token／next 規則（避免同 mode 重播被誤讀）
 
@@ -580,37 +582,40 @@ CP-F、ModeTest、控制面板 UI（`control_panel`）＋mode 1 `demo_eyes` 重�
   停產等 manager token；新 token 出現先繼續。冇 completion 送出。
   Manager token 在 paint apply_done 之後（下一個 push tick publish）才追上；effect
   會提早停喺自己 total（等於通常 paint 已經到 total／freeze），避免多產 frame。
-- **lvgl_task**（實際喺 `nc_ui_spec.c` 的 `nc_ui_tick()`）：每 tick sync mirror，用
-  自己 elapsed（`now_ms - last`）÷ `frame_ms` 累積 local step；`cp_update_timer()`／
-  CP 綠點改讀 mirror current mode/step/total；冇 pixel／mirror 冇 mode 就 舊 weak
-  `nc_px_paint_*` → catalog preview fallback。UI 自己數的時間特性見 §13.5。
+- **lvgl_task**（實際喺 `nc_ui_spec.c` 的 `nc_ui_tick()`）：**唔用 elapsed／fps 計步**。
+  每 tick sync mirror 後用 `nc_mode_mirror_reconcile_step()` 跟 manager 發佈的
+  observed step；token／mode 只跟 manager（`follow_observed` mode：sync 唔自動
+  advance、`nc_mode_mirror_step()` no-op）。`cp_update_timer()`／CP 綠點讀 mirror
+  current mode/step/total；冇 pixel／mirror 冇 mode 就舊 weak `nc_px_paint_*` →
+  catalog preview fallback。LVGL fps 只影響 UI 幾時讀到新 snapshot（實測 token
+  update 12–16 ms），唔影響步數／mode 時間。
 - Paint／encode／ring contract 冇改；observed step→manager→queue→apply 既路線保留。
 
 ### 13.4 驗證（2026-12-17，本機 final）
 
-- Host：`bash tools/hosttest/run_all.sh` → 46/46；新增
-  `tools/hosttest/modeState_test` 62 checks（publisher roundtrip／seq、self-step、
-  same-mode new token、manager ahead／behind、END→next-late、pause／stop／off、
-  unknown total、STOP event 重發 regression）。
+- Host：`bash tools/hosttest/run_all.sh` → 46/46；`tools/hosttest/modeState_test`
+  **78 checks**（publisher roundtrip／seq、self-step、same-mode new token、manager
+  ahead／behind、END→next-late、pause／stop／off、unknown total、STOP event 重發、
+  follow_observed 唔自己 advance／reconcile only 同 token 校 step 等）。
 - Board：`python3 tools/mode_matrix_test.py --base http://127.0.0.1:8011` →
-  **88/88**（firmware `fw=bb0e0ab3-dirty`、app `d06cc411`；log 見 status §7.788）。
+  **91/91**（firmware `fw=c058e313-dirty`、app `4d413c60`；log 見 status §7.789）。
   覆蓋 mode 指令（0x3101/0x3103/0x3105/0x3106/0x3107/0xF06D/0xF06F/0xF087）、
   payload／type／id／empty 邊界、delay／pending 覆蓋／pause 取消 pending、on_end
   loop/stop/next、broadcast 0x3105/0x3106、local feed 忽略、self-fetch、
   auto_play queue（mmqa→mmqb→mmqc→mmqa、play_count=2、play_loop=1 skip）。
-- Mirror health window（0.8 s 正常 loop）：`effect self-step 3`、`LVGL self-step 3`、
-  `RESYNC 0`、`STOP-event flood 0`；effect 同 LVGL 都自己 advance 先、manager token
-  後追上，冇重複 reset。Manual：self-fetch 2 → remote，feed 7 ids → 0xF085 7 modes
-  reply `ok=1 n=7 named=7 src=2`（1.27 s），再 reload 返 local 2 modes。
-- 相關上板 build/image：1,691,440 B（0x19cf30）、sha
-  `9003023ae3e20998c41d5c401f66ff1412f18859eb498d4106e530101cedf3c1`。
+- Mirror health window（0.8 s 正常 loop，修正後）：`effect self-step 3`、LVGL self-step
+  **0**、UI mirror token 更新 3 次、effect RESYNC 0、STOP-event flood 0。LVGL token
+  lag（manager `mode 步數` → UI mirror RESYNC log）**[16, 12, 16] ms，max 16 ms**。
+  Manual：self-fetch 2 → remote，feed 7 ids → 0xF085 7 modes reply
+  `ok=1 n=7 named=7 src=2`（1.27 s），再 reload 返 local 2 modes。
+- 相關上板 build/image：1,691,392 B（0x19cf00）、sha
+  `b2a9e1debd6a1560f7ffeea79dfe41478032dda73c477076b0f946480031194b`。
 
 ### 13.5 限制／未做
 
-- LVGL elapsed-based local step 係 **approximate**：pipeline 實際 fps 低於 nominal 50
-  時，mirror 會早 manager 到大約 0.4–0.6 s／5.12 s 圈（log 見到 UI self-step 先、
-  manager token 後追上）。冇重複 reset，manager 0x3103 仍準；但舊「UI 倒數只由
-  observed step 推」的精確性已唔存在（用家接受時間差）。
+- LVGL 已唔用 elapsed 自己數步（見 §13.3）：每 tick reconcile 到 manager observed
+  step，token 更新量測 12–16 ms；舊 0.4–0.6 s 領先已移除。LVGL 自身 fps 唔再進入
+  範圍計算。未見長期 timer 累積誤差；係因為 step 直接跟 manager。
 - Effect 到 local total 後停產等 manager token；正常 boot／set／reload／auto
   queue 過，未做長時間 soak／manager 嚴重延遲 stress。
 - `hold_ms` timing、`play_interval` 獨立 sequence 未逐項 assert；queue 基本語義

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -713,18 +714,44 @@ class Matrix:
         evs = wm.log_tail(n=1500, since=base)
         lines = [e.get("text") or "" for e in evs if e.get("type") != "frame"]
         stop_flood = sum("mode mirror ev=0x20" in t for t in lines)
-        resync = sum("mode mirror ev=0x02" in t for t in lines)
+        eff_resync = sum("px_effect" in t and "mode mirror ev=0x02" in t
+                         for t in lines)
         eff_steps = sum("px_effect: mode self-step" in t for t in lines)
         ui_steps = sum("ui_spec: mode self-step" in t for t in lines)
+        ui_mirror_events = sum("ui_spec: mode mirror ev=" in t for t in lines)
         wm.check("mirror：loop 中 effect 自己數步（有 self-step）", eff_steps >= 1,
                  f"count={eff_steps}")
-        wm.check("mirror：loop 中 lvgl 自己數步（有 self-step）", ui_steps >= 1,
+        wm.check("mirror：LVGL 唔再用 elapsed 造 self-step", ui_steps == 0,
                  f"count={ui_steps}")
+        wm.check("mirror：LVGL mirror 跟 manager token 有更新",
+                 ui_mirror_events >= 1, f"count={ui_mirror_events}")
         wm.check("mirror：冇 STOP-event 洪水", stop_flood == 0, f"count={stop_flood}")
-        wm.check("mirror：正常同 mode 重播冇重複 RESYNC", resync == 0,
-                 f"count={resync}")
+        wm.check("mirror：effect 正常同 mode 重播冇 RESYNC", eff_resync == 0,
+                 f"count={eff_resync}")
+        # LVGL follower 的 token 更新應該喺 manager apply_done（log "mode 步數"）之後
+        # 一個 UI tick 內；用 uptime 對比，量化實際延遲。
+        def _uptime(text):
+            m = re.search(r"\((\d+)\)", text)
+            return int(m.group(1)) if m else None
+
+        mgr_times = [_uptime(t) for t in lines
+                     if "px_content: mode 步數：" in t and _uptime(t) is not None]
+        ui_times = [_uptime(t) for t in lines
+                    if "ui_spec: mode mirror ev=" in t and "token=" in t
+                    and _uptime(t) is not None]
+        lags = []
+        for ut in ui_times:
+            prev = [mt for mt in mgr_times if mt <= ut]
+            if prev:
+                lags.append(ut - max(prev))
+        wm.mark("LVGL mirror token lag (ms) from latest mode-apply log", str(lags))
+        if lags:
+            wm.check("mirror：LVGL token 更新 delay ≤ 100ms", max(lags) <= 100,
+                     f"max={max(lags)} lags={lags}")
         wm.mark("mirror log window", f"lines={len(lines)} self_effect={eff_steps} "
-                                   f"self_ui={ui_steps} resync={resync} stop={stop_flood}")
+                                   f"self_ui={ui_steps} ui_events={ui_mirror_events} "
+                                   f"eff_resync={eff_resync} stop={stop_flood} "
+                                   f"lag_ms={lags}")
 
     def t_auto_play_queue(self):
         wm = self.wm

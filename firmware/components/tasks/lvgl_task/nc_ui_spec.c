@@ -2660,12 +2660,11 @@ void nc_ui_request_reload(void)
     s_reload_req = true;
 }
 
-// ── mode schedule subscriber（lvgl_task 自己嘅 local mirror）────────────
-// 用家定案（2026-12-16）：manager 發佈 current/next + token + steps；LVGL
-// 自己 cache、自己數步、每一步對比；唔收 manager 嘅 completion 通知。
+// ── mode schedule subscriber（lvgl_task 嘅 local mirror）────────────────
+// 用家 2026-12-17 修正：LVGL fps 同效果步數／計時無關；timer step 只跟
+// manager 發佈的 observed step（每 tick reconcile），唔用 elapsed／fps 造 step。
+// LVGL 只 cache current/next + token 做顯示／對比；唔收 completion 通知。
 static nc_mode_mirror_t s_ui_mode_mirror;
-static uint32_t s_ui_mode_last_ms;
-static uint32_t s_ui_mode_acc_ms;
 
 static uint16_t ui_mode_current_mode(void)
 {
@@ -2675,10 +2674,11 @@ static uint16_t ui_mode_current_mode(void)
     return (nc_px_paint_current_mode != NULL) ? nc_px_paint_current_mode() : 0u;
 }
 
-static void ui_mode_mirror_tick(uint32_t now_ms)
+static void ui_mode_mirror_tick(void)
 {
     if (!s_ui_mode_mirror.initialized) {
         nc_mode_mirror_init(&s_ui_mode_mirror);
+        s_ui_mode_mirror.follow_observed = 1u;
     }
     nc_mode_state_t st;
     if (nc_mode_state_get(&st)) {
@@ -2692,45 +2692,18 @@ static void ui_mode_mirror_tick(uint32_t now_ms)
                      (unsigned)s_ui_mode_mirror.step,
                      (unsigned)s_ui_mode_mirror.steps_total);
         }
-        if ((ev & (NC_MODE_MIRROR_EV_INIT | NC_MODE_MIRROR_EV_RESYNC |
-                   NC_MODE_MIRROR_EV_ADVANCE)) != 0u) {
-            s_ui_mode_acc_ms = 0u;
-        }
-    }
-    const uint32_t dt = (s_ui_mode_last_ms == 0u) ? 0u
-                                                    : (now_ms - s_ui_mode_last_ms);
-    s_ui_mode_last_ms = now_ms;
-    if (s_ui_mode_mirror.initialized && s_ui_mode_mirror.mode != 0u &&
-        s_ui_mode_mirror.play_state == NC_MODE_PLAY_PLAYING) {
-        uint32_t dtc = dt;
-        if (dtc > 1000u) {
-            dtc = 1000u;
-        }
-        const uint32_t fms = s_ui_mode_mirror.frame_ms
-                                 ? s_ui_mode_mirror.frame_ms : 20u;
-        s_ui_mode_acc_ms += dtc;
-        const uint32_t n = s_ui_mode_acc_ms / fms;
-        if (n > 0u) {
-            s_ui_mode_acc_ms -= n * fms;
-            const uint32_t stev = nc_mode_mirror_step(&s_ui_mode_mirror, n);
-            if ((stev & (NC_MODE_MIRROR_EV_ADVANCE | NC_MODE_MIRROR_EV_END)) != 0u) {
-                ESP_LOGI(TAG, "mode self-step ev=0x%02x → token=%u mode=0x%04x step=%u/%u",
-                         (unsigned)stev, (unsigned)s_ui_mode_mirror.token,
-                         (unsigned)s_ui_mode_mirror.mode,
-                         (unsigned)s_ui_mode_mirror.step,
-                         (unsigned)s_ui_mode_mirror.steps_total);
-            }
-        }
-    } else {
-        s_ui_mode_acc_ms = 0u;
+        // 用家 2026-12-17：fps 同報數無關，唔准用 elapsed／wall clock 自己
+        // 造 step。LVGL 的 local mirror 每 tick 對比 manager 已發佈的 logical
+        // step，跟住同一個 step；token 亦只會跟 manager 發佈的換。
+        (void)nc_mode_mirror_reconcile_step(&s_ui_mode_mirror, &st);
     }
 }
 
 // 計時卡：由 mode schedule mirror 的 current step／total 推實際時間。
-// 2026-12-16 用家定案：mode manager 只發佈 current/next + token + total；
-// subscriber（LVGL）自己 cache、自己數步、每一步對比。呢個 mirror 用
-// frame_ms 自己累積（唔再問 manager 的 observed step），所以係「自己數」；
-// token／mode 換就重 sync。冇 pixel 管線／冇 mode 時仍退回目錄預覽。
+// 2026-12-17 用家定案：fps 同報數無關。LVGL 保留 local mirror，但唔用
+// elapsed／wall clock 造 step；每 tick compare manager 發佈的 logical step
+// （nc_mode_mirror_reconcile_step）。token／mode 亦只跟 manager。
+// 冇 pixel 管線／冇 mode 時仍退回目錄預覽。
 static void cp_update_timer(void)
 {
     if (!s_cp_active) {
@@ -2943,7 +2916,7 @@ void nc_ui_tick(uint32_t now_ms)
     if (!s_loaded) {
         return;
     }
-    ui_mode_mirror_tick(now_ms);
+    ui_mode_mirror_tick();
     nc_ui_registry_tick(now_ms);
     page_timers_poll();
     static uint32_t s_reg_gen_seen;
