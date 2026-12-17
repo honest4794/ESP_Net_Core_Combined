@@ -2,17 +2,17 @@
 
 > 2026-12-09：component `display_renderer` 改名 `sw/tft`；`nc_renderer_*` → `nc_tft_*`（下文歷史名稱保留）。
 >
-> **2026-12-17 用家定案（工具／firmware 分家）**：UI 設計拆成 **`firmware/ui_design/`**（firmware 正式版本
+> **2026-12-17 用家定案（工具／firmware 分家）**：UI 設計拆成 **`firmware/components/ui/lvgl/`**（firmware 正式版本
 > snapshot；build 唯一來源；冇 targets／variants）同 **`web_tools/ui_design/`**（WebMaster 工具工作區：
 > `targets/` HTML 設計項目、`variants/` 快照、工具 `pages/` 工作副本；獨立於 firmware、唔自動入 build）。
-> 本文下面舊 `ui_design/` 路徑：firmware 頁／theme／osd 等＝`firmware/ui_design/`；`targets/`／`variants/`＝
-> `web_tools/ui_design/`。出貨＝喺工具揀 `targets/<name>/fw/*.json` → 抄去 `firmware/ui_design/pages/` →
+> 本文下面舊 `ui_design/` 路徑：firmware 頁／theme／osd 等＝`firmware/components/ui/lvgl/`；`targets/`／`variants/`＝
+> `web_tools/ui_design/`。出貨＝喺工具揀 `targets/<name>/fw/*.json` → 抄去 `firmware/components/ui/lvgl/pages/` →
 > `ui_spec.py check` → build（見 status §7.791）。
 
 
 > 呢份係「一次過建立咗啲乜、點樣組合配置」嘅總表。權威現況仍然係
 > [`status.md`](status.md) §7.58x–§7.61x；設計 schema 見 [`../02_guides/ui-design.md`](../02_guides/ui-design.md)、
-> [`../../firmware/ui_design/README.md`](../../firmware/ui_design/README.md)（工具工作區 [`../../web_tools/ui_design/README.md`](../../web_tools/ui_design/README.md)）；管線見 [`../03_notes/display-pipeline.md`](../03_notes/display-pipeline.md)。
+> [`../../firmware/components/ui/lvgl/README.md`](../../firmware/components/ui/lvgl/README.md)（工具工作區 [`../../web_tools/ui_design/README.md`](../../web_tools/ui_design/README.md)）；管線見 [`../03_notes/display-pipeline.md`](../03_notes/display-pipeline.md)。
 
 ## 1. 硬體／板
 
@@ -24,7 +24,7 @@
 | 旋鈕 | A=41／B=42、confirm=9、back=8；**PCNT 硬件正交解碼**（phases=4／steps=4／filter 1 µs，2026-12-14）＋software fallback＋長按 700 ms |
 | 顯示路徑 | LVGL flush → tile ring（3 格）→ stage 鏈 → `display_renderer` → SPI |
 
-## 2. 11 頁（`firmware/ui_design/pages/`，全部可 FAT 熱載入）
+## 2. 11 頁（`firmware/components/ui/lvgl/pages/`，全部可 FAT 熱載入）
 
 | # | page id | 標題 | 內容／資料 |
 |---|---|---|---|
@@ -64,7 +64,7 @@
 | 頁面 JSON | ✅ FAT `/ui/pages/<id>.json`（1 s watch）／`/ui/start` 切頁 | dev `ui.action` |
 | theme／icons | ✅ FAT `/ui/theme.json`／`icons.json`（1 s watch、刪除都回復內嵌） | light／dark 內嵌＋NVS 記住 |
 | 字型 | ✅ FAT `/ui/fonts/zh_hant_16.bin`／`icons_16.bin`（1 s watch） | rebuild 後先 destroy 舊字型 |
-| OSD | ✅ FAT `/ui/osd.json`（1 s watch）；設計檔 `firmware/ui_design/osd.json` | 幾何／欄位／顏色／bars |
+| OSD | ✅ FAT `/ui/osd.json`（1 s watch）；設計檔 `firmware/components/ui/lvgl/osd.json` | 幾何／欄位／顏色／bars |
 | 亮度 | NVS（`display/bright`）reboot 保留；config `TFT.brightness` 只係預設 | UI slider／action |
 | OSD 開關 | NVS（`display/osd`） | ON 才 allocate（OFF 釋放 ≈23 KB heap） |
 | theme 模式 | NVS（`display/theme`） | FAT theme 有檔時優先 |
@@ -106,7 +106,7 @@ python3 tools/ui_soak.py --port /dev/cu.usbmodem11201 --addr 0x9830 --kind pages
   頂部「設計項目（風格）」**下拉選單**（一個風格一個項目，切換時模擬器＋設計目標一齊切）；
   頂部「設計項目」下拉（一個風格＝一個項目，切換時左右同步）；左邊＝**設計模擬器**
   （HTML 設計稿＋focus／旋鈕導覽，可操作），右邊＝**HTML 設計目標**（320×240 預覽／編輯）。
-  先用 HTML 改好風格，之後 agent 逐頁抄去 `firmware/ui_design/pages/` → build／上板。
+  先用 HTML 改好風格，之後 agent 逐頁抄去 `firmware/components/ui/lvgl/pages/` → build／上板。
 - 右邊**預設 HTML 預覽**（設計稿固定坐喺「設計目標」位置，唔浮動）：320×240；
   **多個設計項目**（一整個設計；唔同風格各自一個項目），每個項目**自己一組分頁**；
   預覽 footer 有 `＋ 項目`；按模擬器 header `✎ 編輯` 切去寫 HTML／CSS（CodeMirror）；
@@ -115,7 +115,7 @@ python3 tools/ui_soak.py --port /dev/cu.usbmodem11201 --addr 0x9830 --kind pages
   一個主控，可以係任何一頁（例如播放器）；`★ 設為主控` 即時切換。
 - **冇 UI 返回掣**：返回係實體操作（旋鈕按鍵），分頁標題置中、唔畫「‹ 返回」。
 - **工具定位**：呢個 view 係「設計＋模擬器」工具，**唔負責 firmware 整合**；左右都顯示同一份
-  HTML 設計（左可操作、右可編輯），改好之後下一步才抄去 `firmware/ui_design/pages/*.json`／C。
+  HTML 設計（左可操作、右可編輯），改好之後下一步才抄去 `firmware/components/ui/lvgl/pages/*.json`／C。
 - 模擬器 header 的 `⇄ JSON 設計` 切回原本功能：頁面 JSON 編輯／元件樹／設計版本
   （快照 → `web_tools/ui_design/variants/`）。
 - 用返外殼的 bench token 同元件（`.card`／`.btn`／`.chip`／`.sel`／CodeMirror），

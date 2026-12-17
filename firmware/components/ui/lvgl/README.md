@@ -1,4 +1,4 @@
-# `firmware/ui_design/` — 正式運行版本（firmware 專用 UI 設計 snapshot）
+# `firmware/components/ui/lvgl/` — 正式運行版本（firmware 專用 UI 設計 snapshot；data only／非 IDF component）
 
 > **呢度係 firmware 唯一嘅 UI 設計來源**（build 內嵌＋真機 FAT seed）。
 > 同 `web_tools/ui_design/`（WebMaster 設計工作區）**完全獨立**：兩邊唔會互相讀／寫。
@@ -16,3 +16,9 @@
 > Build：`firmware/components/tasks/lvgl_task/CMakeLists.txt`（`ui_page_pack.py` 打包 pages＋
 > 內嵌 theme/icons/osd/fonts）、`firmware/main/CMakeLists.txt`（內嵌 `ui.json` seed）。
 > 驗證：`tools/ui_spec.py check`（預設讀呢度）、`check-baseline`；`run_all.sh` 有閘門。
+>
+> **冇 `components/sw/lvgl` 組件**：LVGL 9.6 仍由 `tasks/lvgl_task/idf_component.yml` 的
+> managed component fetch；UI runtime＋task／display wrapper 全部由
+> `firmware/components/tasks/lvgl_task/` 一手處理（唔另開 tool／library component）。
+> 呢個 `ui/lvgl/` 只放 **UI 設計 snapshot**（pages／theme／fonts／baseline），**唔係 IDF component**
+> （冇 CMakeLists／唔編譯；由 `tasks/lvgl_task` 嘅 CMake 直接引用路徑打包）。

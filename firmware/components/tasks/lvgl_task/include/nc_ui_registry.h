@@ -1,6 +1,6 @@
 // nc_ui_registry — page 自動登記（embedded pages ＋ FAT /data/ui/pages/*.json）。
 //
-// 目的：加一頁 = 放一個 JSON（build-time 放 firmware/ui_design/pages/，runtime 放 FAT），
+// 目的：加一頁 = 放一個 JSON（build-time 放 firmware/components/ui/lvgl/pages/，runtime 放 FAT），
 // 佢自動成為 Home／Category 的一個選擇；唔需要改 C／project.pages[]／import 清單。
 //
 // 契約：

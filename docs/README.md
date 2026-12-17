@@ -1,7 +1,7 @@
 # esp_Net-Core 文件索引
 
 > **用途**：全部文件的單一入口。依「你是誰」分五類，從這裡找你要的。
-> **最後整理**：2026-12-17（TFT 驅動統一＋FAT 來源／cache 流程：來源 `/data/tft/<ID>.json`、boot 打包 `/data/cache/tft.ncst`（NCTFT）、loader 只讀 cache（`src=cache`）、repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`、移除型號 class 層；統一 cache key 字典 Option A（fixed 9，新增 `tft`）＋WebMaster 快取頁；`.ncc`／`.ncr` 退役；**§7.789 ST7789 真機 USB 驗證：OTA→`src=cache`、cache-only 開機、`panel_use` PASS、claim bug `00c7f3bf`**；**UI 設計分家 §7.791：`firmware/ui_design/` 正式＋`web_tools/ui_design/` 工具工作區，舊 root `ui_design/` 冇咗**）
+> **最後整理**：2026-12-17（TFT 驅動統一＋FAT 來源／cache 流程：來源 `/data/tft/<ID>.json`、boot 打包 `/data/cache/tft.ncst`（NCTFT）、loader 只讀 cache（`src=cache`）、repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`、移除型號 class 層；統一 cache key 字典 Option A（fixed 9，新增 `tft`）＋WebMaster 快取頁；`.ncc`／`.ncr` 退役；**§7.789 ST7789 真機 USB 驗證：OTA→`src=cache`、cache-only 開機、`panel_use` PASS、claim bug `00c7f3bf`**；**UI 設計分家 §7.791：`firmware/components/ui/lvgl/` 正式＋`web_tools/ui_design/` 工具工作區，舊 root `ui_design/` 冇咗**）
 >
 > **快取系統（cache）入口**：最終權威 → [`03_notes/cache-files.md`](03_notes/cache-files.md)；
 > NCDICT 格式／API／lifecycle → [`03_notes/cache-dictionary.md`](03_notes/cache-dictionary.md)；
@@ -16,7 +16,7 @@
 > cache 流程（`tft.ncst`／NCTFT／字典 `tft`）→ [`03_notes/cache-files.md`](03_notes/cache-files.md) §2.12；
 > 驗證數字＋未上板聲明 → [`00_pm/status.md`](00_pm/status.md) §7.789（ST7789 真機 USB 驗證）；§7.788（cache 流程 host／build）、§7.787（FAT-only 來源版）、§7.786（首版 embedded）係歷史。
 >
-> **UI 設計（2026-12-17 工具／firmware 分家）入口**：firmware 正式版本 snapshot → [`firmware/ui_design/`](../firmware/ui_design/README.md)（build 唯一來源；冇 targets／variants）；WebMaster 工具工作區 → [`web_tools/ui_design/`](../web_tools/ui_design/README.md)（targets／variants／工具 pages；獨立、唔自動入 build）；指南 → [`02_guides/ui-design.md`](02_guides/ui-design.md)、[`02_guides/lvgl-studio.md`](02_guides/lvgl-studio.md)；現況 → [`00_pm/status.md`](00_pm/status.md) §7.791；流程＝工具揀 `targets/<name>/fw/*.json` → 抄去 `firmware/ui_design/pages/` → `ui_spec.py check` → build。
+> **UI 設計（2026-12-17 工具／firmware 分家）入口**：firmware 正式版本 snapshot → [`firmware/components/ui/lvgl/`](../firmware/components/ui/lvgl/README.md)（build 唯一來源；冇 targets／variants）；WebMaster 工具工作區 → [`web_tools/ui_design/`](../web_tools/ui_design/README.md)（targets／variants／工具 pages；獨立、唔自動入 build）；指南 → [`02_guides/ui-design.md`](02_guides/ui-design.md)、[`02_guides/lvgl-studio.md`](02_guides/lvgl-studio.md)；現況 → [`00_pm/status.md`](00_pm/status.md) §7.791；流程＝工具揀 `targets/<name>/fw/*.json` → 抄去 `firmware/components/ui/lvgl/pages/` → `ui_spec.py check` → build。
 
 ## 五個分類怎麼選
 
@@ -80,8 +80,8 @@
 | [connectivity.md](02_guides/connectivity.md) | **連線方式怎麼選**：`lan` / `wifi` / `bt` / `espnow` 的分別、每個參數的意思、能力矩陣（哪塊板支援什麼）、一起開會怎樣、藍牙專章 |
 | [esp-webmaster-test.md](02_guides/esp-webmaster-test.md) | **ESP WebMaster 上板驗收（CDC FAT）**：build/flash、COM 選擇（P4 JTAG vs OTG）、列出／上傳／pending／confirm／undo／下載／刪除／OTA 的逐步預期結果、失敗模式對照、要留低嘅證據 |
 | [lvgl-studio.md](02_guides/lvgl-studio.md) | **WebMaster LVGL Studio（2026-12-06；已併入 SPA；2026-12-17 工具工作區獨立於 firmware）**：rail「LVGL」＝`#lvgl` view，左邊真機 `.bin` 字型**真 LVGL（wasm）**模擬項目的復現頁（冇 JS canvas 切換）；右邊**HTML 設計目標**（預覽固定在設計目標位置；`✎ 編輯` 寫稿、`JSON` 切回；多項目×多分頁、自動儲存）同可切換的 JSON／元件樹／設計版本；共用外殼連線狀態同終端；真機 `0x1401 HW_CTL` 與模擬操作分開 |
-| [ui-feature-matrix.md](00_pm/ui-feature-matrix.md) | **UI／顯示功能總覽（2026-12-06；2026-12-17 分家註）**：11 頁（`firmware/ui_design/pages/`）、widget／items／chart、輸入模型、熱載入／NVS 矩陣、驗證工具同實測數字、未做清單 |
-| [ui-design.md](02_guides/ui-design.md) | **LVGL UI 設計系統（2026-12-05；2026-12-06 多頁；2026-12-17 分家）**：**`firmware/ui_design/` 正式版本 snapshot（build 唯一來源）／`web_tools/ui_design/` WebMaster 工具工作區**（targets／variants；獨立）；JSON spec（theme token／action／binding）、真機 `.bin` 字型、`ui_spec.py` 驗證（預設讀 `firmware/ui_design/`；工具工作區用 `--ui-dir web_tools/ui_design`；爆界／缺字／未知 token 全擋）、PNG 預覽、baseline；**11 頁**（launcher＋10）＋page packer＋多頁導覽（`page.enter/back`、FAT 熱切頁、list 滾動） |
+| [ui-feature-matrix.md](00_pm/ui-feature-matrix.md) | **UI／顯示功能總覽（2026-12-06；2026-12-17 分家註）**：11 頁（`firmware/components/ui/lvgl/pages/`）、widget／items／chart、輸入模型、熱載入／NVS 矩陣、驗證工具同實測數字、未做清單 |
+| [ui-design.md](02_guides/ui-design.md) | **LVGL UI 設計系統（2026-12-05；2026-12-06 多頁；2026-12-17 分家）**：**`firmware/components/ui/lvgl/` 正式版本 snapshot（build 唯一來源）／`web_tools/ui_design/` WebMaster 工具工作區**（targets／variants；獨立）；JSON spec（theme token／action／binding）、真機 `.bin` 字型、`ui_spec.py` 驗證（預設讀 `firmware/components/ui/lvgl/`；工具工作區用 `--ui-dir web_tools/ui_design`；爆界／缺字／未知 token 全擋）、PNG 預覽、baseline；**11 頁**（launcher＋10）＋page packer＋多頁導覽（`page.enter/back`、FAT 熱切頁、list 滾動） |
 | [fps-stability.md](02_guides/fps-stability.md) | **FPS 穩定度量測**：`nc_fps_clock` 的時間緩衝、`0xF081`／`0xF082`、四支工具（快測／ppm／長跑／夜間）的用法 |
 
 ---

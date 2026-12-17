@@ -9,9 +9,9 @@
 
 > **2026-12-17 用家定案（工具／firmware 分家）**：WebMaster 網頁工具同 firmware **完全獨立、唔共享 UI
 > 設計**。LVGL Studio 讀寫嘅係**工具工作區 `web_tools/ui_design/`**（`targets/` HTML 設計項目、
-> `variants/` 快照、工具 `pages/` 工作副本）；firmware 正式版本喺 **`firmware/ui_design/`**（build
+> `variants/` 快照、工具 `pages/` 工作副本）；firmware 正式版本喺 **`firmware/components/ui/lvgl/`**（build
 > 唯一來源；冇 targets／variants）。兩邊唔會互相讀寫；工具改動唔會自動入 firmware。出貨流程：喺工具
-> 揀 `targets/<name>/fw/*.json` → 抄去 `firmware/ui_design/pages/`（＋更新 `project.json` pages）→
+> 揀 `targets/<name>/fw/*.json` → 抄去 `firmware/components/ui/lvgl/pages/`（＋更新 `project.json` pages）→
 > `tools/ui_spec.py check` → build。下面舊「`ui_design/`」字眼如指工具側＝`web_tools/ui_design/`。
 >
 > **2026-12-07 重整**：舊版只有**一套**復現（全 studio 共用 `web_tools/ui_design/pages/*.json`），
@@ -68,7 +68,7 @@
 - **未復現唔會造假**：項目冇 `fw/` 就出「呢個設計項目未有 LVGL 復現」＋三個動作
   （`＋ 開一頁復現`／`由工具工作區匯入`／`去 JSON 睇`），唔會借用工具工作區 pages 或者上一個項目嘅頁。
 - **HTML 先行**：改風格／排版／文案用右邊 HTML（快、彈性大）；改好之後才由 agent 逐步
-  抄去 `firmware/ui_design/pages/*.json`，再 build／上板（LV 版本到時同呢份設計對齊）。
+  抄去 `firmware/components/ui/lvgl/pages/*.json`，再 build／上板（LV 版本到時同呢份設計對齊）。
 - **主控頁＝滾動選單**：320×240 一屏大約 3–4 行，其他分頁向下捲；唔好逼一頁顯示晒所有嘢。
 - **操作只有四個**：旋鈕 ◀／旋鈕 ▶／確認／返回；設計稿只考慮 encoder 導覽，唔靠 touch／滑鼠。
 - **UI 上冇「返回」**：返回係實體操作（旋鈕按鍵），唔係畫面元素——分頁標題置中，
@@ -120,7 +120,7 @@
 web_tools/ui_design/targets/<項目>/
   project.json      version=2／id／name／home／pages[{id,title,role,file}]／fw{start,bind}／updated_at
   pages/<id>.html   每個分頁一份 HTML（320×240 設計稿）
-  fw/<id>.json      該分頁的 LVGL 復現（同 firmware/ui_design/pages/ 同一種 spec）
+  fw/<id>.json      該分頁的 LVGL 復現（同 firmware/components/ui/lvgl/pages/ 同一種 spec）
 ```
 
 ```jsonc
@@ -139,9 +139,9 @@ web_tools/ui_design/targets/<項目>/
 - `fw` 區塊由復現 API 維護；`PUT /api/lvgl/targets/{slug}`（存 HTML）**唔會**清走它。
 
 - 呢啲係**工具工作區**嘅設計目標＋模擬器復現（`web_tools/ui_design/targets/`），**唔會**入 firmware
-  build（`ui_page_pack.py` 只讀 `firmware/ui_design/`；`ui_spec.py` 預設只掃 `firmware/ui_design/pages/`）。
-- 傾好之後，agent 照 HTML 稿抄去 `firmware/ui_design/pages/*.json`（＋project.json pages），再跑
-  `python3 tools/ui_spec.py check`（預設讀 `firmware/ui_design/`）＋baseline，最後 build／上板。
+  build（`ui_page_pack.py` 只讀 `firmware/components/ui/lvgl/`；`ui_spec.py` 預設只掃 `firmware/components/ui/lvgl/pages/`）。
+- 傾好之後，agent 照 HTML 稿抄去 `firmware/components/ui/lvgl/pages/*.json`（＋project.json pages），再跑
+  `python3 tools/ui_spec.py check`（預設讀 `firmware/components/ui/lvgl/`）＋baseline，最後 build／上板。
 - 工具工作區檢查：`python3 tools/ui_spec.py check --ui-dir web_tools/ui_design`。
 - 詳見 [`web_tools/ui_design/targets/README.md`](../../web_tools/ui_design/targets/README.md)。
 
@@ -157,7 +157,7 @@ web_tools/ui_design/targets/<項目>/
 重新編譯 wasm**。
 
 **點編輯**：左邊揀好頁 → 右邊 `JSON` → 改 → `套用到模擬`＝寫入 `fw/<id>.json` ＋ 真 LVGL
-即刻重畫（同一個動作，唔會改動 firmware 正式設計 `firmware/ui_design/` 或工具工作區 `pages/`）。
+即刻重畫（同一個動作，唔會改動 firmware 正式設計 `firmware/components/ui/lvgl/` 或工具工作區 `pages/`）。
 
 寫復現 JSON 的四個硬限制（顏色只認 `0xRRGGBB`／中文字型只有 `zh`(16) 同 `zh_s`(12，221 字)
 ／真 LVGL 只建 `obj`/`label`/`slider`/`bar`／`list`/`switch`/`chart`/`icon` 唔會出現喺
@@ -288,7 +288,7 @@ web_tools/ui_design/targets/<項目>/
 - **wasm 的互動是通用 interpreter**：focus 跟 `doc.nav`、確認＝發 `on_press` action；
   不是真 firmware runtime（`0x310x` 等 action 只會交 WebMaster 的 JS 處理／toast）。
   控制面板頁例外，保留輪式模式＋亮度 harness。
-- 復現頁要落地去韌體，仍然係 agent 抄去 `firmware/ui_design/pages/*.json`＋跑 `ui_spec`（預設讀 `firmware/ui_design/`）＋build。
+- 復現頁要落地去韌體，仍然係 agent 抄去 `firmware/components/ui/lvgl/pages/*.json`＋跑 `ui_spec`（預設讀 `firmware/components/ui/lvgl/`）＋build。
 - 真 LVGL 唔 resolve theme token、中文字型只有 `zh`(16)／`zh_s`(12，221 字)。
 - 左 pane 的 JS canvas 只係**內部 layout／元件樹計算**（DOM 留著但 `display:none`），
   唔會顯示；所以唔存在「兩邊 layout 差異」嘅用家可見問題。

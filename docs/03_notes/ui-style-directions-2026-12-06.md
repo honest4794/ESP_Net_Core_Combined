@@ -1,7 +1,7 @@
 # UI 風格提案：三個參考系的落地設計（2026-12-06）
 
 > **2026-12-17 註**：UI 設計已分家——本文件係歷史設計紀錄；設計稿現喺工具工作區 `web_tools/ui_design/targets/`，
-> firmware 正式版本喺 `firmware/ui_design/`（見 status §7.791）。
+> firmware 正式版本喺 `firmware/components/ui/lvgl/`（見 status §7.791）。
 >
 > **這份是什麼**：用家提供三個「有特色、設計得不錯」的專案做參考，要求按它們的風格設計。
 > 我們把它們各自的視覺語言抽出來，落成 **320×240、繁體中文、可行到 LVGL 的 HTML 設計稿**，
@@ -12,7 +12,7 @@
 
 > **2026-12-06 工作模式**：工具**左右都顯示同一份 HTML 設計**——左邊可操作模擬（focus／
 > 四個操作）、右邊設計目標預覽／編輯；頂部「設計項目」下拉揀風格（一個項目＝一個完整設計）。
-> 先用 HTML 改好風格，之後才逐頁抄去 `firmware/ui_design/pages/*.json`／C。
+> 先用 HTML 改好風格，之後才逐頁抄去 `firmware/components/ui/lvgl/pages/*.json`／C。
 >
 > **2026-12-06 決定**：用家選咗 **RenderDock 玻璃膠囊**。目前項目 **8 頁**：
 > `home`＝**控制台選單**（★ 主控／開機進入；滾動選單，**第一項＝控制面板**），其餘分頁
@@ -130,7 +130,7 @@
 
 ## 下一步建議
 
-1. **方向已選 RenderDock**；下一步把它落成 `firmware/ui_design/pages/*.json`＋theme token，
+1. **方向已選 RenderDock**；下一步把它落成 `firmware/components/ui/lvgl/pages/*.json`＋theme token，
    跑 `ui_spec check` → build → 上板（主控畫面／分頁角色一齊對應 `project.json.start`）。
 2. 三個方向都各有 1–2 個「LVGL 目前 spec 未支援」的點（見上：mono 數字、漸層、
    正圓按鈕、彩色 group label）；揀定方向後我可以先補 spec／widget，再實作。

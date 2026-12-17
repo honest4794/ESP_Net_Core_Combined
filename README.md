@@ -40,7 +40,7 @@ esp_Net-Core/
 │  │  ├─ tasks/                 *_tasks：任務（hw_gpio、pixel、render）
 │  │  ├─ host/ncm/              外部任務宿主（loader＋WAMR 引擎；NC_ENABLE_NCM）
 │  │                            測試＝名字 test_*（同層，冇 dev/）；OFF 時唔編譯、唔存在
-│  ├─ ui_design/                UI 設計正式版本 snapshot（build 唯一來源；pages／theme／fonts／baseline；冇 targets／variants）
+│  ├─ components/ui/lvgl/       UI 設計正式版本 snapshot（data only；非 IDF component；build 唯一來源；冇 targets／variants；runtime 喺 tasks/lvgl_task）
 │  ├─ sdkconfig.defaults        共通建置配置（晶片層）
 │  ├─ partitions.csv            分割表
 │  └─ build/  managed_components/  sdkconfig  ← 生成物，不進 git
@@ -105,7 +105,7 @@ esp_Net-Core/
 | 某個設定放哪、改完怎樣生效（WiFi／燈／幀率） | [docs/02_guides/configuration.md](docs/02_guides/configuration.md) |
 | 可以設定什麼、範圍幾多、怎樣設定（schema） | [docs/02_guides/config-schema.md](docs/02_guides/config-schema.md) |
 | 開新 project 的起點（用現有 project config 做 template；`ports/presets/` 已於 2026-12-17 移除） | `ports/project/<chip>/<board>/`（例 `ports/project/S3/ESP32-S3-Generic-PSRAM/`） |
-| 改 LVGL 畫面／UI 設計（工具 vs firmware 分家） | [docs/02_guides/ui-design.md](docs/02_guides/ui-design.md)（工具工作區 `web_tools/ui_design/` → 抄去 `firmware/ui_design/`） |
+| 改 LVGL 畫面／UI 設計（工具 vs firmware 分家） | [docs/02_guides/ui-design.md](docs/02_guides/ui-design.md)（工具工作區 `web_tools/ui_design/` → 抄去 `firmware/components/ui/lvgl/`；design data 非 component，runtime 喺 `tasks/lvgl_task/`） |
 | 怎麼跑測試、數字怎麼判讀 | [docs/02_guides/testing.md](docs/02_guides/testing.md) |
 | 要調緩衝／棧、要證明「沒變慢」 | [docs/02_guides/measurement-method.md](docs/02_guides/measurement-method.md) |
 | 有線／無線／藍牙／ESP-NOW 怎麼選 | [docs/02_guides/connectivity.md](docs/02_guides/connectivity.md) |

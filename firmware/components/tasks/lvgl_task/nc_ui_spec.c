@@ -1,14 +1,14 @@
 // nc_ui_spec.c — JSON spec → LVGL（設計層解釋器）。
 //
 // 輸入（優先次序）：
-//   pages：FAT `/data/ui/pages/<id>.json`（熱載入）→ 內嵌 `firmware/ui_design/pages/*.json` pack；
+//   pages：FAT `/data/ui/pages/<id>.json`（熱載入）→ 內嵌 `firmware/components/ui/lvgl/pages/*.json` pack；
 //          開機頁 = FAT `/data/ui/start`（純文字 id）→ project.json 的 start／pages[0]。
 //          舊 `/data/ui/page.json` 仍然支援（當係 settings 頁覆蓋，dev 相容）。
-//   theme：FAT `/data/ui/theme.json` → 內嵌 `firmware/ui_design/theme.json`
-//   icons：FAT `/data/ui/icons.json` → 內嵌 `firmware/ui_design/icons.json`
-//   fonts：內嵌 `firmware/ui_design/fonts/*.bin`（M2 固定；字型檔大，熱載入另議）
+//   theme：FAT `/data/ui/theme.json` → 內嵌 `firmware/components/ui/lvgl/theme.json`
+//   icons：FAT `/data/ui/icons.json` → 內嵌 `firmware/components/ui/lvgl/icons.json`
+//   fonts：內嵌 `firmware/components/ui/lvgl/fonts/*.bin`（M2 固定；字型檔大，熱載入另議）
 //
-// 只支援 spec v1 的子集（同 `firmware/ui_design/README.md` 一致）：
+// 只支援 spec v1 的子集（同 `firmware/components/ui/lvgl/README.md` 一致）：
 //   screen／obj／label／icon／switch／bar／arc／button；
 //   bind: text／checked／value（單 key 或 {fmt,args}，%s）；
 //   on_change（switch）／on_press（button）→ 具名 action；
@@ -2414,7 +2414,7 @@ static bool load_page_embedded(const char *id)
 {
     const nc_ui_page_src_t *src = find_page_src(id);
     if (src == NULL) {
-        ESP_LOGE(TAG, "內嵌 pack 冇 page %s（firmware/ui_design/project.json pages[]）", id);
+        ESP_LOGE(TAG, "內嵌 pack 冇 page %s（firmware/components/ui/lvgl/project.json pages[]）", id);
         s_errors++;
         return false;
     }

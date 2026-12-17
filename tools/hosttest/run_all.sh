@@ -22,14 +22,14 @@ if ! python3 "$ROOT/tools/panel_check.py" >/dev/null; then
     echo "—— panel descriptor 檢查失敗（跑 python3 tools/panel_check.py 睇詳情）"
     exit 1
 fi
-# UI 設計（firmware/ui_design/＝正式運行版本）：JSON 結構／幾何／token／字型覆蓋／action／binding
+# UI 設計（firmware/components/ui/lvgl/＝正式運行版本）：JSON 結構／幾何／token／字型覆蓋／action／binding
 if ! python3 "$ROOT/tools/ui_spec.py" check >/dev/null; then
-    echo "—— firmware/ui_design 檢查失敗（跑 python3 tools/ui_spec.py check 睇詳情）"
+    echo "—— firmware/components/ui/lvgl 檢查失敗（跑 python3 tools/ui_spec.py check 睇詳情）"
     exit 1
 fi
 # 設計基線：改過設計就要重跑 `python3 tools/ui_spec.py baseline`
 if ! python3 "$ROOT/tools/ui_spec.py" check-baseline >/dev/null; then
-    echo "—— firmware/ui_design baseline 漂移（確認改動後跑 python3 tools/ui_spec.py baseline）"
+    echo "—— firmware/components/ui/lvgl baseline 漂移（確認改動後跑 python3 tools/ui_spec.py baseline）"
     exit 1
 fi
 # WebMaster 設計工作區（web_tools/ui_design/；獨立於 firmware，唔影響 build）

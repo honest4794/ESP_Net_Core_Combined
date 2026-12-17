@@ -1,18 +1,23 @@
-# UI 設計指南（`firmware/ui_design/` 正式版 ＋ `web_tools/ui_design/` 工具工作區 ＋ `tools/ui_*`）
+# UI 設計指南（`firmware/components/ui/lvgl/` 正式版 ＋ `web_tools/ui_design/` 工具工作區 ＋ `tools/ui_*`）
 
 > **這一頁給誰**：要改 LVGL 畫面、但又唔想每次 rebuild／燒錄的人。
-> **一句話**：UI 係**資料**（JSON）唔係 C；正式版本喺 **`firmware/ui_design/`**（firmware build 唯一來源）；
+> **一句話**：UI 係**資料**（JSON）唔係 C；正式版本喺 **`firmware/components/ui/lvgl/`**（firmware build 唯一來源）；
 > WebMaster 設計工作區喺 **`web_tools/ui_design/`**（工具側；同 firmware **完全獨立、唔共享**）。
 > **狀態**：設計系統 v1（2026-12-05）已落地；pilot 頁 `settings`。LVGL runtime 係
 > `docs/00_pm/display-lvgl-plan.md` 嘅 M2。
 >
-> **2026-12-17 用家定案（分家）**：舊 root `ui_design/` 已拆成兩邊——`firmware/ui_design/`＝正式運行版本
+> **2026-12-17 用家定案（分家）**：舊 root `ui_design/` 已拆成兩邊——`firmware/components/ui/lvgl/`＝正式運行版本
 > snapshot（`project.json`／`ui.json`／`theme*.json`／`icons.json`／`osd.json`／`actions.json`／
 > `bindings.json`／`fonts/*.bin`／`pages/*.json`／`baseline.json`；**冇** `targets/`／`variants/`）；
 > `web_tools/ui_design/`＝WebMaster 工具工作區（`targets/` HTML 設計項目、`variants/` 快照、工具 `pages/`
 > 工作副本、themes／fonts；**唔會自動入 firmware**）。兩邊唔會互相讀寫；喺工具做好設計 → 用家揀邊份 →
-> agent／人手抄 `targets/<name>/fw/*.json` 去 `firmware/ui_design/pages/`（＋`project.json` pages）→
-> `ui_spec.py check` → build。`tools/ui_*` **預設讀 `firmware/ui_design/`**；工具工作區要 `--ui-dir web_tools/ui_design`。
+> agent／人手抄 `targets/<name>/fw/*.json` 去 `firmware/components/ui/lvgl/pages/`（＋`project.json` pages）→
+> `ui_spec.py check` → build。`tools/ui_*` **預設讀 `firmware/components/ui/lvgl/`**；工具工作區要 `--ui-dir web_tools/ui_design`。
+>
+> **位置（2026-12-17 用家跟 參考專案擺法定案）**：`firmware/components/ui/lvgl/` **只係 UI 設計 data
+> snapshot**（**唔係 IDF component**：冇 CMakeLists／唔編譯）；UI runtime／task／display wrapper 仍由
+> **`firmware/components/tasks/lvgl_task/`** 一手處理；**冇** `components/sw/lvgl`／另開 tool component；
+> LVGL 9.6 仍由 `tasks/lvgl_task/idf_component.yml` managed component fetch。
 
 ---
 
@@ -20,7 +25,7 @@
 
 | 位置 | 角色 | 邊個改 |
 |---|---|---|
-| **`firmware/ui_design/`** | **firmware 正式版本 snapshot**（版面、文字、風格 token、字型、icon、action 名；build 唯一來源；**冇** targets／variants） | agent／人手由工具工作區揀稿抄入 |
+| **`firmware/components/ui/lvgl/`** | **firmware 正式版本 snapshot**（data only／非 IDF component；版面、文字、風格 token、字型、icon、action 名；build 唯一來源；**冇** targets／variants） | agent／人手由工具工作區揀稿抄入 |
 | **`web_tools/ui_design/`** | **WebMaster 工具工作區**（HTML 設計 `targets/`、`variants/` 快照、工具 `pages/` 工作副本；獨立於 firmware；改動唔會自動入 build） | 你／WebMaster LVGL Studio |
 | `tools/ui_fontbin.py` | 真機 `.bin` 字型解析（量度＋繪製）；預覽同 C 版共用同一份字型 | 唔使改 |
 | `tools/ui_spec.py` / `ui_preview.py` | 驗證／基線／PNG 預覽 | 唔使改 |
@@ -35,9 +40,9 @@
 
 ```bash
 # ⓪ 工具工作區（WebMaster）：改 web_tools/ui_design/targets/<design>/…；定稿揀 targets/<design>/fw/*.json
-#   抄去 firmware/ui_design/pages/<page>.json ＋更新 firmware/ui_design/project.json pages[]
-# ① 改正式設計：firmware/ui_design/pages/<page>.json、theme.json…（工具工作區檢查用 --ui-dir web_tools/ui_design）
-# ② 驗證（幾何／token／字型／icon／action／binding／缺字；預設讀 firmware/ui_design/）
+#   抄去 firmware/components/ui/lvgl/pages/<page>.json ＋更新 firmware/components/ui/lvgl/project.json pages[]
+# ① 改正式設計：firmware/components/ui/lvgl/pages/<page>.json、theme.json…（工具工作區檢查用 --ui-dir web_tools/ui_design）
+# ② 驗證（幾何／token／字型／icon／action／binding／缺字；預設讀 firmware/components/ui/lvgl/）
 python3 tools/ui_spec.py check
 
 # ③ 預覽（同真機同一份字型；PNG 出 artifacts/ui_preview/）
@@ -84,12 +89,12 @@ python3 tools/ui_spec.py check-baseline
 
 | 檔案 | 角色 |
 |---|---|
-| `firmware/ui_design/project.json` | display 尺寸、theme 綁定、字型、pages 清單 |
-| `firmware/ui_design/theme.json` | traework v1.0.0 token（13 色／radii／字級／focus） |
-| `firmware/ui_design/pages/*.json` | 頁面 widget 樹（schema v1，見 `firmware/ui_design/README.md`） |
-| `firmware/ui_design/actions.json` / `bindings.json` | 設計↔C 嘅行為／資料契約 |
-| `firmware/ui_design/icons.json` / `fonts/*.bin` | 圖示碼點／真機字型（sha256 記在 baseline） |
-| `firmware/ui_design/baseline.json` | 設計基線（`ui_spec.py baseline` 生成；CI 比對） |
+| `firmware/components/ui/lvgl/project.json` | display 尺寸、theme 綁定、字型、pages 清單 |
+| `firmware/components/ui/lvgl/theme.json` | traework v1.0.0 token（13 色／radii／字級／focus） |
+| `firmware/components/ui/lvgl/pages/*.json` | 頁面 widget 樹（schema v1，見 `firmware/components/ui/lvgl/README.md`） |
+| `firmware/components/ui/lvgl/actions.json` / `bindings.json` | 設計↔C 嘅行為／資料契約 |
+| `firmware/components/ui/lvgl/icons.json` / `fonts/*.bin` | 圖示碼點／真機字型（sha256 記在 baseline） |
+| `firmware/components/ui/lvgl/baseline.json` | 設計基線（`ui_spec.py baseline` 生成；CI 比對） |
 | `web_tools/ui_design/targets/<design>/` | WebMaster 設計目標（HTML＋`fw/*.json` 復現；工具側，唔入 build） |
 | `tools/ui_fontbin.py` | LVGL bin 字型解析＋Pillow 繪製 |
 | `tools/ui_spec.py` | 驗證器＋基線工具 |
@@ -114,8 +119,8 @@ python3 tools/ui_spec.py check-baseline
 ## 7. Runtime／多頁（2026-12-06）
 
 - `firmware/components/tasks/display_task/nc_ui_spec.c` 係解釋器：pages 由
-  `firmware/ui_design/project.json` 的 `pages[]` 列出，`tools/ui_page_pack.py`（預設讀
-  `firmware/ui_design/`）build 時打包成 `nc_ui_pages_gen.c`（加頁＝加 JSON＋project.json 一行，唔使改 CMake／C）。
+  `firmware/components/ui/lvgl/project.json` 的 `pages[]` 列出，`tools/ui_page_pack.py`（預設讀
+  `firmware/components/ui/lvgl/`）build 時打包成 `nc_ui_pages_gen.c`（加頁＝加 JSON＋project.json 一行，唔使改 CMake／C）。
 - 開機頁：FAT `/data/ui/start`（純文字 page id，dev）→ `project.start` → pages[0]。
 - 單頁熱載入：FAT `/data/ui/pages/<id>.json` 按 mtime 重載當前頁；`/ui/start` 有變 → 1 秒內切頁
   （dev／自動化用）。
@@ -211,7 +216,7 @@ python3 tools/ui_spec.py check-baseline
 
 ## 15. OSD 設計資料（`osd.json`，2026-12-06）
 
-- OSD 外觀唔再硬寫：`firmware/ui_design/osd.json`（內嵌）＋FAT `/data/ui/osd.json`（熱載入，1 秒內）。
+- OSD 外觀唔再硬寫：`firmware/components/ui/lvgl/osd.json`（內嵌）＋FAT `/data/ui/osd.json`（熱載入，1 秒內）。
   欄位：`align`（top／bottom）、`x`／`y`／`w`／`h`、`bg`／`fg`（theme token 或 `0xRRGGBB`）、
   `prefix`、`fields`（`heap`／`bright`／`fps`，最多 3）、`bars`、`bar_colors`。
 - runtime：top-layer 文字列＋pipeline overlay bars 都跟配置重建；theme 換色後會重新解析 token。
