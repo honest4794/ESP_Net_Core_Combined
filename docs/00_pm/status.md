@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一：descriptor schema v2＋型號庫 `ports/_panel_lib`＋`tools/panel_use.py`、移除型號 class 層；§7.786 final 驗證已填；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
+> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT-only**：runtime 只讀 FAT `/data/tft/<ID>.json`、repo 型號庫 `ports/panels/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.787 final 驗證已填（code commit `6235ec10`、clean build `0x1817d0`／`fw=6235ec10`）；§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -9,21 +9,39 @@
 > pause／off／set mode 通過；CPU 量測見 **§7.785**（push +36.9 ms／30 s＝+0.123% core；
 > render loops 合計 −21.1 ms／30 s）。最新驗證數字／限制全部在 §7.785。
 
-> **2026-12-17 追加（TFT 驅動統一）**：型號 class 層移除；descriptor 升 schema v2
+> **2026-12-17 追加（TFT 驅動統一；首版 embedded 設計——已被下面 FAT-only 取代）**：型號 class 層移除；descriptor 升 schema v2
 > （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；9 個舊專案 controller
 > 全部文件化——`ports/_panels` 內嵌 2 個（ST7789、ST7796）＋`ports/_panel_lib` 型號庫 7 個
 > （唔入 firmware）；切換＝`tools/panel_use.py`；FAT 優先＋`id` 核對＋16 KB。Host 45/45
 > （`panel_test` 109／`tft_test` 111）、`panel_check` PASS、CP-F display build OK（TFT 0 new
 > warning／全 build 18 條既有）；舊碼對照 9/9＋T6 218 checks／0 FAIL。**只有 ST7789 已上板**；
 > ST7796（I80）＋7 個型號庫＋QSPI＋`panel_use` 真機路徑未上板。最新驗證數字／限制全部在 §7.786。
+>
+> **2026-12-17 追加（TFT FAT-only 定案）**：用家定案 **FAT-only**——firmware 唔打包任何 TFT
+> 驅動、runtime **只讀** FAT `/data/tft/<ID>.json`（冇檔＝明示 `panel <ID> 唔存在`；`src` 一律
+> `fat`；冇 fallback）；repo 型號庫＝`ports/panels/`（9 個 controller，唔入 firmware；去 `id`）；
+> 出廠預置＝project `data/tft/<ID>.json`（build 入 seed；**每次開機缺檔補回** FAT（同其他 preset）；
+> 已有檔唔覆蓋；刪咗檔 reboot 會 seed 返）；`TFT.profile`＝檔名（JSON 冇 `id`；可寫 `<ID>` 或 `<ID>.json`，會 strip `.json`）；切換／
+> 微調＝`tools/panel_use.py` 或複製改檔名；`ports/_panels`／`ports/_panel_lib`／`tools/panel_pack.py`／
+> `modules/lab/panel_*` 已刪。Host 45/45（`panel_test` 108／`tft_test` 114）、`panel_check` PASS 11
+> （library 9＋seed 2）、CP-F display build OK（`6235ec10`／`0x1817d0`＝1,578,960 B／TFT 0 new
+> warning）；只有 ST7789 已上板；ST7796（I80）＋其餘 7 個＋QSPI＋seed／`panel_use` 真機路徑未上板。
+> 最新驗證數字／限制全部在 **§7.787**；§7.786 係首版 embedded 設計（歷史）。
 
 > **最新狀態（2026-12-17）**
-> - **2026-12-17 TFT 驅動統一（§7.786）**：型號＝descriptor（schema v2）；型號 class 層退場；
->   9 個 controller 文件化（2 內嵌＋7 型號庫 `ports/_panel_lib`）；`panel_use.py` 切換；
->   FAT 優先＋id 核對＋16 KB。Host 45/45（`panel_test` 109、`tft_test` 111）、`panel_check` PASS、
->   CP-F display build OK（TFT 0 new warning／全 build 18 條既有）；舊碼對照 9/9＋T6 218 checks／0 FAIL。
->   只有 ST7789 已上板；ST7796（I80）／7 型號庫／QSPI 未上板。Code commit **`446a8659`**＋
->   下一個 docs commit；**未 push**。
+> - **2026-12-17 TFT FAT-only 簡化（§7.787）**：firmware 唔打包 TFT 驅動；runtime 只讀 FAT
+>   `/data/tft/<ID>.json`（`TFT.profile`＝檔名、JSON 冇 `id`、`src` 一律 `fat`；冇 fallback）；
+>   repo 型號庫 `ports/panels/`；project `data/tft/` seed；`panel_use.py` 切換；刪 `_panels`／
+>   `_panel_lib`／`panel_pack`／labs。Host 45/45（panel_test 108、tft_test 114）、`panel_check`
+>   PASS 11（library 9＋seed 2）、CP-F display build OK（`6235ec10`／`0x1817d0`＝1,578,960 B／
+>   TFT 0 new warning）；只有 ST7789 已上板；其餘 8 個＋QSPI 未上板。Code commit **`6235ec10`**＋
+>   下一個 docs commit；未 push。
+> - **2026-12-17 TFT 驅動統一（§7.786；首版 embedded 設計，已被 §7.787 取代）**：型號＝descriptor
+>   （schema v2）；型號 class 層退場；9 個 controller 文件化（2 內嵌＋7 型號庫）；`panel_use.py`
+>   切換；FAT 優先＋id 核對＋16 KB。Host 45/45（`panel_test` 109、`tft_test` 111）、
+>   `panel_check` PASS、CP-F display build OK；舊碼對照 9/9＋T6 218 checks／0 FAIL。只有 ST7789
+>   已上板；ST7796（I80）／7 型號庫／QSPI 未上板。Code commit **`446a8659`**＋docs commit
+>   `c7ed1422`；未 push。
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
 >   `nc_px_content_action.c` 由 `pixel_effect_task` 搬 `render_task`；`nc_px_hdr_t`
 >   加 `mode`（0xFFFF 中性）／`step`（u16；4 子幀共用）／`gen` epoch；paint 寫 tag
@@ -24286,7 +24304,12 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ---
 
-### 7.786 2026-12-17（TFT 驅動統一：descriptor schema v2＋型號庫＋`panel_use`、型號 class 層退場）— final
+### 7.786 2026-12-17（TFT 驅動統一：descriptor schema v2＋型號庫＋`panel_use`、型號 class 層退場）— 歷史（首版 embedded 設計，已被 §7.787 取代）
+
+> ⚠ **歷史**：本節記錄 2026-12-17 **首版**（build-time embed）嘅設計同驗證；同日用家定案改
+> **FAT-only**（冇 build-time embed／冇 fallback／冇雙目錄）。`ports/_panels`、`ports/_panel_lib`、
+> `tools/panel_pack.py`、`modules/lab/panel_port_lab/`、`modules/lab/panel_verify_lab/` 已刪；
+> **現況睇 §7.787**。下面數字保留作歷史（descriptor 命令內容／舊碼對照結果仍然有效）。
 
 > **結論**：TFT 型號全部文件化——**descriptor schema v2** 表達到舊專案 9 個 controller 全部差異
 > （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；**型號 class 層已移除**
@@ -24381,5 +24404,100 @@ records CRC。原本 §7.781 嘅限制不變。
   [`../02_guides/driver-config.md`](../02_guides/driver-config.md) §2.5、
   [`../03_notes/tft-display.md`](../03_notes/tft-display.md)、[`tft-generic-architecture.md`](tft-generic-architecture.md)、
   [`panel-descriptor-plan.md`](panel-descriptor-plan.md)、
-  [`ports/_panels/README.md`](../../ports/_panels/README.md)、
-  [`ports/_panel_lib/README.md`](../../ports/_panel_lib/README.md)。
+  `ports/_panels/README.md`、`ports/_panel_lib/README.md`（**已刪**；現行 [`ports/panels/README.md`](../../ports/panels/README.md)）。
+
+---
+
+### 7.787 2026-12-17（TFT 驅動改 FAT-only：firmware 唔打包、只讀 `/data/tft/<ID>.json`；project seed）— final
+
+> **結論**：用家定案 **FAT-only**——firmware **唔打包任何 TFT 驅動**、**冇 embedded pack／fallback／
+> 雙目錄**；runtime **只讀** FAT `/data/tft/<ID>.json`（冇檔＝明示 `panel <ID> 唔存在`；
+> `status display.src` 一律 `fat`）。repo 型號庫只有 **`ports/panels/`**（9 個 controller；去 `id`）；
+> `TFT.profile`＝**檔名**（可寫 `<ID>` 或 `<ID>.json`，會 strip `.json`；建議 `<ID>`）；出廠預置＝
+> project `data/tft/<ID>.json`（`tft_seed_gen.py` → FAT seed；**每次開機缺檔補回**（同其他 preset）；
+> 已有檔唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed 就移除 project `data/tft/` 再 build）。
+> `ports/_panels`／`ports/_panel_lib`／`tools/panel_pack.py`／
+> `modules/lab/panel_*` 已刪；首版 embedded 設計（§7.786）已被取代。Host **45/45**（`panel_test`
+> **108/108**、`tft_test` **114/114**）；`panel_check` PASS **11**（library 9＋seed 2）；
+> CP-F display build OK（TFT 0 new warning；全 build 18 條既有 warning）。**只有 ST7789 之前已上板**；
+> 今輪**冇新一輪上板／OTA**；ST7796（I80）＋其餘 7 個＋QSPI＋project seed 每次開機缺檔補回寫入＋
+> `panel_use` 真機 upload/reboot 全部**未上真板**。**Code commit `6235ec10`＋下一個 docs commit、
+> 未 push。**
+
+- **改了乜**：
+  - `sw/tft/tft.c`：**只讀** `/data/tft/<profile>.json`（`NC_TFT_PANEL_DIR` 可 compile-time override 畀
+    host test；`TFT.profile` 寫 `<ID>.json` 都容忍，內部 strip `.json`）；冇檔／壞檔／太大（>16 KB）＝
+    明示 error（`panel <ID> 唔存在`／parse error）；`src` 一律 `fat`；**冇** embedded pack／fallback。
+  - `sw/tft/tft_panel.c`／`nc_tft_panel.h`：唔再要 `id`（JSON 有都忽略）；其餘 schema v2 不變
+    （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）。
+  - `firmware/main/{main.c,CMakeLists.txt}`：build 時 `tools/tft_seed_gen.py` 由 project `data/tft/*.json`
+    生成 seed 表（CP-F 出 1 個 seed：`ST7789`、3,368 B）；**每次開機**（`seed_presets()`；同其他
+    preset）缺檔補回 `/data/tft/<ID>.json`（已有檔唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed
+    就移除 project `data/tft/` 再 build）；`/data/tft/` 目錄＋`/data/tft/README.md` skeleton；**唔係**
+    runtime fallback。
+  - 工具：`tools/tft_seed_gen.py`（新）；`tools/panel_check.py`（`ports/panels/`＋所有 project
+    `data/tft/`；唔再檢查 id／檔名綁定；同目錄同名＝error、跨目錄同名合法）；`tools/board.py`
+    （`TFT.profile` 只當檔名；project seed 優先 → `ports/panels/`；只喺型號庫 warn「未預載」；
+    兩處都冇只 warn）；`tools/panel_use.py`（來源只有 `ports/panels/<ID>.json`；`/data/tft`／
+    NC4 `/tft`）；`tools/panel_pack.py` 刪。
+  - 資料：`ports/panels/*.json`（9 個，去 `id`）；`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`
+    （project seed）；刪 `ports/_panels/`、`ports/_panel_lib/`。
+  - 文件：`ports/panels/README.md`（schema／規則／seed／微調）；`docs/00_pm/tft-driver-unification.md`
+    改寫成新契約；`docs/02_guides/driver-config.md` §2.5、`docs/03_notes/tft-display.md`、
+    `docs/00_pm/tft-generic-architecture.md`、`docs/00_pm/panel-descriptor-plan.md`、`docs/README.md`、
+    `AGENTS.md` 已同步。
+- **刪了乜**：`ports/_panels/`、`ports/_panel_lib/`、`tools/panel_pack.py`、`modules/lab/panel_port_lab/`、
+  `modules/lab/panel_verify_lab/`（舊對照結果保留 §7.786；labs 已刪）；`sw/tft` CMake 唔再生成／連結
+  `panel_gen`／`nc_panels_gen.c`。
+- **測試／build**：
+  - Host（WSL）：`bash tools/hosttest/run_all.sh` → **45/45**；`panel_test` **108/108**、`tft_test`
+    **114/114**（新 assertions：缺失 panel→NOT_FOUND、`profile="ST7789.json"` 容忍等）。
+  - `python tools/panel_check.py` → **PASS 11**（library 9＋seed 2、0 error／0 warning）。
+  - `python tools/board.py check ESP32-S3-Control-Panel-F` → 0 error、2 warning（原有 project
+    sdkconfig，同 baseline）；`panel_use.py --list`（9 型號）／`--dry-run --profile ST7789`／
+    `GC9A01`／`ST7789.json` → OK。
+  - CP-F display build（WSL、`idf=v6.1.1`；code commit `6235ec10`、tree clean）：`fw=6235ec10`
+    （clean）、rc=0、**full clean build dir 246 s**；image **`0x1817d0`＝1,578,960 B**；artifact／app sha256
+    **`3e753e50e549dbcf525cf571559c2354fc23be1d1e3a447a377fdbacd3100b56`**。
+    `artifacts/ESP32-S3-Control-Panel-F.json`：`git_dirty=false`、`git=6235ec10`、size 1,578,960／
+    sha256 同上；**clean metadata no-op rebuild 9 s（同 sha）**。
+    - 比上一個 `e9b54939` clean build（`0x1817a0`＝1,578,912 B）**+48 B**（seed normalize
+      3,587→3,368 B＝−219 B；`tft.c` path 256／過長 reject 等 +267 B）；比 embedded 首版 clean
+      （`0x181760`＝1,578,848 B）**+112 B**。
+    - **警告**：全 build **18 條既有非 TFT warning**（`nc_px_engine_program.c` 1、
+      `nc_render_task.c` 1、`nc_ui_spec.c` 16）；**TFT／`nc_spi_bus`／`tft_seed`／`main` 相關 0 條**。
+    - Seed／strings：`s_seed_0_ST7789_len = 3368u`；probe `declared=3368 strlen=3368`；`strings`
+      見 `/data/tft`、`/data/tft/%s.json`、`/data/tft/README.md`、`ST7789`；**冇 `/data/panels`、
+      `GC9A01`、`nc_panels`**；舊 build dir 已整個刪除重建（冇 stale `panel_gen`）。
+    - **T10 修正（blocker）→ PASS**：verifier 發現 `tft_seed_gen.py` 之前 CRLF 令 seed `_len` 大過
+      C string → 已修（normalize CRLF→LF＋保留 `\r`；`tft.c` `PANEL_PATH_MAX` 256／過長 `.json` stem
+      明示 reject）→ amend code commit `6235ec10` → clean rebuild。**T10 重驗：artifact／seed／strings／
+      build dir 全部 PASS**（`declared=3368=strlen`）；artifact metadata `git_dirty=false`、`git=6235ec10`；
+      `ports/panels/README.md` F2 已補；**T10 PASS**。
+- **舊碼對照（歷史，labs 已刪）**：首版 §7.786 做過 `compare.py` 9/9（3 PASS＋6 PASS*、0 FAIL）＋
+  `check_descriptors.py` 218 checks（204 PASS、14 PASS*、0 FAIL）。FAT-only 只改來源（FAT 唯一）＋
+  去 `id`＋project seed，descriptor 命令內容不變；結果保留 §7.786。
+- **未上板**：
+  - 今輪**冇新一輪上板／OTA**；只有 **ST7789** 之前已上板（Control-Panel-F；2026-12-05 起）。
+  - ST7796（I80，本板冇 I80 面板）；ST7735／GC9A01／GC9D01／ILI9341／NV3030B／RM67162／SH8601；
+    QSPI（RM67162／SH8601）；**project seed 每次開機缺檔補回寫入**；`panel_use.py` 真機
+    upload／reboot／FAT 核對路徑。
+- **限制／follow-up**：
+  - 同 §7.786：ST7796 I80 8-bit（舊 N16R8 config 16-bit；舊 `init_tft_i80` 冇呼叫端）、reset 210 vs
+    舊 I80 120、+INV 0x20；ST7789／ST7796 pre-delay 10 ms 未 encode；ST7735／GC9A01／GC9D01 reset 210 vs
+    舊 200（+10 ms）；SH8601 BGR override 會 OR 0x08；GC9D01 自訂 `set_window` 唔搬（rotation 180/270
+    未驗）；NV3030B rotation 90/270 offset 未驗；QSPI dummy 已補但未上板。
+  - FAT-only 新限制：**冇 fallback**——FAT 冇檔／壞檔＝明示 `panel <ID> 唔存在`（要上傳或 seed 重寫）；
+    project seed 每次開機缺檔補回（已有檔唔覆蓋；刪咗檔 reboot 會 seed 返）；要永久唔 seed 就移除
+    project `data/tft/` 再 build；project `data/tft/` 同 `ports/panels/` 同名合法（可以內容唔同；
+    seed 版本優先）。
+  - Parser 保留寬鬆位（只喺 FAT 直餵、繞過 `panel_check` 才到）：`version:1`＋v2 欄位；I80 lanes／dc
+    由 renderer cross-check 擋；`display` 非物件／未知 extra keys 忽略；`transport.dc` 缺省 false
+    （SPI 1-line 漏寫 install 會 error）。
+  - read-ID 自動選型／RGB／DSI（S3）／async（S2b）仍未做。
+- **commit／push**：code commit **`6235ec10`**（`refactor(tft): FAT-only 驅動——firmware 唔打包、只讀 /data/tft；project seed；filename=profile`）＋下一個 docs commit（本文件＋guides／notes／plans／README／AGENTS）；**未 push**。
+- **文件**：[`tft-driver-unification.md`](tft-driver-unification.md)（新契約）、
+  [`../02_guides/driver-config.md`](../02_guides/driver-config.md) §2.5、
+  [`../03_notes/tft-display.md`](../03_notes/tft-display.md)、[`tft-generic-architecture.md`](tft-generic-architecture.md)、
+  [`panel-descriptor-plan.md`](panel-descriptor-plan.md)、
+  [`ports/panels/README.md`](../../ports/panels/README.md)。

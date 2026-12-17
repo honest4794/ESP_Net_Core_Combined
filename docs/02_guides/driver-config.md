@@ -195,15 +195,21 @@ CONFIG_NETCORE_CONTENT=y
 
 ---
 
-## 2.5 TFT 面板（2026-12-05 起支援；2026-12-17 驅動統一）
+## 2.5 TFT 面板（2026-12-05 起支援；2026-12-17 驅動統一、FAT-only）
 
 > 分層規矩同 LED 一樣：**腳位在 `hardware.json`，參數在 `driver.json`**。
 > 唔係「揀 mode」——SPI／QSPI 線寬由 `wiring.json` 的 `SPI.list[].GPIO.data[]` 長度自動決定。
 >
-> **2026-12-17：型號＝descriptor 文件**。init／MADCTL／COLMOD／reset 時序／variants／重複次數
-> 全部由 JSON 表達；**型號 class 層已移除**（舊 `st7789.c`／`st7796.c`／`tft_class.c`），
-> 加型號唔使改 C。型號放兩處：`ports/_panels/`（**內嵌**進 firmware）＋`ports/_panel_lib/`
-> （**型號庫**，唔入 firmware）；切換用 `tools/panel_use.py` 或手動上傳 FAT。
+> **2026-12-17 定案（FAT-only）**：firmware **唔打包任何 TFT 驅動**；runtime **只讀**
+> FAT `/data/tft/<ID>.json`（冇檔＝明示 `panel <ID> 唔存在`；`status display.src` 一律 `fat`）。
+> init／MADCTL／COLMOD／reset 時序／variants／重複次數全部由 JSON 表達；**型號 class 層已移除**
+> （舊 `st7789.c`／`st7796.c`／`tft_class.c`）；**`TFT.profile`＝檔名**，JSON 內**冇 `id` 欄位**
+> （有都忽略），唔使改內部名；`TFT.profile` 寫 `<ID>` 或 `<ID>.json` 都得（firmware／`panel_use`／
+> `board` 會 strip `.json`；建議寫 `<ID>`）。repo 型號庫只有 **`ports/panels/`**（9 個 controller；唯一來源，
+> 唔入 firmware）；出廠預置＝`ports/project/<chip>/<board>/data/tft/<ID>.json`（build 入 seed；
+> **每次開機缺檔補回**（同其他 preset；已有檔如改過唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed
+> 就移除 project `data/tft/<ID>.json` 再 build））。**冇** embedded pack／fallback／`_panels`／
+> `_panel_lib`／`panel_pack`／labs。
 > 完整設計契約見 [`tft-driver-unification.md`](../00_pm/tft-driver-unification.md)。
 
 ### 位置一：`wiring.json`（腳位，唯一出處）
@@ -233,7 +239,7 @@ CONFIG_NETCORE_CONTENT=y
 
 | 欄位 | 意思 | 合法值 |
 |---|---|---|
-| `profile` | 面板型號 → **完整 descriptor 檔**（init／display regs／模式／variants；schema v2） | `ports/_panels/<PROFILE>.json`（內嵌；schema 見 `ports/_panels/README.md`）或 `ports/_panel_lib/<PROFILE>.json`（型號庫，要上傳 FAT；見下面「型號庫與切換」）。FAT `/data/panels/<PROFILE>.json` 優先 |
+| `profile` | 面板型號＝**FAT 檔名** `/data/tft/<PROFILE>.json`；JSON 內冇 `id`（有都忽略）；可寫 `<ID>` 或 `<ID>.json`（會 strip `.json`；建議寫 `<ID>`） | 只准英數／底線／減號、≤23 字元（buffer 24 含 NUL）；repo 來源 `ports/panels/<PROFILE>.json`；出廠預置 `ports/project/<chip>/<board>/data/tft/<PROFILE>.json`；runtime **只讀** FAT `/data/tft/<PROFILE>.json` |
 | `width`／`height` | raw（直向）解析度；只作 board 覆核（renderer 用 descriptor 值） | 同 descriptor 一致；例外／窗口版先好改 |
 | `rotation` | UI 方向 | 0／90／180／270（本板橫屏＝90；MADCTL 由 driver 算，UI 唔准再送） |
 | `color_order` | RGB／BGR | 顏色紅藍互換時改 |
@@ -241,18 +247,20 @@ CONFIG_NETCORE_CONTENT=y
 | `init_variant` | 初始化深度：**逐層疊加** `variants["1"]`…`variants["N"]`（ST7789 0–3） | 0＝本板（舊專案真機驗證）；1＝v1、2＝v1＋v2、3＝v1＋v2＋v3；descriptor 冇 `variants` 就只准 0（其他值＝明示錯誤） |
 | `brightness` | 背光亮度 0–100（預設 100；只係**出廠預設**） | renderer LEDC PWM（GPIO10）；失敗 fallback GPIO 兩級。UI slider 改亮度會經 state manager 寫 NVS（`display/bright`），reboot 保留；想回復預設：`brightness.set 100` 或清 NVS |
 
-### 型號庫與切換（2026-12-17）
+### 型號庫、project seed 與切換（2026-12-17 FAT-only）
 
 | 位置 | 角色 | 入唔入 firmware |
 |---|---|---|
-| `ports/_panels/*.json` | **內嵌**型號（ST7789、ST7796）；build 時 `panel_pack` 打包 | ✅ build 時打包 |
-| `ports/_panel_lib/*.json` | **型號庫**（7 個舊專案 controller；隨時加） | ❌ 唔打包；用家按需要上傳去 FAT |
-| `/data/panels/<ID>.json`（裝置 FAT） | runtime descriptor；**優先於內嵌** | — |
+| `ports/panels/*.json` | **repo 型號庫**（9 個 controller；唯一來源） | ❌ 唔打包；係上傳 FAT 嘅來源 |
+| `ports/project/<chip>/<board>/data/tft/<ID>.json` | **出廠預置**（project seed；目前 CP-F／CP-F-ModeTest 預置 ST7789） | ✅ build 時 `tft_seed_gen.py` 做 FAT seed；每次開機缺檔補回（已有檔唔覆蓋） |
+| 裝置 FAT `/data/tft/<ID>.json` | **唯一 runtime 驅動來源**（`src=fat`） | — |
 
-**型號庫列表（7 個；全部只有 host 驗證＋舊專案程式碼對照，未上板）**：
+**型號庫列表（9 個；只有 ST7789 已上板）**：
 
 | ID | bus | 尺寸（raw） | 特別嘢 |
 |---|---|---|---|
+| ST7789 | SPI 1-line＋DC | 240×320 | 唯一已上板（Control-Panel-F）；variants 9／5／2（cumulative） |
+| ST7796 | I80 8-bit | 320×480 | 未上板（舊 N16R8 config 16-bit；R2 原地 8-bit）；`init` +1 個 `inv` op |
 | ST7735 | SPI 1-line＋DC | 240×240 | COLMOD `0x05`／`0x06`；`init_delay_ms:10` |
 | GC9A01 | SPI 1-line＋DC | 240×240 | init 50 條（49 cmd＋inv）；`init_delay_ms:10`；MADCTL base `0x08`；`0x35` TEON |
 | GC9D01 | SPI 1-line＋DC | 240×240 | init 49 cmd（＋1 delay）；`0x6E` 參數 32 B；`init_delay_ms:5`；尾段 delay 200＋DISPON 50 |
@@ -261,60 +269,93 @@ CONFIG_NETCORE_CONTENT=y
 | RM67162 | QSPI 4-line（無 DC） | 240×536 | `init_repeat:3`；`reset {10,300,200,200}`（710 ms）；`0x51` 亮度 |
 | SH8601 | QSPI 4-line（無 DC） | 536×240 | `reset {10,150,200,200}`（560 ms）；MADCTL 固定 `0xF0`；init 內 CASET／RASET |
 
-- **上板狀態**：9 個 controller 只有 **ST7789 已上板**（Control-Panel-F）；`_panels` 的 ST7796（I80）
-  本板冇 I80 面板、只有 host 路徑；7 個型號庫＋QSPI 未上板（`modules/lab/panel_port_lab/` 舊碼對照
-  見 status §7.786）。
+- **上板狀態**：9 個 controller 只有 **ST7789 已上板**（Control-Panel-F）；ST7796（I80，本板冇 I80
+  面板）＋其餘 7 個＋QSPI 未上板（舊碼逐項對照歷史見 status §7.786；labs 已刪）。
+- **出廠預置（project seed）**：`ports/project/<chip>/<board>/data/tft/<ID>.json` 喺 build 時嵌做
+  FAT seed；**每次開機**（同其他 preset 一樣）檢查 `/data/tft/<ID>.json`，**缺檔才寫、已有檔
+  （例如你改過）唔覆蓋**。所以手動刪咗 `/data/tft/<ID>.json` 再 reboot 會自動 seed 返（唔使
+  `fs_format`）；要永久唔 seed 就移除 project `data/tft/<ID>.json` 再 build。冇放就唔 seed；
+  **seed 只係開機寫 FAT，唔係 runtime fallback**——開機時 `/data/tft/<ID>.json` 唔存在＝
+  `panel <ID> 唔存在`。
+- **冇** embedded pack／fallback／`panel_pack`／`_panels`／`_panel_lib`／labs（舊設計已刪；
+  2026-12-17 首版驗證見 status §7.786）。
 
 **一鍵切換：`tools/panel_use.py`**
 
 ```bash
-python3 tools/panel_use.py --list                          # 列 _panels／_panel_lib 型號（唔使板）
-python3 tools/panel_use.py --port <PORT> --profile GC9A01  # 上傳＋改 driver.json＋reboot＋驗 status display
-python3 tools/panel_use.py --port <PORT> --profile ST7789 --no-upload   # 已喺 FAT 或內嵌
+python3 tools/panel_use.py --list                          # 列 ports/panels 型號（唔使板）
+python3 tools/panel_use.py --port <PORT> --profile GC9A01  # 上傳 FAT＋改 driver.json＋reboot＋驗 status display
+python3 tools/panel_use.py --port <PORT> --profile ST7789 --no-upload   # FAT 已有檔（project seed 或之前上傳）
 python3 tools/panel_use.py --port <PORT> --profile GC9A01 --dry-run     # 只印計劃，唔改板
 python3 tools/panel_use.py --port <PORT> --addr 0x<CID> --profile GC9A01 --no-reboot
 ```
 
 - 選項：`--list`／`--profile <ID>`／`--rotation`／`--color-order`／`--invert`／`--variant`
-  覆寫；`--no-upload`（已喺 FAT 或內嵌）、`--no-reboot`、`--addr 0x<CID>`（STATUS 單播）、
-  `--dry-run`、`--settle <S>`（開埠 settle 秒數）。`--list`／`--dry-run` 唔使板、唔使 pyserial。
+  覆寫；`--no-upload`（FAT 已有檔：project seed 或之前上傳）、`--no-reboot`、`--addr 0x<CID>`
+  （STATUS 單播）、`--dry-run`、`--settle <S>`（開埠 settle 秒數）。`--list`／`--dry-run`
+  唔使板、唔使 pyserial。
 - 冇 `--addr`：照上傳／reboot，但會**跳過** `status display` 核對（STATUS 廣播預設 DROP）；
-  `--no-reboot`：寫入＋release FAT、唔 reboot／唔核對；`--no-upload`：假設 FAT 已有（或已內嵌），
-  但仍會改 `driver.json`。`--dry-run` 只印計劃，唔改板。
-- 流程：搵本地 descriptor（先 `_panels`、後 `_panel_lib`）→ 驗證 → claim FAT → mkdir
-  `/data/panels` → put `/data/panels/<ID>.json` → get `/data/config/driver.json` → 改 `TFT`
+  `--no-reboot`：寫入＋release FAT、唔 reboot／唔核對；`--no-upload`：假設 FAT 已有檔，但仍會改
+  `driver.json`。`--dry-run` 只印計劃，唔改板。
+- 流程：讀 `ports/panels/<ID>.json` → 驗證 → claim FAT → mkdir `/data/tft` → put
+  `/data/tft/<ID>.json` → get `/data/config/driver.json` → 改 `TFT`
   （`profile`、`width`、`height`、`rotation`、`color_order`、`invert`、`init_variant`；其餘 key／
-  其他 device 保留）→ put → reboot →（有 `--addr` 先）等起機 → `status display` 核對
-  `panel`／`src`／`en`／`fail`。
-  - 路徑以**裝置 FAT** 講（`/data/panels/<ID>.json`、`/data/config/driver.json`）；NC4 FILE
-    remote 路徑以 FAT 根 `/data` 為基準，即 `/panels/<ID>.json`、`/config/driver.json`
-    （`panel_use.py` 內部已用後者；寫成 `/data/panels/...` 會變 FAT `/data/data/panels/...`）。
-- 成功訊號：`status display` 見 `panel=<ID>`、`src=fat`（內嵌型號就 `src=embed`）、`en=1`、`fail=0`。
-  **唔使 rebuild**；只有「要將某型號變成出廠內嵌」或「改 schema／C」才 build。
-- `TFT.profile` 寫 descriptor 的 canonical `id`，`width/height` 用 descriptor `panel`；
+  其他 device 保留）→ put → confirm → reboot →（有 `--addr` 先）等起機 → `status display` 核對
+  `en=1`／`panel=<ID>`／`src=fat`／`fail=0`。
+  - 路徑以**裝置 FAT** 講（`/data/tft/<ID>.json`、`/data/config/driver.json`）；NC4 FILE
+    remote 路徑以 FAT 根 `/data` 為基準，即 `/tft/<ID>.json`、`/config/driver.json`
+    （寫 `/data/tft/...` 會變 FAT `/data/data/tft/...`）。
+- 成功訊號：`status display` 見 `panel=<ID>`、`src=fat`、`en=1`、`fail=0`。**唔使 rebuild**。
+- `TFT.profile` 寫**檔名**（＝`<ID>`，唔使改 JSON 內任何 id）；`width/height` 用 descriptor `panel`；
   `rotation`／`color_order`／`invert`／`init_variant` 預設跟 descriptor，CLI 有覆寫就用 CLI。
   `/data/config/driver.json` 唔存在／0 B／壞 JSON／冇 `TFT` 段 → 工具報錯，**唔會**代你建立新 config。
 
 **手動切換（唔用工具）**
 
-1. 上傳 `ports/_panel_lib/<ID>.json` 去 FAT `/data/panels/<ID>.json`：
-   - **USB MSC／WebMaster**：用 FAT 路徑 `/data/panels/<ID>.json`；
+1. 上傳 `ports/panels/<ID>.json` 去 FAT `/data/tft/<ID>.json`：
+   - **USB MSC／WebMaster**：用 FAT 路徑 `/data/tft/<ID>.json`；
    - **NC4 FILE（`tools/nc4_file.py`）**：remote 路徑以 FAT 根 `/data` 為基準 →
-     `put <local> /panels/<ID>.json`；讀寫 driver 係 `get/put /config/driver.json`
-     （寫 `/data/panels/...` 會落去 FAT 的 `/data/data/panels/...`）。
-2. 改 `/data/config/driver.json` 的 `TFT`：`profile`＋`width`／`height`／`rotation`／`color_order`／
-   `invert`／`init_variant`（其餘 key 保留）。
+     `put <local> /tft/<ID>.json`；讀寫 driver 係 `get/put /config/driver.json`
+     （寫 `/data/tft/...` 會落去 FAT 的 `/data/data/tft/...`）。
+2. 改 `/data/config/driver.json` 的 `TFT`：`profile`（＝檔名）＋`width`／`height`／`rotation`／
+   `color_order`／`invert`／`init_variant`（其餘 key 保留）。
 3. reboot；`python3 tools/nc4.py --port <PORT> --addr 0x<CID> status display` 見 `panel=<ID> src=fat`。
+   （project seed 型號每次開機缺檔會自動補回 `/data/tft/<ID>.json`；已移除 project seed 嘅型號
+   就先用 `panel_use.py`／NC4 FILE／USB MSC 上傳。）
+
+**出廠預置（project seed）**
+
+1. 複製 `ports/panels/<ID>.json` 去 `ports/project/<chip>/<board>/data/tft/<ID>.json`（目前
+   CP-F／CP-F-ModeTest 預置 `ST7789.json`）。
+2. rebuild；`tools/tft_seed_gen.py` 喺 build 時把 `data/tft/*.json` 變 seed 表。
+3. **每次開機**（同其他 preset；包括首次開機／factory reset）`seed_presets()` 檢查
+   `/data/tft/<ID>.json`，**缺檔才寫、已有檔（例如你改過）唔覆蓋**；刪咗檔 reboot 會 seed 返；
+   要永久唔 seed 就移除 project `data/tft/<ID>.json` 再 build。`/data/tft/` 目錄同
+   `/data/tft/README.md` 亦會自動建立（缺檔才寫）。冇放 `data/tft/` 就唔 seed。
+4. 註：seed 只係「開機寫 FAT」；firmware 唔會由 build 內容 fallback 任何 descriptor。
 
 **新增型號流程**
 
-1. 放 `ports/_panel_lib/<ID>.json`（schema v2；規則見 `ports/_panel_lib/README.md`）。
-2. `python3 tools/panel_check.py`（預設同時驗 `ports/_panels/`＋`ports/_panel_lib/`；`--dir` 可單獨驗一個目錄）。
-3. `python3 tools/panel_use.py --port <PORT> --profile <ID>`（上傳 FAT＋改 config＋reboot＋核對）。
-4. 要出廠內嵌：把 JSON 搬入 `ports/_panels/`，rebuild（`panel_pack` 會打包）。
-5. 靜態檢查：`python3 tools/board.py check ESP32-S3-Control-Panel-F`；profile 只喺型號庫會 warn
-   「profile X 只在型號庫、未內嵌；用 tools/panel_use.py 上傳 FAT /data/panels/X.json，或搬入
-   ports/_panels/ 再 build」。
+1. 放 `ports/panels/<ID>.json`（schema v2；規則見 `ports/panels/README.md`；檔名＝型號 id，JSON 冇 `id`）。
+2. `python3 tools/panel_check.py`（預設驗 `ports/panels/`＋所有 `ports/project/*/*/data/tft/`；`--dir` 可單獨驗；
+   同一個目錄入面大小寫唔分同名＝error；跨目錄同名合法）。
+3. 上板：`python3 tools/panel_use.py --port <PORT> --profile <ID>`（上傳 FAT＋改 config＋reboot＋核對）。
+4. 要出廠預置：複製去 `ports/project/<chip>/<board>/data/tft/<ID>.json` → rebuild（build 入 seed；每次開機缺檔補回）。
+5. 靜態檢查：`python3 tools/board.py check ESP32-S3-Control-Panel-F`；profile 只喺 `ports/panels/`
+   （未預載 project seed）會 warn「未預載」；兩處都冇會 warn「要確保 FAT 有檔」（唔會 build fail）。
+
+**微調某個驅動（copy 一份、改名、改內容）**
+
+```bash
+cp ports/panels/ST7789.json ports/panels/ST7789_slow.json   # 改內容（例如慢一點的 init delay）
+# driver.json: "profile": "ST7789_slow"（＝新檔名；JSON 內冇 id，唔使改）
+python3 tools/panel_use.py --port <PORT> --profile ST7789_slow
+```
+
+- 新檔名＝新型號 profile；**唔使改 C／唔使 rebuild**。
+- 要出廠預置就同時複製去 `ports/project/<chip>/<board>/data/tft/<新檔名>.json` 再 build。
+- JSON 內就算有 `id` 都會被忽略；`TFT.profile` 同檔名係同一樣嘢。
+- profile 名只准英數／底線／減號、≤23 字元。
 
 **descriptor schema v2 上限（`panel_check` 同步擋；超過＝明示錯誤，唔截斷）**
 
@@ -324,14 +365,14 @@ python3 tools/panel_use.py --port <PORT> --addr 0x<CID> --profile GC9A01 --no-re
 | 每條命令參數 | 40 B（GC9D01 `0x6E` 用 32 B） |
 | 每層 `variants` | 16 條；layer key 要由 `"1"` 連續 |
 | descriptor JSON（FAT） | 16 KB |
-| `TFT.profile`／descriptor `id` | 23 字元（buffer 24 含 NUL）；兩者要一致（大小寫不敏感） |
+| `TFT.profile`（＝檔名） | 23 字元（buffer 24 含 NUL）；只准英數／底線／減號 |
 | `init_delay_ms` | 0–5000 ms；item 有寫 `delay_ms`（包括 0）就以 item 為準；`delay` op 唔加 |
 | `init_repeat` | 1–8（RM67162＝3） |
 | `reset` | `high_ms`／`low_ms`／`post_ms`／`wait_ms` 各 0–5000 ms；預設 `{10,50,50,100}` |
 
-- **FAT 優先＋id 核對**：`/data/panels/<ID>.json` 優先；`id` 要同 `profile` 一致（大小寫不敏感）。
-  壞檔／太大（>16 KB）／`id` 唔配 → 拒絕＋fallback 內嵌（大聲 log）；如果型號只喺 FAT
-  （例如 `_panel_lib` 上傳）而檔案壞 → 開機 `panel ... 唔存在`（明示 log）。
+- **FAT-only**：`/data/tft/<ID>.json` 係**唯一** runtime 驅動來源；冇檔／解析失敗／太大（>16 KB）→
+  `panel <ID> 唔存在`／parse error（明示；**唔會** fallback 任何內嵌）；`status display.src` 一律
+  `fat`。JSON 冇 `id`（有都忽略）；`TFT.profile`＝檔名。
 - **class 層已退場**：舊 `st7789.c`／`st7796.c`／`tft_class.c`、`nc_tft_class*`／`nc_tft_class_id()`
   已移除；日後真有「文件表達唔到」的 hook 才重新引入。
 - **QSPI 未上板**：RM67162／SH8601 只有 host＋舊碼對照；本 repo 冇 QSPI 面板。QSPI 無參數命令
@@ -372,16 +413,17 @@ project `sdkconfig.defaults` 有 LVGL pool／refresh 兩個選項（見 project 
 
 ```bash
 python3 tools/nc4.py --port <PORT> --addr 0x<CID> status display
-# {"display":{"en":1,"panel":"ST7789","src":"embed","w":320,"h":240,"rot":90,
+# {"display":{"en":1,"panel":"ST7789","src":"fat","w":320,"h":240,"rot":90,
 #             "madctl":96,"fmt":1,"qspi":0,"fps":5,"draws":N,"px":N,"fail":0,"flush_fail":0,
 #             "ui":{...}}}
 python3 tools/nc4.py --port <PORT> --addr 0x<CID> status cfg     # act.run 應有 tft
-python3 tools/panel_use.py --list                                 # 睇本地型號（_panels／_panel_lib）
+python3 tools/panel_use.py --list                                 # 睇 ports/panels 型號
 ```
 
-> panel descriptor 可以 runtime 覆蓋：FAT `/data/panels/<PROFILE>.json`（優先；壞檔／太大／id 唔配
-> → fallback 內嵌＋log）。`src` = `embed`／`fat`；`fmt` = 0 RGB565_LE／1 RGB565_BE／2 RGB888。
-> `profile` 選 descriptor；descriptor 的 `transport.kind` 會同 config 揀嘅 backend 核對，
+> TFT descriptor **只**由 FAT `/data/tft/<PROFILE>.json` 載入（`src` 一律 `fat`；冇檔／壞檔／太大
+> ＝明示 error）。出廠預置（project `data/tft/`）由 build 入 seed 表；**每次開機缺檔補回**
+> `/data/tft/<ID>.json`（已有檔唔覆蓋），唔係 runtime fallback。`fmt` = 0 RGB565_LE／1 RGB565_BE／2 RGB888。
+> `profile` 選 FAT 檔名；descriptor 的 `transport.kind` 會同 config 揀嘅 backend 核對，
 > SPI descriptor 掛 I80／I80 descriptor 掛 SPI 會直接拒絕（唔會靜默錯協議）。
 
 > ⚠ STATUS 預設用**單播**（`--addr`）；FF 廣播 STATUS 預設 DROP（2026-12 政策），
@@ -396,10 +438,11 @@ python3 tools/panel_use.py --list                                 # 睇本地型
 | 顏色反／方向錯 | `color_order`／`rotation` | 改 `driver.json`（唔使改 code） |
 | 開機 hwcheck 腳位衝突 | TFT 腳同時在 `PIN.list` | 由 `PIN.list` 搬去 `TFT.GPIO` |
 | `status display` 冇呢個 key | image 唔係 `display:true` 的 project（NC_DISPLAY=OFF） | 確認 project.json＋rebuild |
-| 開機 log `panel <ID> 唔存在`／`status display.en=0` | `TFT.profile` 對唔到 `ports/_panels/`／`ports/_panel_lib/`；或型號只喺 `_panel_lib` 仲未上傳 FAT；或 FAT 檔壞 | `python3 tools/panel_check.py`；`python3 tools/panel_use.py --port <PORT> --profile <ID>`；睇 log 有冇 fallback；FAT 檔錯就刪 `/data/panels/<ID>.json` |
-| 改完 `profile` 開機仍係舊型號／`src=embed` | 只改咗 `_panel_lib` 檔（未上傳 FAT／未 reboot）；或 FAT 檔 `id` 同 `profile` 唔一致 | 用 `panel_use.py`；`status display` 核 `panel`／`src`；`id` 要同 `profile` 一致 |
+| 開機 log `panel <ID> 唔存在`／`status display.en=0` | `/data/tft/<ID>.json` 唔存在（未上傳／未 seed）／解析失敗／太大（>16 KB）；或 `TFT.profile` 打錯檔名 | `python3 tools/panel_check.py`；`python3 tools/panel_use.py --port <PORT> --profile <ID>` 上傳；project seed 放 `data/tft/<ID>.json` 再 build；NC4 FILE 用 `/tft/<ID>.json`；`ls` FAT `/data/tft/` |
+| 改完 `profile` 開機仍係舊型號／新 JSON 冇效 | 新檔未上傳 FAT／未 reboot；或 driver.json 未更新；或上傳錯檔名（profile 同檔名要一樣） | 用 `panel_use.py`；`status display` 核 `panel`／`src=fat`；FAT `/data/tft/` 對檔名 |
 | 開機 log `init_variant=N 超出 panel 層數` | `TFT.init_variant` 大過 descriptor 的 `variants` 層數（冇 `variants` 只准 0） | 改 `init_variant`（ST7789 0–3）；`panel_check.py` |
-| **NC4 FILE 上傳咗 descriptor／driver 但開機唔生效** | `nc4_file.py` remote 路徑以 FAT 根 `/data` 為基準：寫 `/data/panels/<ID>.json` 會落去 FAT 的 `/data/data/panels/...` | 用 `panel_use.py`；或 NC4 FILE 寫 `/panels/<ID>.json`、`/config/driver.json`；USB MSC／WebMaster 才用 `/data/...` |
+| **NC4 FILE 上傳咗 descriptor／driver 但開機唔生效** | `nc4_file.py` remote 路徑以 FAT 根 `/data` 為基準：寫 `/data/tft/<ID>.json` 會落去 FAT 的 `/data/data/tft/...` | 用 `panel_use.py`；或 NC4 FILE 寫 `/tft/<ID>.json`、`/config/driver.json`；USB MSC／WebMaster 才用 `/data/...` |
+| 開機後 `/data/tft/` 冇 seed 檔 | project `data/tft/` 冇放該型號（或已移除）；或型號只喺 `ports/panels/`；或刪咗檔未 reboot | 放 `ports/project/<chip>/<board>/data/tft/<ID>.json` rebuild（每次開機缺檔補回）；或 `panel_use.py` 上傳；刪咗檔 reboot 會自動 seed 返 |
 
 ### 2.6 ENC（旋轉編碼器＋兩鍵；2026-12-06 typed、2026-12-14 PCNT）
 

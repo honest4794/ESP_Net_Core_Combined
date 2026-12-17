@@ -18,7 +18,7 @@ nc_tft_*（一個 loader／interpreter；無 class 層）
 ports/project/<chip>/<board>/data/tft/<ID>.json
         │ build 時 tft_seed_gen.py 嵌成 FAT seed 表
         ▼
-首次開機／factory reset：缺檔才寫去 /data/tft/<ID>.json（唔覆蓋；**唔係 runtime 後備**）
+每次開機：缺檔才寫去 /data/tft/<ID>.json（已有檔唔覆蓋；**唔係 runtime 後備**）
 ```
 
 ## 檔案規則
@@ -39,9 +39,10 @@ ports/project/<chip>/<board>/data/tft/<ID>.json
 - **唯一 runtime 來源**：裝置 FAT `/data/tft/<ID>.json`。冇檔／解析失敗／太大 →
   `panel <ID> 唔存在` 或 parse error（明示）；`status display.src` 一律 `fat`。
 - **出廠預置（project seed）**：`ports/project/<chip>/<board>/data/tft/<ID>.json`。
-  build 時 `tools/tft_seed_gen.py` 會把該 project 的 `data/tft/*.json` 變 seed 表；首次開機／
-  factory reset（`fs_format`）後，`main.c` 把 seed 寫去 `/data/tft/<ID>.json`（**缺檔才寫、唔覆蓋**
-  用戶改過嘅檔）。冇放 `data/tft/` 就唔 seed。seed 只係開機寫 FAT，**唔係** runtime 後備。
+  build 時 `tools/tft_seed_gen.py` 會把該 project 的 `data/tft/*.json` 變 seed 表；
+  **每次開機**（同其他 preset 一樣），`main.c` 見 `/data/tft/<ID>.json` 唔存在就寫 seed
+  （**缺檔才寫、唔覆蓋**用戶改過嘅檔）。刪咗檔再 reboot 會自動 seed 返；要永久唔 seed 就移除
+  project `data/tft/` 再 build。冇放 `data/tft/` 就唔 seed。seed 只係開機寫 FAT，**唔係** runtime 後備。
 - `driver.json:TFT.profile` 選 FAT 檔名；`width/height/rotation/color_order/invert/init_variant`
   係 board 層 override（預設值喺 descriptor `panel` 段）。
 - `tools/board.py check`（TFT 部分）：
@@ -226,7 +227,7 @@ ports/project/<chip>/<board>/data/tft/<ID>.json
 | 位置 | 角色 | 入唔入 firmware | 點用 |
 |---|---|---|---|
 | `ports/panels/<ID>.json` | **repo 型號庫**（9 個 controller；唯一來源） | ❌ | `panel_use.py` 上傳 FAT；或者複製做 project seed |
-| `ports/project/<chip>/<board>/data/tft/<ID>.json` | **出廠預置**（project seed） | build 時做 seed 表 | 首次開機／factory reset 缺檔時寫去 FAT |
+| `ports/project/<chip>/<board>/data/tft/<ID>.json` | **出廠預置**（project seed） | build 時做 seed 表 | 每次開機缺檔時寫去 FAT（同其他 preset） |
 | 裝置 FAT `/data/tft/<ID>.json` | **唯一 runtime 驅動來源**（`src=fat`） | — | loader 只讀呢度；冇檔＝明示 error |
 
 - 目前 seed：`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`。
@@ -287,7 +288,7 @@ cp ports/panels/ST7789_slow.json ports/project/S3/ESP32-S3-Control-Panel-F/data/
 - **ST7796（I80）**、**ST7735／GC9A01／GC9D01／ILI9341／NV3030B／RM67162／SH8601**：
   只有 host 驗證（schema／命令數／參數 bytes／delay／reset／repeat／variants／transport）＋舊專案
   `TFT.py` 逐項對照；**未上板**（QSPI 面板亦未有硬件）。
-- **project seed → FAT**（首次開機／factory reset）同 **`panel_use.py` 真機 upload／reboot 路徑**：
+- **project seed → FAT**（每次開機缺檔補回）同 **`panel_use.py` 真機 upload／reboot 路徑**：
   未上真板；只經 build／host／假 subprocess 層＋code review。真機前要預期可能要調 init／方向／
   offset／reset 時序。
 
@@ -303,7 +304,8 @@ cp ports/panels/ST7789_slow.json ports/project/S3/ESP32-S3-Control-Panel-F/data/
    `python tools/panel_use.py --port <PORT> --profile <ID> --addr 0x<CID>`（需要時加
    `--rotation`／`--color-order`／`--invert`／`--variant`）。
 4. **出廠預置（可選）**：複製到 `ports/project/<chip>/<board>/data/tft/<ID>.json` → build
-   （`tft_seed_gen.py` 做 seed；首次開機／factory reset 缺檔才寫 FAT，唔覆蓋）。
+   （`tft_seed_gen.py` 做 seed；每次開機缺檔才寫 FAT，唔覆蓋；要永久唔 seed 就移除 project
+   `data/tft/` 再 build）。
 5. **核對＋記錄**：`status display` 要 `en=1`、`panel=<ID>`、`src=fat`、`fail=0`；目視顏色／方向／
    窗口（offset）；同型號唔同面板（電壓／porch／gamma）用 `variants` 加層或複製改名做微調 copy；
    未上板型號要喺 README／notes 講明。
