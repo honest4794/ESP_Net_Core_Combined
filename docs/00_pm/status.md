@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/panels/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
+> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -19,7 +19,7 @@
 >
 > **2026-12-17 追加（TFT FAT-only 定案）— 歷史（已被下面 cache 流程取代；現況見 §7.788）**：用家定案 **FAT-only**——firmware 唔打包任何 TFT
 > 驅動、runtime **只讀** FAT `/data/tft/<ID>.json`（冇檔＝明示 `panel <ID> 唔存在`；`src` 一律
-> `fat`；冇 fallback）；repo 型號庫＝`ports/panels/`（9 個 controller，唔入 firmware；去 `id`）；
+> `fat`；冇 fallback）；repo 型號庫＝`ports/TFT/`（9 個 controller，唔入 firmware；去 `id`）；
 > 出廠預置＝project `data/tft/<ID>.json`（build 入 seed；**每次開機缺檔補回** FAT（同其他 preset）；
 > 已有檔唔覆蓋；刪咗檔 reboot 會 seed 返）；`TFT.profile`＝檔名（JSON 冇 `id`；可寫 `<ID>` 或 `<ID>.json`，會 strip `.json`）；切換／
 > 微調＝`tools/panel_use.py` 或複製改檔名；`ports/_panels`／`ports/_panel_lib`／`tools/panel_pack.py`／
@@ -29,7 +29,7 @@
 > （歷史；現況見 §7.788）最新驗證數字／限制全部在 §7.787（歷史）；§7.786 係首版 embedded 設計（歷史）。
 >
 > **2026-12-17 追加（TFT cache 流程補正；用家定案）**：TFT 同其他組件一樣走 cache 流程——**來源**
-> `/data/tft/*.json`（`ports/panels/` 型號庫；project `data/tft/` seed 每次開機缺檔補回）→ boot
+> `/data/tft/*.json`（`ports/TFT/` 型號庫；project `data/tft/` seed 每次開機缺檔補回）→ boot
 > `tft_cache.c` 掃描／merge 舊 cache → **`/data/cache/tft.ncst`（NCTFT ver 1；48 B header＋多個
 > profile entry；count ≤32、payload ≤64 KB；atomic tmp→bak→rename）**；**loader 只讀 cache**
 > （`src` 一律 `cache`）。cache 記住全部見過嘅 profile：**有 cache 後刪咗 `<ID>.json` 都照 boot**
@@ -24439,7 +24439,7 @@ records CRC。原本 §7.781 嘅限制不變。
   [`../02_guides/driver-config.md`](../02_guides/driver-config.md) §2.5、
   [`../03_notes/tft-display.md`](../03_notes/tft-display.md)、[`tft-generic-architecture.md`](tft-generic-architecture.md)、
   [`panel-descriptor-plan.md`](panel-descriptor-plan.md)、
-  `ports/_panels/README.md`、`ports/_panel_lib/README.md`（**已刪**；現行 [`ports/panels/README.md`](../../ports/panels/README.md)）。
+  `ports/_panels/README.md`、`ports/_panel_lib/README.md`（**已刪**；現行 [`ports/TFT/README.md`](../../ports/TFT/README.md)）。
 
 ---
 
@@ -24454,7 +24454,7 @@ records CRC。原本 §7.781 嘅限制不變。
 
 > **結論**：用家定案 **FAT-only**——firmware **唔打包任何 TFT 驅動**、**冇 embedded pack／fallback／
 > 雙目錄**；runtime **只讀** FAT `/data/tft/<ID>.json`（冇檔＝明示 `panel <ID> 唔存在`；
-> `status display.src` 一律 `fat`）。repo 型號庫只有 **`ports/panels/`**（9 個 controller；去 `id`）；
+> `status display.src` 一律 `fat`）。repo 型號庫只有 **`ports/TFT/`**（9 個 controller；去 `id`）；
 > `TFT.profile`＝**檔名**（可寫 `<ID>` 或 `<ID>.json`，會 strip `.json`；建議 `<ID>`）；出廠預置＝
 > project `data/tft/<ID>.json`（`tft_seed_gen.py` → FAT seed；**每次開機缺檔補回**（同其他 preset）；
 > 已有檔唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed 就移除 project `data/tft/` 再 build）。
@@ -24477,14 +24477,14 @@ records CRC。原本 §7.781 嘅限制不變。
     preset）缺檔補回 `/data/tft/<ID>.json`（已有檔唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed
     就移除 project `data/tft/` 再 build）；`/data/tft/` 目錄＋`/data/tft/README.md` skeleton；**唔係**
     runtime fallback。
-  - 工具：`tools/tft_seed_gen.py`（新）；`tools/panel_check.py`（`ports/panels/`＋所有 project
+  - 工具：`tools/tft_seed_gen.py`（新）；`tools/panel_check.py`（`ports/TFT/`＋所有 project
     `data/tft/`；唔再檢查 id／檔名綁定；同目錄同名＝error、跨目錄同名合法）；`tools/board.py`
-    （`TFT.profile` 只當檔名；project seed 優先 → `ports/panels/`；只喺型號庫 warn「未預載」；
-    兩處都冇只 warn）；`tools/panel_use.py`（來源只有 `ports/panels/<ID>.json`；`/data/tft`／
+    （`TFT.profile` 只當檔名；project seed 優先 → `ports/TFT/`；只喺型號庫 warn「未預載」；
+    兩處都冇只 warn）；`tools/panel_use.py`（來源只有 `ports/TFT/<ID>.json`；`/data/tft`／
     NC4 `/tft`）；`tools/panel_pack.py` 刪。
-  - 資料：`ports/panels/*.json`（9 個，去 `id`）；`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`
+  - 資料：`ports/TFT/*.json`（9 個，去 `id`）；`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`
     （project seed）；刪 `ports/_panels/`、`ports/_panel_lib/`。
-  - 文件：`ports/panels/README.md`（schema／規則／seed／微調）；`docs/00_pm/tft-driver-unification.md`
+  - 文件：`ports/TFT/README.md`（schema／規則／seed／微調）；`docs/00_pm/tft-driver-unification.md`
     改寫成新契約；`docs/02_guides/driver-config.md` §2.5、`docs/03_notes/tft-display.md`、
     `docs/00_pm/tft-generic-architecture.md`、`docs/00_pm/panel-descriptor-plan.md`、`docs/README.md`、
     `AGENTS.md` 已同步。
@@ -24515,7 +24515,7 @@ records CRC。原本 §7.781 嘅限制不變。
       C string → 已修（normalize CRLF→LF＋保留 `\r`；`tft.c` `PANEL_PATH_MAX` 256／過長 `.json` stem
       明示 reject）→ amend code commit `6235ec10` → clean rebuild。**T10 重驗：artifact／seed／strings／
       build dir 全部 PASS**（`declared=3368=strlen`）；artifact metadata `git_dirty=false`、`git=6235ec10`；
-      `ports/panels/README.md` F2 已補；**T10 PASS**。
+      `ports/TFT/README.md` F2 已補；**T10 PASS**。
 - **舊碼對照（歷史，labs 已刪）**：首版 §7.786 做過 `compare.py` 9/9（3 PASS＋6 PASS*、0 FAIL）＋
   `check_descriptors.py` 218 checks（204 PASS、14 PASS*、0 FAIL）。FAT-only 只改來源（FAT 唯一）＋
   去 `id`＋project seed，descriptor 命令內容不變；結果保留 §7.786。
@@ -24531,7 +24531,7 @@ records CRC。原本 §7.781 嘅限制不變。
     未驗）；NV3030B rotation 90/270 offset 未驗；QSPI dummy 已補但未上板。
   - FAT-only 新限制：**冇 fallback**——FAT 冇檔／壞檔＝明示 `panel <ID> 唔存在`（要上傳或 seed 重寫）；
     project seed 每次開機缺檔補回（已有檔唔覆蓋；刪咗檔 reboot 會 seed 返）；要永久唔 seed 就移除
-    project `data/tft/` 再 build；project `data/tft/` 同 `ports/panels/` 同名合法（可以內容唔同；
+    project `data/tft/` 再 build；project `data/tft/` 同 `ports/TFT/` 同名合法（可以內容唔同；
     seed 版本優先）。
   - Parser 保留寬鬆位（只喺 FAT 直餵、繞過 `panel_check` 才到）：`version:1`＋v2 欄位；I80 lanes／dc
     由 renderer cross-check 擋；`display` 非物件／未知 extra keys 忽略；`transport.dc` 缺省 false
@@ -24542,14 +24542,14 @@ records CRC。原本 §7.781 嘅限制不變。
   [`../02_guides/driver-config.md`](../02_guides/driver-config.md) §2.5、
   [`../03_notes/tft-display.md`](../03_notes/tft-display.md)、[`tft-generic-architecture.md`](tft-generic-architecture.md)、
   [`panel-descriptor-plan.md`](panel-descriptor-plan.md)、
-  [`ports/panels/README.md`](../../ports/panels/README.md)。
+  [`ports/TFT/README.md`](../../ports/TFT/README.md)。
 
 ---
 
 ### 7.788 2026-12-17（TFT 走 cache 流程：boot 掃 `/data/tft/*.json` → `/data/cache/tft.ncst`（NCTFT）；loader 只讀 cache、`src=cache`）— final
 
 > **結論**：用家補正——TFT 同其他組件一樣**走 cache 流程**。**來源**＝FAT `/data/tft/<ID>.json`
-> （`ports/panels/` repo 型號庫；project `data/tft/` 出廠 seed 每次開機缺檔補回）；boot（`nc_tft_install`
+> （`ports/TFT/` repo 型號庫；project `data/tft/` 出廠 seed 每次開機缺檔補回）；boot（`nc_tft_install`
 > 開頭）`tft_cache.c` 掃 `/data/tft/*.json`、同舊 cache merge → **`/data/cache/tft.ncst`（NCTFT
 > ver 1；48 B header＋多個 profile entry；count ≤32、payload ≤64 KB；atomic tmp→bak→rename；內容
 > 一樣唔重寫）**；**loader 只讀 cache**（`tft.c` → `nc_tft_cache_load()`），`status display.src`
@@ -24583,7 +24583,7 @@ records CRC。原本 §7.781 嘅限制不變。
     （kind／owner／sniff）；`tools/panel_check.py`／`board.py` 行為不變；`tools/tft_seed_gen.py`（T10 修正保留）。
   - `firmware/main/main.c`：`/data/tft/README.md` skeleton 文字改成 cache 流程。
   - 測試：`tools/hosttest/tft_test`（cache flow）、`cacheDict_test`（fixed 9／reload 11）、`run_all.sh`。
-  - 文件：`ports/panels/README.md`（工具 teammate）；本文件＋driver-config §2.5／tft-display／
+  - 文件：`ports/TFT/README.md`（工具 teammate）；本文件＋driver-config §2.5／tft-display／
     cache-files §2.12／cache-dictionary／tft-generic／panel-descriptor-plan／docs/README／AGENTS。
 - **NCTFT 格式（ver 1，little-endian）**：48 B header（magic `NCTFT\0\0\0`／ver=1／hdr_size=48／
   count／rsv／payload_len／payload_crc／reserved 24..47）＋N 個 entry（`profile[24]`／`source_crc`／
@@ -24629,7 +24629,7 @@ records CRC。原本 §7.781 嘅限制不變。
 - **文件**：`tft-driver-unification.md`（新契約）、`../02_guides/driver-config.md` §2.5、
   `../03_notes/tft-display.md`、`../03_notes/cache-files.md` §2.12、`../03_notes/cache-dictionary.md`、
   `tft-generic-architecture.md`、`panel-descriptor-plan.md`、`../README.md`、
-  `../../ports/panels/README.md`。
+  `../../ports/TFT/README.md`。
 
 ---
 
@@ -24659,5 +24659,5 @@ records CRC。原本 §7.781 嘅限制不變。
   - 其餘 cache 限制同 §7.788（NCTFT 32 profiles／64 KB；冇 LRU；boot parse 全部來源；WebMaster 機器檔檢視器未支援 NCTFT）。
   - 證據註：`board_display_after.txt`／`board_display_cache_only.txt` 係 **partial capture**（完整 JSON 見 `board_display_final.txt`）；`status sys.idf=6dcfd938` 係 build env 污染（工具鏈／bootloader v6.1.1；見上）；`rst` final=11（`board_sys_final.txt`）。
 - **commit／push**：`6dcfd938`（cache flow firmware）＋`00c7f3bf`（`fix(panel_use): 真機 mode=app 時 claim switch failed 唔再當錯（照寫入）`；host tool only、firmware artifact 不變）＋下一個 docs commit；**未 push**。證據：`artifacts/board_evidence_summary.md`、`artifacts/board_*`（before／ota／display／boot／panel_use／board_files）。
-- **文件**：`../03_notes/tft-display.md` §5／§8、`../03_notes/cache-files.md` §10.1、`../03_notes/cache-dictionary.md` §11、`../02_guides/driver-config.md` §2.5、`../03_notes/fat-ownership.md`、`../../ports/panels/README.md`、`tft-generic-architecture.md`、`panel-descriptor-plan.md`、`../README.md`、`AGENTS.md`。
+- **文件**：`../03_notes/tft-display.md` §5／§8、`../03_notes/cache-files.md` §10.1、`../03_notes/cache-dictionary.md` §11、`../02_guides/driver-config.md` §2.5、`../03_notes/fat-ownership.md`、`../../ports/TFT/README.md`、`tft-generic-architecture.md`、`panel-descriptor-plan.md`、`../README.md`、`AGENTS.md`。
 - **Verifier T15 證據審核 PASS（66/66）**。

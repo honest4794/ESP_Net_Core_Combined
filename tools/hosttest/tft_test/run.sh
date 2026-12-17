@@ -17,7 +17,7 @@ mkdir -p "$OUT" "$TFT" "$CACHE_DIR"
 python3 "$ROOT/tools/panel_check.py" >/dev/null
 python3 "$ROOT/tools/panel_check.py" --dir "$ROOT/tools/hosttest/tft_test/fixtures" >/dev/null
 # 模擬 FAT /data/tft/：型號庫＋ test-only fixtures；CACHEPANEL 用嚟試 cache 流程。
-cp "$ROOT"/ports/panels/*.json "$TFT"/
+cp "$ROOT"/ports/TFT/*.json "$TFT"/
 cp "$ROOT"/tools/hosttest/tft_test/fixtures/*.json "$TFT"/
 cp "$ROOT/tools/hosttest/tft_test/fixtures/TESTPANEL.json" "$TFT/CACHEPANEL.json"
 cc -std=c11 -w -I"$CJSON" -c "$CJSON/cJSON.c" -o "$OUT/cJSON.o"

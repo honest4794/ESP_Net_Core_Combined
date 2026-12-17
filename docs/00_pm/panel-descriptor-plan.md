@@ -3,7 +3,7 @@
 > 2026-12-09：component `display_renderer` 改名 `sw/tft`；`nc_renderer_*` → `nc_tft_*`；型號 class 目錄後續加（下文歷史名稱保留）。
 > 2026-12-17：**R4 ✔（TFT 驅動統一）**——descriptor **schema v2**、型號 class 層退場、9 個 controller 全部文件化
 > （首版：2 內嵌＋7 型號庫；只有 ST7789 已上板）；`tools/panel_use.py` 一鍵切換。**同日用家定案改
-> FAT-only**（來源 `/data/tft/<ID>.json`、repo 型號庫 `ports/panels/`、project seed）；再補正
+> FAT-only**（來源 `/data/tft/<ID>.json`、repo 型號庫 `ports/TFT/`、project seed）；再補正
 > **cache 流程**：boot 由 `tft_cache.c` 掃來源打包 `/data/cache/tft.ncst`（NCTFT；loader 只讀 cache；
 > `src=cache`；有 cache 後刪來源照 boot）；`TFT.profile`＝檔名（JSON 冇 `id`）；
 > `ports/_panels`／`ports/_panel_lib`／`tools/panel_pack.py`／labs 已刪。首版驗證 status §7.786
@@ -141,7 +141,7 @@ tools/panel_pack.py         ports/_panels/*.json → C 表（build 時）
 tools/panel_check.py        schema／規則驗證（run_all gate）
 ```
 
-> **2026-12-17 現況（FAT 來源＋cache 流程）**：`ports/panels/`（9 個 controller 型號庫，唔入
+> **2026-12-17 現況（FAT 來源＋cache 流程）**：`ports/TFT/`（9 個 controller 型號庫，唔入
 > firmware）＋`ports/project/<chip>/<board>/data/tft/`（出廠預置；目前 CP-F／CP-F-ModeTest 放
 > ST7789）；來源 FAT `/data/tft/<ID>.json` → boot 由 `tft_cache.c` 打包 **`/data/cache/tft.ncst`**
 > （NCTFT；**loader 只讀 cache**；`src=cache`）；`TFT.profile`＝檔名、JSON 冇 `id`。`sw/tft/` 已移除
@@ -169,7 +169,7 @@ tools/panel_check.py        schema／規則驗證（run_all gate）
 | **R1** | descriptor schema＋packer＋renderer＋SPI/QSPI backend；ST7789 文件化；上板回歸 |
 | **R2 ✔** | I80 backend（同一 renderer／descriptor；`transport.kind=i80`）＋config 鏈（TFT.bus.type）＋ST7796 descriptor；drv_i80 補 cmd 相位 API；host 驗（renderer_test 71／i80_backend_test 22）；真機待 I80 面板 |
 | **R3** | RGB/DSI backend 介面預留（P4）、read-ID probe（有 MISO 時自動選 profile）、多 panel 同時？、descriptor 熱載入 |
-| **R4 ✔（2026-12-17）** | **TFT 驅動統一＋FAT 來源＋cache 流程**：descriptor schema v2（cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）、移除型號 class 層、9 個 controller 全部文件化；首版 embedded（`_panels` 2 內嵌＋`_panel_lib` 7 型號庫），同日用家定案改 **FAT-only**（來源 `/data/tft/<ID>.json`、repo 型號庫 `ports/panels/`、project `data/tft/` seed、`TFT.profile`＝檔名、冇 `id`／冇 embed／冇 fallback），再補正 **cache 流程**（boot 掃來源→`/data/cache/tft.ncst`（NCTFT）；loader 只讀 cache；`src=cache`；有 cache 後刪來源照 boot）；`tools/panel_use.py`（`--list`／`--profile`／`--dry-run`…）；**只有 ST7789 已上板**，ST7796（I80）＋其餘 7 個＋QSPI **未上板**；詳見 [`tft-driver-unification.md`](tft-driver-unification.md)／status §7.786（首版歷史）／§7.787（FAT-only 歷史）／§7.788（cache 流程） |
+| **R4 ✔（2026-12-17）** | **TFT 驅動統一＋FAT 來源＋cache 流程**：descriptor schema v2（cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）、移除型號 class 層、9 個 controller 全部文件化；首版 embedded（`_panels` 2 內嵌＋`_panel_lib` 7 型號庫），同日用家定案改 **FAT-only**（來源 `/data/tft/<ID>.json`、repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名、冇 `id`／冇 embed／冇 fallback），再補正 **cache 流程**（boot 掃來源→`/data/cache/tft.ncst`（NCTFT）；loader 只讀 cache；`src=cache`；有 cache 後刪來源照 boot）；`tools/panel_use.py`（`--list`／`--profile`／`--dry-run`…）；**只有 ST7789 已上板**，ST7796（I80）＋其餘 7 個＋QSPI **未上板**；詳見 [`tft-driver-unification.md`](tft-driver-unification.md)／status §7.786（首版歷史）／§7.787（FAT-only 歷史）／§7.788（cache 流程） |
 
 ## 6. 風險
 
@@ -228,14 +228,14 @@ init 重複 3 次、ILI9341／RM67162／SH8601 面板專屬 RST 時序。
 
 | 位置 | 角色 | 入唔入 firmware |
 |---|---|---|
-| `ports/panels/*.json` | **repo 型號庫**（9 個 controller；唯一來源；冇 `id`） | ❌ 唔打包 |
+| `ports/TFT/*.json` | **repo 型號庫**（9 個 controller；唯一來源；冇 `id`） | ❌ 唔打包 |
 | `ports/project/<chip>/<board>/data/tft/<ID>.json` | **出廠預置**（project seed；目前 CP-F／CP-F-ModeTest 預置 ST7789） | ✅ build 入 seed；**每次開機缺檔補回**寫去 FAT（已有檔唔覆蓋） |
 | `/data/tft/<ID>.json`（裝置 FAT） | **來源**（boot 掃描／merge；有 cache 後可刪） | — |
 | `/data/cache/tft.ncst`（裝置 FAT） | **cache**（NCTFT ver 1；多 profile；**loader 唯一讀取對象**；`src=cache`） | —（派生；可重建） |
 
-- 新增型號：放 `ports/panels/<ID>.json` → `python3 tools/panel_check.py` → `panel_use.py --profile <ID>`；
+- 新增型號：放 `ports/TFT/<ID>.json` → `python3 tools/panel_check.py` → `panel_use.py --profile <ID>`；
   要出廠預置就複製去 project `data/tft/` 再 build；上傳來源後 reboot 自動入 cache。
-- **微調**：`cp ports/panels/ST7789.json ports/panels/ST7789_slow.json` → 改內容 →
+- **微調**：`cp ports/TFT/ST7789.json ports/TFT/ST7789_slow.json` → 改內容 →
   `TFT.profile: "ST7789_slow"`；唔使改 C／唔使改 JSON 內 id。
 - 型號 class 層已退場：`include/nc_tft_class.h`、`tft_class.c`、`st7789.c`、`st7796.c` 已刪；
   `nc_tft_class*`／`nc_tft_class_id()` 移除；型號差異全部落 descriptor。
@@ -247,7 +247,7 @@ init 重複 3 次、ILI9341／RM67162／SH8601 面板專屬 RST 時序。
 
 ### 7.4 R4 完成狀態
 
-- **9 個 controller 文件化**（`ports/panels/`）：ST7789、ST7796、ST7735、GC9A01、GC9D01、ILI9341、
+- **9 個 controller 文件化**（`ports/TFT/`）：ST7789、ST7796、ST7735、GC9A01、GC9D01、ILI9341、
   NV3030B、RM67162、SH8601；全部 `version:2` descriptor。
 - **只有 ST7789 已上板**（Control-Panel-F；2026-12-17 cache 流程／seed／`panel_use` 真機 PASS，§7.789）；
   ST7796（I80）＋其餘 7 個＋QSPI **未上板**。

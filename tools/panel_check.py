@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""面板 descriptor 驗證器（schema v2；型號庫 `ports/panels/`＋project seed `data/tft/`）。
+"""面板 descriptor 驗證器（schema v2；型號庫 `ports/TFT/`＋project seed `data/tft/`）。
 
 為什麼要有呢支工具：
     面板型號差異全部用文件表達（初始化指令／顯示指令／模式設定）。文件錯 = 開機黑屏，
@@ -9,10 +9,10 @@
     2026-12-17（FAT 來源＋cache 流程）：schema v2 — init 上限 64、data ≤40 B、variants 逐層
     疊加（每層 ≤16 條、key 由 "1" 連續）、init_delay_ms／init_repeat／reset。
     **檔名＝型號 profile**（`TFT.profile`）；descriptor 冇 `id` 欄位（有都會被忽略）。
-    預設驗 `ports/panels/`（型號庫）＋所有 `ports/project/*/*/data/tft/*.json`（project seed）。
+    預設驗 `ports/TFT/`（型號庫）＋所有 `ports/project/*/*/data/tft/*.json`（project seed）。
 
 用法：
-    python3 tools/panel_check.py                 # 預設：ports/panels/＋所有 project data/tft/
+    python3 tools/panel_check.py                 # 預設：ports/TFT/＋所有 project data/tft/
     python3 tools/panel_check.py --json          # 機器可讀
     python3 tools/panel_check.py --dir <path>    # 只驗一個目錄
 
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PANELS_DIR = ROOT / "ports" / "panels"
+PANELS_DIR = ROOT / "ports" / "TFT"
 PROJECTS_DIR = ROOT / "ports" / "project"
 # 舊名（單一目錄）；保留畀舊 caller／文件引用。
 DEFAULT_DIR = PANELS_DIR
@@ -360,7 +360,7 @@ def _project_seed_dirs() -> list[Path]:
 
 
 def _dir_kind(dirpath: Path) -> str:
-    """目錄角色：library（ports/panels）／seed（project data/tft）／custom（--dir 其他）。"""
+    """目錄角色：library（ports/TFT）／seed（project data/tft）／custom（--dir 其他）。"""
     resolved = dirpath.resolve()
     if resolved == PANELS_DIR.resolve():
         return "library"
@@ -371,7 +371,7 @@ def _dir_kind(dirpath: Path) -> str:
 
 
 def default_dirs() -> list[Path]:
-    """預設：ports/panels/ ＋ 所有有 *.json 的 project data/tft/（存在嗰啲）。"""
+    """預設：ports/TFT/ ＋ 所有有 *.json 的 project data/tft/（存在嗰啲）。"""
     dirs = [PANELS_DIR] + _project_seed_dirs()
     return [d for d in dirs if d.is_dir() and any(d.glob("*.json"))]
 
@@ -438,7 +438,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", default=None,
-                    help="只驗一個目錄（預設：ports/panels/＋所有 ports/project/*/*/data/tft/）")
+                    help="只驗一個目錄（預設：ports/TFT/＋所有 ports/project/*/*/data/tft/）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check", action="store_true", help="同預設行為（run_all gate 用）")
     args = ap.parse_args(argv)
@@ -446,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         return run(Path(args.dir), args.json)
     dirs = default_dirs()
     if not dirs:
-        print("ERROR 冇任何 descriptor：ports/panels/ 同 ports/project/*/*/data/tft/ 都冇 *.json",
+        print("ERROR 冇任何 descriptor：ports/TFT/ 同 ports/project/*/*/data/tft/ 都冇 *.json",
               file=sys.stderr)
         return 2
     return run(dirs, args.json)

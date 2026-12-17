@@ -1,6 +1,6 @@
 #!/bin/sh
 # 面板 descriptor＋型號庫的 host 測試（POSIX；唔需要 IDF／板）。
-# FAT-only（2026-12-17）：冇內嵌 pack；descriptor 由 ports/panels/*.json 直接讀。
+# FAT-only（2026-12-17）：冇內嵌 pack；descriptor 由 ports/TFT/*.json 直接讀。
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 OUT="${TMPDIR:-/tmp}/panel_test_build"
@@ -8,7 +8,7 @@ CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-# 1) descriptor schema 驗證（ports/panels＋project data/tft）
+# 1) descriptor schema 驗證（ports/TFT＋project data/tft）
 python3 "$ROOT/tools/panel_check.py" >/dev/null
 
 # 2) cJSON（第三方：關警告）
@@ -23,4 +23,4 @@ cc -std=c11 -Wall -Wextra -Werror \
    "$ROOT/firmware/components/sw/tft/tft_panel.c" \
    "$OUT/cJSON.o" \
    -o "$OUT/panel_test"
-"$OUT/panel_test" "$ROOT/ports/panels"
+"$OUT/panel_test" "$ROOT/ports/TFT"

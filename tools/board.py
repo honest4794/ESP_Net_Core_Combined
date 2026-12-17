@@ -100,7 +100,7 @@ DRV_KNOWN = {"version", "_comment", "USB", "TFT", "SDcard", "Audio", "PCM5102",
              "LED_WS2812", "LED_PWM", "LED_PCA9685", "LED_APA102",
              "GT1151Q", "HUSB238", "PCA9685", "APA102", "WS2812", "uartMotor",
              "LED", "IMU"}
-PANELS = ROOT / "ports" / "panels"  # TFT 型號庫（唯一 source；唔入 firmware；boot 打包 /data/cache/tft.ncst，loader 只讀 cache）
+PANELS = ROOT / "ports" / "TFT"  # TFT 型號庫（唯一 source；唔入 firmware；boot 打包 /data/cache/tft.ncst，loader 只讀 cache）
 # TFT.profile＝檔名（＝型號 id）：同 panel_check.PROFILE_RE／tools/tft_seed_gen.py NAME_RE 一致。
 TFT_PROFILE_RE = re.compile(r"^[A-Za-z0-9_\-]{1,23}$")
 BUS_KINDS = {"spi": "SPI", "i2c": "I2C", "uart": "UART", "i2s": "I2S",
@@ -939,7 +939,7 @@ def _panel_file(dirpath: Path, prof: str) -> Path | None:
 
 def find_tft_descriptor(prof: str, pdirs: list[Path] | None = None,
                         default_pdir: Path | None = None) -> dict[str, Path | None]:
-    """TFT descriptor 來源：project seed（default project 優先）→ `ports/panels/`。
+    """TFT descriptor 來源：project seed（default project 優先）→ `ports/TFT/`。
 
     來源→cache：兩邊都冇唔算 error（裝置 FAT 嘅來源／cache 可能已有檔）。
     回 {"seed", "seed_project", "library"}；冇就 None。
@@ -1085,7 +1085,7 @@ def _check_tft(wiring: dict | None, drv: dict | None, r: Report,
             r.warn(f"profile {prof} 未預載（project data/tft/ 冇 seed）；可放 project data/tft/ "
                    f"做 seed，或用 tools/panel_use.py 上傳 FAT /data/tft/{prof}.json")
         else:
-            r.warn(f"profile {prof} 喺 project data/tft/ 同 ports/panels/ 都冇；要確保裝置 FAT "
+            r.warn(f"profile {prof} 喺 project data/tft/ 同 ports/TFT/ 都冇；要確保裝置 FAT "
                    f"/data/tft/{prof}.json 有檔（可用 tools/panel_use.py 上傳），"
                    "否則開機 panel 唔存在")
     if panel_path is not None:
@@ -1310,7 +1310,7 @@ def check_board(d: Path, cfg_common: dict, cfg_port: dict) -> Report:
                     continue
                 elif not ((PANELS / f"{prof}.json").exists() or
                           (CHIPS / f"{prof}.json").exists()):
-                    r.err(f"driver.json 引用 profile {prof!r}，但 ports/panels/{prof}.json "
+                    r.err(f"driver.json 引用 profile {prof!r}，但 ports/TFT/{prof}.json "
                           f"同 ports/_chips/{prof}.json 都唔存在")
             drv_led_on = _check_driver_layers(d, drv, wiring, cfg_port, r)
             _check_tft(wiring, drv, r, projects_for_hardware(d),

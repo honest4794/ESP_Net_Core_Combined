@@ -1,10 +1,10 @@
 // panel_test — panel descriptor（文件化驅動）＋型號庫的 host 測試。
 //
-// FAT 來源＋cache（2026-12-17）：冇內嵌 pack；descriptor 只喺 ports/panels/（repo 來源）；
+// FAT 來源＋cache（2026-12-17）：冇內嵌 pack；descriptor 只喺 ports/TFT/（repo 來源）；
 // runtime 由 boot 打包 /data/cache/tft.ncst（NCTFT；見 tft_test）。
 // 驗「文件本身」：JSON → struct 解析正確、ST7789／ST7796 真值、
 // schema v2 新欄位（cumulative variants／init_delay_ms／init_repeat／reset／caps）、
-// ports/panels/ 9 個型號逐個解析＋關鍵數值；
+// ports/TFT/ 9 個型號逐個解析＋關鍵數值；
 // 壞 descriptor 會被拒絕。唔需要 IDF／板。
 #include <stdio.h>
 #include <stdlib.h>
@@ -166,7 +166,7 @@ static void make_data_cmd(char *dst, size_t cap, int nbytes)
     snprintf(dst + off, cap - off, "]}]");
 }
 
-// 核心兩個型號（ST7789／ST7796）：直接讀 ports/panels/<ID>.json。
+// 核心兩個型號（ST7789／ST7796）：直接讀 ports/TFT/<ID>.json。
 static void test_core_panels(const char *dir)
 {
     printf("· 核心型號（%s：ST7789／ST7796）\n", dir);
@@ -175,7 +175,7 @@ static void test_core_panels(const char *dir)
     char err[96] = {0};
     snprintf(path, sizeof(path), "%s/ST7789.json", dir);
     char *json = slurp(path, &len);
-    ok("讀到 ports/panels/ST7789.json", json != NULL);
+    ok("讀到 ports/TFT/ST7789.json", json != NULL);
     if (json == NULL) {
         return;
     }
@@ -236,7 +236,7 @@ static void test_core_panels(const char *dir)
     snprintf(path, sizeof(path), "%s/ST7796.json", dir);
     len = 0;
     json = slurp(path, &len);
-    ok("讀到 ports/panels/ST7796.json", json != NULL);
+    ok("讀到 ports/TFT/ST7796.json", json != NULL);
     if (json == NULL) {
         return;
     }
@@ -406,7 +406,7 @@ static void test_schema_v2(void)
         "\"init\":[{\"op\":\"nope\"}]}", 300, &p, err, sizeof(err)));
 }
 
-// 由舊專案 TFT.py 搬過嚟的 7 個型號（ports/panels/）；數值同舊碼對照過。
+// 由舊專案 TFT.py 搬過嚟的 7 個型號（ports/TFT/）；數值同舊碼對照過。
 static void test_panel_lib(const char *dir)
 {
     printf("· 型號庫（%s）\n", dir);
@@ -547,7 +547,7 @@ static void test_panel_lib(const char *dir)
 int main(int argc, char **argv)
 {
     printf("panel_test — 文件化面板 descriptor（schema v2＋型號庫）\n");
-    const char *libdir = (argc > 1) ? argv[1] : "ports/panels";
+    const char *libdir = (argc > 1) ? argv[1] : "ports/TFT";
 
     test_core_panels(libdir);
     test_schema_v2();

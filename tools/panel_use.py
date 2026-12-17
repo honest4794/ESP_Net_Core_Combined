@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""一鍵切換 TFT 型號（cache 流程）：`ports/panels/<ID>.json` → `/data/tft/<ID>.json` ＋ driver.json TFT → reboot → cache → status display。
+"""一鍵切換 TFT 型號（cache 流程）：`ports/TFT/<ID>.json` → `/data/tft/<ID>.json` ＋ driver.json TFT → reboot → cache → status display。
 
 為什麼要呢支工具：
     TFT 驅動嘅來源係 FAT `/data/tft/<ID>.json`：boot 時 tft_cache 會打包成
     `/data/cache/tft.ncst`（同其他 cache 一樣入字典／manifest），loader **只讀 cache**；
     所以 cache 有效之後，來源 `<ID>.json` 刪咗都照 boot。firmware 唔內嵌、冇後備。
-    `ports/panels/<ID>.json` 係 repo 型號庫：**檔名＝型號 profile＝`TFT.profile`**，冇 `id` 欄位。
+    `ports/TFT/<ID>.json` 係 repo 型號庫：**檔名＝型號 profile＝`TFT.profile`**，冇 `id` 欄位。
     切換型號＝（1）上傳 descriptor 去 `/data/tft/<ID>.json`；（2）改
     `/data/config/driver.json` 的 `TFT` 段；（3）reboot 後核對 `status display`。
     呢支工具一次過做齊，唔使手動改 JSON／記住 FAT 權限流程；只改 FAT config，唔係 OTA。
@@ -19,7 +19,7 @@
     python tools/panel_use.py --port <PORT> --profile ST7789 --no-reboot
 
 規則：
-    · 來源只有 `ports/panels/<ID>.json`（大小寫不敏感；canonical＝檔名 stem，冇 id 欄位）。
+    · 來源只有 `ports/TFT/<ID>.json`（大小寫不敏感；canonical＝檔名 stem，冇 id 欄位）。
       驗證用 `tools/panel_check.py` 同一套規則。
     · `TFT.profile` 寫 canonical 檔名；`width/height` 用 descriptor `panel`；
       `rotation/color_order/invert/init_variant` 用 descriptor 預設，CLI 有覆寫就用 CLI。
@@ -104,9 +104,9 @@ def rel_path(p: Path) -> str:
 # ─────────────────────────── 本地 descriptor ───────────────────────────
 
 def find_descriptor(profile: str) -> Path:
-    """喺 `ports/panels/` 搵 `<profile>.json`（大小寫不敏感；canonical＝檔名 stem）。"""
+    """喺 `ports/TFT/` 搵 `<profile>.json`（大小寫不敏感；canonical＝檔名 stem）。"""
     if not PANELS_DIR.is_dir():
-        raise Fail("目錄唔存在：ports/panels/", EXIT_USAGE)
+        raise Fail("目錄唔存在：ports/TFT/", EXIT_USAGE)
     q = profile.strip()
     if q.lower().endswith(".json"):
         q = q[:-5]
@@ -123,10 +123,10 @@ def find_descriptor(profile: str) -> Path:
         return matches[0]
     if len(matches) > 1:
         raise Fail(
-            f"profile {profile!r} 喺 ports/panels/ 有多過一份（大小寫唔同）："
+            f"profile {profile!r} 喺 ports/TFT/ 有多過一份（大小寫唔同）："
             + "、".join(p.name for p in matches), EXIT_USAGE)
     raise Fail(
-        f"本地搵唔到 profile {profile!r}（ports/panels/ 冇 {q}.json）；"
+        f"本地搵唔到 profile {profile!r}（ports/TFT/ 冇 {q}.json）；"
         "用 `python tools/panel_use.py --list` 睇可用型號", EXIT_USAGE)
 
 
@@ -205,11 +205,11 @@ def build_tft_updates(doc: dict, args: argparse.Namespace, canonical: str) -> di
 
 def list_profiles() -> int:
     if not PANELS_DIR.is_dir():
-        print("ERROR 目錄唔存在：ports/panels/", file=sys.stderr)
+        print("ERROR 目錄唔存在：ports/TFT/", file=sys.stderr)
         return EXIT_USAGE
     files = sorted(PANELS_DIR.glob("*.json"))
     if not files:
-        print("ERROR ports/panels/ 冇 *.json", file=sys.stderr)
+        print("ERROR ports/TFT/ 冇 *.json", file=sys.stderr)
         return EXIT_USAGE
 
     rows: list[dict] = []
@@ -241,7 +241,7 @@ def list_profiles() -> int:
             print(f"ERROR {e}", file=sys.stderr)
         print(f"FAIL — 列出 {len(rows)} 個 descriptor，但 {len(errors)} 個問題", file=sys.stderr)
         return EXIT_FAIL
-    print(f"\n{len(rows)} 個型號（ports/panels/）；"
+    print(f"\n{len(rows)} 個型號（ports/TFT/）；"
           "切換：`--profile <ID>`（先 `--dry-run` 睇會改乜）")
     return EXIT_OK
 
@@ -651,10 +651,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true",
-                    help="列 ports/panels/ 型號（唔使板、唔使 pyserial）")
+                    help="列 ports/TFT/ 型號（唔使板、唔使 pyserial）")
     ap.add_argument("--port", help="序列埠（例 COM5／/dev/cu.usbmodem*）；--list／--dry-run 可省")
     ap.add_argument("--profile", metavar="ID",
-                    help="型號 profile＝ports/panels/<ID>.json 檔名（大小寫不敏感；可寫 ID 或 ID.json；冇 id 欄位）")
+                    help="型號 profile＝ports/TFT/<ID>.json 檔名（大小寫不敏感；可寫 ID 或 ID.json；冇 id 欄位）")
     ap.add_argument("--rotation", type=int, choices=[0, 90, 180, 270],
                     help="覆寫 descriptor panel.rotation（預設用 descriptor）")
     ap.add_argument("--color-order", choices=["RGB", "BGR"],

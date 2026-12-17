@@ -16,7 +16,7 @@
 ## 0. 一句話
 
 ```
-ports/panels/<ID>.json            repo 型號庫（唯一來源；唔入 firmware）
+ports/TFT/<ID>.json            repo 型號庫（唯一來源；唔入 firmware）
         │ panel_use.py 上傳
         ▼
 裝置 FAT /data/tft/<ID>.json      ★ 來源（boot 由 tft_cache 掃描／merge）
@@ -44,9 +44,9 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
   - **有 cache 後刪來源**：來源唔存在、cache 有該 profile → 照 boot（連切換去已 cache 嘅
     另一型號都得）。**來源存在但壞** → 丟 entry、active 壞＝明示失敗（唔用舊 cache 蓋）。
     兩樣都冇 → `panel <ID> 唔存在`。
-- 加型號＝加一個 `<ID>.json`（放 `ports/panels/` 做來源；上傳 FAT）；切換＝改
+- 加型號＝加一個 `<ID>.json`（放 `ports/TFT/` 做來源；上傳 FAT）；切換＝改
   `driver.json` 的 `TFT.profile`（或 `panel_use.py` 一鍵做）。
-- **微調**：例如 `cp ports/panels/ST7789.json ports/panels/ST7789_slow.json` → 改內容 →
+- **微調**：例如 `cp ports/TFT/ST7789.json ports/TFT/ST7789_slow.json` → 改內容 →
   `TFT.profile: "ST7789_slow"`；JSON 內唔使改 id（根本冇 id 欄位）。
 - **出廠預置（project seed）**：`ports/project/<chip>/<board>/data/tft/<ID>.json`
   會喺 build 時嵌做 FAT seed；**每次開機**缺檔就補去 `/data/tft/<ID>.json`
@@ -86,7 +86,7 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - `TFT.profile` 寫 `<ID>` 或 `<ID>.json` 都得（firmware／`panel_use.py`／`board.py` 會 strip
   `.json`）；建議寫 `<ID>`。
 
-## 2. 型號庫（`ports/panels/`）
+## 2. 型號庫（`ports/TFT/`）
 
 9 個舊專案 controller 全部文件化（由舊 `TFT.py` 逐項對照）：
 
@@ -103,18 +103,18 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 | SH8601 | QSPI 4-line | 536×240 | reset 10/150/200/200＝560；MADCTL 固定 0xF0；init 內 CASET/RASET |
 
 - **只有 ST7789 已上板**；ST7796（I80）＋7 個型號庫＋QSPI 未上板。
-- `ports/panels/` 係 source of truth；**唔會**入 firmware。要出廠預置就複製一份去
+- `ports/TFT/` 係 source of truth；**唔會**入 firmware。要出廠預置就複製一份去
   `ports/project/<chip>/<board>/data/tft/<ID>.json`（目前只有 CP-F／ModeTest 預置 ST7789）。
 - `ports/_panels/`、`ports/_panel_lib/` 已刪（舊設計）；舊對照 lab（`modules/lab/panel_*`）
   亦已刪（結果保留喺 status §7.786）。
 
 ## 3. 工具
 
-- `tools/panel_check.py`：預設驗 `ports/panels/`＋所有 `ports/project/*/*/data/tft/`；
+- `tools/panel_check.py`：預設驗 `ports/TFT/`＋所有 `ports/project/*/*/data/tft/`；
   schema v2／caps／variants／腳位禁令；`--dir` 可單獨驗；**唔再檢查 id／檔名綁定**。
 - `tools/panel_use.py`（一鍵切換）：
-  - `--list`：列 `ports/panels/` 型號（唔使板、唔使 pyserial）。
-  - `--port <PORT> --profile <ID> [--addr 0xCID]`：讀 `ports/panels/<ID>.json` → claim FAT →
+  - `--list`：列 `ports/TFT/` 型號（唔使板、唔使 pyserial）。
+  - `--port <PORT> --profile <ID> [--addr 0xCID]`：讀 `ports/TFT/<ID>.json` → claim FAT →
     mkdir `/data/tft` → put `/data/tft/<ID>.json` → get `/data/config/driver.json` → 改
     `TFT.profile=<ID>`（＋尺寸／rotation／color／invert／variant；保留其他 key）→ put →
     confirm → reboot →（boot 打包 `/data/cache/tft.ncst`）→ `status display` 核對
@@ -125,12 +125,12 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - `tools/tft_seed_gen.py`：build 時把 project `data/tft/*.json` 變 seed 表（main/CMakeLists 呼叫）；
   冇 `data/tft/`＝空表。**只係 FAT seed，唔係 runtime fallback**。
 - `tools/board.py`：`TFT.profile` 只當檔名；project seed `data/tft/<profile>.json` 或
-  `ports/panels/<profile>.json` 有就核尺寸／rotation／variant；只喺 library＝warn「未預載」；
+  `ports/TFT/<profile>.json` 有就核尺寸／rotation／variant；只喺 library＝warn「未預載」；
   兩處都冇＝warn「要確保 FAT 有檔」；唔會因為唔喺 repo 而 build fail。
 - `tools/cache_admin.py`／`web_tools/webmaster/nccachedict.py`：字典新增 kind `tft`（11）、
   owner `tft`（10）、fixed 9（payload `tft.ncst`、ver 1）；`cache_admin` 有 `NCTFT` parser。
   `cache_admin.py --selftest` OK、WebMaster `test_cache_tool.py` 39 passed。
-- `ports/panels/README.md`：加 cache 流程（來源→`tft.ncst`→loader；刪來源仍 boot；多 profile）。
+- `ports/TFT/README.md`：加 cache 流程（來源→`tft.ncst`→loader；刪來源仍 boot；多 profile）。
 
 ## 4. 檔案改動
 
@@ -139,10 +139,10 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
   `firmware/components/sys/config/include/nc_cfg_types.h`（profile 24，已做）、
   `firmware/components/sys/cache_tbl/{include/nc_cache_dict.h,include/nc_cache_tbl.h,nc_cache_dict.c,nc_cache_tbl.c}`
   （kind tft 11／owner tft 10／fixed 9／`/tft` path→dict STALE）。
-- 資料（lead）：`ports/panels/*.json`（9 個，去 `id`）、`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`、
+- 資料（lead）：`ports/TFT/*.json`（9 個，去 `id`）、`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`、
   刪 `ports/_panels/`、`ports/_panel_lib/`、`modules/lab/panel_port_lab/`、`modules/lab/panel_verify_lab/`。
 - 工具：`tools/panel_check.py`、`tools/board.py`、`tools/panel_use.py`（src=cache）、
-  `tools/cache_admin.py`、`web_tools/webmaster/nccachedict.py`、`ports/panels/README.md`、
+  `tools/cache_admin.py`、`web_tools/webmaster/nccachedict.py`、`ports/TFT/README.md`、
   `tools/hosttest/run_all.sh` 註解。
 - 測試（lead）：`tools/hosttest/panel_test/{main.c,run.sh}`、`tools/hosttest/tft_test/{main.c,run.sh,fixtures/}`。
 - 文件（docs）：`docs/02_guides/driver-config.md` §2.5、`docs/03_notes/tft-display.md`、

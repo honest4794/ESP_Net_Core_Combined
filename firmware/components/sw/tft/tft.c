@@ -8,7 +8,7 @@
 // **cache 流程（用家定案）**：boot 時 owner 由 FAT `/data/tft/<profile>.json` 打包成
 // `/data/cache/tft.ncst`（tft_cache.c，同其他 cache 一樣入字典／manifest）；呢個 loader
 // **只讀 cache**。有 cache 後來源 <ID>.json 刪咗都照 boot；來源改咗會自動 rebuild。
-// 冇內嵌 pack、冇 fallback；repo 型號庫 `ports/panels/` 只做來源，唔入 firmware。
+// 冇內嵌 pack、冇 fallback；repo 型號庫 `ports/TFT/` 只做來源，唔入 firmware。
 #include "nc_tft.h"
 
 #include <stdarg.h>

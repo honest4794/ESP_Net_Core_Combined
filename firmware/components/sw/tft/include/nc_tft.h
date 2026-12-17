@@ -14,7 +14,7 @@
 // TFT 層唔識 pixel／LED／NC4；唔直接寫 register（交 tft_bus_*）。
 // 腳位仍然只在 wiring.json；descriptor 冇腳位。
 // 2026-12-17：型號 class 層已退場；加型號＝加 descriptor JSON 上傳 FAT（schema v2，見
-// ports/panels/README.md）。檔名＝profile＝型號；repo 型號庫 `ports/panels/` 唔入 firmware。
+// ports/TFT/README.md）。檔名＝profile＝型號；repo 型號庫 `ports/TFT/` 唔入 firmware。
 #pragma once
 
 #include <stdbool.h>

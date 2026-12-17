@@ -3,7 +3,7 @@
 #
 # 型號差異全部係資料（schema v2），runtime 只讀 FAT `/data/tft/<profile>.json`：
 #   · 冇內嵌 driver pack、冇 panel_pack、冇 fallback——冇檔＝明示 panel 唔存在；
-#   · repo 型號庫 `ports/panels/` 只做來源（唔入 firmware）；出廠預置由 project
+#   · repo 型號庫 `ports/TFT/` 只做來源（唔入 firmware）；出廠預置由 project
 #     `data/tft/` 經 main 的 seed 機制寫去 FAT（見 firmware/main/CMakeLists.txt）；
 #   · 型號 class 層已退場：加型號＝加 JSON 上傳 FAT，唔使改 C。
 idf_component_register(

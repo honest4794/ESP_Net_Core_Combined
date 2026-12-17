@@ -7,7 +7,7 @@ Option A 之後所有 cache 檔都係 `/data/cache/*.ncst`：
  names／manifest／tft／layout_<mode_id:04x>）；
   · TFT：kind `tft`（11）／owner `tft`（10）／fixed 9／payload `tft.ncst`
 （NCTFT ver 1：48 B header＋N 個 profile entry；boot 由 `/data/tft/*.json` 打包，
-多 profile cache；見 `ports/panels/README.md`）；
+多 profile cache；見 `ports/TFT/README.md`）；
   · 舊 `.ncc`／`.ncr`／`.layout`／`.ncd` 已退役，目錄模式會 warn。
 
 用法（唔使板；純 Python stdlib；只讀檔）：
