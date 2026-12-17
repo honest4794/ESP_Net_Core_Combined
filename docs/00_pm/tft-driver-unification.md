@@ -154,10 +154,10 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - **T10 獨立驗證（blocker → 已修）**：首版 `e9b54939` 嘅 `tft_seed_gen.py` 對 CRLF 檔用原文
   計 `_len`（3,587）但 C string 丟 `\r`（3,368）→ `seed_bytes` 越界讀／寫壞 seed；已修
   （normalize CRLF→LF＋`c_string` 保留 `\r`）並 clean rebuild；probe `declared=3368=strlen`；
-  verifier 重驗。
+  **verifier 重驗 PASS**（artifact／seed／strings／build dir／`git_dirty=false`）。
 - **刪除**：`ports/_panels/`、`ports/_panel_lib/`、`tools/panel_pack.py`、
   `modules/lab/panel_port_lab/`、`modules/lab/panel_verify_lab/`（舊對照結果保留 status §7.786）。
-- **未上板**：只有 ST7789 之前已上板；ST7796（I80）＋其餘 7 個＋QSPI＋project seed 首次開機寫入
+- **未上板**：只有 ST7789 之前已上板；ST7796（I80）＋其餘 7 個＋QSPI＋project seed 每次開機缺檔補回寫入
   ＋`panel_use` 真機 upload／reboot 路徑全部**未上真板**；今輪冇 OTA。
 - **限制**：ST7796 I80 8-bit（舊 config 16-bit）、ST7789/ST7796 pre-delay 10ms 未 encode、
   ST7735/GC9A01/GC9D01 reset +10ms、SH8601 BGR override、GC9D01 自訂 set_window 唔搬、
