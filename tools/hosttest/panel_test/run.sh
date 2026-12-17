@@ -1,5 +1,5 @@
 #!/bin/sh
-# 面板 descriptor＋pack 表的 host 測試（POSIX；唔需要 IDF／板）。
+# 面板 descriptor＋pack 表＋型號庫的 host 測試（POSIX；唔需要 IDF／板）。
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 OUT="${TMPDIR:-/tmp}/panel_test_build"
@@ -8,7 +8,7 @@ CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-# 1) descriptor schema 驗證＋打包（同 firmware build 用同一支工具）
+# 1) descriptor schema 驗證（_panels＋_panel_lib）＋打包（同 firmware build 用同一支工具）
 python3 "$ROOT/tools/panel_check.py" >/dev/null
 python3 "$ROOT/tools/panel_pack.py" --dir "$ROOT/ports/_panels" --out "$GEN" >/dev/null
 
@@ -25,4 +25,4 @@ cc -std=c11 -Wall -Wextra -Werror \
    "$GEN/nc_panels_gen.c" \
    "$OUT/cJSON.o" \
    -o "$OUT/panel_test"
-"$OUT/panel_test"
+"$OUT/panel_test" "$ROOT/ports/_panel_lib"

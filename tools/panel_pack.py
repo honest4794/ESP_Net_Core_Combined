@@ -6,6 +6,10 @@
     掃一次、編成 C 字串表，runtime 用 id 查表；FAT `/data/panels/<id>.json` 有就用 FAT
     （壞檔 fallback 內嵌＋大聲 log）。
 
+只 pack `ports/_panels/`（內嵌型號）。`ports/_panel_lib/` 係**型號庫**：唔會打包，
+要用 `tools/panel_use.py` 上傳 FAT `/data/panels/<ID>.json`，或者搬入 `_panels/` 再
+build；兩個目錄唔可以重複 id（`tools/panel_check.py` 會擋）。
+
 用法（CMake 會自動叫）：
     python3 tools/panel_pack.py --dir ports/_panels --out <build>/panel_gen
 """

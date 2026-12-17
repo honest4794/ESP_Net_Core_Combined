@@ -1,8 +1,11 @@
-// tft.c — 純軟件 TFT 層（舊項目 TFT.py 的 C 版）：class STxxxx ＋ panel descriptor
-// 解讀＋init／window／draw／背光；實際 SPI／I80 交 tft_bus_spi／tft_bus_i80。
+// tft.c — 純軟件 TFT 層（舊項目 TFT.py 的 C 版）：panel descriptor 解讀＋
+// init／window／draw／背光；實際 SPI／I80 交 tft_bus_spi／tft_bus_i80。
 //
 // 呢一層只識「panel 語義」（descriptor）同「backend 契約」（nc_tft_bus_ops_t）；
 // 唔識 SPI／I80 細節，亦唔識 LVGL／pixel／NC4。所有總線經同一個 tft 入口顯示。
+//
+// 2026-12-17（TFT 驅動統一）：型號 class 層退場——型號差異全部由 descriptor
+// （ports/_panels／ports/_panel_lib／FAT /data/panels/<ID>.json）表達；加型號＝加 JSON。
 #include "nc_tft.h"
 
 #include <stdarg.h>
@@ -13,7 +16,6 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "nc_tft_class.h"
 #include "nc_tft_ctrl.h"
 #include "nc_panels_gen.h"
 #include "nc_tft_panel.h"
@@ -21,13 +23,11 @@
 static const char *TAG = "tft";
 
 #define PANEL_PATH_MAX   64
-#define PANEL_JSON_MAX   (8 * 1024)
 
 typedef struct {
     bool                      ready;
     bool                      inited;
     nc_panel_t                panel;
-    const nc_tft_class_t     *cls;          // 型號 class（NULL = generic descriptor）
     nc_tft_window_t        win;          // 命令型：CASET/RASET/RAMWR／offset；framebuffer：未用
     const nc_tft_bus_ops_t *bus;
     void                     *bus_ctx;
@@ -82,26 +82,65 @@ static bool parse_into(const char *json, size_t len, nc_panel_t *out, const char
     return true;
 }
 
-// FAT /data/panels/<id>.json 優先（壞檔 fallback 內嵌，明示 log）
+static bool id_equal_ci(const char *a, const char *b)
+{
+    if (a == NULL || b == NULL) {
+        return false;
+    }
+    while (*a != '\0' && *b != '\0') {
+        char ca = *a;
+        char cb = *b;
+        if (ca >= 'A' && ca <= 'Z') {
+            ca = (char)(ca - 'A' + 'a');
+        }
+        if (cb >= 'A' && cb <= 'Z') {
+            cb = (char)(cb - 'A' + 'a');
+        }
+        if (ca != cb) {
+            return false;
+        }
+        a++;
+        b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+// FAT /data/panels/<id>.json 優先（壞檔／太大／id 唔配 fallback 內嵌，明示 log）。
+// 型號只喺 FAT（例如 ports/_panel_lib/ 上傳）而檔案壞 → 下面 embed 搵唔到 → 明示失敗。
 static bool load_panel(const char *id, nc_panel_t *out)
 {
     char path[PANEL_PATH_MAX];
     snprintf(path, sizeof(path), "/data/panels/%s.json", id);
     FILE *f = fopen(path, "rb");
     if (f != NULL) {
-        char *buf = malloc(PANEL_JSON_MAX);
+        char *buf = malloc(NC_PANEL_JSON_MAX + 1);
         if (buf != NULL) {
-            const size_t n = fread(buf, 1, PANEL_JSON_MAX - 1, f);
+            const size_t n = fread(buf, 1, NC_PANEL_JSON_MAX + 1, f);
             fclose(f);
-            buf[n] = '\0';
-            if (parse_into(buf, n, out, "fat")) {
+            if (n > NC_PANEL_JSON_MAX) {
+                ESP_LOGW(TAG, "FAT %s 太大（>%u B）→ 拒絕＋fallback 內嵌 descriptor",
+                         path, (unsigned)NC_PANEL_JSON_MAX);
+                set_err("FAT %s 太大（>%u B）", path, (unsigned)NC_PANEL_JSON_MAX);
                 free(buf);
-                snprintf(s_r.src, sizeof(s_r.src), "fat");
-                ESP_LOGI(TAG, "panel %s 來自 FAT %s", id, path);
-                return true;
+            } else {
+                buf[n] = '\0';
+                bool ok = parse_into(buf, n, out, "fat");
+                if (ok && !id_equal_ci(out->id, id)) {
+                    ESP_LOGW(TAG, "FAT %s 的 id=%s 同 profile=%s 唔配 → fallback 內嵌",
+                             path, out->id, id);
+                    set_err("FAT %s id=%s 唔配 profile %s", path, out->id, id);
+                    ok = false;
+                }
+                if (ok) {
+                    free(buf);
+                    snprintf(s_r.src, sizeof(s_r.src), "fat");
+                    ESP_LOGI(TAG, "panel %s 來自 FAT %s", id, path);
+                    return true;
+                }
+                ESP_LOGW(TAG, "FAT %s 壞（%s）→ fallback 內嵌 descriptor",
+                         path, s_r.last_err);
+                free(buf);
             }
-            ESP_LOGW(TAG, "FAT %s 壞（%s）→ fallback 內嵌 descriptor", path, s_r.last_err);
-            free(buf);
         } else {
             fclose(f);
         }
@@ -112,16 +151,23 @@ static bool load_panel(const char *id, nc_panel_t *out)
     size_t n = 0;
     const nc_panel_src_t *all = nc_panels_all(&n);
     for (size_t i = 0; i < n; i++) {
-        if (strcmp(all[i].id, id) == 0) {
-            if (!parse_into(all[i].json, all[i].len, out, "embed")) {
-                return false;
-            }
-            snprintf(s_r.src, sizeof(s_r.src), "embed");
-            ESP_LOGI(TAG, "panel %s 來自內嵌 pack（%u B）", id, all[i].len);
-            return true;
+        if (!id_equal_ci(all[i].id, id)) {
+            continue;
         }
+        if (!parse_into(all[i].json, all[i].len, out, "embed")) {
+            return false;
+        }
+        if (!id_equal_ci(out->id, id)) {
+            ESP_LOGE(TAG, "內嵌 descriptor id=%s 同 profile=%s 唔配", out->id, id);
+            set_err("內嵌 %s 嘅 id 唔配", id);
+            return false;
+        }
+        snprintf(s_r.src, sizeof(s_r.src), "embed");
+        ESP_LOGI(TAG, "panel %s 來自內嵌 pack（%u B）", id, all[i].len);
+        return true;
     }
-    ESP_LOGE(TAG, "冇 panel descriptor：%s（ports/_panels/*.json／FAT /data/panels/）", id);
+    ESP_LOGE(TAG, "冇 panel descriptor：%s（ports/_panels/*.json／型號庫 ports/_panel_lib/＋"
+                  "FAT /data/panels/<ID>.json）", id);
     set_err("panel %s 唔存在", id);
     return false;
 }
@@ -168,7 +214,6 @@ esp_err_t nc_tft_install(const nc_tft_install_cfg_t *cfg)
     if (!load_panel(cfg->panel_id, &s_r.panel)) {
         return ESP_ERR_NOT_FOUND;
     }
-    s_r.cls = nc_tft_class_find(s_r.panel.id);
     s_r.bus = cfg->bus;
     s_r.bus_ctx = cfg->bus->ctx;
     s_r.pin_rst = cfg->pin_rst;
@@ -242,17 +287,17 @@ esp_err_t nc_tft_install(const nc_tft_install_cfg_t *cfg)
     s_r.invert = (cfg->invert >= 0) ? (cfg->invert ? 1 : 0) : s_r.panel.invert;
     s_r.init_variant = (cfg->init_variant >= 0) ? (uint8_t)cfg->init_variant
                                                 : s_r.panel.init_variant;
-    if (s_r.init_variant > 3) {
-        set_err("init_variant=%u 只可以 0..3", (unsigned)s_r.init_variant);
+    if (s_r.init_variant > s_r.panel.n_variants) {
+        ESP_LOGE(TAG, "init_variant=%u 但 panel %s 只有 0..%u 層 variants",
+                 (unsigned)s_r.init_variant, s_r.panel.id,
+                 (unsigned)s_r.panel.n_variants);
+        set_err("init_variant=%u 超出 panel 層數（0..%u）", (unsigned)s_r.init_variant,
+                (unsigned)s_r.panel.n_variants);
         return ESP_ERR_INVALID_ARG;
     }
-    if (s_r.cls != NULL && s_r.cls->madctl != NULL) {
-        s_r.madctl = s_r.cls->madctl(&s_r.panel, s_r.rotation, s_r.color_order == 1);
-    } else {
-        s_r.madctl = s_r.panel.madctl_rot[s_r.rotation];
-        if (s_r.color_order == 1) {
-            s_r.madctl |= s_r.panel.bgr_bit;
-        }
+    s_r.madctl = s_r.panel.madctl_rot[s_r.rotation];
+    if (s_r.color_order == 1) {
+        s_r.madctl |= s_r.panel.bgr_bit;
     }
     s_r.raw_w = s_r.panel.width;
     s_r.raw_h = s_r.panel.height;
@@ -355,6 +400,17 @@ bool nc_tft_pwm_backlight(void)
     return s_r.bl_pwm;
 }
 
+// schema v2：item 自己寫咗 delay_ms（包括 0）就用 item；否則用 descriptor 的 init_delay_ms。
+static uint16_t init_item_delay(const nc_panel_init_t *it)
+{
+    return it->c.has_delay ? it->c.delay_ms : s_r.panel.init_delay_ms;
+}
+
+static uint16_t init_cmd_delay(const nc_panel_cmd_t *c)
+{
+    return c->has_delay ? c->delay_ms : s_r.panel.init_delay_ms;
+}
+
 esp_err_t nc_tft_init(void)
 {
     if (!s_r.ready) {
@@ -365,86 +421,73 @@ esp_err_t nc_tft_init(void)
 
     if (s_r.ctrl != NULL && s_r.ctrl->reset != NULL) {
         (void)s_r.ctrl->reset(s_r.ctrl->ctx, true);
-        delay_ms(10);
+        delay_ms(s_r.panel.reset.high_ms);
         (void)s_r.ctrl->reset(s_r.ctrl->ctx, false);
-        delay_ms(50);
+        delay_ms(s_r.panel.reset.low_ms);
         (void)s_r.ctrl->reset(s_r.ctrl->ctx, true);
-        delay_ms(50);
+        delay_ms(s_r.panel.reset.post_ms);
     }
-    delay_ms(100);
+    delay_ms(s_r.panel.reset.wait_ms);
 
-    if (s_r.cls != NULL && s_r.cls->pre_init != NULL) {
-        const esp_err_t pe = s_r.cls->pre_init(&s_r, &s_r.panel);
-        if (pe != ESP_OK) {
-            s_r.fail++;
-            set_err("class %s pre_init 失敗", s_r.cls->id);
-            return pe;
-        }
-    }
-    for (uint8_t i = 0; i < s_r.panel.n_init; i++) {
-        const nc_panel_init_t *it = &s_r.panel.init[i];
-        esp_err_t e = ESP_OK;
-        switch (it->op) {
-        case NC_PANEL_OP_CMD:
-            if (it->arg == NC_PANEL_ARG_MADCTL) {
-                const uint8_t v = s_r.madctl;
-                e = bus_cmd(s_r.panel.reg_madctl, &v, 1);
-            } else if (it->arg == NC_PANEL_ARG_COLMOD) {
-                const uint8_t v = (s_r.panel.color_format == NC_PANEL_FMT_RGB888)
-                                      ? s_r.panel.colmod_888 : s_r.panel.colmod_565;
-                e = bus_cmd(s_r.panel.reg_colmod, &v, 1);
-            } else {
-                e = bus_cmd(it->c.cmd, it->c.len ? it->c.data : NULL, it->c.len);
-            }
-            delay_ms(it->c.delay_ms);
-            break;
-        case NC_PANEL_OP_VARIANT: {
-            const uint8_t v = s_r.init_variant;
-            if (v == 0) {
+    // init_repeat：整個 init（含 variant／delay）重複（RM67162 要 3 次）。
+    for (uint8_t rep = 0; rep < s_r.panel.init_repeat; rep++) {
+        for (uint8_t i = 0; i < s_r.panel.n_init; i++) {
+            const nc_panel_init_t *it = &s_r.panel.init[i];
+            esp_err_t e = ESP_OK;
+            switch (it->op) {
+            case NC_PANEL_OP_CMD:
+                if (it->arg == NC_PANEL_ARG_MADCTL) {
+                    const uint8_t v = s_r.madctl;
+                    e = bus_cmd(s_r.panel.reg_madctl, &v, 1);
+                } else if (it->arg == NC_PANEL_ARG_COLMOD) {
+                    const uint8_t v = (s_r.panel.color_format == NC_PANEL_FMT_RGB888)
+                                          ? s_r.panel.colmod_888 : s_r.panel.colmod_565;
+                    e = bus_cmd(s_r.panel.reg_colmod, &v, 1);
+                } else {
+                    e = bus_cmd(it->c.cmd, it->c.len ? it->c.data : NULL, it->c.len);
+                }
+                delay_ms(init_item_delay(it));
+                break;
+            case NC_PANEL_OP_VARIANT:
+                // 逐層疊加：init_variant=N → 跑 layer 0..N-1（層 1..N）。
+                for (uint8_t layer = 0; layer < s_r.init_variant && e == ESP_OK; layer++) {
+                    for (uint8_t k = 0; k < s_r.panel.n_variant[layer]; k++) {
+                        const nc_panel_cmd_t *c = &s_r.panel.variants[layer][k];
+                        e = bus_cmd(c->cmd, c->len ? c->data : NULL, c->len);
+                        delay_ms(init_cmd_delay(c));
+                        if (e != ESP_OK) {
+                            break;
+                        }
+                    }
+                }
+                break;
+            case NC_PANEL_OP_INV:
+                e = bus_cmd(s_r.invert ? s_r.panel.reg_inv_on : s_r.panel.reg_inv_off,
+                            NULL, 0);
+                delay_ms(init_item_delay(it));
+                break;
+            case NC_PANEL_OP_DELAY:
+                delay_ms(it->c.delay_ms);
+                break;
+            default:
                 break;
             }
-            const uint8_t idx = (uint8_t)(v - 1);
-            for (uint8_t k = 0; k < s_r.panel.n_variant[idx]; k++) {
-                const nc_panel_cmd_t *c = &s_r.panel.variants[idx][k];
-                e = bus_cmd(c->cmd, c->len ? c->data : NULL, c->len);
-                delay_ms(c->delay_ms);
-                if (e != ESP_OK) {
-                    break;
-                }
+            if (e != ESP_OK) {
+                s_r.fail++;
+                return e;
             }
-            break;
-        }
-        case NC_PANEL_OP_INV:
-            e = bus_cmd(s_r.invert ? s_r.panel.reg_inv_on : s_r.panel.reg_inv_off,
-                        NULL, 0);
-            break;
-        case NC_PANEL_OP_DELAY:
-            delay_ms(it->c.delay_ms);
-            break;
-        default:
-            break;
-        }
-        if (e != ESP_OK) {
-            s_r.fail++;
-            return e;
         }
     }
 
-    if (s_r.cls != NULL && s_r.cls->post_init != NULL) {
-        const esp_err_t pe = s_r.cls->post_init(&s_r, &s_r.panel);
-        if (pe != ESP_OK) {
-            s_r.fail++;
-            set_err("class %s post_init 失敗", s_r.cls->id);
-            return pe;
-        }
-    }
     esp_err_t e = nc_tft_set_window(0, 0, s_r.view_w - 1, s_r.view_h - 1);
     if (e != ESP_OK) {
         return e;
     }
     s_r.inited = true;
-    ESP_LOGI(TAG, "init 完成：variant %u、invert %u、UI %ux%u",
-             (unsigned)s_r.init_variant, (unsigned)s_r.invert,
+    ESP_LOGI(TAG, "init 完成：variant %u（層 1..%u）、invert %u、repeat %u、delay %u ms、UI %ux%u",
+             (unsigned)s_r.init_variant, (unsigned)s_r.init_variant,
+             (unsigned)s_r.invert, (unsigned)s_r.panel.init_repeat,
+             (unsigned)s_r.panel.init_delay_ms,
              (unsigned)s_r.view_w, (unsigned)s_r.view_h);
     return ESP_OK;
 }
@@ -680,7 +723,6 @@ uint8_t  nc_tft_madctl(void)     { return s_r.madctl; }
 uint8_t  nc_tft_color_format(void){ return s_r.panel.color_format; }
 bool     nc_tft_qspi(void)       { return (s_r.panel.lanes > 1) && !s_r.panel.dc; }
 const char *nc_tft_panel_id(void){ return s_r.panel.id; }
-const char *nc_tft_class_id(void){ return (s_r.cls != NULL) ? s_r.cls->id : "generic"; }
 const char *nc_tft_panel_src(void){ return s_r.src; }
 uint32_t nc_tft_draws(void)      { return s_r.draws; }
 uint32_t nc_tft_pixels(void)     { return s_r.pixels; }

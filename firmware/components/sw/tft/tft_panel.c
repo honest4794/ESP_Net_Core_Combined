@@ -2,6 +2,9 @@
 //
 // 純資料解析（cJSON＋string），唔含 IDF／GPIO，所以 host test 直接編。
 // 所有錯誤都經 err buffer 回報（唔 silent）；cap 滿、未知 op／cmd、參數超長都拒絕。
+//
+// schema v2（2026-12-17）：version 1/2、init_delay_ms、init_repeat、reset、
+// variants 逐層疊加；cap 見 nc_tft_panel.h（要同 tools/panel_check.py 一致）。
 #include "nc_tft_panel.h"
 
 #include <stdio.h>
@@ -26,6 +29,10 @@ typedef struct {
 static bool num_of(const cJSON *v, int *out)
 {
     if (cJSON_IsNumber(v)) {
+        // 只收整數：cJSON 會把 240.9 截成 240；呢種「靜默截斷」唔可以接受。
+        if (v->valuedouble != (double)v->valueint) {
+            return false;
+        }
         *out = v->valueint;
         return true;
     }
@@ -101,6 +108,20 @@ static bool cmd_resolve(const cJSON *it, const reg_ent_t *regs, int nregs, uint8
     return false;
 }
 
+static bool reset_field(const cJSON *o, const char *key, uint16_t *dst,
+                        char *err, size_t errcap)
+{
+    if (cJSON_GetObjectItemCaseSensitive(o, key) == NULL) {
+        return true;
+    }
+    int v = 0;
+    if (!obj_num(o, key, &v) || v < 0 || v > 5000) {
+        ERR("reset.%s 無效（0..5000）", key);
+    }
+    *dst = (uint16_t)v;
+    return true;
+}
+
 static bool parse_data(const cJSON *it, nc_panel_cmd_t *c, char *err, size_t errcap)
 {
     const cJSON *data = cJSON_GetObjectItemCaseSensitive(it, "data");
@@ -124,6 +145,21 @@ static bool parse_data(const cJSON *it, nc_panel_cmd_t *c, char *err, size_t err
     return true;
 }
 
+// 可選 delay_ms：有寫（包括 0）＝has_delay=1；冇寫＝用 descriptor 的 init_delay_ms。
+static bool parse_delay_opt(const cJSON *it, nc_panel_cmd_t *c, char *err, size_t errcap)
+{
+    if (cJSON_GetObjectItemCaseSensitive(it, "delay_ms") == NULL) {
+        return true;
+    }
+    int delay = 0;
+    if (!obj_num(it, "delay_ms", &delay) || delay < 0 || delay > 5000) {
+        ERR("delay_ms 無效");
+    }
+    c->delay_ms = (uint16_t)delay;
+    c->has_delay = 1;
+    return true;
+}
+
 static bool parse_cmd_item(const cJSON *it, const reg_ent_t *regs, int nregs,
                            nc_panel_cmd_t *c, char *err, size_t errcap)
 {
@@ -134,12 +170,8 @@ static bool parse_cmd_item(const cJSON *it, const reg_ent_t *regs, int nregs,
     if (!cmd_resolve(it, regs, nregs, &c->cmd)) {
         ERR("cmd 無法解析（regs 名或 0x..）");
     }
-    int delay = 0;
-    if (cJSON_GetObjectItemCaseSensitive(it, "delay_ms") != NULL) {
-        if (!obj_num(it, "delay_ms", &delay) || delay < 0 || delay > 5000) {
-            ERR("delay_ms 無效");
-        }
-        c->delay_ms = (uint16_t)delay;
+    if (!parse_delay_opt(it, c, err, errcap)) {
+        return false;
     }
     return parse_data(it, c, err, errcap);
 }
@@ -151,10 +183,18 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
         ERR("參數無效");
     }
     memset(out, 0, sizeof(*out));
+    out->version = 1;
+    out->color_format = NC_PANEL_FMT_RGB565_BE;   // 同 README／panel_check 預設一致
     out->qspi_cmd_op = 0x02;
     out->qspi_write_op = 0x32;
     out->backlight_active = 1;
     out->xy_bytes = 2;
+    out->init_delay_ms = 0;
+    out->init_repeat = 1;
+    out->reset.high_ms = 10;
+    out->reset.low_ms = 50;
+    out->reset.post_ms = 50;
+    out->reset.wait_ms = 100;
 
     cJSON *root = cJSON_ParseWithLength(json, len);
     if (root == NULL) {
@@ -171,6 +211,60 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
     const cJSON *desc = cJSON_GetObjectItemCaseSensitive(root, "desc");
     if (cJSON_IsString(desc) && desc->valuestring != NULL) {
         snprintf(out->desc, sizeof(out->desc), "%s", desc->valuestring);
+    }
+
+    // ── schema version／初始化行為（v2；v1 全部有預設） ──
+    if (cJSON_GetObjectItemCaseSensitive(root, "version") != NULL) {
+        int ver = 0;
+        if (!obj_num(root, "version", &ver) || (ver != 1 && ver != 2)) {
+            cJSON_Delete(root);
+            ERR("version 只可以 1 或 2");
+        }
+        out->version = (uint8_t)ver;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "init_delay_ms") != NULL) {
+        int d = 0;
+        if (!obj_num(root, "init_delay_ms", &d) || d < 0 || d > 5000) {
+            cJSON_Delete(root);
+            ERR("init_delay_ms 無效（0..5000）");
+        }
+        out->init_delay_ms = (uint16_t)d;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "init_repeat") != NULL) {
+        int r = 0;
+        if (!obj_num(root, "init_repeat", &r) || r < 1 || r > 8) {
+            cJSON_Delete(root);
+            ERR("init_repeat 無效（1..8）");
+        }
+        out->init_repeat = (uint8_t)r;
+    }
+    const cJSON *rst = cJSON_GetObjectItemCaseSensitive(root, "reset");
+    if (rst != NULL) {
+        if (!cJSON_IsObject(rst)) {
+            cJSON_Delete(root);
+            ERR("reset 要係物件");
+        }
+        const cJSON *rk = NULL;
+        cJSON_ArrayForEach(rk, rst) {
+            if (rk->string == NULL ||
+                (strcmp(rk->string, "high_ms") != 0 && strcmp(rk->string, "low_ms") != 0 &&
+                 strcmp(rk->string, "post_ms") != 0 && strcmp(rk->string, "wait_ms") != 0)) {
+                // 先抄名再 delete：ERR 會用 err buffer，唔可以喺 cJSON_Delete 之後再讀 rk。
+                char bad[24] = "(?)";
+                if (rk->string != NULL) {
+                    snprintf(bad, sizeof(bad), "%s", rk->string);
+                }
+                cJSON_Delete(root);
+                ERR("reset 未知欄位 %s", bad);
+            }
+        }
+        if (!reset_field(rst, "high_ms", &out->reset.high_ms, err, errcap) ||
+            !reset_field(rst, "low_ms", &out->reset.low_ms, err, errcap) ||
+            !reset_field(rst, "post_ms", &out->reset.post_ms, err, errcap) ||
+            !reset_field(rst, "wait_ms", &out->reset.wait_ms, err, errcap)) {
+            cJSON_Delete(root);
+            return false;
+        }
     }
 
     // ── transport ──
@@ -211,12 +305,23 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
     const cJSON *qspi = cJSON_GetObjectItemCaseSensitive(tr, "qspi");
     if (cJSON_IsObject(qspi)) {
         uint8_t v = 0;
-        if (obj_u8(qspi, "cmd_opcode", &v)) {
+        if (cJSON_GetObjectItemCaseSensitive(qspi, "cmd_opcode") != NULL) {
+            if (!obj_u8(qspi, "cmd_opcode", &v)) {
+                cJSON_Delete(root);
+                ERR("qspi.cmd_opcode 無效");
+            }
             out->qspi_cmd_op = v;
         }
-        if (obj_u8(qspi, "write_opcode", &v)) {
+        if (cJSON_GetObjectItemCaseSensitive(qspi, "write_opcode") != NULL) {
+            if (!obj_u8(qspi, "write_opcode", &v)) {
+                cJSON_Delete(root);
+                ERR("qspi.write_opcode 無效");
+            }
             out->qspi_write_op = v;
         }
+    } else if (qspi != NULL) {
+        cJSON_Delete(root);
+        ERR("transport.qspi 要係物件");
     }
 
     // ── panel 模式 ──
@@ -234,19 +339,28 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
     out->width = (uint16_t)w;
     out->height = (uint16_t)h;
     int off = 0;
-    if (obj_num(panel, "x_offset", &off) && off >= 0 && off <= 1024) {
+    if (cJSON_GetObjectItemCaseSensitive(panel, "x_offset") != NULL) {
+        if (!obj_num(panel, "x_offset", &off) || off < 0 || off > 1024) {
+            cJSON_Delete(root);
+            ERR("panel.x_offset 無效（0..1024）");
+        }
         out->x_off = (uint16_t)off;
     }
-    if (obj_num(panel, "y_offset", &off) && off >= 0 && off <= 1024) {
+    if (cJSON_GetObjectItemCaseSensitive(panel, "y_offset") != NULL) {
+        if (!obj_num(panel, "y_offset", &off) || off < 0 || off > 1024) {
+            cJSON_Delete(root);
+            ERR("panel.y_offset 無效（0..1024）");
+        }
         out->y_off = (uint16_t)off;
     }
-    int rot = 0;
-    if (obj_num(panel, "rotation", &rot) &&
-        (rot == 0 || rot == 90 || rot == 180 || rot == 270)) {
+    if (cJSON_GetObjectItemCaseSensitive(panel, "rotation") != NULL) {
+        int rot = 0;
+        if (!obj_num(panel, "rotation", &rot) ||
+            (rot != 0 && rot != 90 && rot != 180 && rot != 270)) {
+            cJSON_Delete(root);
+            ERR("panel.rotation 要 0/90/180/270");
+        }
         out->rotation = (uint8_t)(rot / 90);
-    } else {
-        cJSON_Delete(root);
-        ERR("panel.rotation 要 0/90/180/270");
     }
     const cJSON *co = cJSON_GetObjectItemCaseSensitive(panel, "color_order");
     if (cJSON_IsString(co) && co->valuestring != NULL) {
@@ -256,6 +370,9 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
             cJSON_Delete(root);
             ERR("panel.color_order 要 RGB/BGR");
         }
+    } else if (co != NULL) {
+        cJSON_Delete(root);
+        ERR("panel.color_order 要係字串 RGB/BGR");
     }
     if (cJSON_GetObjectItemCaseSensitive(panel, "invert") != NULL) {
         bool inv = false;
@@ -277,13 +394,24 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
             cJSON_Delete(root);
             ERR("panel.color_format 唔支援");
         }
+    } else if (cf != NULL) {
+        cJSON_Delete(root);
+        ERR("panel.color_format 要係字串");
     }
-    int iv = 0;
-    if (obj_num(panel, "init_variant", &iv) && iv >= 0 && iv <= 3) {
+    if (cJSON_GetObjectItemCaseSensitive(panel, "init_variant") != NULL) {
+        int iv = 0;
+        if (!obj_num(panel, "init_variant", &iv) || iv < 0 || iv > 3) {
+            cJSON_Delete(root);
+            ERR("panel.init_variant 無效（0..3）");
+        }
         out->init_variant = (uint8_t)iv;
     }
-    int bl = 0;
-    if (obj_num(panel, "backlight_active", &bl) && (bl == 0 || bl == 1)) {
+    if (cJSON_GetObjectItemCaseSensitive(panel, "backlight_active") != NULL) {
+        int bl = 0;
+        if (!obj_num(panel, "backlight_active", &bl) || (bl != 0 && bl != 1)) {
+            cJSON_Delete(root);
+            ERR("panel.backlight_active 只可以 0/1");
+        }
         out->backlight_active = (uint8_t)bl;
     }
 
@@ -345,6 +473,10 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
             cJSON_Delete(root);
             ERR("regs 太多");
         }
+        if (strlen(rit->string) >= sizeof(regs[nregs].name)) {
+            cJSON_Delete(root);
+            ERR("regs 名太長（>%d）", (int)sizeof(regs[nregs].name) - 1);
+        }
         snprintf(regs[nregs].name, sizeof(regs[nregs].name), "%s", rit->string);
         regs[nregs].val = (uint8_t)v;
         nregs++;
@@ -398,9 +530,9 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
 
     // ── init sequence ──
     const cJSON *init = cJSON_GetObjectItemCaseSensitive(root, "init");
-    if (!cJSON_IsArray(init)) {
+    if (!cJSON_IsArray(init) || cJSON_GetArraySize(init) == 0) {
         cJSON_Delete(root);
-        ERR("缺 init");
+        ERR("init 要係非空 array");
     }
     const cJSON *it = NULL;
     cJSON_ArrayForEach(it, init) {
@@ -408,8 +540,16 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
             cJSON_Delete(root);
             ERR("init 太多（>%d）", NC_PANEL_INIT_MAX);
         }
+        if (!cJSON_IsObject(it)) {
+            cJSON_Delete(root);
+            ERR("init 每項要係物件");
+        }
         nc_panel_init_t *dst = &out->init[out->n_init];
         const cJSON *op = cJSON_GetObjectItemCaseSensitive(it, "op");
+        if (op != NULL && !cJSON_IsString(op)) {
+            cJSON_Delete(root);
+            ERR("op 要係字串");
+        }
         const char *ops = cJSON_IsString(op) ? op->valuestring : "cmd";
         if (strcmp(ops, "cmd") == 0) {
             dst->op = NC_PANEL_OP_CMD;
@@ -427,11 +567,22 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
                     cJSON_Delete(root);
                     ERR("mode 只可以 madctl/colmod");
                 }
+            } else if (mode != NULL) {
+                cJSON_Delete(root);
+                ERR("mode 要係字串 madctl/colmod");
             }
         } else if (strcmp(ops, "variant") == 0) {
             dst->op = NC_PANEL_OP_VARIANT;
+            if (cJSON_GetObjectItemCaseSensitive(it, "delay_ms") != NULL) {
+                cJSON_Delete(root);
+                ERR("variant op 唔可以有 delay_ms（每條命令自己帶）");
+            }
         } else if (strcmp(ops, "inv") == 0) {
             dst->op = NC_PANEL_OP_INV;
+            if (!parse_delay_opt(it, &dst->c, err, errcap)) {
+                cJSON_Delete(root);
+                return false;
+            }
         } else if (strcmp(ops, "delay") == 0) {
             dst->op = NC_PANEL_OP_DELAY;
             int d = 0;
@@ -440,6 +591,7 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
                 ERR("delay 無效");
             }
             dst->c.delay_ms = (uint16_t)d;
+            dst->c.has_delay = 1;
         } else {
             cJSON_Delete(root);
             ERR("未知 init op");
@@ -448,6 +600,7 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
     }
 
     // ── variants ──
+    bool seen_var[3] = { false, false, false };
     const cJSON *vars = cJSON_GetObjectItemCaseSensitive(root, "variants");
     if (cJSON_IsObject(vars)) {
         const cJSON *v = NULL;
@@ -460,6 +613,7 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
                 cJSON_Delete(root);
                 ERR("variants key 只可以 \"1\"/\"2\"/\"3\"");
             }
+            seen_var[idx] = true;
             if (!cJSON_IsArray(v)) {
                 cJSON_Delete(root);
                 ERR("variants 值要係 array");
@@ -479,13 +633,31 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
                 out->n_variant[idx]++;
             }
         }
+    } else if (vars != NULL) {
+        cJSON_Delete(root);
+        ERR("variants 要係物件");
+    }
+    // 逐層疊加：layer 一定要由 1 連續；n_variants = 最高層。
+    if ((seen_var[1] && !seen_var[0]) || (seen_var[2] && !seen_var[1])) {
+        cJSON_Delete(root);
+        ERR("variants 要由 \"1\" 連續（唔可以跳層）");
+    }
+    out->n_variants = seen_var[2] ? 3 : (seen_var[1] ? 2 : (seen_var[0] ? 1 : 0));
+    if (out->init_variant > out->n_variants) {
+        cJSON_Delete(root);
+        ERR("panel.init_variant=%u 但 variants 只有 0..%u",
+            (unsigned)out->init_variant, (unsigned)out->n_variants);
     }
 
     // ── display ──
     const cJSON *disp = cJSON_GetObjectItemCaseSensitive(root, "display");
     if (cJSON_IsObject(disp)) {
-        int xy = 0;
-        if (obj_num(disp, "xy_bytes", &xy) && (xy == 1 || xy == 2)) {
+        if (cJSON_GetObjectItemCaseSensitive(disp, "xy_bytes") != NULL) {
+            int xy = 0;
+            if (!obj_num(disp, "xy_bytes", &xy) || (xy != 1 && xy != 2)) {
+                cJSON_Delete(root);
+                ERR("display.xy_bytes 只可以 1/2");
+            }
             out->xy_bytes = (uint8_t)xy;
         }
     }

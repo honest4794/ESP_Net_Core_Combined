@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "id": "TESTPANEL",
+  "desc": "host test fixture: reset/init_delay/init_repeat/cumulative variants",
+  "transport": {
+    "kind": "spi",
+    "lanes": 1,
+    "dc": true
+  },
+  "panel": {
+    "width": 16,
+    "height": 8,
+    "x_offset": 0,
+    "y_offset": 0,
+    "rotation": 0,
+    "color_order": "RGB",
+    "invert": false,
+    "color_format": "RGB565_BE",
+    "init_variant": 0,
+    "backlight_active": 1
+  },
+  "reset": { "high_ms": 3, "low_ms": 7, "post_ms": 11, "wait_ms": 13 },
+  "init_delay_ms": 20,
+  "init_repeat": 2,
+  "madctl": { "rot": ["0x11", "0x22", "0x33", "0x44"], "bgr_bit": "0x08" },
+  "colmod": { "RGB565": "0x55", "RGB888": "0x66" },
+  "regs": {
+    "slpout": "0x11",
+    "madctl": "0x36",
+    "colmod": "0x3A",
+    "caset": "0x2A",
+    "raset": "0x2B",
+    "ramwr": "0x2C",
+    "inv_on": "0x21",
+    "inv_off": "0x20",
+    "dispon": "0x29"
+  },
+  "init": [
+    { "op": "cmd", "cmd": "slpout", "delay_ms": 5 },
+    { "op": "cmd", "cmd": "madctl", "mode": "madctl" },
+    { "op": "cmd", "cmd": "0xB0", "data": ["0x01", "0x02", "0x03"] },
+    { "op": "variant" },
+    { "op": "inv", "delay_ms": 0 },
+    { "op": "delay", "delay_ms": 30 },
+    { "op": "cmd", "cmd": "dispon" }
+  ],
+  "variants": {
+    "1": [
+      { "cmd": "0xC0", "data": ["0x10"] }
+    ],
+    "2": [
+      { "cmd": "0xC1", "data": ["0x20"] }
+    ]
+  },
+  "display": { "xy_bytes": 2 }
+}

@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "ST7796",
-  "desc": "320x480 I80（8080 8-bit 並口）範例；init 值由舊專案 ST7796 class 搬。本板冇 I80 面板，未實機驗（架構／descriptor 路徑由 renderer_test 驗）",
+  "desc": "320x480 ST7796 I80 8-bit; legacy TFT.py port (not on board)",
   "transport": {
     "kind": "i80",
     "lanes": 8,

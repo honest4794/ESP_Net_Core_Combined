@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""面板 descriptor（`ports/_panels/*.json`）驗證器。
+"""面板 descriptor 驗證器（schema v2；內嵌 `ports/_panels/`＋型號庫 `ports/_panel_lib/`）。
 
 為什麼要有呢支工具：
     面板型號差異全部用文件表達（初始化指令／顯示指令／模式設定）。文件錯 = 開機黑屏，
     所以喺 build 之前就要擋：schema、數值範圍、命令可解析、參數長度、型號 id 唯一、
     以及「腳位唔准出現喺 descriptor」（腳位永遠在 wiring.json）。
 
+    2026-12-17（TFT 驅動統一）：schema v2 — init 上限 64、data ≤40 B、variants 逐層
+    疊加（每層 ≤16 條、key 由 "1" 連續）、init_delay_ms／init_repeat／reset；
+    預設同時驗 `ports/_panels/`（內嵌）同 `ports/_panel_lib/`（型號庫）。
+
 用法：
-    python3 tools/panel_check.py                 # 全部（預設 ports/_panels/）
+    python3 tools/panel_check.py                 # 預設：_panels＋_panel_lib（存在嘅）
     python3 tools/panel_check.py --json          # 機器可讀
-    python3 tools/panel_check.py --dir <path>
+    python3 tools/panel_check.py --dir <path>    # 只驗一個目錄
 
 退出碼：0 = PASS（warning 唔算失敗）；1 = 有 error；2 = 工具／路徑問題。
 """
@@ -22,15 +26,28 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DIR = ROOT / "ports" / "_panels"
+PANELS_DIR = ROOT / "ports" / "_panels"
+PANEL_LIB_DIR = ROOT / "ports" / "_panel_lib"
+# 預設驗兩個目錄（存在嗰個）；--dir 就只驗指定嗰個。
+DEFAULT_DIRS = (PANELS_DIR, PANEL_LIB_DIR)
+# 舊名（單一目錄）；保留畀舊 caller／文件引用。
+DEFAULT_DIR = PANELS_DIR
 
 KINDS = {"spi", "i80", "rgb", "dsi"}
-COLOR_FORMATS = {"RGB565_BE", "RGB565_LE", "RGB888", "BGR565_BE"}
+COLOR_FORMATS = {"RGB565_BE", "RGB565_LE", "RGB888"}
 REGS_REQUIRED = ("slpout", "madctl", "colmod", "caset", "raset", "ramwr",
                  "inv_on", "inv_off", "dispon")
-PARAM_MAX = 16
-INIT_MAX = 40
-VARIANT_MAX = 24
+# caps 要同 firmware/components/sw/tft/nc_tft_panel.h 一致（超過＝明示錯誤，唔截斷）
+ID_MAX = 23               # NC_PANEL_ID_MAX 24（含 NUL）
+PARAM_MAX = 40            # NC_PANEL_PARAM_MAX（GC9D01 0x6E 用 32 B）
+INIT_MAX = 64             # NC_PANEL_INIT_MAX（GC9A01 50 條）
+VARIANT_MAX = 16          # NC_PANEL_VARIANT_MAX（每層）
+REG_MAX = 16              # NC_PANEL_REG_MAX
+REG_NAME_MAX = 11         # NC_PANEL_NAME_MAX 12（含 NUL）
+JSON_MAX = 16 * 1024      # NC_PANEL_JSON_MAX（FAT descriptor 上限；超過＝拒絕）
+VARIANT_KEYS = ("1", "2", "3")
+RESET_KEYS = ("high_ms", "low_ms", "post_ms", "wait_ms")
+V2_ROOT_KEYS = ("init_delay_ms", "init_repeat", "reset")
 HEX_RE = re.compile(r"^0[xX][0-9A-Fa-f]+$")
 
 
@@ -69,6 +86,7 @@ def is_int(v) -> bool:
 
 
 def check_cmd_list(seq, where: str, r: Issues, regs: dict) -> None:
+    """一條 cmd 物件或 variants 的一層：cmd 可解析、data ≤ PARAM_MAX、delay 範圍。"""
     if not isinstance(seq, list):
         r.err(where, "要係 array")
         return
@@ -104,20 +122,56 @@ def check_cmd_list(seq, where: str, r: Issues, regs: dict) -> None:
 def check_file(path: Path, r: Issues) -> dict | None:
     where = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
     try:
-        d = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
+        raw = path.read_bytes()
+    except OSError as e:
+        r.err(where, f"讀唔到檔案：{e}")
+        return None
+    if len(raw) > JSON_MAX:
+        r.err(where, f"檔案 {len(raw)} B > {JSON_MAX} B（NC_PANEL_JSON_MAX；"
+                     "FAT 會拒絕，唔會截斷）")
+    try:
+        d = json.loads(raw.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
         r.err(where, f"不是合法 JSON：{e}")
         return None
     if not isinstance(d, dict):
         r.err(where, "頂層要係物件")
         return None
 
+    # ── schema version 同 v2 root 欄位 ──
+    ver = d.get("version", 1)
+    if not is_int(ver) or ver not in (1, 2):
+        r.err(where, f"version={ver!r}（只可以 1 或 2）")
+        ver = None
+    if ver == 1:
+        used = [k for k in V2_ROOT_KEYS if k in d]
+        if used:
+            r.err(where, f"version 1 唔支援 v2 欄位 {used}；要寫 \"version\": 2")
+    if "init_delay_ms" in d:
+        num(d["init_delay_ms"], where + ".init_delay_ms", r, 0, 5000)
+    if "init_repeat" in d:
+        num(d["init_repeat"], where + ".init_repeat", r, 1, 8)
+    if "reset" in d:
+        rst = d["reset"]
+        if not isinstance(rst, dict):
+            r.err(where, "reset 要係物件（high_ms/low_ms/post_ms/wait_ms）")
+        else:
+            for k in rst:
+                if k not in RESET_KEYS:
+                    r.err(where, f"reset 未知欄位 {k!r}（high_ms/low_ms/post_ms/wait_ms）")
+            for k in RESET_KEYS:
+                if k in rst:
+                    num(rst[k], f"{where}.reset.{k}", r, 0, 5000)
+
     pid = d.get("id")
     if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]+", pid or ""):
         r.err(where, "id 要係英數／底線／減號")
         pid = None
-    elif path.stem.lower() != pid.lower():
-        r.err(where, f"檔名 {path.stem!r} 要同 id {pid!r} 一致")
+    else:
+        if len(pid) > ID_MAX:
+            r.err(where, f"id 長度 {len(pid)} > {ID_MAX}（NC_PANEL_ID_MAX 24 含 NUL）")
+        if path.stem.lower() != pid.lower():
+            r.err(where, f"檔名 {path.stem!r} 要同 id {pid!r} 一致")
 
     # 腳位一定唔可以出現喺 descriptor
     def scan_pins(o, p=""):
@@ -178,9 +232,6 @@ def check_file(path: Path, r: Issues) -> dict | None:
         r.err(where, f"panel.color_format={cf!r}（{sorted(COLOR_FORMATS)}）")
     if "invert" in panel and not isinstance(panel["invert"], bool):
         r.err(where, "panel.invert 要係 bool")
-    iv = panel.get("init_variant", 0)
-    if not is_int(iv) or iv not in (0, 1, 2, 3):
-        r.err(where, f"panel.init_variant={iv!r}（0..3）")
     if "backlight_active" in panel and panel["backlight_active"] not in (0, 1):
         r.err(where, "panel.backlight_active 要係 0/1")
 
@@ -208,7 +259,12 @@ def check_file(path: Path, r: Issues) -> dict | None:
     if not isinstance(regs_obj, dict):
         r.err(where, "缺 regs")
         regs_obj = {}
+    if len(regs_obj) > REG_MAX:
+        r.err(where, f"regs 有 {len(regs_obj)} 項 > {REG_MAX}（NC_PANEL_REG_MAX）")
     for k, v in regs_obj.items():
+        if not k or len(k) > REG_NAME_MAX:
+            r.err(f"{where}.regs.{k}", f"regs 名長度要 1..{REG_NAME_MAX} 字元"
+                                        f"（NC_PANEL_NAME_MAX 12 含 NUL）")
         n = num(v, f"{where}.regs.{k}", r, 0, 0xFF)
         if n is not None:
             regs[k] = n
@@ -237,21 +293,46 @@ def check_file(path: Path, r: Issues) -> dict | None:
                 if mode is not None and mode not in ("madctl", "colmod"):
                     r.err(w2, f"mode={mode!r}（madctl/colmod）")
             elif op == "variant":
-                pass
+                if "delay_ms" in it:
+                    r.err(w2, "op=variant 唔可以有 delay_ms（每條命令自己帶）")
             elif op == "inv":
-                pass
+                if "delay_ms" in it:
+                    num(it["delay_ms"], w2 + ".delay_ms", r, 0, 5000)
             elif op == "delay":
-                num(it.get("delay_ms", 0), w2 + ".delay_ms", r, 0, 5000)
+                if "delay_ms" not in it:
+                    r.err(w2, "op=delay 要寫 delay_ms")
+                else:
+                    num(it["delay_ms"], w2 + ".delay_ms", r, 0, 5000)
 
+    # ── variants：逐層疊加；key 由 "1" 連續，每層 ≤ VARIANT_MAX 條 ──
     variants = d.get("variants", {})
+    n_layers = 0
     if not isinstance(variants, dict):
         r.err(where, "variants 要係物件")
         variants = {}
-    for k, seq in variants.items():
-        if k not in ("1", "2", "3"):
-            r.err(where, f"variants 未知 key {k!r}（1/2/3）")
-            continue
-        check_cmd_list(seq, f"{where}.variants[{k}]", r, regs)
+    else:
+        for k in variants:
+            if k not in VARIANT_KEYS:
+                r.err(where, f"variants 未知 key {k!r}（1/2/3）")
+        for i in range(1, 4):
+            key = str(i)
+            if key in variants:
+                n_layers = i
+            elif any(str(j) in variants for j in range(i + 1, 4)):
+                have = sorted(k for k in variants if k in VARIANT_KEYS)
+                r.err(where, f'variants key 要由 "1" 連續：缺 "{i}"（現有 {have}）')
+                break
+        for k in VARIANT_KEYS:
+            if k in variants:
+                check_cmd_list(variants[k], f"{where}.variants[{k}]", r, regs)
+
+    # panel.init_variant：0..3，而且唔可以超過 descriptor 真正有嘅 variant 層數。
+    iv = panel.get("init_variant", 0)
+    if not is_int(iv) or not (0 <= iv <= 3):
+        r.err(where, f"panel.init_variant={iv!r}（0..3）")
+    elif iv > n_layers:
+        r.err(where, f"panel.init_variant={iv} 超過 variants 層數 {n_layers}"
+                     f"（冇 variants 就只可以 0；可選 0..{n_layers}）")
 
     disp = d.get("display", {})
     if not isinstance(disp, dict):
@@ -262,33 +343,67 @@ def check_file(path: Path, r: Issues) -> dict | None:
     return {"id": pid, "width": w, "height": h}
 
 
-def run(dirpath: Path, as_json: bool) -> int:
+def check_descriptor(path: Path) -> tuple[dict | None, Issues]:
+    """驗單一 descriptor（唔印嘢）；回 (info, Issues)。panel_use／其他工具可 import。"""
     r = Issues()
-    if not dirpath.is_dir():
-        print(f"ERROR 目錄不存在：{dirpath}", file=sys.stderr)
-        return 2
-    files = sorted(dirpath.glob("*.json"))
-    if not files:
-        print(f"ERROR {dirpath} 冇 *.json", file=sys.stderr)
-        return 2
+    return check_file(path, r), r
+
+
+def _display_path(p: Path) -> str:
+    return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
+
+
+def _dir_label(dirpath: Path) -> tuple[str, bool]:
+    """(目錄標籤, 是否內嵌)。只有 ports/_panels/ 算內嵌（build 時 panel_pack 打包）。"""
+    if dirpath.resolve() == PANELS_DIR.resolve():
+        return "embedded", True
+    if dirpath.resolve() == PANEL_LIB_DIR.resolve():
+        return "library", False
+    return dirpath.name, False
+
+
+def run(dirs: Path | list[Path], as_json: bool) -> int:
+    if isinstance(dirs, Path):
+        dirs = [dirs]
+    r = Issues()
+    targets: list[tuple[Path, str, bool]] = []
+    for dirpath in dirs:
+        if not dirpath.is_dir():
+            print(f"ERROR 目錄不存在：{_display_path(dirpath)}", file=sys.stderr)
+            return 2
+        if not sorted(dirpath.glob("*.json")):
+            print(f"ERROR {_display_path(dirpath)} 冇 *.json", file=sys.stderr)
+            return 2
+        label, embedded = _dir_label(dirpath)
+        targets.append((dirpath, label, embedded))
+
     seen: dict[str, str] = {}
     panels = []
-    for p in files:
-        info = check_file(p, r)
-        if info is None:
-            continue
-        panels.append(info)
-        pid = info["id"]
-        if pid:
-            key = pid.lower()
-            if key in seen:
-                r.err(str(p), f"id 重複：{pid}（另一份 {seen[key]}）")
-            else:
-                seen[key] = str(p)
+    for dirpath, label, embedded in targets:
+        for p in sorted(dirpath.glob("*.json")):
+            where = _display_path(p)
+            info = check_file(p, r)
+            if info is None:
+                continue
+            panels.append({**info, "dir": _display_path(dirpath), "embedded": embedded})
+            pid = info["id"]
+            if pid:
+                key = pid.lower()
+                if key in seen:
+                    r.err(where, f"id 重複：{pid}（另一份 {seen[key]}）")
+                else:
+                    seen[key] = where
+
+    counts: dict[str, int] = {}
+    for _dirpath, label, _embedded in targets:
+        counts[label] = sum(1 for p in panels if p["dir"] == _display_path(_dirpath))
+    dirs_meta = [{"dir": _display_path(d), "label": label, "embedded": emb}
+                 for d, label, emb in targets]
 
     if as_json:
         print(json.dumps({
             "outcome": "pass" if not r.errors else "fail",
+            "dirs": dirs_meta,
             "panels": panels,
             "errors": r.errors,
             "warnings": r.warnings,
@@ -298,19 +413,28 @@ def run(dirpath: Path, as_json: bool) -> int:
             print(f"ERROR {e}")
         for w in r.warnings:
             print(f"WARN  {w}")
-        print(f"{'PASS' if not r.errors else 'FAIL'} — {len(panels)} panel(s)、"
-              f"{len(r.errors)} error(s)、{len(r.warnings)} warning(s)")
+        detail = "、".join(f"{k} {v}" for k, v in counts.items())
+        print(f"{'PASS' if not r.errors else 'FAIL'} — {len(panels)} panel(s)"
+              f"（{detail}）、{len(r.errors)} error(s)、{len(r.warnings)} warning(s)")
     return 0 if not r.errors else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dir", default=str(DEFAULT_DIR))
+    ap.add_argument("--dir", default=None,
+                    help="只驗一個目錄（預設同時驗 ports/_panels/ 同 ports/_panel_lib/）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check", action="store_true", help="同預設行為（run_all gate 用）")
     args = ap.parse_args(argv)
-    return run(Path(args.dir), args.json)
+    if args.dir is not None:
+        return run(Path(args.dir), args.json)
+    dirs = [d for d in DEFAULT_DIRS if d.is_dir()]
+    if not dirs:
+        missing = "、".join(_display_path(d) for d in DEFAULT_DIRS)
+        print(f"ERROR 目錄不存在：{missing}", file=sys.stderr)
+        return 2
+    return run(dirs, args.json)
 
 
 if __name__ == "__main__":

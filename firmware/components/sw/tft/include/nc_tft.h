@@ -5,12 +5,14 @@
 //
 // 架構：
 //   LVGL／UI／JPEG… → nc_tft_submit({pixels,rect,fmt})
-//        → 讀 panel descriptor（ports/_panels/<ID>.json，pack 入 firmware；FAT 可覆蓋）
+//        → 讀 panel descriptor（FAT /data/panels/<ID>.json 優先；否則內嵌 ports/_panels/）
 //        → set_window（descriptor regs.caset/raset + offset）
 //        → backend write_pixels（SPI/QSPI/I80…）
 //
 // TFT 層唔識 pixel／LED／NC4；唔直接寫 register（交 tft_bus_*）。
 // 腳位仍然只在 wiring.json；descriptor 冇腳位。
+// 2026-12-17：型號 class 層已退場——加型號＝加 descriptor JSON（schema v2，見
+// ports/_panels/README.md）；`ports/_panel_lib/` 係唔內嵌嘅型號庫。
 #pragma once
 
 #include <stdbool.h>
@@ -86,7 +88,6 @@ uint8_t   nc_tft_madctl(void);
 uint8_t   nc_tft_color_format(void);
 bool      nc_tft_qspi(void);
 const char *nc_tft_panel_id(void);
-const char *nc_tft_class_id(void);    // 型號 class（"ST7789"…）；冇 class = "generic"
 const char *nc_tft_panel_src(void);   // "fat"／"embed"
 
 // 帳面

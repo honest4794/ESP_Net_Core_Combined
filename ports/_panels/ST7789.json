@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "ST7789",
-  "desc": "240x320 SPI panel (Control-Panel-F)；初始化值由舊 C profile 表搬過來（真機驗證 2026-12-05）",
+  "desc": "240x320 ST7789 SPI (Control-Panel-F); on-board verified",
   "transport": {
     "kind": "spi",
     "lanes": 1,

@@ -1,9 +1,10 @@
 # tft：純軟件面板層（舊項目 TFT class 家族）——panel descriptor 解讀＋
 # init／rotation／window／draw＋總線 adapter（SpiBusAdapter／I80BusAdapter）。
 #
-# panel 型號差異預設喺 ports/_panels/*.json；build 時由 tools/panel_pack.py
-# 打包成 nc_panels_gen.c 內嵌（runtime 可被 FAT /data/panels/<id>.json 覆蓋）。
-# 型號 class（st7789.c／st7796.c）只覆寫需要 code 的行為；加型號＝加 JSON（＋class）。
+# panel 型號差異全部係資料（schema v2）：ports/_panels/*.json 由 tools/panel_pack.py
+# 打包成 nc_panels_gen.c 內嵌；runtime 可被 FAT /data/panels/<id>.json 覆蓋。
+# ports/_panel_lib/*.json 係唔內嵌嘅型號庫（用 tools/panel_use.py 上傳 FAT）。
+# 型號 class 層 2026-12-17 退場：加型號＝加 JSON，唔使改 C。
 set(_nc_tft_root "${CMAKE_CURRENT_LIST_DIR}/../../../..")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
@@ -32,7 +33,6 @@ endif()
 
 idf_component_register(
     SRCS "tft.c" "tft_panel.c" "tft_ctrl_gpio.c" "tft_bus_spi.c" "tft_bus_i80.c"
-         "tft_class.c" "st7789.c" "st7796.c"
          # stage 鏈（純 C、只食 buffer）由 render 的 display backend 執行；
          # 放喺 tft 係因為佢同 panel／frame 格式係同一層軟件（唔碰硬件）。
          "nc_disp_stage.c"
