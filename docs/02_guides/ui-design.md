@@ -14,7 +14,7 @@
 > agent／人手抄 `targets/<name>/fw/*.json` 去 `firmware/components/ui/lvgl/pages/`（＋`project.json` pages）→
 > `ui_spec.py check` → build。`tools/ui_*` **預設讀 `firmware/components/ui/lvgl/`**；工具工作區要 `--ui-dir web_tools/ui_design`。
 >
-> **位置（2026-12-17 用家跟 參考專案擺法定案）**：`firmware/components/ui/lvgl/` **只係 UI 設計 data
+> **位置（2026-12-17 用家跟參考專案擺法定案）**：`firmware/components/ui/lvgl/` **只係 UI 設計 data
 > snapshot**（**唔係 IDF component**：冇 CMakeLists／唔編譯）；UI runtime／task／display wrapper 仍由
 > **`firmware/components/tasks/lvgl_task/`** 一手處理；**冇** `components/sw/lvgl`／另開 tool component；
 > LVGL 9.6 仍由 `tasks/lvgl_task/idf_component.yml` managed component fetch。

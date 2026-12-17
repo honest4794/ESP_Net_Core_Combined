@@ -57,6 +57,7 @@
 > `--no-upload` 未單獨跑。最新驗證數字／限制全部在 **§7.789**；§7.788（cache 流程）／§7.787／§7.786 係歷史。
 
 > **最新狀態（2026-12-17）**
+> - **2026-12-17 UI 路徑搬遷真機燒錄驗證（§7.793）**：經 WebMaster API NC4 OTA（COM11／cid 0xEAB4）由 `6dcfd938`（app `d6b78d05`）→ 新 image `0x183460`／1,586,272 B／sha256 `9e694fb7…`（**33.3 s**，`applied:true`）；after `app=3a24a792`、`fw=unknown`（WSL worktree `.git` Windows 路徑 → git rev-parse 128；artifact `git=unknown`、`idf=v6.1.1` 正常）、`rst=3`；`display en=1, panel=ST7789, src=cache, w=320,h=240,rot=90,madctl=96,fmt=1,fail=0`；ui `spec=1, src=embed, page=control_panel, pages=12, widgets=46, errors=0`；證據 `artifacts/ui_flash_*`。
 > - **2026-12-17 UI 設計搬入 `firmware/components/ui/lvgl/`（§7.792）**：用家跟參考專案擺法定案——firmware 同 UI
 >   設計分開；UI 設計正式 snapshot 由 `firmware/ui_design/` 搬到 **`firmware/components/ui/lvgl/`**（data only；**唔係
 >   IDF component**：冇 CMakeLists）；**`components/sw/lvgl` 唔需要**——`components/tasks/lvgl_task/` 照舊一手處理
@@ -24725,9 +24726,9 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ---
 
-### 7.792 2026-12-17（UI 設計搬入 `firmware/components/ui/lvgl/`：跟 參考專案擺法；唔開 `components/sw/lvgl`、`tasks/lvgl_task` 照舊一手處理 runtime）— final
+### 7.792 2026-12-17（UI 設計搬入 `firmware/components/ui/lvgl/`：跟參考專案擺法；唔開 `components/sw/lvgl`、`tasks/lvgl_task` 照舊一手處理 runtime）— final
 
-> **結論**：用家睇完 參考專案擺法後定案——**firmware 同 UI 設計分開**；**`firmware/components/ui/lvgl/` 放 UI 設計**（原封由 `firmware/ui_design/` 搬入：project.json／ui.json／theme*.json／icons／osd／actions／bindings／fonts／pages／baseline／README；**冇 CMakeLists，唔係 IDF component**）；**`components/sw/lvgl` 唔需要**——「tasks/lvgl_task 如果能完全處理就不需要工具了」→ 唔另開 tool／LVGL library component；`firmware/components/tasks/lvgl_task/` 照舊一手處理 LVGL runtime＋task＋display wrapper（LVGL 9.6 繼續由 managed component fetch）。舊 path `firmware/ui_design/` 冇咗（§7.791 嘅分家結構仍成立；只係正式 snapshot 位置搬入 `components/ui/lvgl`）。`ui_spec.py check`＋`check-baseline`（firmware snapshot＋web_tools 工具）PASS；`ui_page_pack` 12 pages OK；host `run_all` **45/45**、WebMaster pytest **404 passed／2 skipped**；CP-F build **OK**（249 s；`0x183460`／1,586,272 B，+32 B；18 warnings／0 errors；`ui_page_pack` 12 頁）；commit **`dff8cec1`**（未 push）。
+> **結論**：用家睇完參考專案擺法後定案——**firmware 同 UI 設計分開**；**`firmware/components/ui/lvgl/` 放 UI 設計**（原封由 `firmware/ui_design/` 搬入：project.json／ui.json／theme*.json／icons／osd／actions／bindings／fonts／pages／baseline／README；**冇 CMakeLists，唔係 IDF component**）；**`components/sw/lvgl` 唔需要**——「tasks/lvgl_task 如果能完全處理就不需要工具了」→ 唔另開 tool／LVGL library component；`firmware/components/tasks/lvgl_task/` 照舊一手處理 LVGL runtime＋task＋display wrapper（LVGL 9.6 繼續由 managed component fetch）。舊 path `firmware/ui_design/` 冇咗（§7.791 嘅分家結構仍成立；只係正式 snapshot 位置搬入 `components/ui/lvgl`）。`ui_spec.py check`＋`check-baseline`（firmware snapshot＋web_tools 工具）PASS；`ui_page_pack` 12 pages OK；host `run_all` **45/45**、WebMaster pytest **404 passed／2 skipped**；CP-F build **OK**（249 s；`0x183460`／1,586,272 B，+32 B；18 warnings／0 errors；`ui_page_pack` 12 頁）；commit **`dff8cec1`**（未 push）。
 
 - **用家定案（原話精神）**：firmware 同 UI 設計分開；`firmware/components/ui/lvgl/` 放 UI 設計；`components/sw/lvgl` 唔需要（若 `tasks/lvgl_task` 能完全處理就唔需要另開工具／library component）。
 - **結構**：
@@ -24745,3 +24746,29 @@ records CRC。原本 §7.781 嘅限制不變。
 - **文件**：`AGENTS.md`（頂部／§0／§3 tree／§15 commands／§17）、`README.md`、`docs/README.md`、`docs/02_guides/ui-design.md`、`docs/02_guides/lvgl-studio.md`、`docs/03_notes/lvgl-wasm-simulator.md`、`docs/00_pm/ui-feature-matrix.md`、`docs/00_pm/display-lvgl-plan.md`、`docs/00_pm/lvgl-ui-framework.md`、`docs/03_notes/display-pipeline.md`、`docs/03_notes/tft-display.md`、`docs/03_notes/ui-style-directions-2026-12-06.md`、`docs/03_notes/control-panel-f-device-2026-12-06.md`、`docs/03_notes/behavior-taxonomy.md`、`firmware/components/ui/lvgl/README.md`、`web_tools/ui_design/README.md`／`targets/README.md`／`variants/README.md`。
 - **歷史**：§7.791（工具／firmware 分家）仍成立，只係正式 snapshot 位置由 `firmware/ui_design/` 搬到 `firmware/components/ui/lvgl/`；舊 path 保留喺 §7.791 歷史。
 - **commit／push**：code＋docs **`dff8cec1`**（本 docs 補充喺下一個 commit）；**未 push**。
+
+---
+
+### 7.793 2026-12-17（UI 設計路徑搬遷 dff8cec1 真機燒錄驗證：WebMaster API OTA；COM11／0xEAB4；app 3a24a792）— final
+
+> **結論**：UI 設計搬入 `firmware/components/ui/lvgl/` 後 build 出嘅 CP-F image 已真機 OTA **一次**成功並正常 boot；
+> display／UI／input／pipe 全部正常，`src=cache`、`fail=0`、`ui spec=1`、`pages=12`、`widgets=46`、`errors=0`。
+
+- **板／連線**：CP-F cid **0xEAB4 (60084)**、COM11；WebMaster server（127.0.0.1:8011，PID 6908／39212）持有 COM11，
+  所以用 WebMaster NC4 OTA API（唔搶埠）：`POST /api/firmware?apply=1&expect_chip=esp32s3`，binary body，
+  `X-Actor: ai`。
+- **Image**：`artifacts/ESP32-S3-Control-Panel-F.bin`（code `dff8cec1`；`0x183460` = 1,586,272 B；
+  sha256 `9e694fb7ac70afa1415840129b572fb3d4ea531b49d3a2eab6dcc20f3f9bd37a`）。
+- **Before**：`fw=6dcfd938`, `app=d6b78d05`, `idf=6dcfd938`, `rst=11`；`display en=1, panel=ST7789, src=cache, fail=0`；
+  `ui spec=1, src=embed, page=control_panel, pages=12, widgets=46, errors=0`。
+- **OTA**：HTTP 200，**33.3 s**，`{"ok":true,"size":1586272,"sha256":"9e694fb7…","version":"ota-20261217-173538","seconds":33.26,"applied":true}`。
+- **After（auto reboot 後）**：`fw=unknown`, `app=3a24a792`（新）, `idf=v6.1.1`, `cid=60084`, `rst=3`；
+  `display en=1, panel=ST7789, src=cache, w=320, h=240, rot=90, madctl=96, fmt=1, fail=0, flush_fail=0, draws=3`；
+  `ui spec=1, src=embed, page=control_panel, theme=traework, pages=12, widgets=46, bind=1, errors=0`；
+  `input en=1, src=pcnt`；`pipe en=1, slots=2, lines=240, pages_done=3`。
+- **`fw=unknown` 原因**：WSL build 用 worktree；`.git` file 指向 Windows `C:/...` gitdir，WSL `git rev-parse` rc=128；
+  artifact metadata `git="unknown"`；`idf=v6.1.1` 正常（今次冇 export `GIT_DIR`，所以唔再污染 IDF_VER）。
+  App hash `3a24a792`＋image sha256／size 足以識別 image。
+- **證據**：`artifacts/ui_flash_summary.md`、`ui_flash_before_{sys,display,cfg}.json`、`ui_flash_ota_response.json`、
+  `ui_flash_after_{sys,display}.json`、`ui_flash_after_log*.json`。
+- **冇改 firmware／code**；只係燒錄驗證。`web_tools/ui_design` 不變。
