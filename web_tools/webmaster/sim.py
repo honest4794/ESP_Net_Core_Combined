@@ -136,6 +136,7 @@ class SimDevice:
         self._ota: dict | None = None
         self._log_seq = 0
         self._show_seq = 0
+        self.status_paged = False  # True：STATUS_RSP 模擬真 firmware 一 key 一頁（more=1）
         self._seed_if_empty()
 
     # ── 基本 ──
@@ -359,6 +360,19 @@ class SimDevice:
             "cfg": {"sys": "ok", "net": "ok", "hw": "ok", "unk": 0},
         }
         data = {k: v for k, v in allk.items() if not want or k in want}
+        if self.status_paged:
+            # 真 firmware 按 key 分頁送 0x1102：str_u16(json) + more(u8) + timeout_ms(u16)
+            # http://127.0.0.1 測試用；預設 False 保留舊 sim 單頁回覆。
+            out = []
+            items = list(data.items())
+            for i, (key, value) in enumerate(items):
+                text = json.dumps({key: value}, ensure_ascii=False, separators=(",", ":"))
+                more = 1 if i + 1 < len(items) else 0
+                out.append(self._frame(
+                    CMD_STATUS_RSP,
+                    _json16(text) + bytes([more]) + struct.pack("<H", 10 if more else 0),
+                ))
+            return out
         text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         # 同 firmware 一樣用 str_u16len 包 JSON（JSON 可以長過路徑，唔用 200 上限）
         return [self._frame(CMD_STATUS_RSP, _json16(text))]

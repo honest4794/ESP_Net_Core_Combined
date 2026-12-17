@@ -271,6 +271,18 @@ def _json_or_none(payload: bytes):
         return None
 
 
+def _merge_status_pages(pages: list[bytes]):
+    """合併 firmware 逐 key 推嘅 STATUS_RSP 分頁（每頁多 1 B more + 2 B timeout）。"""
+    merged: dict = {}
+    got = False
+    for page in pages:
+        part = _json_or_none(page)
+        if isinstance(part, dict):
+            merged.update(part)
+            got = True
+    return merged if got else None
+
+
 def _deep_copy_for_validate(d: dict) -> dict:
     import copy
     return copy.deepcopy(d)
@@ -1190,14 +1202,15 @@ def create_app(sim_root: str | Path | None = None,
         link = state.require()
         with state.lock:
             try:
-                cmd, rsp = link.request(0x1101, nc4.str_u16(keys),
-                                        expect={0x1102, 0x2010}, timeout=6.0)
+                # firmware 逐 key 分頁推 0x1102（more=1）；要收齊，唔可以只讀第一張。
+                cmd, pages = link.request_status(nc4.str_u16(keys), timeout=6.0)
             except LinkError as e:
                 raise HTTPException(status_code=504, detail=str(e))
         if cmd == 0x2010:
             raise HTTPException(status_code=409, detail="裝置拒絕 STATUS_GET")
-        data = _json_or_none(rsp)
-        return {"ok": True, "data": data, "raw": rsp.hex()}
+        data = _merge_status_pages(pages)
+        return {"ok": True, "data": data, "raw": pages[0].hex() if pages else "",
+                "pages": len(pages)}
 
     # ── 檔案 ──
     @app.get("/api/manifest")
@@ -2406,6 +2419,15 @@ def create_app(sim_root: str | Path | None = None,
                                addr=f"0x{(addr if addr is not None else link.addr):04X}", ok=True)
                 return {"ok": True, "cmd": f"0x{cmd:04X}", "no_ack": True, "len": 0}
             try:
+                if cmd == 0x1101:
+                    rcmd, pages = link.request_status(payload, timeout=timeout, addr=addr)
+                    rsp = pages[0]
+                    state.activity(x_actor or "api", "NC4 cmd",
+                                   cmd="0x1101", bytes=len(payload),
+                                   rsp=f"0x{rcmd:04X}", ok=True)
+                    return {"ok": True, "cmd": f"0x{rcmd:04X}", "hex": rsp.hex(),
+                            "json": _merge_status_pages(pages), "len": len(rsp),
+                            "pages": len(pages)}
                 rcmd, rsp = link.request(cmd, payload, expect=exp, timeout=timeout, addr=addr)
             except LinkError as e:
                 # 0x3102／0x3108 投喂冇 ACK，timeout 係預期；但 cache/modes.ncst

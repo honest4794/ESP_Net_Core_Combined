@@ -5,6 +5,12 @@
 > 工作流程、最常踩的坑全部在這一份。
 >
 > **最後更新**：2026-12-17（**TFT 驅動統一（FAT 來源＋cache 流程）**：型號＝descriptor 文件（schema v2：cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；firmware 唔打包驅動；來源 FAT `/data/tft/<ID>.json` → boot 打包 `/data/cache/tft.ncst`（NCTFT；loader 只讀；`src` 一律 `cache`）；`TFT.profile`＝檔名、JSON 冇 `id`；repo 型號庫 `ports/TFT/`＋project `data/tft/` seed；`tools/panel_use.py`；移除型號 class 層；冇 embed／fallback／`panel_pack`／labs；9 個 controller 全部文件化，只有 ST7789 已上板，其餘 8 個＋QSPI 未上板；**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 9＋dynamic `MODE`／`LAYOUT`；TFT cache：kind `tft`=11／owner `tft`=10／`tft.ncst`）；layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例 `layout_0001.ncst`；NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零 `layout_<id>.ncst` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字見 `status.md` §7.780–§7.784。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
+
+> **2026-12-18 追查中（§7.799）**：merge 後 `rst=4` 係 ESP-IDF panic（`ESP_RST_PANIC`）；
+> coredump 解到 crashed task `lvgl_loop` 喺 `lv_draw_add_task → lv_malloc_zeroed(176)` 時
+> TLSF heap free-list metadata 已爛（`insert_free_block … free list cannot have a null entry`）。
+> 根因未明；`fs_format` 後再跑 matrix 約 42 秒 panic 重現。WebMaster `STATUS_GET` 分頁已修
+> （`request_status`）；詳見 status §7.799、`artifacts/panic_2026-12-18/`。
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 >
 > **2026-12-16 更新（模式生命週期 → render_task＋ring mode/step tag）**：

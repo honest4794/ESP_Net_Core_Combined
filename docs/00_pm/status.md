@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；**§7.790 移除 `ports/presets/`**（code commit `cd60b131`）；**§7.791 UI 設計分家**（`firmware/components/ui/lvgl/` 正式＋`web_tools/ui_design/` 工具工作區；舊 root `ui_design/` 冇咗）；**§7.792 UI 設計搬入 `firmware/components/ui/lvgl/`**（唔開 `components/sw/lvgl`；`tasks/lvgl_task` 照舊處理 runtime）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
+> 細節都連到對應文件。**最後更新**：2026-12-18（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；**§7.790 移除 `ports/presets/`**（code commit `cd60b131`）；**§7.791 UI 設計分家**（`firmware/components/ui/lvgl/` 正式＋`web_tools/ui_design/` 工具工作區；舊 root `ui_design/` 冇咗）；**§7.792 UI 設計搬入 `firmware/components/ui/lvgl/`**（唔開 `components/sw/lvgl`；`tasks/lvgl_task` 照舊處理 runtime）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -28,6 +28,8 @@
 > LVGL token 更新實測 12–16 ms（→§7.797）。
 
 > **2026-12-17 merge（§7.798）**：origin 22 個 TFT／UI 重構 commit 同本地 6 個 mode schedule commit 已合併（`0c1ba48f`）；衝突只有 `AGENTS.md`／`docs/00_pm/status.md`，本地 §7.786–7.789 重編號為 §7.794–7.797。Host 46/46、TFT／UI checks PASS；合併 build 上板 TFT `src=cache`／UI `control_panel`／mode matrix 91/91（詳見 §7.798）。
+>
+> **2026-12-18 追查（§7.799）**：WebMaster `/api/status` 補收 firmware 逐 key 推嘅 0x1102 分頁（之前只收第一張 → device 頁 storage／log 全部 `—`）；`/api/cmd 0x1101` 同樣收齊。merge 後 `rst=4` 已重現，coredump 解出係 **TLSF heap free-list metadata 爛**：crash task `lvgl_loop` 喺 `lv_malloc_zeroed(176)`（`lv_draw_add_task`）assert `insert_free_block … free list cannot have a null entry`；真正寫壞 heap 嘅來源未明（OPEN）。`fs_format` 可重建 manifest，但再跑 matrix 約 42 秒又 panic。已 OTA 返 stable `011ee00d`、`/data` 還原 5 個 pixel 檔。
 
 > **2026-12-17 追加（TFT 驅動統一；首版 embedded 設計——已被下面 FAT-only（歷史）／cache 流程取代）**：型號 class 層移除；descriptor 升 schema v2
 > （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；9 個舊專案 controller
@@ -25097,3 +25099,37 @@ records CRC。原本 §7.781 嘅限制不變。
   opendir(/data/cache/... garbage)` 的既有檔案系統問題）。重開後再跑 matrix
   為 91/91，board 之後持續 running、up_s 遞增。此 reset 未根因；可能同既有 reload／
   cache file race 有關，今次 merge 冇改該路徑。後續要留意。
+
+### 7.799 2026-12-18（WebMaster STATUS 分頁修正；merge 後 `rst=4`＝TLSF heap corruption — 根因未明，OPEN）
+
+> **結論**：§7.798 嘅「首次 matrix 後一次 `rst=4`」唔係普通 flaky reset——`4` = `ESP_RST_PANIC`。
+> 用 panic-halt + coredump 重現並解符號：crashed task `lvgl_loop` 喺
+> `lv_draw_add_task → lv_malloc_zeroed(176) → tlsf_malloc → block_trim_free →
+> insert_free_block` assert `current && "free list cannot have a null entry"`。
+> 即 **TLSF heap free-list metadata 爛咗**；寫壞 heap 嘅真正來源未定位。
+
+- **WebMaster 分頁修正**：`BaseLink.request_status()`（`web_tools/webmaster/link.py`）用同一個
+  waiter 收齊 0x1102 分頁（每頁 `str_u16len(json) + more(u8) + timeout_ms(u16 LE)`）；
+  `/api/status` 同 `/api/cmd 0x1101` 轉用。之前 `link.request()` 收一張就 return，
+  `keys=sys,storage,log` 只回 `sys` → device 頁「儲存」／「LOG」全部 `—`。
+  真機：3 keys → `pages=3`、storage／log 有值；sim 加 `status_paged`（一 key 一頁）＋
+  `test_status_merges_device_pushed_pages` regression。WebMaster pytest **406 passed / 1 skipped**。
+- **FS**：`fs_format` 後 `fmt=0`、manifest 正常重建（20 檔）、`file_index valid`。
+  `/data` 還原 5 個 pixel 檔（`effects/effects.json`、`map/matrix.json`、
+  `modes/color.json`、`modes/white80.json`、`registry.json`）→ mode list 2。
+- **重現**：`fs_format` 後第一次 matrix 36/88（冇咗 5 個 pixel 檔），還原後再跑 →
+  兩次 `rst=4`、88/90。再 `fs_format`＋還原，用 panic-halt image（app `7bad2a49`）→
+  約 128 秒 panic 並 halt；用 coredump image（app `0e902f48`）→ 約 **42.4 秒** 又 panic。
+  舊 `PANIC_PRINT_REBOOT` build 收唔到 backtrace 文字：WebMaster `Demux` 只認 `0x1e` prefix
+  嘅 log line，ESP-IDF panic print 冇 prefix → 被當 junk 丟。新增 `ESP_WEBMASTER_RAW_LOG`
+  留 raw serial bytes 後先收到 `assert failed…` + Backtrace + coredump；`espcoredump.py
+  info_corefile` 解符號（證據：`artifacts/panic_2026-12-18/`）。
+- **Coredump 重點**：crash task `lvgl_loop` 喺 LVGL redraw：`lv_timer_handler →
+  lv_display_refr_timer → … → lv_draw_add_task → lv_malloc_zeroed(176) → tlsf_malloc →
+  block_trim_free(block=0x3fcf5d60) → block_insert → insert_free_block` assert at
+  `tlsf_control_functions.h:400`。同刻 `decode0` 喺 `on_file_end → send_query →
+  vfs_fat_stat("/data/pixel/modes/mm3.json.bak")` 等 FAT lock；`paint` unwind 到
+  `wl_sector_size`。`modecat: rename 失敗（errno=2）→ 直接寫` 已加 errno log，crash 前多次出現。
+- **下一步（未做）**：heap poisoning／audit 找邊個寫爛 TLSF metadata；目前唔可以話 panic 已修。
+  Board 已 OTA 返 stable `011ee00d`（`fw=70730249-dirty`）、display `src=cache`、fps 48、
+  fail=0、ui errors=0。

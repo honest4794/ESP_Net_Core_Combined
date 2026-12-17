@@ -225,10 +225,15 @@ static esp_err_t save_now(void)
     (void)rename(NC_MODE_PATH, NC_MODE_BAK);   // last-known-good（有舊檔先會成功）
     // FatFS 的 f_rename 唔會覆蓋已存在的目標：主檔若仍存在（例如上面 rename
     // 因某些原因冇搬走），先 remove 再 rename，否則會靜靜失敗、檔案消失。
+    int rerr = 0;
     esp_err_t mv = (rename(NC_MODE_TMP, NC_MODE_PATH) == 0) ? ESP_OK : ESP_FAIL;
     if (mv != ESP_OK) {
+        rerr = errno;
         (void)remove(NC_MODE_PATH);
         mv = (rename(NC_MODE_TMP, NC_MODE_PATH) == 0) ? ESP_OK : ESP_FAIL;
+        if (mv != ESP_OK) {
+            rerr = errno;
+        }
     }
     if (mv != ESP_OK) {
         // 最後手段：非原子直接寫（寧願有一份，也不要消失）。
@@ -239,7 +244,8 @@ static esp_err_t save_now(void)
                              (fclose(f2) == 0);
             if (ok2) {
                 mv = ESP_OK;
-                ESP_LOGW(TAG, "rename 失敗 → 已用直接寫補回 %s", NC_MODE_PATH);
+                ESP_LOGW(TAG, "rename 失敗（errno=%d）→ 已用直接寫補回 %s",
+                         rerr, NC_MODE_PATH);
             }
         }
     }

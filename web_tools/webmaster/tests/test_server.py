@@ -35,6 +35,28 @@ def test_status(client):
     assert data["storage"]["mode"] == "app"
 
 
+def test_status_merges_device_pushed_pages(client):
+    """真 firmware 會一 key 一頁（more=1）推 0x1102；WebMaster 要收齊先答。"""
+    client.app.state.esp.link.device.status_paged = True
+    r = client.get("/api/status?keys=sys,storage,log")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    data = j["data"]
+    assert data["sys"]["chip"] == "esp32-s3"
+    assert data["storage"]["mode"] == "app"
+    assert "log" in data
+    assert j["pages"] == 3
+    r = client.post("/api/cmd", json={
+        "cmd": "0x1101", "payload_hex": nc4.str_u16("sys,storage,log").hex(),
+        "expect": ["0x1102"], "timeout": 3,
+    })
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["cmd"] == "0x1102"
+    assert j["json"]["storage"]["mode"] == "app"
+    assert j["pages"] == 3
+
+
 def test_manifest_scan_and_upload_download(client):
     assert client.get("/api/manifest").status_code == 404
     assert client.post("/api/scan").status_code == 200

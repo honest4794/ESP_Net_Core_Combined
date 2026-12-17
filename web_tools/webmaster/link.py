@@ -16,7 +16,9 @@ request() 的規則：
 """
 from __future__ import annotations
 
+import os
 import queue
+import struct
 import threading
 import time
 from typing import Callable, Iterable
@@ -31,9 +33,9 @@ class LinkError(RuntimeError):
 class _Waiter:
     __slots__ = ("expect", "q")
 
-    def __init__(self, expect: set[int] | None):
+    def __init__(self, expect: set[int] | None, maxsize: int = 8):
         self.expect = expect
-        self.q: queue.Queue = queue.Queue(maxsize=8)
+        self.q: queue.Queue = queue.Queue(maxsize=maxsize)
 
 
 class BaseLink:
@@ -129,6 +131,53 @@ class BaseLink:
             finally:
                 self.addr = old_addr
 
+    def request_status(self, payload: bytes = b"", timeout: float = 3.0,
+                       addr: int | None = None) -> tuple[int, list[bytes]]:
+        """STATUS_GET (0x1101) → 收齊裝置主動推嘅 0x1102 分頁。
+
+        真 firmware 逐 key 送：`str_u16len(json) + more(u8) + timeout_ms(u16 LE)`。
+        見到 more=1 要繼續用**同一個 waiter**收，「request() 收一幀就 return」會漏掉
+        後面所有 block（真機 keys=sys,storage,log 只回 sys；2026-12-17 發現）。
+        回傳 (cmd, pages)；0x2010（device 拒絕）就原樣回一個 element。
+        """
+        w = _Waiter({0x1102, 0x2010}, maxsize=64)
+        with self._req_lock:
+            if not self.connected:
+                raise LinkError("not connected")
+            old_addr = self.addr
+            if addr is not None:
+                self.addr = int(addr) & 0xFFFF
+            with self._waiters_lock:
+                self._waiters.append(w)
+            try:
+                self.send(0x1101, payload)
+                deadline = time.monotonic() + timeout
+                pages: list[bytes] = []
+                while True:
+                    remain = deadline - time.monotonic()
+                    if remain <= 0:
+                        raise LinkError(
+                            f"timeout waiting 0x1101 STATUS pages（已收 {len(pages)} 頁）"
+                        )
+                    try:
+                        cmd, rsp = w.q.get(timeout=remain)
+                    except queue.Empty:
+                        continue
+                    if cmd == 0x2010:
+                        return cmd, [rsp]
+                    pages.append(rsp)
+                    n = struct.unpack_from("<H", rsp)[0] if len(rsp) >= 2 else 0
+                    more = rsp[2 + n] if len(rsp) > 2 + n else 0
+                    if not more:
+                        return cmd, pages
+                    if len(pages) >= 64:
+                        raise LinkError("STATUS_RSP 分頁過多（>64）")
+            finally:
+                with self._waiters_lock:
+                    if w in self._waiters:
+                        self._waiters.remove(w)
+                self.addr = old_addr
+
 
 class SerialLink(BaseLink):
     """USB CDC（pyserial）。開埠即起 reader thread。"""
@@ -157,6 +206,9 @@ class SerialLink(BaseLink):
         self._stop = threading.Event()
         self._write_lock = threading.Lock()
         self._closed = False
+        # 診斷用：panic print 冇 0x1e prefix，Demux 會當 junk 丟；呢個 env 可留低
+        # 原始 serial bytes 用來睇 Guru Meditation backtrace（唔開 = 唔寫）。
+        self._raw_log = os.environ.get("ESP_WEBMASTER_RAW_LOG") or ""
         self._thread = threading.Thread(target=self._reader, name="nc4-reader", daemon=True)
         self._thread.start()
         time.sleep(0.15)          # 等 DTR 穩定
@@ -193,6 +245,12 @@ class SerialLink(BaseLink):
                     self._fail(f"serial lost: {e}")
                     return
                 if data:
+                    if self._raw_log:
+                        try:
+                            with open(self._raw_log, "ab") as f:
+                                f.write(data)
+                        except OSError:
+                            pass
                     self._dispatch(self._demux.feed(data))
         finally:
             pass
