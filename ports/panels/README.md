@@ -7,6 +7,8 @@
 > 打包成 `/data/cache/tft.ncst`（**NCTFT v1，多 profile**）。loader **只讀 cache**：
 > `status display.src` 一律 **`cache`**；有有效 cache 之後刪 `<ID>.json` 都照 boot。
 > 腳位**永遠**在 `ports/hardware/<chip>/<board>/wiring.json`，descriptor 唔准有腳位。
+>
+> 人看的明文版（逐型號 init／variants／reset／注意事項）：[`ports/TFT/README.md`](../TFT/README.md)。
 
 ```text
 ports/panels/<ID>.json              repo 型號庫（唯一來源；唔入 firmware）
