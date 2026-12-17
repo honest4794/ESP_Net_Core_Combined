@@ -318,7 +318,7 @@ extern const uint8_t preset_driver_end[]   asm("_binary_preset_driver_json_end")
 #define UI_CFG_SEED_PATH     MSC_MOUNT_POINT "/ui/ui.json"
 #define PIXEL_REG_SEED_PATH  MSC_MOUNT_POINT "/pixel/registry.json"
 
-// 系統預設 ui.json：repo 全域 ui_design/ui.json，由 main/CMakeLists 嵌入，
+// 系統預設 ui.json：firmware 正式版本 firmware/ui_design/ui.json，由 main/CMakeLists 嵌入，
 // 同 project／有冇 display 完全無關（見 CMakeLists 的說明）。
 extern const uint8_t preset_ui_start[] asm("_binary_preset_ui_json_start");
 extern const uint8_t preset_ui_end[]   asm("_binary_preset_ui_json_end");
@@ -376,7 +376,7 @@ static const char k_readme_ui_pages[] =
     "  {\"meta\":{\"id\":\"lab\",\"title\":\"Lab\",\"category\":\"system\"},\n"
     "   \"root\":{\"type\":\"screen\",\"children\":[{\"type\":\"label\",\"text\":\"Lab\",\"x\":14,\"y\":8}]}}\n"
     "\n"
-    "內嵌 12 頁由 ui_design/pages/*.json 打包（build 時）；呢個夾只放覆蓋／實驗頁。\n";
+    "內嵌 12 頁由 firmware/ui_design/pages/*.json 打包（build 時）；呢個夾只放覆蓋／實驗頁。\n";
 
 static const char k_readme_ui_fonts[] =
     "# fonts/ — FAT 字型（熱載入）\n"

@@ -1,0 +1,116 @@
+{
+  "_comment": "具名 action 註冊表：JSON spec 只可以引用呢啲名，唔可以內嵌程式碼。on_press 可以係 \"name\" 或 {\"action\":\"name\",\"arg\":\"...\"}（page.enter 要 arg）。",
+  "version": 1,
+  "actions": {
+    "wifi.toggle": {
+      "desc": "切換 Wi-Fi enable（Network.wifi.enable）",
+      "args": []
+    },
+    "page.enter": {
+      "desc": "進入指定 page（arg = page id）",
+      "args": [
+        "page"
+      ]
+    },
+    "ui.reload": {
+      "desc": "重新載入當前 page 的 FAT 覆蓋（開發用熱載入）",
+      "args": []
+    },
+    "page.back": {
+      "desc": "返回上一頁（history 空 = root）",
+      "args": []
+    },
+    "brightness.set": {
+      "desc": "設定螢幕背光亮度（arg = 0..100，slider 會自動傳值）",
+      "args": [
+        "value"
+      ]
+    },
+    "pixel.brightness.set": {
+      "desc": "設定燈效亮度（arg = 0..31，控制輸出燈／外部；唔係螢幕背光）",
+      "args": [
+        "value"
+      ]
+    },
+    "page.home": {
+      "desc": "回 Home（清 history，載入 start page；長按返回鍵同效）",
+      "args": []
+    },
+    "ui.rotate": {
+      "desc": "模擬旋鈕轉動（arg = ±N；edit 模式改 slider）",
+      "args": [
+        "delta"
+      ]
+    },
+    "ui.confirm": {
+      "desc": "模擬旋鈕按下",
+      "args": []
+    },
+    "ui.back": {
+      "desc": "模擬返回鍵（edit 先退出）",
+      "args": []
+    },
+    "osd.toggle": {
+      "desc": "開／關 OSD overlay 圖層（heap/亮度/fps 三條 bar 經 pipeline overlay stage 合成）",
+      "args": []
+    },
+    "theme.toggle": {
+      "desc": "切換內嵌 light／dark 主題（寫 NVS，reboot 保留；FAT theme 有檔時會覆蓋）",
+      "args": []
+    },
+    "theme.set": {
+      "desc": "指定主題模式（arg=light／dark）",
+      "args": [
+        "mode"
+      ]
+    },
+    "test.pages": {
+      "desc": "自測：連續 rebuild 全部頁面 cycles 輪（dev／自動化；status ui.selftest_*）",
+      "args": [
+        "cycles"
+      ]
+    },
+    "test.themes": {
+      "desc": "soak：反覆換 theme 但唔寫 NVS（arg=次數；status ui.selftest_themes）",
+      "args": [
+        "times"
+      ]
+    },
+    "test.fonts": {
+      "desc": "soak：反覆重建字型（arg=次數；status ui.selftest_fonts）",
+      "args": [
+        "times"
+      ]
+    },
+    "test.input": {
+      "desc": "輸入路徑 soak：每 tick home/rotate/confirm/back 一 step（status ui.selftest_input*）",
+      "args": [
+        "cycles"
+      ]
+    },
+    "test.osd": {
+      "desc": "OSD 開關 soak（arg=次數；非阻塞、唔寫 NVS；status osd_soak*）",
+      "args": [
+        "times"
+      ]
+    },
+    "test.slider": {
+      "desc": "slider edit soak：control_panel→confirm 入 edit→轉±5→退出（volatile 亮度；status ui.selftest_slider*）",
+      "args": [
+        "cycles"
+      ]
+    },
+    "category.enter": {
+      "desc": "進入分類頁（arg = category id）",
+      "args": [
+        "category"
+      ]
+    },
+    "timer.test": {
+      "desc": "dev：加一個 one-shot timer（arg=ms）",
+      "args": [
+        "ms"
+      ]
+    }
+  }
+}

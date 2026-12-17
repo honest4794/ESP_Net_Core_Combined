@@ -1,0 +1,159 @@
+{
+  "_comment": "UI 資料契約：JSON spec 的 bind 只可以引用呢啲 data key。C 側 runtime（M2：components/tasks/display_task/nc_ui_data.c）負責提供；缺 key 開機大聲報錯。呢份係設計↔C 的 interface，唔係 firmware config。sample 只係預覽用假值。",
+  "version": 1,
+  "keys": {
+    "sys.fw": {
+      "type": "str",
+      "source": "esp_app_desc.version",
+      "sample": "5740c76",
+      "desc": "韌體版本"
+    },
+    "sys.idf": {
+      "type": "str",
+      "source": "esp_get_idf_version()",
+      "sample": "v6.1.1",
+      "desc": "ESP-IDF 版本"
+    },
+    "sys.heap": {
+      "type": "u32",
+      "source": "esp_get_free_heap_size()",
+      "sample": "89403",
+      "desc": "剩餘 heap B"
+    },
+    "sys.uptime": {
+      "type": "u32",
+      "source": "esp_timer",
+      "sample": "56",
+      "desc": "開機秒數"
+    },
+    "sys.frame_ms": {
+      "type": "u16",
+      "source": "system.json:frame_interval_ms",
+      "sample": "20",
+      "desc": "節拍 ms"
+    },
+    "dev.id": {
+      "type": "str",
+      "source": "system.json cID（MAC 推導）",
+      "sample": "0x9830",
+      "desc": "裝置 ID"
+    },
+    "dev.mac": {
+      "type": "str",
+      "source": "esp_read_mac()",
+      "sample": "68:EE:8F:41:98:30",
+      "desc": "MAC 字串"
+    },
+    "net.wifi.enable": {
+      "type": "bool",
+      "source": "network.json:wifi.enable",
+      "sample": 0,
+      "desc": "Wi-Fi 開關（本 project 未編 Wi-Fi）"
+    },
+    "net.wifi.ssid": {
+      "type": "str",
+      "source": "network.json:wifi.ssid",
+      "sample": "—",
+      "desc": "Wi-Fi SSID"
+    },
+    "net.hostname": {
+      "type": "str",
+      "source": "network.json:hostname",
+      "sample": "—",
+      "desc": "主機名"
+    },
+    "net.links": {
+      "type": "u32",
+      "source": "system.json links enable 數",
+      "sample": "0",
+      "desc": "已啟用 link 數"
+    },
+    "ui.page": {
+      "type": "str",
+      "source": "UI runtime 當前 page id",
+      "sample": "launcher",
+      "desc": "當前頁面"
+    },
+    "ui.pages.count": {
+      "type": "u8",
+      "source": "build-time page meta 數目（同 ui.pages items provider 一致，唔計 launcher 自己）",
+      "sample": "7",
+      "desc": "功能頁數（主頁圓形編號／「N 項」用）"
+    },
+    "pixel.available": {
+      "type": "bool",
+      "source": "本 project 有冇編 pixel 子系統",
+      "sample": "0",
+      "desc": "Pixel 子系統可用（本 firmware 0）"
+    },
+    "now.available": {
+      "type": "bool",
+      "source": "本 project 有冇編 ESP-NOW",
+      "sample": "0",
+      "desc": "ESP-NOW 可用（本 firmware 0）"
+    },
+    "pca.available": {
+      "type": "bool",
+      "source": "本 project 有冇編 PCA9685",
+      "sample": "0",
+      "desc": "PCA9685 可用（本 firmware 0）"
+    },
+    "remote.available": {
+      "type": "bool",
+      "source": "本 project 有冇編 remote 子系統",
+      "sample": "0",
+      "desc": "Remote 可用（本 firmware 0）"
+    },
+    "disp.brightness": {
+      "type": "u8",
+      "source": "display_renderer backlight PWM",
+      "sample": "100",
+      "desc": "螢幕背光亮度 0..100"
+    },
+    "pixel.brightness": {
+      "type": "u8",
+      "source": "pixel engine gain／UI state",
+      "sample": "20",
+      "desc": "燈效亮度 0..31（控制輸出燈，唔係螢幕背光）"
+    },
+    "ui.pages": {
+      "type": "items",
+      "source": "build-time page meta（排除 launcher，按 order）",
+      "sample": "8",
+      "desc": "功能頁清單（list widget items provider）"
+    },
+    "pixel.modes": {
+      "type": "items",
+      "source": "pixel 模式名（舊專案模式表）",
+      "sample": "5",
+      "desc": "Pixel 模式清單（示範 provider）"
+    },
+    "nc4.links": {
+      "type": "items",
+      "source": "system.json nc4.links[]（name/kind/index/enable）",
+      "sample": "1",
+      "desc": "NC4 線路清單（list provider）"
+    },
+    "nc4.routes": {
+      "type": "items",
+      "source": "system.json nc4.routes[]（in → out）",
+      "sample": "3",
+      "desc": "NC4 路由表（list provider）"
+    },
+    "ui.category.title": {
+      "type": "str",
+      "desc": "目前分類標題",
+      "sample": "控制"
+    },
+    "ui.categories.count": {
+      "type": "u32",
+      "desc": "分類數量",
+      "sample": 4
+    },
+    "ui.categories": {
+      "type": "items",
+      "desc": "分類清單",
+      "sample": []
+    }
+  }
+}

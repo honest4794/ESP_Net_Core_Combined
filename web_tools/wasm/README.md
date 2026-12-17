@@ -82,8 +82,8 @@ cp <repo>/web_tools/wasm/cJSON.c <repo>/web_tools/wasm/cJSON.h .
 
 # 4) preload 資料（字型＋韌體內建 fallback 頁）
 mkdir -p data/pages
-cp <repo>/ui_design/fonts/{zh_hant_16,zh_hant_12,icons_16}.bin data/
-cp <repo>/ui_design/pages/control_panel.json data/pages/
+cp <repo>/web_tools/ui_design/fonts/{zh_hant_16,zh_hant_12,icons_16}.bin data/
+cp <repo>/web_tools/ui_design/pages/control_panel.json data/pages/
 
 # 5) build（Windows 用 MinGW Makefiles；macOS／Linux 可以 Ninja）
 emcmake cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release \

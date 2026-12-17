@@ -22,14 +22,23 @@ if ! python3 "$ROOT/tools/panel_check.py" >/dev/null; then
     echo "—— panel descriptor 檢查失敗（跑 python3 tools/panel_check.py 睇詳情）"
     exit 1
 fi
-# UI 設計（ui_design/）：JSON 結構／幾何／token／字型覆蓋／action／binding
+# UI 設計（firmware/ui_design/＝正式運行版本）：JSON 結構／幾何／token／字型覆蓋／action／binding
 if ! python3 "$ROOT/tools/ui_spec.py" check >/dev/null; then
-    echo "—— ui_design 檢查失敗（跑 python3 tools/ui_spec.py check 睇詳情）"
+    echo "—— firmware/ui_design 檢查失敗（跑 python3 tools/ui_spec.py check 睇詳情）"
     exit 1
 fi
 # 設計基線：改過設計就要重跑 `python3 tools/ui_spec.py baseline`
 if ! python3 "$ROOT/tools/ui_spec.py" check-baseline >/dev/null; then
-    echo "—— ui_design baseline 漂移（確認改動後跑 python3 tools/ui_spec.py baseline）"
+    echo "—— firmware/ui_design baseline 漂移（確認改動後跑 python3 tools/ui_spec.py baseline）"
+    exit 1
+fi
+# WebMaster 設計工作區（web_tools/ui_design/；獨立於 firmware，唔影響 build）
+if ! python3 "$ROOT/tools/ui_spec.py" check --ui-dir "$ROOT/web_tools/ui_design" >/dev/null; then
+    echo "—— web_tools/ui_design 檢查失敗（跑 python3 tools/ui_spec.py check --ui-dir web_tools/ui_design）"
+    exit 1
+fi
+if ! python3 "$ROOT/tools/ui_spec.py" check-baseline --ui-dir "$ROOT/web_tools/ui_design" >/dev/null; then
+    echo "—— web_tools/ui_design baseline 漂移（確認改動後跑 python3 tools/ui_spec.py baseline --ui-dir web_tools/ui_design）"
     exit 1
 fi
 TESTS="cfg_test cfgstruct_test panel_test tft_test i80_backend_test disp_stage_test enc_test ncd_test task_test router_test link_test mod_test pluginUnified_test nce_test status_test hub_test plan_test buf_test portgen_test ncm_test pixel_test pxEngine_test pxAsset_test nameDict_test pxProgram_test pxLayer_test pxShow_test pxScan_test catalog_test modecat_test pxLayout_test stateBlob_test stateFile_test stateSchema_test stateStore_test ncStore_test ncManif_test fpsclock_test identify_test sched_test hw_action_test sha256_test cache_test cacheFile_test cacheDict_test"

@@ -1,13 +1,16 @@
 # LVGL UI 框架（page registry／category／boot／cache／command）
 
 > 狀態：2026-12-10 第一批落地（auto registry＋category＋ui.json boot）；cache／command／clock 係下一批。
+>
+> 2026-12-17：`ui_design/` 已拆成 `firmware/ui_design/`（firmware 正式版本；build 唯一來源）＋
+> `web_tools/ui_design/`（WebMaster 工具工作區；獨立、唔自動入 build）；本文指 firmware 正式版。
 
 ## 1. 兩個 JSON
 
 | 檔案 | 角色 | 內容 |
 |---|---|---|
-| `ui_design/ui.json`（runtime `/data/ui/ui.json`） | **全域 LV 設定** | `start`（開機頁）、`refresh_ms`、`page_cache`、`categories[]` |
-| `ui_design/pages/<id>.json`（runtime `/data/ui/pages/<id>.json`） | **每頁設定** | `meta`（id/title/icon/desc/order/category）、`root` 版面、`nav`、`update` |
+| `firmware/ui_design/ui.json`（runtime `/data/ui/ui.json`） | **全域 LV 設定** | `start`（開機頁）、`refresh_ms`、`page_cache`、`categories[]` |
+| `firmware/ui_design/pages/<id>.json`（runtime `/data/ui/pages/<id>.json`） | **每頁設定** | `meta`（id/title/icon/desc/order/category）、`root` 版面、`nav`、`update` |
 | `actions.json`／`bindings.json` | 全域契約 | 具名 action／data key；page 只引用名 |
 
 - 開機頁優先次序：`/data/ui/start`（dev 熱切頁，最高）→ `ui.json.start` → `project.start` → 第一個 page。
@@ -17,7 +20,7 @@
 ## 2. 自動登記（舊 `@register` 的等價物）
 
 ```text
-build-time：ui_design/pages/*.json  → packer glob  → embedded meta
+build-time：firmware/ui_design/pages/*.json  → packer glob  → embedded meta
 runtime：  /data/ui/pages/*.json     → registry scan（1 s）
                     │
                     ├─ FAT 同名覆蓋 embedded；刪 FAT 回復 embedded

@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；**§7.790 移除 `ports/presets/`**（code commit `cd60b131`）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
+> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；**§7.790 移除 `ports/presets/`**（code commit `cd60b131`）；**§7.791 UI 設計分家**（`firmware/ui_design/` 正式＋`web_tools/ui_design/` 工具工作區；舊 root `ui_design/` 冇咗）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -57,6 +57,13 @@
 > `--no-upload` 未單獨跑。最新驗證數字／限制全部在 **§7.789**；§7.788（cache 流程）／§7.787／§7.786 係歷史。
 
 > **最新狀態（2026-12-17）**
+> - **2026-12-17 UI 設計分家（§7.791）**：用家定案 WebMaster 工具同 firmware **完全獨立、唔共享 UI 設計**；
+>   舊 root `ui_design/` → **`firmware/ui_design/`**（正式版本 snapshot；build 唯一來源；冇 targets／variants）＋
+>   **`web_tools/ui_design/`**（工具工作區：targets／variants／工具 pages；獨立、唔自動入 build）。流程：工具揀
+>   `targets/<name>/fw/*.json` → 抄去 `firmware/ui_design/pages/`（＋project pages）→ `ui_spec.py check` → build。
+>   `tools/ui_*` 預設讀 `firmware/ui_design/`（工具工作區 `--ui-dir web_tools/ui_design`）；server／CMake／tests／
+>   run_all 兩個 design 閘門已跟新。Host 45/45、WebMaster pytest 404 passed／2 skipped、`ui_spec` 兩邊 PASS＋
+>   baseline OK；CP-F build 進行中；commit 待 lead。
 > - **2026-12-17 移除 `ports/presets/`（§7.790）**：用家定案唔需要中央示範設定（project config 已完整）；
 >   刪 `ports/presets/`（README／STATUS／`_schema-template`／s3-generic-psram／nopsram）＋`tools/preset_check.py`／
 >   `tools/sync_preset_pairs.py`；`run_all` 移除 3 個 presets 閘門、仍 **45/45**；`schema_coverage` 唔掃 presets、
@@ -24679,3 +24686,33 @@ records CRC。原本 §7.781 嘅限制不變。
 - **測試／工具**：`tools/hosttest/run_all.sh` 移除 3 個 presets 閘門（`gen_state_keys`／`state_budget`／`panel_check`／`ui_spec` 等仍留）；host `run_all` **45/45**。`tools/schema_coverage.py` 唔再掃 presets；`docs/03_notes/schema-coverage.md` 已重生（presets sections 冇咗；仍包含 project configs）。
 - **文件**：`AGENTS.md`（頂部／§0／§3 目錄／§9「開新 project」／commands／§17 removal row）、`README.md`、`docs/README.md`、`docs/02_guides/config-schema.md`、`docs/02_guides/configuration.md`、`docs/02_guides/driver-config.md`、`docs/03_notes/hw-coverage.md`（歷史註）、`ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}/README.md` 已清 current presets 引用／`preset_check.py`／`sync_preset_pairs.py` 指令；`acceptance-2026-11-28.md`／`config-state-flow.html`／`display-lvgl-plan.md` 等歷史文件保留（歷史語境）。
 - **commit／push**：`cd60b131`（`chore(config): 移除 ports/presets＋preset_check／sync_preset_pairs；run_all 閘門移除；schema-coverage 重生`）＋下一個 docs commit；**未 push**。
+
+---
+
+### 7.791 2026-12-17（UI 設計分家：WebMaster 工具同 firmware 完全獨立、唔共享；`firmware/ui_design/` 正式＋`web_tools/ui_design/` 工具工作區）— final
+
+> **結論**：用家定案 **WebMaster 網頁工具同 firmware 完全獨立、唔共享 UI 設計**。舊 root `ui_design/` 已拆成
+> **`firmware/ui_design/`**（firmware 正式版本 snapshot＝build 唯一來源：`project.json`／`ui.json`／
+> `theme.json`／`theme_dark.json`／`icons.json`／`osd.json`／`actions.json`／`bindings.json`／
+> `fonts/*.bin`／`pages/*.json`／`baseline.json`＋新 `README.md`；**冇** `targets/`／`variants/`）＋
+> **`web_tools/ui_design/`**（WebMaster 設計工作區＝工具側；舊 root tree 搬入，包括 `targets/`／`variants/`／
+> 工具 `pages/`／themes／fonts／舊 README＋banner；獨立於 firmware、**唔會自動入 build**）；root `ui_design/`
+> 已冇。**流程**：喺 WebMaster 設計好（`targets/<design>`）→ 用家講要邊份 → agent／人手抄
+> `web_tools/ui_design/targets/<name>/fw/*.json` 去 `firmware/ui_design/pages/`（＋`project.json` pages）→
+> `python3 tools/ui_spec.py check` → build。兩邊唔會互相讀寫。Host `run_all` **45/45**；WebMaster pytest
+> **404 passed, 2 skipped**；`ui_spec` 兩個 design PASS＋baseline OK；CP-F build 進行中（待 lead 補數字）；
+> commit 待 lead。
+
+- **結構**：
+  - `firmware/ui_design/`＝正式運行版本 snapshot（build 唯一來源；`ui_page_pack.py`／CMake／`main` embed seed 讀呢度）；`README.md` 已寫 ownership／流程。
+  - `web_tools/ui_design/`＝WebMaster 設計工作區（`targets/` HTML 設計項目、`variants/` 快照、工具 `pages/` 工作副本、themes／fonts）；`README.md` banner 講明工具側／獨立；`targets/README.md` 路徑跟新。
+  - **冇** root `ui_design/`；`targets/`／`variants/` **只留工具側**、唔入 build。
+- **Code／工具（lead 改；未 commit）**：
+  - `firmware/components/tasks/lvgl_task/CMakeLists.txt`、`firmware/main/CMakeLists.txt` 指向 `firmware/ui_design/`。
+  - `tools/ui_page_pack.py`／`ui_spec.py`／`ui_fontbin.py`／`ui_preview.py` 預設讀 `firmware/ui_design/`；工具工作區要 `--ui-dir web_tools/ui_design`。
+  - `web_tools/webmaster/server.py` `LVGL_UI_DIR` → `REPO_ROOT/web_tools/ui_design`（API 值 `from:"ui_design"` 不變，仍代表工具工作區 `pages/`）；`web_tools/wasm/README.md` copy 路徑改 `web_tools/ui_design/...`。
+  - tests path 跟新；`tools/hosttest/run_all.sh` 對 **兩個 design** 都有 `ui_spec.py check`＋`check-baseline` 閘門。
+  - WebMaster static 字眼：`static/index.html`／`static/js/79-lvgl.js` 嘅「韌體內建 ui_design/…」→「工具工作區 `web_tools/ui_design/…`」（API 值／id／`from` 邏輯不變）。
+- **驗證**：host `run_all` **45/45**；WebMaster pytest **404 passed, 2 skipped**；`ui_spec.py check` 兩個 design PASS（firmware／工具工作區）＋`check-baseline` OK；CP-F build 進行中（lead 跟；build 數字待補）。
+- **文件**：`AGENTS.md`（頂部／§0／§3 tree／commands／§17）、`README.md`、`docs/README.md`、`docs/02_guides/ui-design.md`、`docs/02_guides/lvgl-studio.md`、`docs/03_notes/lvgl-wasm-simulator.md`、`docs/00_pm/ui-feature-matrix.md`、`docs/00_pm/display-lvgl-plan.md`、`docs/00_pm/lvgl-ui-framework.md`、`docs/03_notes/display-pipeline.md`、`docs/03_notes/tft-display.md`、`docs/03_notes/ui-style-directions-2026-12-06.md`、`docs/03_notes/control-panel-f-device-2026-12-06.md`（歷史註）、`web_tools/ui_design/README.md`／`targets/README.md`／`variants/README.md`、`firmware/ui_design/README.md`、WebMaster static 字眼。
+- **commit／push**：待 lead（code＋docs；未 push）。

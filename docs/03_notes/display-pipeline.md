@@ -167,7 +167,7 @@ esp_err_t nc_renderer_submit(const nc_renderer_frame_t *frame);
 
 ## 10. OSD 設計資料（2026-12-06）
 
-- OSD 幾何／顏色／欄位由 `ui_design/osd.json` 描述（runtime 讀 FAT `/data/ui/osd.json` 或內嵌）；
+- OSD 幾何／顏色／欄位由 `firmware/ui_design/osd.json` 描述（runtime 讀 FAT `/data/ui/osd.json` 或內嵌）；
   theme token 由 `nc_ui_spec` 解析成 RGB565 俾 overlay layer，同時文字 top layer 用 LVGL color。
 - 配置版本 `nc_ui_osd_gen()`：display_task 偵測版本變就 rebuild buffers／top layer／overlay rect。
 - 真機：osd_gen 2→3（上傳 bottom h24）→4（刪檔回內嵌）；h 18→24→18；osd_n 5→13→20；

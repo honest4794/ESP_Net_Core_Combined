@@ -1,12 +1,16 @@
 # 顯示（SPI／QSPI 通用匯流排）＋ LVGL UI — 正式項目計劃
 
 > 2026-12-09：component `display_renderer` 改名 `sw/tft`；`nc_renderer_*` → `nc_tft_*`（下文歷史名稱保留）。
+>
+> **2026-12-17 用家定案（工具／firmware 分家）**：UI 設計拆成 `firmware/ui_design/`（firmware 正式版本
+> snapshot；build 唯一來源）＋`web_tools/ui_design/`（WebMaster 工具工作區：targets／variants／工具 pages；
+> 獨立、唔自動入 build）。本文舊 `ui_design/` 字眼係 2026-12-05/06 計劃當時路徑（歷史）；現況見 status §7.791。
 
 
 > **給 agentic worker**：用 checkbox 追蹤；每一步都有明確驗收。硬體驗證的閘門唔可以跳。
 > **狀態**：2026-12-05 已拍板：UI 模式 **D（先 pilot 一頁）**、行為 **A（具名 action＋state binding）**、
 > 分期 **C（先做設計系統）**。
-> **進度**：設計系統 v1 ✔（`ui_design/`＋`tools/ui_*`，commit `45d2b3c`）；
+> **進度**：設計系統 v1 ✔（現已分家：`firmware/ui_design/` 正式＋`web_tools/ui_design/` 工具工作區；`tools/ui_*`，commit `45d2b3c`）；
 > **M1 顯示 ✔ 已上板**（drv_spi／drv_tft／LVGL／display task；1.1 MB、flush_fail=0、45 s soak 零 panic；
 > 見 [status §7.587](status.md) 同 [tft-display.md](../03_notes/tft-display.md)）。
 > **M2 JSON UI runtime ✔ 已上板**（2026-12-06）：spec 解釋器＋具名 action/binding＋真機 binfont＋
@@ -183,7 +187,7 @@ esp_err_t nc_tft_wait(uint32_t timeout_ms);
 
 ### 2.4 UI 層（設計 ↔ 代碼分離）— 已拍板：JSON spec＋C runtime
 
-- **設計層（人改，唔入 firmware）**：`ui_design/`
+- **設計層（人改；2026-12-17 分家）**：`firmware/ui_design/`（firmware 正式版本 snapshot，build 唯一來源）／`web_tools/ui_design/`（WebMaster 工具工作區；獨立、唔入 build）
   - `project.json`（display／theme 綁定／fonts／pages）
   - `theme.json`（traework v1.0.0：13 色＋radii＋字型角色＋focus）
   - `pages/*.json`（widget 樹＋style token＋文字＋nav＋update 節奏；**唔准內嵌程式碼**）
@@ -199,7 +203,7 @@ esp_err_t nc_tft_wait(uint32_t timeout_ms);
   - `python3 tools/ui_spec.py baseline` / `check-baseline`：設計漂移閘門。
 - **pilot 頁**：`settings`（1:1 舊 `settings.py`）率先落地，批核後才落 runtime。
   預覽：[pilot 頁](assets/ui-pilot-settings-2026-12-05.png)、[theme 交換 demo](assets/ui-theme-compare-2026-12-05.png)。
-  設計規則／schema 全文：`ui_design/README.md`；操作指南：`docs/02_guides/ui-design.md`。
+  設計規則／schema 全文：`firmware/ui_design/README.md`（工具工作區：`web_tools/ui_design/README.md`）；操作指南：`docs/02_guides/ui-design.md`。
 
 ### 2.5 配置形狀（兩層各司其職）
 
@@ -259,7 +263,7 @@ esp_err_t nc_tft_wait(uint32_t timeout_ms);
 - [ ] R2 I80 backend；R3 RGB/DSI＋read-ID；R4 舊 9 個控制器表移植
 
 ## T5 — UI（設計先行）— 設計系統 ✔／C runtime（pilot）✔
-- [x] `ui_design/`（theme／頁面 JSON／字型／baseline）＋`tools/ui_check.py`
+- [x] `ui_design/`（theme／頁面 JSON／字型／baseline）＋`tools/ui_check.py`（2026-12-17 已拆：`firmware/ui_design/`＋`web_tools/ui_design/`）
 - [x] UI runtime：`nc_ui_spec.c`＋`nc_ui_data.c`（JSON→LVGL、bindings、actions、熱載入）
 - [ ] `ui_app`：registry／launcher／Nav／theme token／字型載入（bin→`lv_binfont_create`）＋（Q1=B 才）`ui_gen.py`
 - [x] 頁面：settings（pilot）已由 JSON 驅動上板；launcher／其餘 6 頁待 M3

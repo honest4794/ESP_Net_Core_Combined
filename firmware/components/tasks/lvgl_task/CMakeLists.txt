@@ -3,11 +3,12 @@
 # 只有 NC_DISPLAY=ON 的建置才會被加入 EXTRA_COMPONENT_DIRS（見 firmware/CMakeLists.txt）；
 # LVGL 依賴寫在本 component 的 idf_component.yml → 其他 project 完全唔 fetch／唔編。
 #
-# UI 設計層（ui_design/）以 binary 內嵌：FAT /data/ui/* 有就用 FAT（熱載入），
+# UI 設計層（firmware/ui_design/＝正式運行版本 snapshot；同 web_tools/ui_design/ 工具工作區獨立）
+# 以 binary 內嵌：FAT /data/ui/* 有就用 FAT（熱載入），
 # 否則用內嵌版（開機一定有畫面）。頁面由 tools/ui_page_pack.py 打包成 C 表
 # （加頁＝加 pages/*.json，packer 自動 glob；唔使改 C／CMake）。
 
-set(_nc_ui_dir "${CMAKE_CURRENT_LIST_DIR}/../../../../ui_design")
+set(_nc_ui_dir "${CMAKE_CURRENT_LIST_DIR}/../../../ui_design")
 set(_nc_ui_root "${CMAKE_CURRENT_LIST_DIR}/../../../..")
 set(_nc_ui_page_gen "${CMAKE_CURRENT_BINARY_DIR}/ui_page_gen")
 
@@ -23,7 +24,7 @@ execute_process(
             --ui "${_nc_ui_dir}" --out "${_nc_ui_page_gen}"
     RESULT_VARIABLE _nc_ui_pack_rc)
 if(NOT _nc_ui_pack_rc EQUAL 0)
-    message(FATAL_ERROR "ui_page_pack 失敗（ui_design/pages/*.json＋ui.json）")
+    message(FATAL_ERROR "ui_page_pack 失敗（firmware/ui_design/pages/*.json＋ui.json）")
 endif()
 if(NOT CMAKE_SCRIPT_MODE_FILE)
     add_custom_command(
@@ -49,7 +50,7 @@ idf_component_register(
     WHOLE_ARCHIVE
 )
 
-# 設計檔內嵌（FAT 冇檔時的出廠版；改 ui_design/*.json 要 rebuild 才會更新內嵌版）
+# 設計檔內嵌（FAT 冇檔時的出廠版；改 firmware/ui_design/*.json 要 rebuild 才會更新內嵌版）
 target_add_binary_data(${COMPONENT_LIB}
     "${_nc_ui_dir}/theme.json" BINARY RENAME_TO ui_theme_json)
 target_add_binary_data(${COMPONENT_LIB}

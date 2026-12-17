@@ -123,7 +123,7 @@ window.LvglStudio = (function () {
     const n = typeof v === "string" ? parseInt(v, 0) : Number(v);
     return Number.isFinite(n) ? String.fromCodePoint(n) : "";
   }
-  // 目前模擬頁：項目自帶嘅 LVGL 復現（fw/<id>.json）優先，冇先落返韌體內建設計
+  // 目前模擬頁：項目自帶嘅 LVGL 復現（fw/<id>.json）優先，冇先落返工具工作區 pages
   function fwPage() { return LV.fw.pages.get(LV.pageId) || null; }
   function pageDoc() { return fwPage()?.doc || LV.pages.get(LV.pageId)?.doc; }
   function pageMeta() { return fwPage()?.meta || LV.pages.get(LV.pageId)?.meta || {}; }
@@ -281,7 +281,7 @@ window.LvglStudio = (function () {
     return { action, arg: a.arg ?? itemId ?? null };
   }
   // 模擬器頁 id 解析：項目復現（fw）優先；亦收 HTML 分頁 id（經 fw.bind）同
-  // 韌體內建頁 id（項目未復現時後備）。回傳 fw 頁 id；唔識就 null。
+  // 工具工作區 pages 頁 id（項目未復現時後備）。回傳 fw 頁 id；唔識就 null。
   function resolveSimPage(id) {
     if (!id) return null;
     if (LV.fw.pages.has(id)) return id;
@@ -826,7 +826,7 @@ window.LvglStudio = (function () {
     });
   }
 
-  // ── 設計版本（快照寫 ui_design/variants/）──────────────────
+  // ── 設計版本（快照寫 web_tools/ui_design/variants/）──────────────
   function currentDesignSnapshot() {
     return {
       themeMode: LV.themeMode,
@@ -933,7 +933,7 @@ window.LvglStudio = (function () {
 
   // ── 右邊模式：HTML 設計目標（預設）⇄ JSON 設計 ─────────────
   // 為什麼要 HTML 版：用 HTML／CSS 表達「想要的畫面」比直接寫 LVGL JSON 快好多；
-  // 用家先喺呢度寫稿／討論，傾好之後 agent 再照稿轉 ui_design JSON。
+  // 用家先喺呢度寫稿／討論，傾好之後 agent 再照稿轉 firmware/ui_design JSON。
   // 一個「設計項目」＝一整個設計；項目入面自己一組分頁（tabs）。
   const PAGE_STARTER_HTML = `<!doctype html>
 <html lang="zh-Hant">
@@ -978,7 +978,7 @@ window.LvglStudio = (function () {
     const projSel = $("#lvglPreviewProjectSel"), pageSel = $("#lvglPreviewPageSel");
     const pvFoot = $("#lvglPreviewFoot");
     if (dirChip) {
-      dirChip.textContent = isJson ? "ui_design/" : "ui_design/targets/";
+      dirChip.textContent = isJson ? "web_tools/ui_design/" : "web_tools/ui_design/targets/";
       dirChip.classList.toggle("hidden", isPreview);   // 預覽模式讓位俾項目／分頁 dropdown
     }
     if (projSel) projSel.classList.toggle("hidden", !isPreview);
@@ -1156,7 +1156,7 @@ window.LvglStudio = (function () {
     if (!n) {
       c.textContent = `復現 0/${(LV.target?.pages || []).length || 0}`;
       c.className = "chip amber";
-      c.title = "呢個項目仲未有 LVGL 復現：按「＋ 復現」開一頁，或者由韌體內建匯入";
+      c.title = "呢個項目仲未有 LVGL 復現：按「＋ 復現」開一頁，或者由工具工作區匯入";
       return;
     }
     c.textContent = `復現 ${n} 頁` + (s ? ` · 覆蓋 ${s.bound}/${s.html}` : "");
@@ -1220,7 +1220,7 @@ window.LvglStudio = (function () {
     } catch (e) { errToast("開復現頁失敗", e); }
   }
 
-  // 由韌體內建（ui_design/pages）或者另一個項目匯入復現頁
+  // 由工具工作區 pages（web_tools/ui_design/pages）或者另一個項目匯入復現頁
   async function importFw(from) {
     if (!LV.target) return;
     const src = from || "ui_design";
@@ -1234,7 +1234,7 @@ window.LvglStudio = (function () {
       refreshPageSelect();
       fwChip();
       applyProjectPage();
-      const label = src === "ui_design" ? "韌體內建" : src;
+      const label = src === "ui_design" ? "工具工作區 pages" : src;
       updateTargetHint(`由${label}匯入 ${j.imported.length} 頁復現`
         + (j.skipped.length ? `（${j.skipped.length} 頁已存在，冇覆蓋）` : ""));
       toast(`已由${label}匯入 ${j.imported.length} 頁復現`, "ok", 6000);
@@ -1269,7 +1269,7 @@ window.LvglStudio = (function () {
         if (t) t.textContent = "呢個設計項目未有 LVGL 復現";
         if (h) {
           h.innerHTML = "設計原意：一個項目＝一套 HTML 設計 ＋ 一套對應的模擬器復現。<br>"
-            + "呢個項目仲未有 <code>fw/</code>；可以自己開一頁，或者由韌體內建匯入。";
+            + "呢個項目仲未有 <code>fw/</code>；可以自己開一頁，或者由工具工作區匯入。";
         }
       }
     }
@@ -1555,7 +1555,7 @@ window.LvglStudio = (function () {
     if (!LV.target) return;
     if (LV.targetDirty && !confirm("有未儲存改動，重新載入會失去，繼續？")) return;
     await selectTarget(LV.target.slug, { quiet: true });
-    updateTargetHint("已由 ui_design/targets/ 重新載入");
+    updateTargetHint("已由 web_tools/ui_design/targets/ 重新載入");
   }
   async function reloadTargets() {
     await flushTarget();
@@ -1677,7 +1677,7 @@ window.LvglStudio = (function () {
     let doc;
     try { doc = JSON.parse(jsonText()); } catch (e) { errToast("JSON 錯", e); return; }
     if (!doc || typeof doc !== "object" || !doc.root) {
-      toast("頁面 JSON 要有 root 物件（firmware ui_design/pages 同一種 spec）", "err", 6000);
+      toast("頁面 JSON 要有 root 物件（firmware/ui_design/pages 同一種 spec）", "err", 6000);
       return;
     }
     const fwp = LV.fw.pages.get(LV.pageId);
@@ -1702,7 +1702,7 @@ window.LvglStudio = (function () {
       } catch (e) { errToast("寫入復現失敗", e); }
       return;
     }
-    // 未有項目復現 → 只改記憶體內的韌體內建設計（要用「設計版本／匯出」才落地）
+    // 未有項目復現 → 只改記憶體內的工具工作區設計（要用「設計版本／匯出」才落地）
     try {
       const p = LV.design.pages.find((x) => x.id === LV.pageId);
       if (!p) throw new Error("目前頁面唔喺設計內");
@@ -1842,7 +1842,7 @@ window.LvglStudio = (function () {
   }
 
   // ── 項目復現 → wasm ────────────────────────────────────────
-  // 真 LVGL wasm 內建只係韌體那一套 ui_design/pages；項目自己的復現就喺執行期
+  // 真 LVGL wasm 預載嘅係 firmware/ui_design/pages（工具工作區 pages 獨立）；項目自己的復現就喺執行期
   // 寫入它的 MEMFS（/data/pages/<id>.json），再叫 sim_load_page 重畫 —— 唔需要
   // 重新編譯 wasm，所以每個項目都可以有自己一套真實復現。
   async function loadFw(slug) {
@@ -2187,18 +2187,18 @@ window.LvglStudio = (function () {
     LV.switches.clear();
     LV.sliders.clear();
     const dir = $("#lvglUiDir");
-    if (dir) dir.textContent = (j.ui_dir || "ui_design/") + "/";
+    if (dir) dir.textContent = (j.ui_dir || "web_tools/ui_design") + "/";
     $("#lvglThemeSel").value = LV.themeMode;
     refreshPageSelect();
     syncEditor();
     render();
     if (!quiet) {
-      toast(`已重新載入 ${j.pages.length} 頁（${j.ui_dir || "ui_design"}）`, "ok", 5000);
+      toast(`已重新載入 ${j.pages.length} 頁（${j.ui_dir || "web_tools/ui_design"}）`, "ok", 5000);
       logLine(`LVGL Studio：重新載入設計（${j.pages.length} 頁）`, "info");
     }
   }
 
-  // 頂部 ⟳：韌體內建設計 + 目前項目的復現一齊重讀
+  // 頂部 ⟳：工具工作區 pages + 目前項目的復現一齊重讀
   async function reloadAll() {
     try {
       await reloadDesign({ quiet: true });

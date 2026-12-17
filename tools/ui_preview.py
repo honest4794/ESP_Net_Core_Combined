@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""UI 設計預覽器：`ui_design/` JSON spec → PNG（Pillow）。
+"""UI 設計預覽器：`firmware/ui_design/` JSON spec → PNG（Pillow）。
 
 點解要有預覽器？
     設計↔代碼分離之後，設計檔係唯一真相；但真機未燒之前要睇得到版面。
-    呢支工具用**同真機同一份字型**（ui_design/fonts/*.bin、同一個 line height）
+    呢支工具用**同真機同一份字型**（firmware/ui_design/fonts/*.bin、同一個 line height）
     同同一個 320×240 座標系畫一次，所以「爆框／缺字／位置錯」喺設計階段就見到。
 
 同真機嘅差異（明講，唔靜默）：

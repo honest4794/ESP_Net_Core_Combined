@@ -13,7 +13,7 @@
 > [`driver-config.md`](../02_guides/driver-config.md)（TFT 設定章 §2.5）、
 > [`panel-descriptor-plan.md`](../00_pm/panel-descriptor-plan.md)（R1/R2/R4 分期）、
 > [`tft-generic-architecture.md`](../00_pm/tft-generic-architecture.md)（S1–S5）、
-> [`display-lvgl-plan.md`](../00_pm/display-lvgl-plan.md)（分期）、`ui_design/README.md`（UI 設計層）。
+> [`display-lvgl-plan.md`](../00_pm/display-lvgl-plan.md)（分期）、`firmware/ui_design/README.md`（UI 設計正式版本；工具工作區 `web_tools/ui_design/`）。
 
 ---
 
@@ -333,7 +333,7 @@ CONFIG_LV_DEF_REFR_PERIOD=16
 - **輸入 ✔（2026-12-06／2026-12-14）**：ENC 段已型別化、`drv_enc` 已接；A/B 交
   **PCNT 硬件正交解碼**（無 PCNT 才退回 GPIO 輪詢），confirm／back 兩鍵 polling＋長按。
   詳見 [status §7.769](../00_pm/status.md) 同 [driver-config.md §2.6](../02_guides/driver-config.md)。
-- **M2 ✔（2026-12-06）**：`ui_design/` JSON spec runtime＋FAT `/data/ui/page.json` 熱載入＋真機
+- **M2 ✔（2026-12-06）**：`firmware/ui_design/` JSON spec runtime＋FAT `/data/ui/page.json` 熱載入＋真機
   中文 binfont（內嵌）。實測 `status display.ui`：`src=embed→fat、reloads=1、errors=0`；詳見
   [status §7.588](../00_pm/status.md) 同 [ui-design.md](../02_guides/ui-design.md)。
 - **面板目視驗證**：顏色次序、方向（rotation 90／MADCTL 0x60）、背光、文字清晰度要人眼確認；

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI page packer：`ui_design/project.json` 列出的 pages → `nc_ui_pages_gen.c/.h`。
+"""UI page packer：`firmware/ui_design/project.json` 列出的 pages → `nc_ui_pages_gen.c/.h`。
 
 為什麼要 pack：
     runtime 要「按 page id 找 JSON」，但頁面會不斷加（7–8 頁），唔想每加一頁改 CMake／C。
@@ -7,7 +7,7 @@
     `/data/ui/pages/<id>.json` 有就用 FAT（熱載入），否則用內嵌 pack。
 
 用法（CMake 自動叫）：
-    python3 tools/ui_page_pack.py --ui ui_design --out <build>/ui_page_gen
+    python3 tools/ui_page_pack.py --ui firmware/ui_design --out <build>/ui_page_gen
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_UI = ROOT / "ui_design"
+DEFAULT_UI = ROOT / "firmware" / "ui_design"
 
 
 def c_ident(s: str) -> str:

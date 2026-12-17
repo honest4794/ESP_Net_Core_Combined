@@ -1,4 +1,13 @@
-# ui_design/ — UI 設計（唯一真相）
+# `web_tools/ui_design/` — WebMaster 設計工作區（工具側；獨立於 firmware）
+
+> **工具側工作區，唔係 firmware**：WebMaster LVGL Studio 直接讀寫呢度
+> （`targets/` HTML 設計項目、`pages/` 工具工作副本、`variants/` 快照、themes／fonts）。
+> **firmware 正式版本喺 `firmware/ui_design/`**，係另一份獨立 snapshot；兩邊唔會互相讀／寫。
+>
+> **出貨流程**：喺工具做好設計 → 用家講要邊一份（例如 `targets/<design>/fw/`）→
+> agent／人手抄去 `firmware/ui_design/pages/`（＋更新 `project.json` pages 清單）→
+> `tools/ui_spec.py check` → build／上板。呢度改動**唔會**自動影響 firmware。
+> `targets/`、`variants/` 只屬工具工作區，唔會入 build。
 
 > **這份是什麼**：LVGL UI 嘅**設計層**。呢個目錄入面全部係人改嘅資料檔；
 > firmware 嘅 C 只係「解釋」呢啲資料（JSON spec → LVGL widget），行為用**具名 action**。
@@ -13,7 +22,7 @@
 
 | 舊做法（MicroPython） | 新做法（C 專案） |
 |---|---|
-| 直接改 `slave/ui/lvgl/page/*.py`，上傳即見 | 改 `ui_design/pages/*.json`，上傳即見（M2 起） |
+| 直接改 `slave/ui/lvgl/page/*.py`，上傳即見 | 改 `web_tools/ui_design/pages/*.json`（工具工作副本；正式版要抄去 `firmware/ui_design/pages/`），上傳即見（M2 起） |
 | 版面、行為、bus 讀寫混在一個 `.py` | 版面／文字／樣式 → JSON；行為（command）→ C 具名 action |
 | 設計系統 `lvgl-console-ui` 1:1 鏡像裝置頁 | 同一份 JSON 可以再出瀏覽器預覽（後續） |
 | 缺字靠人手記住 | `ui_spec.py` 自動驗證字型覆蓋，缺字即 fail |
@@ -27,7 +36,7 @@
 ## 2. 目錄
 
 ```text
-ui_design/
+web_tools/ui_design/
 ├─ project.json     工程：display 尺寸、theme 綁定、fonts、pages 清單
 ├─ theme.json       風格 token（traework v1.0.0；顏色／圓角／字級／focus）
 ├─ icons.json       圖示名 → Material Symbols PUA 碼點
@@ -38,15 +47,20 @@ ui_design/
 │  └─ icons_16.bin     真機 icon 字型（94 碼點）
 ├─ targets/         ★ HTML 設計目標（WebMaster「LVGL」view 的右邊；唔入 build）
 │  └─ <項目>/project.json ＋ pages/<id>.html（一個項目＝一整個設計，項目內自己一組分頁）
-├─ pages/
+├─ pages/          工具工作副本（唔自動入 build；正式版喺 firmware/ui_design/pages/）
 │  ├─ launcher.json      開機頁（8 個功能卡片 → page.enter）
 │  ├─ settings.json      系統設定（真數據）
 │  ├─ control_panel.json 控制面板（設計版：顯示框架未編）
 │  ├─ pixel_controller.json／pixel_lab_{rgb,apa,pca}.json（設計版）
 │  ├─ now_setting.json   ESP-NOW 設定（設計版）
 │  └─ remote.json        遠端遙控（設計版）
-└─ baseline.json    設計基線（sha256；`ui_spec.py baseline` 生成，CI 防漂移）
+└─ baseline.json    工具側設計基線（sha256；`ui_spec.py --ui-dir web_tools/ui_design baseline` 生成）
 ```
+
+> **`pages/` 係工具工作副本**：喺 studio 改呢度唔會改到 firmware。出貨流程＝喺 `targets/<name>/`
+> 做好 HTML 設計，用家揀邊份之後，將 `targets/<name>/fw/*.json` 抄去 `firmware/ui_design/pages/`
+> （＋更新 `firmware/ui_design/project.json` pages；需要時 theme／fonts），再 `python3 tools/ui_spec.py check`
+> （預設讀 `firmware/ui_design/`）→ build。`targets/`／`variants/` 只屬工具工作區。
 
 ---
 
@@ -158,7 +172,7 @@ python3 tools/ui_spec.py check-baseline
          → 0xF1xx UI_RELOAD（or reboot）→ 畫面即時更新，唔使 OTA
 ```
 
-- FAT `/data/ui/` 係 runtime 最高權威；firmware 內嵌 `ui_design/` 做預設（同 config 四層一致）。
+- FAT `/data/ui/` 係 runtime 最高權威；firmware 內嵌 **`firmware/ui_design/`**（正式 snapshot）做預設（同 config 四層一致）。
 - 熱載入失敗（JSON 壞／action 缺）→ 保留上一份可用 UI，開機／log 大聲講原因。
 
 ---

@@ -32,4 +32,5 @@ CMakeLists／shell／sim_main／cJSON → preload 字型 → build → 複製版
 ## 下一步（未做）
 - `list`／`switch`／`chart`／`icon` 未支援（唔會出現喺真 LVGL 模擬器；右邊 HTML 設計仍可見到）。
 - 真 firmware runtime action（0x310x）未在 wasm 執行；action 交 WebMaster JS 處理／toast。
-- 逐頁把設計稿翻譯去 `ui_design/pages/*.json`＋build 上板（wasm 模擬器只係驗稿工具）。
+- 逐頁把設計稿抄去 `firmware/ui_design/pages/*.json`＋build 上板（wasm 模擬器只係驗稿工具；工具工作區＝
+  `web_tools/ui_design/`，firmware 正式版本＝`firmware/ui_design/`，兩邊獨立——見 status §7.791）。

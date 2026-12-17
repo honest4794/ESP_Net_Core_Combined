@@ -6,7 +6,7 @@
 UI 版面嘅成敗係「同真機同一份字型」：同一個中文字串喺裝置上係幾 px 寬、
 line height 幾多，決定 label 會唔會爆框。系統字型嘅 advance 同
 `lv_font_conv` 產物唔一樣（實測差 1–2 px，累積起嚟成列都會偏）。
-⇒ 直接讀 `ui_design/fonts/*.bin`，量度／繪製同真機同一份數據。
+⇒ 直接讀 `firmware/ui_design/fonts/*.bin`，量度／繪製同真機同一份數據。
 
 格式（`lv_font_conv` lib/font/table_*.js，format version 1）：
     head(48 B) → cmap → loca → glyf（本專案冇 kern）
@@ -354,7 +354,7 @@ def load(path: str | Path) -> BinFont:
     return BinFont(path)
 
 
-if __name__ == "__main__":  # 手動檢查用：python3 tools/ui_fontbin.py ui_design/fonts/zh_hant_16.bin 設定
+if __name__ == "__main__":  # 手動檢查用：python3 tools/ui_fontbin.py firmware/ui_design/fonts/zh_hant_16.bin 設定
     import sys
 
     f = BinFont(sys.argv[1])

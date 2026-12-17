@@ -1,5 +1,8 @@
 # 設計目標（一個項目＝一套 HTML ＋ 一套 LVGL 復現）
 
+> **工具工作區（`web_tools/ui_design/`）**：呢度係 WebMaster 設計側，獨立於 firmware；
+> firmware 正式版本喺 `firmware/ui_design/`（build 唯一來源）。呢度嘅改動**唔會自動入 build**。
+
 WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
 
 - 右邊 **HTML 設計**（設計稿，人睇／人改）
@@ -11,7 +14,7 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
   targets/<項目>/
     project.json          name／home（主控畫面）／pages[{id,title,role,file}]／fw{start,bind}
     pages/<id>.html       每個分頁一份 HTML（320×240）
-    fw/<id>.json          該分頁的 LVGL 復現（同 firmware ui_design/pages 同一種 spec）
+    fw/<id>.json          該分頁的 LVGL 復現（同 firmware/ui_design/pages 同一種 spec）
   ```
 
 - **一個項目＝一整個設計**；唔同風格／唔同完整設計用**唔同項目**，唔好塞同一項目嘅分頁。
@@ -29,12 +32,13 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
 
   `start`＝呢個項目在模擬器打開時先畫邊頁；`bind`＝HTML 分頁 id → 復現頁 id。
 - **冇 `fw/` 就等於「未復現」**：左邊會出「呢個設計項目未有 LVGL 復現」空狀態，
-  唔會偷偷顯示另一個項目或者韌體內建的舊頁。項目列有 `復現 n 頁 · 覆蓋 x/y` chip。
-- 喺 studio 可以直接：`＋ 復現`（開一頁，跟目前 HTML 分頁同名）、`匯入`（由韌體內建
-  `ui_design/pages` 抄）、`刪復現`；也可以喺「JSON」分頁改完按「套用到模擬」→ 即時
+  唔會偷偷顯示另一個項目或者工具工作區 pages 嘅舊頁。項目列有 `復現 n 頁 · 覆蓋 x/y` chip。
+- 喺 studio 可以直接：`＋ 復現`（開一頁，跟目前 HTML 分頁同名）、`匯入`（由工具工作區
+  `web_tools/ui_design/pages` 抄）、`刪復現`；也可以喺「JSON」分頁改完按「套用到模擬」→ 即時
   寫入 `fw/<id>.json` 並叫真 LVGL 重畫。
-- 復現頁**唔會**入 firmware build（`ui_page_pack.py` 只讀 `ui_design/pages/*.json`）。
-  要落地去韌體，仍然係「傾好之後照稿轉去 `ui_design/pages/`」。
+- 復現頁**唔會**入 firmware build（`ui_page_pack.py` 只讀 `firmware/ui_design/pages/*.json`）。
+  要落地去韌體：揀啱 `targets/<name>/fw/*.json` 抄去 `firmware/ui_design/pages/`（＋project pages）→
+  `python3 tools/ui_spec.py check` → build。
 - **renderer（2026-12-09 重寫）**：左 pane **只有真 LVGL（wasm）**——通用 interpreter
   令所有復現頁都有 focus／scroll 容器／四操作；`control_panel` 頁保留輪式模式＋亮度
   harness。**冇 JS canvas 切換**（JS 版對照＝右邊 HTML 設計）。
