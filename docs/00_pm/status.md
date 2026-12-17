@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-15（統一 cache key 字典 Option A＋layout 4 位 hex 檔名＋WebMaster 機器檔檢視器修正＋cache 最終審計 close-out＋cache 正式收尾；§7.780–§7.784 final 驗證已填）。
+> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一：descriptor schema v2＋型號庫 `ports/_panel_lib`＋`tools/panel_use.py`、移除型號 class 層；§7.786 final 驗證已填；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -9,7 +9,21 @@
 > pause／off／set mode 通過；CPU 量測見 **§7.785**（push +36.9 ms／30 s＝+0.123% core；
 > render loops 合計 −21.1 ms／30 s）。最新驗證數字／限制全部在 §7.785。
 
-> **最新狀態（2026-12-15）**
+> **2026-12-17 追加（TFT 驅動統一）**：型號 class 層移除；descriptor 升 schema v2
+> （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；9 個舊專案 controller
+> 全部文件化——`ports/_panels` 內嵌 2 個（ST7789、ST7796）＋`ports/_panel_lib` 型號庫 7 個
+> （唔入 firmware）；切換＝`tools/panel_use.py`；FAT 優先＋`id` 核對＋16 KB。Host 45/45
+> （`panel_test` 109／`tft_test` 111）、`panel_check` PASS、CP-F display build OK（TFT 0 new
+> warning／全 build 18 條既有）；舊碼對照 9/9＋T6 218 checks／0 FAIL。**只有 ST7789 已上板**；
+> ST7796（I80）＋7 個型號庫＋QSPI＋`panel_use` 真機路徑未上板。最新驗證數字／限制全部在 §7.786。
+
+> **最新狀態（2026-12-17）**
+> - **2026-12-17 TFT 驅動統一（§7.786）**：型號＝descriptor（schema v2）；型號 class 層退場；
+>   9 個 controller 文件化（2 內嵌＋7 型號庫 `ports/_panel_lib`）；`panel_use.py` 切換；
+>   FAT 優先＋id 核對＋16 KB。Host 45/45（`panel_test` 109、`tft_test` 111）、`panel_check` PASS、
+>   CP-F display build OK（TFT 0 new warning／全 build 18 條既有）；舊碼對照 9/9＋T6 218 checks／0 FAIL。
+>   只有 ST7789 已上板；ST7796（I80）／7 型號庫／QSPI 未上板。Code commit **`446a8659`**＋
+>   下一個 docs commit；**未 push**。
 > - **2026-12-16 mode manager 搬入 render_task（§7.785）**：`nc_px_content`＋
 >   `nc_px_content_action.c` 由 `pixel_effect_task` 搬 `render_task`；`nc_px_hdr_t`
 >   加 `mode`（0xFFFF 中性）／`step`（u16；4 子幀共用）／`gen` epoch；paint 寫 tag
@@ -24269,3 +24283,103 @@ records CRC。原本 §7.781 嘅限制不變。
   （effect pool 冇 metadata；read-only state 另設計）；tick 在 push loop，最壞約 10 ms
   queue-wait 精度；`step` u16（內部 u32）、`mode` 用協議低 8 位、`gen` epoch u16；
   冇加 65535 硬限制。文件：[`mode-frame-tag-consensus.md`](../03_notes/mode-frame-tag-consensus.md) §12。
+
+---
+
+### 7.786 2026-12-17（TFT 驅動統一：descriptor schema v2＋型號庫＋`panel_use`、型號 class 層退場）— final
+
+> **結論**：TFT 型號全部文件化——**descriptor schema v2** 表達到舊專案 9 個 controller 全部差異
+> （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；**型號 class 層已移除**
+> （`st7789.c`／`st7796.c`／`tft_class.c`／`nc_tft_class*`）；型號分 `ports/_panels/`（內嵌 2 個）
+> ＋`ports/_panel_lib/`（型號庫 7 個，唔入 firmware）；切換＝`tools/panel_use.py`（上傳 FAT＋改
+> `driver.json:TFT`＋reboot）。9 個 controller 對舊 `TFT.py` 逐項對照 **9/9 一致（3 PASS、6 PASS*、
+> 0 FAIL）**；T6 獨立核對 **218 checks、0 FAIL（204 PASS、14 PASS*）**；host **45/45**、
+> `panel_check` PASS、CP-F display build OK（**TFT 0 新增 warning**；全 build 18 條既有 warning）。
+> **只有 ST7789 之前已上板**；ST7796（I80）＋7 個型號庫＋QSPI＋`panel_use` 真機 upload/reboot
+> 路徑**全部未上真板**；今輪**冇新一輪上板／OTA**。**Code commit `446a8659`＋下一個 docs commit、
+> 未 push。**
+
+- **實作**：
+  - schema v2（`sw/tft/nc_tft_panel.h`／`tft_panel.c`）：`version` 1／2；`init_delay_ms`（0..5000）；
+    `init_repeat`（1..8）；`reset{high_ms,low_ms,post_ms,wait_ms}`（各 0..5000，預設 10／50／50／100）；
+    `variants` 逐層疊加（`init_variant=N` 跑 `1..N`；layer 由 `"1"` 連續；冇 `variants` 只准 0）；
+    caps `init` 64／param 40 B／每層 variant 16／FAT JSON 16 KB／`id` 23 字元（buffer 24 含 NUL）；
+    `madctl.rot` 4 值可同（SH8601 4×0xF0）。
+  - `tft.c`：reset 時序、`init_repeat`、item `delay_ms` 覆寫（含 0）、cumulative variants、
+    `init_variant` 超出＝明示錯誤；FAT `/data/panels/<ID>.json` 優先＋`id` 核對（大小寫不敏感）＋
+    16 KB 上限；壞檔／太大／id 唔配 → fallback 內嵌＋大聲 log；型號只喺 FAT 而檔案壞 →
+    `panel ... 唔存在`（明示）；移除 class 層（`nc_tft_class*`／`nc_tft_class_id()`）。
+  - T1 後期 parser 收緊：浮點／錯型別／`reset`／`init`／`op`／`mode` 檢查、`color_format`／
+    `rotation` default、`reset` 未知欄位 error message 的 use-after-free 修正。
+  - `drv_spi/nc_spi_bus.c`：QSPI 無參數命令（`0x11`／`0x29`）補 **1 byte dummy `0x00`**
+    （對齊舊 `SpiBusAdapter`；未上板）。
+  - `nc_cfg_types.h`：`NC_CFG_TFT_PROFILE_MAX` 12→24；`sizeof(nc_panel_t)` **2,932→6,160 B**
+    （+3,228 B static；只影響 display build）。
+  - 型號：`ports/_panels/ST7789.json`（cumulative 9／5／2）、`ST7796.json` 升 `version:2`；
+    `ports/_panel_lib/` 7 個（ST7735、GC9A01、GC9D01、ILI9341、NV3030B、RM67162、SH8601）。
+  - 工具：`tools/panel_check.py`（schema v2＋`_panels`／`_panel_lib` 雙目錄＋重複 id）、
+    `tools/board.py`（型號庫 fallback＋warn 未內嵌、`init_variant` 按 variants 推導）、
+    `tools/panel_use.py`（`--list`／`--profile`／`--dry-run`／`--no-upload`／`--no-reboot`／
+    `--addr`／`--rotation`／`--color-order`／`--invert`／`--variant`／`--settle`）、
+    `tools/panel_pack.py` docstring、`ports/_panels/README.md`、`ports/_panel_lib/README.md`、
+    `tools/hosttest/run_all.sh` 註解。
+  - Lab：`modules/lab/panel_port_lab/`（舊 `TFT.py` ↔ descriptor 逐項對照）、
+    `modules/lab/panel_verify_lab/`（獨立期望表＋T6 報告；兩者已入 code commit）。
+- **測試／build**：
+  - Host（WSL）：`bash tools/hosttest/run_all.sh` → **45/45**（冇新增 test binary，仍 45 支）；
+    `panel_test` **109/109**、`tft_test` **111/111**（新 fixtures：repeat／delay／reset／cumulative／
+    parser 嚴格度）；verifier 用 MSVC 獨立重跑 `panel_test` **109/109**、`tft_test` **111/111**。
+  - `python tools/panel_check.py` → **PASS**：9 panels（embedded 2、library 7）、0 error、0 warning。
+  - `python tools/board.py check ESP32-S3-Control-Panel-F` → 0 error、2 warning（原有 project
+    sdkconfig，同 baseline）；`panel_use.py --list`（9 型號）／`--dry-run --profile ST7789`／
+    `--profile RM67162` → OK（唔使板）。
+  - CP-F display build（WSL、`idf=v6.1.1`；code commit `446a8659`、tree clean）：
+    `fw=446a8659`（冇 `-dirty`）、rc=0、增量 260 s；image **`0x181760`＝1,578,848 B**；
+    `artifacts/ESP32-S3-Control-Panel-F.bin` sha256 **`a630a0724a1497b4588fb86f14cd6a5c443432076291aa3d85fb2550ad4aa121`**
+    （`esp_net_core.bin` 同 size／sha）。
+    - 首次 clean build dir（parser 收緊前、dirty）457 s／`0x1813d0`＝1,577,936 B，**唔用**；
+      最終 +912 B ＝ parser 收緊（default／整數／型別／reset／init／op／mode 檢查、UAF 修正）＋ clean version。
+    - **警告**：全 build **18 條既有 warning**（`nc_px_engine_program.c` unused 1、`nc_render_task.c`
+      unused 1、`nc_ui_spec.c` LVGL deprecation 16）；**TFT／`nc_spi_bus`／`nc_cfg` 相關 0 條**。
+- **舊碼對照（兩套獨立）**：
+  - `modules/lab/panel_port_lab/compare.py`（動態執行舊 `TFT.py`）：9 controllers → **3 PASS**
+    （ILI9341／NV3030B／RM67162）、**6 PASS*、0 FAIL**。
+  - `modules/lab/panel_verify_lab/check_descriptors.py`（AST 抽取獨立期望表）：**218 checks、
+    204 PASS、14 PASS*、0 FAIL**；PASS*＝ST7789 5／ST7796 5／ST7735 1／GC9A01 1／GC9D01 1／
+    SH8601 1（ILI9341／NV3030B／RM67162 0）。全部已記錄差異：
+    - ST7789：rotation 90 跟本板（舊 class 預設 0）；v2／v3 cumulative 多送 4 條被覆寫中間值
+      （B7／C0／C2／C3；最終 register 值一致；v2 15→19、v3 17→21 條）。
+    - ST7796：I80 lanes=8（舊 config 16-bit）；`init` 加 1 個 `inv` op（invert=false→INVOFF；
+      舊 class 冇 INV）。
+    - ST7735／GC9A01／GC9D01：reset 總時間 +10 ms（新預設 `reset.high_ms=10`；舊 base reset
+      由 low 開始）。
+    - SH8601：舊 class 固定 MADCTL `0xF0`；新 descriptor 預設 RGB 仍 `0xF0`，明示 BGR 會 `0xF8`。
+  - 逐型號表（命令數、data bytes、delay、reset、repeat、MADCTL、COLMOD、transport、offset）
+    見 lab README；舊碼對照亦核對 reset 摺合（ILI9341 375／NV3030B 270／RM67162 710／SH8601 560 ms）。
+- **未上板**：
+  - 今輪**冇新一輪上板／OTA**；只有 **ST7789** 之前已上板（Control-Panel-F；2026-12-05 起）。
+  - ST7796（I80，本板冇 I80 面板）；7 個型號庫（ST7735／GC9A01／GC9D01／ILI9341／NV3030B／
+    RM67162／SH8601）；QSPI（RM67162／SH8601）；`panel_use.py` 真機 upload／reboot／FAT 核對路徑
+    （只經假 subprocess 層＋code review）。
+- **限制／follow-up**：
+  - ST7796：I80 8-bit（舊 N16R8 config 16-bit；舊 `init_tft_i80` 冇呼叫端）；reset 210 vs 舊 I80 120；
+    `init` +INV 0x20；未上板。
+  - ST7789／ST7796 舊 init 開頭 pre-delay 10 ms 未 encode（已知細微差異；reset＋init 總時間一致）。
+  - ST7735／GC9A01／GC9D01 reset 210 vs 舊 200（+10 ms）；SH8601 BGR override 會 OR 0x08
+    （舊碼固定 0xF0；預設 RGB 有效值不變）。
+  - GC9D01 自訂 `set_window`（rotation 180/270 座標反轉）唔搬（舊 LVGL 路徑本身繞過佢）；
+    rotation 180/270 未驗；NV3030B rotation 90/270 的 `y_offset` 方向未驗。
+  - QSPI dummy 已補但未上板；QSPI 型號只有 host＋舊碼對照。
+  - Parser 保留寬鬆位（只喺 FAT 直餵、繞過 `panel_check` 才到）：`version:1`＋v2 欄位；
+    I80 lanes／dc 由 renderer cross-check 擋；`display` 非物件／未知 extra keys 忽略；
+    `transport.dc` 缺省 false（SPI 1-line 漏寫 install 會 error）。
+  - read-ID 自動選型／RGB／DSI（S3）／async（S2b）仍未做；class 層唔會返嚟，除非有文件表達唔到的 hook。
+- **commit／push**：code commit **`446a8659`**（`feat(tft): 型號＝descriptor 文件（schema v2）＋型號庫；
+  移除型號 class 層`）＋下一個 docs commit（本文件＋guides／notes／plans／README／AGENTS）；
+  **未 push**。
+- **文件**：[`tft-driver-unification.md`](tft-driver-unification.md)（設計契約）、
+  [`../02_guides/driver-config.md`](../02_guides/driver-config.md) §2.5、
+  [`../03_notes/tft-display.md`](../03_notes/tft-display.md)、[`tft-generic-architecture.md`](tft-generic-architecture.md)、
+  [`panel-descriptor-plan.md`](panel-descriptor-plan.md)、
+  [`ports/_panels/README.md`](../../ports/_panels/README.md)、
+  [`ports/_panel_lib/README.md`](../../ports/_panel_lib/README.md)。
