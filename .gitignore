@@ -72,4 +72,5 @@ web_tools/webmaster/pytest-of-*/
 /.pytest_tmp/
 
 # 真 LVGL wasm 重建用的本機 build 沙盒（emsdk／lv_web／暫存 log；唔係 source）
-/wb/
+# 2026-12-17：由 repo 根 wb/ 搬入 web_tools/wasm/wb/（工具嘅嘢收喺工具入面）
+/web_tools/wasm/wb/
