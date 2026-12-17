@@ -8,7 +8,7 @@
 > 型號＝descriptor，見 §2.5）。PCA9685／SDcard／GT1151Q／HUSB238／uartMotor／XL9555
 > 寫 `enable=1` 會開機大聲 warn、唔會生效。
 >
-> 生成狀態：[`ports/presets/STATUS.md`](../../ports/presets/STATUS.md)（兩個中央示範的實際值）
+> 實際值以 project `data/config/` 為準（`ports/presets/` 已移除；coverage 見 [`schema-coverage.md`](../03_notes/schema-coverage.md)）
 > ｜schema 一覽：[`config-schema.md`](config-schema.md) §1
 > ｜權威 code：`firmware/components/sys/config/nc_cfg_load.c` 的 `apply_devices()`／`apply_dev_led()`
 
@@ -113,7 +113,7 @@ CONFIG_NETCORE_CONTENT=y
 > 直驅版只 route 真正接燈的 lane；`data` 之外的 dummy 腳唔會出現在波形（真面板走 esp_lcd，
 > 要齊 data／WR／DC，見 [`pixel-i80-pin-schema.md`](../03_notes/pixel-i80-pin-schema.md)）。
 
-### B. 2 lane × 256 px（中央示範 `s3-generic-psram`）
+### B. 2 lane × 256 px（例：`ports/project/S3/ESP32-S3-Generic-PSRAM/` 設定）
 
 ```json
 {
@@ -616,7 +616,7 @@ python3 tools/cache_admin.py /cache/tft.ncst                      # 離線睇 NC
 
 ```bash
 # 1) 靜態：JSON／schema 範圍／四層四任務
-python3 tools/preset_check.py
+python3 tools/schema_coverage.py --write docs/03_notes/schema-coverage.md   # coverage（`preset_check` 已移除）
 # 2) 裝置：config 有冇 parse 問題、state hit、schema drift
 python3 tools/nc4.py --port <PORT> status cfg
 #    → cfg.dev 的 miss/bad/inv/unk；state.hit／schema.bad；act.match
@@ -658,8 +658,9 @@ render: 輸出層就緒：1 道 lane、50 fps（frame_interval_ms=20）；lane0 
 
 ## 7. 相關
 
-- 中央示範：`ports/presets/s3-generic-psram/`（有 PSRAM）、`s3-generic-nopsram/`（冇 PSRAM）；
-  實際值＋驗證狀態：[`ports/presets/STATUS.md`](../../ports/presets/STATUS.md)
+- 中央示範設定 `ports/presets/` 已於 2026-12-17 移除；實際值以 project `data/config/` 為準
+  （例 `ports/project/S3/ESP32-S3-Generic-PSRAM/data/config/`、`ESP32-S3-Generic-NoPSRAM`）；
+  coverage 見 [`schema-coverage.md`](../03_notes/schema-coverage.md)
 - key 一覽：[`config-schema.md`](config-schema.md)｜分層理由：[`config-layers.md`](../03_notes/config-layers.md)
 - I80 腳位／直驅 vs esp_lcd：[`pixel-i80-pin-schema.md`](../03_notes/pixel-i80-pin-schema.md)
 - runtime driver 化歷史：status §7.291–.303、`docs/03_notes/state-system.md`

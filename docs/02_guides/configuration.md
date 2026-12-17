@@ -5,7 +5,7 @@
 > 設計理由見 [config-layers.md](../03_notes/config-layers.md)；極限與代價見
 > [pixel-renderer.md §13](../03_notes/pixel-renderer.md)。
 > **可以設定什麼、範圍幾多、三種設定路徑** → [config-schema.md](config-schema.md)；
-> 開新 project 的起點 → [ports/presets/](../../ports/presets/README.md)。
+> 開新 project 的起點 → 用現有 project config 做 template（`ports/project/<chip>/<board>/data/config/`；`ports/presets/` 已移除）。
 
 ---
 
@@ -144,7 +144,7 @@ python tools/nc4.py --port COM20 raw 0xF060 00   # producer：eff/gain/fps_x10/g
 python tools/nc4.py --port COM20 status tasks    # render/prd 的 enabled／running
 ```
 
-> ⚠️ **`tasks.json` 是 `enabled:0` 就冇燈**。換韌體時裝置會自動重建 FAT（presets
+> ⚠️ **`tasks.json` 是 `enabled:0` 就冇燈**。換韌體時裝置會自動重建 FAT（project config seed
 > 有開）；手動改過 config 的板就可能沿用舊檔 → 燈唔動，`0xF061` 全部 0。
 
 ---

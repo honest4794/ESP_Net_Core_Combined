@@ -135,7 +135,7 @@
 | **S4b** | activation 搬 boot-time；store 只載 enabled | disable unit → `state.n` 減；set 該 unit → `not_active` |
 | **S5a** | 大表補 9 類（一個 unit 一 commit＋host test） | 565 key、`schema.bad=0` |
 | **S5b** | store 上限 64 → 128（量 SRAM） | `status mem` 見到、`h_int` 仍然 >150 KB |
-| **S6** | 生成模板 JSON（全 `enable:0`）＋`preset_check` 驗證 | 模板可以 seed 上板 |
+| **S6** | 生成模板 JSON（全 `enable:0`）＋驗證（`preset_check` 已於 2026-12-17 移除；用 `schema_coverage`／`panel_check` 等） | 模板可以 seed 上板 |
 
 ---
 

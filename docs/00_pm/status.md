@@ -1,7 +1,7 @@
 # 專案現況總結（單頁）
 
 > **用途**：所有「已經驗證的事實、已定案的設計、還沒做的事」集中在這一頁；
-> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
+> 細節都連到對應文件。**最後更新**：2026-12-17（TFT 驅動統一＋**FAT 來源＋cache 流程**：來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）→ **loader 只讀 cache**（`src` 一律 `cache`）；repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`；§7.788 cache 流程 final 驗證已填（code commit `6dcfd938`、clean build `0x183430`／`fw=6dcfd938`）；**§7.789 真機 USB 驗證**（CP-F `0xEAB4`：OTA→`src=cache`、cache-only 開機、`panel_use` PASS；claim bug 修 `00c7f3bf`；工具鏈 v6.1.1／app `sys.idf=6dcfd938` build-env 污染）；**§7.790 移除 `ports/presets/`**（code commit `cd60b131`）；§7.787 FAT-only 來源版、§7.786 首版 embedded 設計已標歷史；上一輪 §7.785 mode manager／§7.780–§7.784 cache）。
 
 > **2026-12-16 追加**：mode manager（`nc_px_content`＋模式指令）搬入 `render_task`；
 > pixel ring header 加 `mode`／`step`（兩個 u16）；paint 仍係步數權威；render push loop
@@ -57,6 +57,11 @@
 > `--no-upload` 未單獨跑。最新驗證數字／限制全部在 **§7.789**；§7.788（cache 流程）／§7.787／§7.786 係歷史。
 
 > **最新狀態（2026-12-17）**
+> - **2026-12-17 移除 `ports/presets/`（§7.790）**：用家定案唔需要中央示範設定（project config 已完整）；
+>   刪 `ports/presets/`（README／STATUS／`_schema-template`／s3-generic-psram／nopsram）＋`tools/preset_check.py`／
+>   `tools/sync_preset_pairs.py`；`run_all` 移除 3 個 presets 閘門、仍 **45/45**；`schema_coverage` 唔掃 presets、
+>   報告已重生；保留 `ports/hardware|project/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`（standalone S3 demo）。
+>   Code commit **`cd60b131`**＋下一個 docs commit；未 push。
 > - **2026-12-17 TFT cache 真機 USB 驗證（§7.789）**：CP-F `0xEAB4`／COM11（工具鏈 v6.1.1；app `sys.idf=6dcfd938` build-env 污染）；OTA `6dcfd938`
 >   → `src=cache`；`/data/cache/tft.ncst` 3,452 B（count=1）→ 6,856 B（count=2）；keys fixed 9、
 >   `tft/0` valid；manifest 含 `/cache/tft.ncst`；`panel_use` 真機 PASS（ST7789_c）；**刪來源 reboot
@@ -24661,3 +24666,16 @@ records CRC。原本 §7.781 嘅限制不變。
 - **commit／push**：`6dcfd938`（cache flow firmware）＋`00c7f3bf`（`fix(panel_use): 真機 mode=app 時 claim switch failed 唔再當錯（照寫入）`；host tool only、firmware artifact 不變）＋下一個 docs commit；**未 push**。證據：`artifacts/board_evidence_summary.md`、`artifacts/board_*`（before／ota／display／boot／panel_use／board_files）。
 - **文件**：`../03_notes/tft-display.md` §5／§8、`../03_notes/cache-files.md` §10.1、`../03_notes/cache-dictionary.md` §11、`../02_guides/driver-config.md` §2.5、`../03_notes/fat-ownership.md`、`../../ports/TFT/README.md`、`tft-generic-architecture.md`、`panel-descriptor-plan.md`、`../README.md`、`AGENTS.md`。
 - **Verifier T15 證據審核 PASS（66/66）**。
+
+---
+
+### 7.790 2026-12-17（移除 `ports/presets/`：中央示範設定唔再需要；project 自己 config 已處理好）— final
+
+> **結論**：用家定案 **`ports/presets/` 唔需要**——project 自己 config 已處理好，之前討論途中嘅副產品唔重要。已刪成個 `ports/presets/`（README／STATUS／`_schema-template`／`s3-generic-psram`／`s3-generic-nopsram`）＋`tools/preset_check.py`／`tools/sync_preset_pairs.py`；`tools/hosttest/run_all.sh` 移除 3 個 presets 閘門；`tools/schema_coverage.py` 唔再掃 presets，`docs/03_notes/schema-coverage.md` 已由 tool 重生（仍包含 project configs）；**保留** `ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`＋`ports/project/S3/...`（唔再叫 preset pair；仍係 standalone S3 demo）＋其他 project config 不變。Host `run_all` 仍 **45/45**。**Code commit `cd60b131`＋下一個 docs commit、未 push；冇改 firmware code、冇 rebuild。**
+
+- **原因**：每個 project 自己嘅 `data/config/` 已完整、可 build／OTA／status；再維持一套中央 preset＋同步／驗證工具只係重複來源，容易兩邊漂移；用家定案唔需要。
+- **刪除**：`ports/presets/`（`README.md`、`STATUS.md`、`_schema-template`、`s3-generic-psram/`、`s3-generic-nopsram/`）；`tools/preset_check.py`；`tools/sync_preset_pairs.py`。
+- **保留**：`ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`＋`ports/project/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`（**standalone S3 demo**；唔再叫 preset pair；README 改「原 preset pair；presets 已移除」）；其餘 `ports/project` 不變；`tools/sync_hardware_presets.py`／`tools/sync_driver_presets.py` 仍保留（hardware／driver 板層→project 鏡像，同中央 presets 無關）。
+- **測試／工具**：`tools/hosttest/run_all.sh` 移除 3 個 presets 閘門（`gen_state_keys`／`state_budget`／`panel_check`／`ui_spec` 等仍留）；host `run_all` **45/45**。`tools/schema_coverage.py` 唔再掃 presets；`docs/03_notes/schema-coverage.md` 已重生（presets sections 冇咗；仍包含 project configs）。
+- **文件**：`AGENTS.md`（頂部／§0／§3 目錄／§9「開新 project」／commands／§17 removal row）、`README.md`、`docs/README.md`、`docs/02_guides/config-schema.md`、`docs/02_guides/configuration.md`、`docs/02_guides/driver-config.md`、`docs/03_notes/hw-coverage.md`（歷史註）、`ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}/README.md` 已清 current presets 引用／`preset_check.py`／`sync_preset_pairs.py` 指令；`acceptance-2026-11-28.md`／`config-state-flow.html`／`display-lvgl-plan.md` 等歷史文件保留（歷史語境）。
+- **commit／push**：`cd60b131`（`chore(config): 移除 ports/presets＋preset_check／sync_preset_pairs；run_all 閘門移除；schema-coverage 重生`）＋下一個 docs commit；**未 push**。
