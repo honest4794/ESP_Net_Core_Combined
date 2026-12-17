@@ -63,7 +63,7 @@
 >   `targets/<name>/fw/*.json` → 抄去 `firmware/ui_design/pages/`（＋project pages）→ `ui_spec.py check` → build。
 >   `tools/ui_*` 預設讀 `firmware/ui_design/`（工具工作區 `--ui-dir web_tools/ui_design`）；server／CMake／tests／
 >   run_all 兩個 design 閘門已跟新。Host 45/45、WebMaster pytest 404 passed／2 skipped、`ui_spec` 兩邊 PASS＋
->   baseline OK；CP-F build 進行中；commit 待 lead。
+>   baseline OK；CP-F build **OK**（250 s，image `0x183440`／1,586,240 B，18 warnings／0 errors）；commit **`2c123280`**（未 push）。
 > - **2026-12-17 移除 `ports/presets/`（§7.790）**：用家定案唔需要中央示範設定（project config 已完整）；
 >   刪 `ports/presets/`（README／STATUS／`_schema-template`／s3-generic-psram／nopsram）＋`tools/preset_check.py`／
 >   `tools/sync_preset_pairs.py`；`run_all` 移除 3 個 presets 閘門、仍 **45/45**；`schema_coverage` 唔掃 presets、
@@ -24700,19 +24700,19 @@ records CRC。原本 §7.781 嘅限制不變。
 > 已冇。**流程**：喺 WebMaster 設計好（`targets/<design>`）→ 用家講要邊份 → agent／人手抄
 > `web_tools/ui_design/targets/<name>/fw/*.json` 去 `firmware/ui_design/pages/`（＋`project.json` pages）→
 > `python3 tools/ui_spec.py check` → build。兩邊唔會互相讀寫。Host `run_all` **45/45**；WebMaster pytest
-> **404 passed, 2 skipped**；`ui_spec` 兩個 design PASS＋baseline OK；CP-F build 進行中（待 lead 補數字）；
-> commit 待 lead。
+> **404 passed, 2 skipped**；`ui_spec` 兩個 design PASS＋baseline OK；CP-F build **OK**（250 s；`0x183440`／1,586,240 B，+16 B；18 warnings／0 errors；`ui_page_pack` 12 頁）；
+> commit **`2c123280`**（未 push）。
 
 - **結構**：
   - `firmware/ui_design/`＝正式運行版本 snapshot（build 唯一來源；`ui_page_pack.py`／CMake／`main` embed seed 讀呢度）；`README.md` 已寫 ownership／流程。
   - `web_tools/ui_design/`＝WebMaster 設計工作區（`targets/` HTML 設計項目、`variants/` 快照、工具 `pages/` 工作副本、themes／fonts）；`README.md` banner 講明工具側／獨立；`targets/README.md` 路徑跟新。
   - **冇** root `ui_design/`；`targets/`／`variants/` **只留工具側**、唔入 build。
-- **Code／工具（lead 改；未 commit）**：
+- **Code／工具（commit `2c123280`）**：
   - `firmware/components/tasks/lvgl_task/CMakeLists.txt`、`firmware/main/CMakeLists.txt` 指向 `firmware/ui_design/`。
   - `tools/ui_page_pack.py`／`ui_spec.py`／`ui_fontbin.py`／`ui_preview.py` 預設讀 `firmware/ui_design/`；工具工作區要 `--ui-dir web_tools/ui_design`。
   - `web_tools/webmaster/server.py` `LVGL_UI_DIR` → `REPO_ROOT/web_tools/ui_design`（API 值 `from:"ui_design"` 不變，仍代表工具工作區 `pages/`）；`web_tools/wasm/README.md` copy 路徑改 `web_tools/ui_design/...`。
   - tests path 跟新；`tools/hosttest/run_all.sh` 對 **兩個 design** 都有 `ui_spec.py check`＋`check-baseline` 閘門。
   - WebMaster static 字眼：`static/index.html`／`static/js/79-lvgl.js` 嘅「韌體內建 ui_design/…」→「工具工作區 `web_tools/ui_design/…`」（API 值／id／`from` 邏輯不變）。
-- **驗證**：host `run_all` **45/45**；WebMaster pytest **404 passed, 2 skipped**；`ui_spec.py check` 兩個 design PASS（firmware／工具工作區）＋`check-baseline` OK；CP-F build 進行中（lead 跟；build 數字待補）。
+- **驗證**：host `run_all` **45/45**；WebMaster pytest **404 passed, 2 skipped**；`ui_spec.py check` 兩個 design PASS（firmware／工具工作區）＋`check-baseline` OK；CP-F build **OK**（250 s；image `0x183440` = 1,586,240 B；18 warnings／0 errors；`ui_page_pack: 12 page(s) start=control_panel`；build.ninja 讀 `firmware/ui_design/`；artifact sha256 `10d99f52…`；log `artifacts/logs/ui_split_build.log`）。
 - **文件**：`AGENTS.md`（頂部／§0／§3 tree／commands／§17）、`README.md`、`docs/README.md`、`docs/02_guides/ui-design.md`、`docs/02_guides/lvgl-studio.md`、`docs/03_notes/lvgl-wasm-simulator.md`、`docs/00_pm/ui-feature-matrix.md`、`docs/00_pm/display-lvgl-plan.md`、`docs/00_pm/lvgl-ui-framework.md`、`docs/03_notes/display-pipeline.md`、`docs/03_notes/tft-display.md`、`docs/03_notes/ui-style-directions-2026-12-06.md`、`docs/03_notes/control-panel-f-device-2026-12-06.md`（歷史註）、`web_tools/ui_design/README.md`／`targets/README.md`／`variants/README.md`、`firmware/ui_design/README.md`、WebMaster static 字眼。
-- **commit／push**：待 lead（code＋docs；未 push）。
+- **commit／push**：code＋docs **`2c123280`**（docs 補 build 數字／hash 喺下一個 commit）；**未 push**。
