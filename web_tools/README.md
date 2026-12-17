@@ -38,6 +38,8 @@ web_tools/
    │  ├─ index.html        外殼＋樣式（單頁）
    │  ├─ style.css
    │  └─ js/               24 個模組（見下面「前端結構」，零 build step）
+├─ wasm/                  ← 真 LVGL 模擬器 source（sim_main.c／CMakeLists.txt／shell.html）＋重建 README
+│  └─ wb/                 ← 本機 wasm build 沙盒（emsdk／lv_web／log；gitignored、~2.4 GB；只為重建）
 ├─ tests/               pytest（404 passed ＋ 2 skipped；見下面「測試」）
    ├─ requirements.txt     執行期依賴
    └─ .simfs/  .venv/      ← 生成物（gitignore）

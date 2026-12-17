@@ -4,6 +4,12 @@
 由 **LVGL v9.6.0** ＋ 官方 `lvgl/lv_web_emscripten` 的 CMake 結構 ＋ 本目錄的
 `sim_main.c`／`CMakeLists.txt`／`shell.html` 編成（emsdk **7.0.4**、LVGL 9.6）。
 
+> **本機 build 沙盒**：Windows 當時用嘅 emsdk 7.0.4／`lv_web`／`emcache`／log 全部喺
+> **`web_tools/wasm/wb/`**（gitignored，~2.4 GB；唔參與 runtime、唔入 build）。
+> 2026-12-17 由 repo 根 `wb/` 搬入嚟（工具嘅嘢收喺工具入面）；入面嘅 `build_sim.bat`／
+> `rebuild_sim.bat` 已經改咗路徑。如果唔重建 wasm，可以成個 `wb/` 刪走；
+> 要重建就照下面「重建」步驟 fresh install 亦得。
+
 ## 現況（2026-12-09 重寫）
 
 - **通用 interpreter**：`sim_main.c` 讀 `/data/pages/<id>.json` 的 ui_design spec，
