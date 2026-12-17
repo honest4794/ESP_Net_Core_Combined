@@ -27,6 +27,8 @@
 > 最終 build `fw=c058e313-dirty`／app `4d413c60`、image 1,691,392 B；
 > LVGL token 更新實測 12–16 ms（→§7.797）。
 
+> **2026-12-17 merge（§7.798）**：origin 22 個 TFT／UI 重構 commit 同本地 6 個 mode schedule commit 已合併（`0c1ba48f`）；衝突只有 `AGENTS.md`／`docs/00_pm/status.md`，本地 §7.786–7.789 重編號為 §7.794–7.797。Host 46/46、TFT／UI checks PASS；合併 build 上板 TFT `src=cache`／UI `control_panel`／mode matrix 91/91（詳見 §7.798）。
+
 > **2026-12-17 追加（TFT 驅動統一；首版 embedded 設計——已被下面 FAT-only（歷史）／cache 流程取代）**：型號 class 層移除；descriptor 升 schema v2
 > （cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；9 個舊專案 controller
 > 全部文件化——`ports/_panels` 內嵌 2 個（ST7789、ST7796）＋`ports/_panel_lib` 型號庫 7 個
@@ -25051,3 +25053,47 @@ records CRC。原本 §7.781 嘅限制不變。
   manager 嚴重延遲 stress 未做。`hold_ms` timing／`play_interval` 獨立 sequence 未
   逐項 assert。外部 GPIO 0/1 adapter、UI confirm 經 NC4 internal queue 仍待做。
   WebMaster upload ACK timeout 偶發（matrix retry）。
+
+### 7.798 2026-12-17（merge origin 22 commits（TFT／UI）＋本地 6 commits（mode schedule）；衝突已解；board 重驗）— final
+
+> **結論**：`origin/redo/1210-1755` 的 22 個 commit（TFT 驅動統一／cache 流程、presets 移除、UI 設計搬遷）
+> 同本地 6 個 commit（mode schedule／mirror／LVGL observed-step 修正）已 merge 完成
+> （merge commit `0c1ba48f`）。只有 `AGENTS.md` 同 `docs/00_pm/status.md` 有衝突；
+> 兩邊內容都保留，本地四篇 status 由 7.786–7.789 重編號為 **7.794–7.797**（upstream
+> 原本 7.786–7.793 不變），交叉引用（AGENTS／mode-frame-tag-consensus）已跟。
+> Host 46/46、上游 TFT／UI checks 全 PASS、合併 image 上板 display `src=cache`／
+> UI `control_panel`／mode matrix **91/91**。
+
+- **衝突處理**：`AGENTS.md` 保留 upstream 的 top TFT 摘要＋本地 mode schedule top block；
+  history table 保留 upstream 8 條 2026-12-17 rows＋本地 2 條；`docs/00_pm/status.md`
+  top「最後更新」採用 upstream 最新 TFT 摘要，並插入本地 §7.794–7.797（含 7.794
+  macOS mode 覆驗、7.795 A/B CPU、7.796 schedule/mirror、7.797 LVGL timer 修正）；
+  本地 top summary / AGENTS rows 內的所有 `§7.786–7.789` 引用已改 `§7.794–7.797`。
+  `mode-frame-tag-consensus.md` 的 status 引用同步。
+- **合併後 host gate**：`bash tools/hosttest/run_all.sh` → **46/46**；`python3 tools/panel_check.py`
+  → PASS 11 panels（library 9＋seed 2、0 warning）；`python3 tools/ui_spec.py check`
+  → PASS 12 pages；`ui_spec check-baseline` → baseline OK（20 檔／3 字型）；
+  `python3 tools/cache_admin.py --selftest` → 37 checks OK；WebMaster pytest
+  **405 passed / 1 skipped**（18 s）。
+- **合併後 build**：macOS（`IDF_PATH=~/esp/esp-idf`、idf v6.1.1）
+  `python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor`
+  → image **1,701,952 B（0x19f840）**、sha256
+  `2088630090c72a782ba5ad5da64ca71ba37c0a06e6ff70db15c9e16edb57485d`、
+  `fw=70730249-dirty`／app **`011ee00d`**；log
+  `artifacts/logs/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest_2026_12_17_22_59_46.log`。
+- **合併後上板**（esptool app-only 0x20000、watchdog reset；firmware hash 變後 `/data`
+  reset）：新 TFT cache 流程 boot OK — manifest 有 `/tft/ST7789.json` 3368 B、
+  `/cache/tft.ncst` 3452 B；display `en=1,panel=ST7789,src=cache,w=320,h=240,rot=90,
+  fmt=1,fps=48, fail=0, flush_fail=0`；UI `src=embed,page=control_panel,pages=12,
+  widgets=46,errors=0`；pipe `drops=0,fail=0,pages_done=144`；之後只還原舊 backup 的
+  5 個 `/pixel` 檔（不覆蓋新 config／TFT／UI seed），reload 後 mode list 2、mode1 running。
+- **mode matrix（合併後、穩定後重跑）**：`python3 tools/mode_matrix_test.py --base
+  http://127.0.0.1:8011` → **91/91 passed**（`artifacts/mode_matrix_result_merge.txt`）；
+  LVGL token lag [17,14,16] ms（≤100ms）、LVGL self-step 0、RESYNC/STOP flood 0；
+  auto_play queue/play_count/play_loop all pass。
+- **過程觀察（非 merge conflict）**：首次合併後即刻跑 matrix（asset 上傳／pixel tree
+  auto-reload 重疊）曾遇到一次 `rst=4` reset（uptime ~134 s；之前 log 有
+  `modecat: rename 失敗 → 已用直接寫補回 /data/cache/modes.ncst`、`FILE_SCAN ...
+  opendir(/data/cache/... garbage)` 的既有檔案系統問題）。重開後再跑 matrix
+  為 91/91，board 之後持續 running、up_s 遞增。此 reset 未根因；可能同既有 reload／
+  cache file race 有關，今次 merge 冇改該路徑。後續要留意。
