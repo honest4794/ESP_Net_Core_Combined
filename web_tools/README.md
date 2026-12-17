@@ -615,6 +615,11 @@ NCMANIF，所以唔靠 manifest）：
 | `POST /api/cache/verify` | 下載字典＋manifest → 逐條檢查 payload 存在／大小／檔頭 magic＋ver／manifest；回 `{ok, checks[], issues[], summary}`；missing／size mismatch／magic／ver 係 error，manifest／legacy／孤兒檔係 warning |
 
 - 字典唔存在（舊 firmware／cache 未 init）或損壞：`GET /api/cache`、`verify` 都回 **200 + `ok:false`**＋`detail`＋`issues`（UI 顯示「字典缺失／損壞」，唔當連線失敗）。
+- 字典 **fixed 9**：cfg／state／store／ui_registry／schedule／mode_catalog／name_dict／
+  file_index，加 **`tft`**（kind 11／owner 10／payload `tft.ncst`＝NCTFT v1：boot 由
+  `/data/tft/*.json` 打包嘅多 profile TFT cache；詳見
+  [`ports/panels/README.md`](../ports/panels/README.md)）。`tft` 係 fixed，唔可以喺
+  WebMaster 刪；`tft.ncst` 寫成功後會入 NCMANIF（`/cache/tft.ncst`）。
 - `0xF06F` 只係**排隊**：owner（paint 等）喺背景 reconcile，所以 Scan／Delete 之後 UI 等約 1 秒再 Refresh 先見到字典更新。
 - Verify 只讀 payload 頭 64 B（唔成個下載）；`payload_crc` 只顯示字典值，唔重算。manifest 讀唔到只 warning，仍做直接 `FILE_QUERY` 探測。
 - 冇字典／舊 firmware 時 UI 照開，顯示提示；`scan` 仍可試（若 firmware 支援 0xF06F）。

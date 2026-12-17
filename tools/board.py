@@ -100,7 +100,7 @@ DRV_KNOWN = {"version", "_comment", "USB", "TFT", "SDcard", "Audio", "PCM5102",
              "LED_WS2812", "LED_PWM", "LED_PCA9685", "LED_APA102",
              "GT1151Q", "HUSB238", "PCA9685", "APA102", "WS2812", "uartMotor",
              "LED", "IMU"}
-PANELS = ROOT / "ports" / "panels"  # TFT 型號庫（唯一 source；唔入 firmware，runtime 只讀 FAT /data/tft）
+PANELS = ROOT / "ports" / "panels"  # TFT 型號庫（唯一 source；唔入 firmware；boot 打包 /data/cache/tft.ncst，loader 只讀 cache）
 # TFT.profile＝檔名（＝型號 id）：同 panel_check.PROFILE_RE／tools/tft_seed_gen.py NAME_RE 一致。
 TFT_PROFILE_RE = re.compile(r"^[A-Za-z0-9_\-]{1,23}$")
 BUS_KINDS = {"spi": "SPI", "i2c": "I2C", "uart": "UART", "i2s": "I2S",
@@ -941,7 +941,7 @@ def find_tft_descriptor(prof: str, pdirs: list[Path] | None = None,
                         default_pdir: Path | None = None) -> dict[str, Path | None]:
     """TFT descriptor 來源：project seed（default project 優先）→ `ports/panels/`。
 
-    FAT-only：兩邊都冇唔算 error（裝置 FAT /data/tft/<profile>.json 可能已有檔）。
+    來源→cache：兩邊都冇唔算 error（裝置 FAT 嘅來源／cache 可能已有檔）。
     回 {"seed", "seed_project", "library"}；冇就 None。
     """
     ordered: list[Path] = []
@@ -1305,7 +1305,7 @@ def check_board(d: Path, cfg_common: dict, cfg_port: dict) -> Report:
                         yield from walk(v, section)
             for section, prof in walk(drv):
                 if section == "TFT":
-                    # FAT-only：TFT.profile 係檔名；seed／型號庫／裝置 FAT 都合法，
+                    # 來源→cache：TFT.profile 係檔名；seed／型號庫／裝置 FAT 都合法，
                     # generic walk 唔要求 repo 內存在（由 _check_tft 核尺寸／方向／variant）。
                     continue
                 elif not ((PANELS / f"{prof}.json").exists() or

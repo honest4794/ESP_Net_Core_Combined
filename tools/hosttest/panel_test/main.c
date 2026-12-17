@@ -1,6 +1,7 @@
 // panel_test — panel descriptor（文件化驅動）＋型號庫的 host 測試。
 //
-// FAT-only（2026-12-17）：冇內嵌 pack；descriptor 只喺 ports/panels/（repo 來源）。
+// FAT 來源＋cache（2026-12-17）：冇內嵌 pack；descriptor 只喺 ports/panels/（repo 來源）；
+// runtime 由 boot 打包 /data/cache/tft.ncst（NCTFT；見 tft_test）。
 // 驗「文件本身」：JSON → struct 解析正確、ST7789／ST7796 真值、
 // schema v2 新欄位（cumulative variants／init_delay_ms／init_repeat／reset／caps）、
 // ports/panels/ 9 個型號逐個解析＋關鍵數值；

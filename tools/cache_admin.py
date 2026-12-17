@@ -2,9 +2,12 @@
 """cache_admin.py — 統一 cache key 字典（NCDICT v1）＋ `.ncst` payload 離線檢查工具。
 
 Option A 之後所有 cache 檔都係 `/data/cache/*.ncst`：
-  · `keys.ncst` = NCDICT v1 共用字典（fixed 8＋dynamic MODE／LAYOUT）；
+  · `keys.ncst` = NCDICT v1 共用字典（fixed 9＋dynamic MODE／LAYOUT）；
   · payload = ID-addressed `.ncst`（cfg／state／store／ui_registry／schedule／modes／
- names／manifest／layout_<mode_id:04x>）；
+ names／manifest／tft／layout_<mode_id:04x>）；
+  · TFT：kind `tft`（11）／owner `tft`（10）／fixed 9／payload `tft.ncst`
+（NCTFT ver 1：48 B header＋N 個 profile entry；boot 由 `/data/tft/*.json` 打包，
+多 profile cache；見 `ports/panels/README.md`）；
   · 舊 `.ncc`／`.ncr`／`.layout`／`.ncd` 已退役，目錄模式會 warn。
 
 用法（唔使板；純 Python stdlib；只讀檔）：
@@ -17,6 +20,7 @@ Option A 之後所有 cache 檔都係 `/data/cache/*.ncst`：
 
   # 3) 單一或多個 payload
   python3 tools/cache_admin.py /cache/cfg.ncst /cache/ui_registry.ncst
+  python3 tools/cache_admin.py /cache/tft.ncst
   python3 tools/cache_admin.py /cache/layout_0001.ncst
 
   # 4) 內建 fixture selftest（唔需要任何裝置檔）
@@ -42,11 +46,14 @@ Exit code：0 = 全部有效（容許 warning）；1 = 有 invalid input／valid
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
+import shutil
 import struct
 import sys
 import tempfile
+import uuid
 import zlib
 from pathlib import Path
 from typing import Any, Callable
@@ -74,12 +81,13 @@ KIND_NAMES: dict[int, str] = {
     8: "file_index",
     9: "layout",
     10: "mode",
+    11: "tft",
 }
 KIND_ORDER = [
     "cfg", "state", "store", "ui_registry", "schedule",
-    "mode_catalog", "name_dict", "file_index", "layout", "mode",
+    "mode_catalog", "name_dict", "file_index", "layout", "mode", "tft",
 ]
-KIND_FIXED = {1, 2, 3, 4, 5, 6, 7, 8}
+KIND_FIXED = {1, 2, 3, 4, 5, 6, 7, 8, 11}
 
 # ── flags（nc_cache_dict.h）───────────────────────────────────────────────
 F_PREDECLARED = 1 << 0
@@ -105,7 +113,7 @@ for _bit, _name in FLAG_ROWS:
 # ── owner／state ──────────────────────────────────────────────────────────
 OWNER_NAMES: dict[int, str] = {
     0: "none", 1: "boot", 2: "lvgl", 3: "pixel_paint", 4: "pixel_effect",
-    5: "mode", 6: "file_action", 7: "state", 8: "sched", 9: "test",
+    5: "mode", 6: "file_action", 7: "state", 8: "sched", 9: "test", 10: "tft",
 }
 STATE_NAMES: dict[int, str] = {0: "empty", 1: "valid", 2: "stale", 3: "default"}
 
@@ -122,6 +130,8 @@ FIXED: dict[int, dict[str, Any]] = {
     7: {"payload": "names.ncst", "owner": 3, "flags": F_PREDECLARED | F_DERIVED, "ver": 1},
     8: {"payload": "manifest.ncst", "owner": 6,
         "flags": F_PREDECLARED | F_DERIVED | F_INDEX, "ver": 1},
+    11: {"payload": "tft.ncst", "owner": 10,
+         "flags": F_PREDECLARED | F_DERIVED, "ver": 1},
 }
 MODE_ATTR_LABELS = ["name_id", "mapping_id", "assets_hash", "layout_key"]
 
@@ -624,6 +634,79 @@ def _parse_layout(data: bytes) -> _Rep:
     return r
 
 
+def _parse_tft(data: bytes) -> _Rep:
+    """NCTFT ver 1：48 B header＋N 個 {profile, source_crc, json_len, json_crc, JSON}。"""
+    r = _Rep("nctft", "tft", None, 1)
+    if len(data) < 48:
+        r.err("short_header", f"NCTFT header 太短：{len(data)} B < 48 B")
+        return r
+    magic, ver, hdr_size, count, rsv, payload_len, payload_crc = struct.unpack_from(
+        "<8sHHHHII", data, 0)
+    r.ver = int(ver)
+    r.fields = {
+        "hdr_size": int(hdr_size), "count": int(count), "payload_len": int(payload_len),
+        "payload_crc": int(payload_crc), "profiles": [],
+    }
+    r.check("magic", magic == b"NCTFT\0\0\0")
+    r.check("ver", int(ver) == 1, f"ver={int(ver)}（預期 1）")
+    r.check("hdr_size", int(hdr_size) == 48, f"hdr_size={int(hdr_size)}（預期 48）")
+    r.check("count", 0 <= int(count) <= 32, f"count={int(count)}（預期 0..32）")
+    r.check("payload_len", int(payload_len) == len(data) - 48,
+            f"header payload_len={int(payload_len)}，實際 {len(data) - 48}")
+    body = data[48:48 + int(payload_len)]
+    got_crc = _crc32(body)
+    r.check("payload_crc", got_crc == int(payload_crc),
+            f"header={_hex32(payload_crc)}，計到={_hex32(got_crc)}")
+    if magic != b"NCTFT\0\0\0":
+        r.err("bad_magic", "magic 唔係 NCTFT\\0\\0\\0")
+    if int(ver) != 1:
+        r.err("bad_version", f"NCTFT 版本 {int(ver)}（只支援 1）")
+    if int(hdr_size) != 48:
+        r.err("bad_header_size", f"hdr_size={int(hdr_size)}（預期 48）")
+    if not (0 <= int(count) <= 32):
+        r.err("bad_count", f"count={int(count)}")
+    if int(payload_len) != len(data) - 48:
+        r.err("bad_length", f"檔大細 {len(data)} != 48+payload_len {48 + int(payload_len)}")
+    if got_crc != int(payload_crc):
+        r.err("payload_crc", f"payload CRC 唔對：header={_hex32(payload_crc)}，計到={_hex32(got_crc)}")
+    off = 48
+    seen: set[str] = set()
+    for i in range(int(count)):
+        if off + 36 > len(data):
+            r.err("truncated_entry", f"entry[{i}] header 越界（off={off}）")
+            break
+        prof_raw = data[off:off + 24]
+        prof = prof_raw.split(b"\0", 1)[0].decode("utf-8", "replace")
+        src_crc, json_len, json_crc = struct.unpack_from("<III", data, off + 24)
+        json = data[off + 36:off + 36 + int(json_len)]
+        r.fields["profiles"].append(prof)
+        ok_entry = True
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,23}", prof) is None:
+            r.err("bad_profile", f"entry[{i}] profile 唔合法：{prof!r}")
+            ok_entry = False
+        if prof in seen:
+            r.err("dup_profile", f"entry[{i}] profile 重複：{prof!r}")
+            ok_entry = False
+        seen.add(prof)
+        if not (0 < int(json_len) <= 16384):
+            r.err("bad_json_len", f"entry[{i}] json_len={int(json_len)}")
+            ok_entry = False
+        if off + 36 + int(json_len) > len(data):
+            r.err("truncated_entry", f"entry[{i}] JSON 越界")
+            break
+        got_jc = _crc32(json)
+        if got_jc != int(json_crc):
+            r.err("json_crc",
+                  f"entry[{i}] JSON CRC 唔對：header={_hex32(json_crc)}，計到={_hex32(got_jc)}")
+            ok_entry = False
+        r.check(f"entry[{i}].{prof}", ok_entry,
+                f"src={_hex32(src_crc)} len={int(json_len)}")
+        off += 36 + int(json_len)
+    if off != len(data):
+        r.err("bad_length", f"entry 總長 {off} != 檔大細 {len(data)}")
+    return r
+
+
 FORMATS: dict[bytes, dict[str, Any]] = {
     b"NCCFGC\0\0": {"format": "nccfg", "kind": "cfg", "parser": _parse_cfg},
     b"NCSTATE\0": {"format": "ncstate", "kind": "state", "parser": _parse_state},
@@ -634,6 +717,7 @@ FORMATS: dict[bytes, dict[str, Any]] = {
     b"NCNAMES\0": {"format": "ncnames", "kind": "name_dict", "parser": _parse_names},
     b"NCMANIF\0": {"format": "ncmanif", "kind": "file_index", "parser": _parse_manif},
     b"NCLAYOUT": {"format": "nclayout", "kind": "layout", "parser": _parse_layout},
+    b"NCTFT\0\0\0": {"format": "nctft", "kind": "tft", "parser": _parse_tft},
 }
 KIND_FORMAT = {row["kind"]: row["format"] for row in FORMATS.values()}
 
@@ -1346,6 +1430,19 @@ def _mk_layout(key: int = 0xCAFEBABE) -> bytes:
     return hdr + payload
 
 
+def _mk_nctft() -> bytes:
+    """NCTFT ver 1：48 B header＋2 個 profile entry（ST7789／GC9A01）。"""
+    entries = b""
+    for prof, js in (("ST7789", b'{"version":2}'),
+                     ("GC9A01", b'{"version":2,"panel":{}}')):
+        jc = _crc32(js)
+        entries += prof.encode().ljust(24, b"\0") + \
+            struct.pack("<III", jc, len(js), jc) + js
+    hdr = struct.pack("<8sHHHHII", b"NCTFT\0\0\0", 1, 48, 2, 0,
+                      len(entries), _crc32(entries)) + b"\0" * 24
+    return hdr + entries
+
+
 def _dict_record(kind: int, flags: int, owner: int, state: int, pver: int,
                  eid: int, source_fp: int, payload_size: int, payload_crc: int,
                  gen: int, built_us: int, updated_ms: int,
@@ -1370,6 +1467,7 @@ def _mk_dictionary(sizes: dict[str, int], empty_kinds: set[int] | None = None) -
         (6, "modes.ncst", 3, 1, F_PREDECLARED | F_DERIVED, 5, 0),
         (7, "names.ncst", 1, 1, F_PREDECLARED | F_DERIVED, 3, 0),
         (8, "manifest.ncst", 1, 0x55667788, F_PREDECLARED | F_DERIVED | F_INDEX, 6, 0),
+        (11, "tft.ncst", 1, 0x66778899, F_PREDECLARED | F_DERIVED, 10, 0),
     ]
     for kind, payload, pver, sfp, flags, owner, pcrc in fixed_data:
         empty = kind in empty_kinds
@@ -1389,6 +1487,29 @@ def _mk_dictionary(sizes: dict[str, int], empty_kinds: set[int] | None = None) -
     return hdr + body
 
 
+@contextlib.contextmanager
+def _selftest_tempdir():
+    """Selftest 臨時目錄：普通 mkdir（受限沙箱入面 tempfile.mkdtemp 嘅 dir 可能冇寫入權）；
+    系統 temp 寫唔到就 fallback repo 的 `.devtmp/`（已 gitignore），用完清走。"""
+    name = f"cache_admin_selftest_{uuid.uuid4().hex[:8]}"
+    for base in (Path(tempfile.gettempdir()), Path(__file__).resolve().parent.parent / ".devtmp"):
+        d = base / name
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            probe = d / ".write_test"
+            probe.write_text("x", encoding="utf-8")
+            probe.unlink()
+        except OSError:
+            shutil.rmtree(d, ignore_errors=True)
+            continue
+        try:
+            yield str(d)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        return
+    raise RuntimeError("cache_admin selftest: 系統 temp 同 .devtmp/ 都寫唔到")
+
+
 def _selftest() -> int:
     fails = 0
     checks = 0
@@ -1400,7 +1521,7 @@ def _selftest() -> int:
             fails += 1
             print(f"FAIL selftest: {msg}")
 
-    with tempfile.TemporaryDirectory(prefix="cache_admin_selftest_") as td:
+    with _selftest_tempdir() as td:
         d = Path(td)
         payloads = {
             "cfg.ncst": _mk_cfg(),
@@ -1411,6 +1532,7 @@ def _selftest() -> int:
             "modes.ncst": _mk_modes(),
             "names.ncst": _mk_names(),
             "manifest.ncst": _mk_manif(),
+            "tft.ncst": _mk_nctft(),
             "layout_0001.ncst": _mk_layout(),
         }
         sizes = {name: len(data) for name, data in payloads.items()}
@@ -1418,17 +1540,17 @@ def _selftest() -> int:
             (d / name).write_bytes(data)
         (d / "keys.ncst").write_bytes(_mk_dictionary(sizes))
 
-        # 1) 乾淨目錄：全部 OK、10 entries（8 fixed＋MODE/1＋LAYOUT/1）
+        # 1) 乾淨目錄：全部 OK、11 entries（9 fixed＋MODE/1＋LAYOUT/1）
         clean = inspect_directory(d)
         check(clean["ok"], "乾淨目錄要 OK")
         dres = clean["dictionary"] or {}
         s = dres.get("summary") or {}
-        check(s.get("total") == 10, f"entries total 應 10（實得 {s.get('total')}）")
-        check(s.get("fixed") == 8, f"fixed 應 8（實得 {s.get('fixed')}）")
+        check(s.get("total") == 11, f"entries total 應 11（實得 {s.get('total')}）")
+        check(s.get("fixed") == 9, f"fixed 應 9（實得 {s.get('fixed')}）")
         check(s.get("dynamic") == 2, f"dynamic 應 2（實得 {s.get('dynamic')}）")
         check(s.get("removable") == 2, f"removable 應 2（實得 {s.get('removable')}）")
-        check(s.get("payload_count") == 9, f"payload 應 9（實得 {s.get('payload_count')}）")
-        check(len(clean["payload_checks"]) == 9, "payload checks 應 9")
+        check(s.get("payload_count") == 10, f"payload 應 10（實得 {s.get('payload_count')}）")
+        check(len(clean["payload_checks"]) == 10, "payload checks 應 10")
         check(all(not any(i["level"] == "error" for i in c["issues"])
                   for c in clean["payload_checks"]), "payload checks 唔應該有 error")
         lay = [c for c in clean["payload_checks"] if c["payload"] == "layout_0001.ncst"]
@@ -1445,6 +1567,23 @@ def _selftest() -> int:
         check(rl["ok"] and rl["fields"].get("key") == 0xCAFEBABE, "layout key 欄位")
         rm = inspect_file(d / "manifest.ncst")
         check(rm["ok"] and rm["fields"].get("records") == 2, "manifest records=2")
+        rt = inspect_file(d / "tft.ncst")
+        check(rt["ok"] and rt["type"] == "payload" and rt["format"] == "nctft",
+              "單檔 tft.ncst 要 OK＋nctft")
+        check(rt["fields"].get("count") == 2
+              and rt["fields"].get("profiles") == ["ST7789", "GC9A01"],
+              "NCTFT profiles=ST7789/GC9A01")
+        tm = validate_payload(payloads["tft.ncst"], expected_kind="tft", expected_ver=1)
+        check(tm["payload_ok"], "tft.ncst 當 kind tft／ver 1 要 OK")
+        bad_tft = bytearray(payloads["tft.ncst"])
+        bad_tft[-1] ^= 0xFF
+        badt_dir = d / "bad_nctft"
+        badt_dir.mkdir()
+        (badt_dir / "tft.ncst").write_bytes(bytes(bad_tft))
+        rb = inspect_file(badt_dir / "tft.ncst")
+        check(not rb["ok"] and any(i["code"] in ("json_crc", "payload_crc")
+                                   for i in rb["issues"]),
+              "壞 NCTFT CRC 要 FAIL")
 
         # 3) legacy 檔：目錄 warn＋ok；單獨傳入要 FAIL
         for name, data in {

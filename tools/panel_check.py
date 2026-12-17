@@ -6,7 +6,7 @@
     所以喺 build／上傳 FAT 之前就要擋：schema、數值範圍、命令可解析、參數長度、
     以及「腳位唔准出現喺 descriptor」（腳位永遠在 wiring.json）。
 
-    2026-12-17（FAT-only 定案）：schema v2 — init 上限 64、data ≤40 B、variants 逐層
+    2026-12-17（FAT 來源＋cache 流程）：schema v2 — init 上限 64、data ≤40 B、variants 逐層
     疊加（每層 ≤16 條、key 由 "1" 連續）、init_delay_ms／init_repeat／reset。
     **檔名＝型號 profile**（`TFT.profile`）；descriptor 冇 `id` 欄位（有都會被忽略）。
     預設驗 `ports/panels/`（型號庫）＋所有 `ports/project/*/*/data/tft/*.json`（project seed）。

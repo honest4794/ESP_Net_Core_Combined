@@ -2,12 +2,14 @@
 """TFT 出廠預置打包器：project `data/tft/*.json` → `nc_tft_seed.c/.h`。
 
 為什麼有呢支工具：
-    TFT 驅動嘅唯一 runtime 來源係 FAT `/data/tft/<ID>.json`（firmware 唔內嵌 driver
-    pack、冇 fallback）。但「燒錄時預先放一份去 FAT」係用家要嘅——project 的
-    `data/tft/` 就係出廠預置：build 時嵌成 seed 表，首次開機／factory reset 後由
-    `main.c` 寫去 `/data/tft/<name>.json`（缺檔才寫，唔覆蓋用戶改過嘅檔）。
+    TFT 驅動嘅唯一 runtime 來源係 cache `/data/cache/tft.ncst`（firmware 唔內嵌 driver
+    pack、冇 fallback）；`/data/tft/<ID>.json` 係來源，boot 時由 `tft_cache` 掃描／merge
+    打包成 cache。但「燒錄時預先放一份去 FAT 來源」係用家要嘅——project 的
+    `data/tft/` 就係出廠預置：build 時嵌成 seed 表，每次開機缺檔就由 `main.c` 補去
+    `/data/tft/<name>.json`（缺檔才寫，唔覆蓋用戶改過嘅檔；刪咗 reboot 會補回）。
 
-    ⚠ 呢個唔係 runtime fallback：seed 只會寫落 FAT；之後 loader 只讀 FAT。
+    ⚠ 呢個唔係 runtime fallback：seed 只會寫落 FAT 來源；之後 boot 打包 cache，
+    loader 只讀 cache。
 
 用法（main/CMakeLists 會自動叫）：
     python3 tools/tft_seed_gen.py --dir <project>/data/tft --out <build>/tft_seed

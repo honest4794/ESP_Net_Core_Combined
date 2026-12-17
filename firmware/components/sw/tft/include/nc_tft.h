@@ -5,7 +5,9 @@
 //
 // 架構：
 //   LVGL／UI／JPEG… → nc_tft_submit({pixels,rect,fmt})
-//        → 讀 FAT panel descriptor `/data/tft/<profile>.json`（唯一來源；冇內嵌 pack／冇 fallback）
+//        → boot：tft_cache 由 FAT `/data/tft/<profile>.json` 打包 `/data/cache/tft.ncst`
+//          （同其他 cache 一樣入字典／manifest）；loader 只讀 cache（有 cache 後來源可刪）；
+//          冇內嵌 pack／冇 fallback；來源改咗自動 rebuild。
 //        → set_window（descriptor regs.caset/raset + offset）
 //        → backend write_pixels（SPI/QSPI/I80…）
 //
@@ -88,7 +90,8 @@ uint8_t   nc_tft_madctl(void);
 uint8_t   nc_tft_color_format(void);
 bool      nc_tft_qspi(void);
 const char *nc_tft_panel_id(void);
-const char *nc_tft_panel_src(void);   // 一律 "fat"（唯一來源係 FAT；保留欄位作 status 相容）
+// 一律 "cache"（boot 打包後 loader 只讀 /data/cache/tft.ncst；保留欄位作 status 相容）。
+const char *nc_tft_panel_src(void);
 
 // 帳面
 uint32_t  nc_tft_draws(void);

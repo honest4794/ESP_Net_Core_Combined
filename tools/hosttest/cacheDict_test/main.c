@@ -101,7 +101,7 @@ int main(void)
     CHECK(file_exists(dir, "keep.ncst") && file_exists(dir, "cfg.ncst") &&
           file_exists(dir, "layout_0007.ncst"),
           "新 .ncst 唔會被 legacy sweep 誤刪");
-    CHECK(nc_cache_dict_total() == 8, "8 個 fixed entries（實得 %u）",
+    CHECK(nc_cache_dict_total() == 9, "9 個 fixed entries（實得 %u）",
           (unsigned)nc_cache_dict_total());
     CHECK(strstr(nc_cache_dict_path(), "/keys.ncst") != NULL, "keys.ncst path");
 
@@ -125,6 +125,23 @@ int main(void)
     CHECK(nc_cache_dict_find(NC_CACHE_KIND_SCHEDULE, 0) != NULL, "SCHED fixed");
     CHECK(nc_cache_dict_find(NC_CACHE_KIND_MODE_CATALOG, 0) != NULL, "MODES fixed");
     CHECK(nc_cache_dict_find(NC_CACHE_KIND_NAME_DICT, 0) != NULL, "NAMES fixed");
+    {
+        const nc_cache_dict_entry_t *tf = nc_cache_dict_find(NC_CACHE_KIND_TFT, 0);
+        CHECK(tf != NULL, "TFT fixed");
+        if (tf != NULL) {
+            CHECK((tf->flags & NC_CACHE_F_PREDECLARED) != 0 &&
+                  (tf->flags & NC_CACHE_F_DERIVED) != 0, "TFT PREDECLARED|DERIVED");
+            CHECK(tf->owner == NC_CACHE_TBL_OWNER_TFT, "TFT owner tft");
+            CHECK(strcmp(tf->payload, "tft.ncst") == 0 && tf->payload_ver == 1,
+                  "TFT payload tft.ncst ver 1");
+        }
+        CHECK(strcmp(nc_cache_dict_kind_name(NC_CACHE_KIND_TFT), "tft") == 0 &&
+              strcmp(nc_cache_dict_owner_name(NC_CACHE_TBL_OWNER_TFT), "tft") == 0,
+              "TFT kind／owner 名");
+        char tfp[32] = {0};
+        CHECK(nc_cache_dict_default_payload(NC_CACHE_KIND_TFT, 0, tfp, sizeof tfp) &&
+              strcmp(tfp, "tft.ncst") == 0, "TFT default payload");
+    }
 
     /* touch fixed：source_fp / ver / crc / gen++ */
     uint32_t g0 = e ? e->gen : 0;
@@ -216,7 +233,7 @@ int main(void)
     CHECK(!file_exists(dir, "keys.ncst.tmp"), "save 後冇 .tmp");
     nc_cache_dict_reset_for_test();
     CHECK(nc_cache_dict_init(dir) == ESP_OK, "re-init");
-    CHECK(nc_cache_dict_total() == 10, "reload 10 entries（實得 %u）",
+    CHECK(nc_cache_dict_total() == 11, "reload 11 entries（實得 %u）",
           (unsigned)nc_cache_dict_total());
     l = nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, 7);
     CHECK(l != NULL && l->source_fp == 0xCAFEBABEu &&
@@ -269,7 +286,7 @@ int main(void)
     }
     nc_cache_dict_reset_for_test();
     CHECK(nc_cache_dict_init(dir) == ESP_OK, "corrupt → init rebuild");
-    CHECK(nc_cache_dict_total() == 8, "corrupt rebuild fixed 8（實得 %u）",
+    CHECK(nc_cache_dict_total() == 9, "corrupt rebuild fixed 9（實得 %u）",
           (unsigned)nc_cache_dict_total());
     CHECK(nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, 7) == NULL, "corrupt rebuild 清 dynamic");
     CHECK(nc_cache_dict_find(NC_CACHE_KIND_CFG, 0) != NULL, "corrupt rebuild fixed 仍存在");
@@ -328,8 +345,8 @@ int main(void)
         }
         nc_cache_dict_reset_for_test();
         CHECK(nc_cache_dict_init(dir) == ESP_OK, "malformed dict init rebuild");
-        CHECK(nc_cache_dict_total() == 8, "malformed dict → fixed 8（實得 %u）",
-              (unsigned)nc_cache_dict_total());
+    CHECK(nc_cache_dict_total() == 9, "malformed dict → fixed 9（實得 %u）",
+          (unsigned)nc_cache_dict_total());
         CHECK(file_exists(dir, "store.ncst"), "malformed LAYOUT→store.ncst 唔會被刪");
         CHECK(nc_cache_dict_find(NC_CACHE_KIND_LAYOUT, 7) == NULL, "malformed LAYOUT 冇入 dictionary");
     }

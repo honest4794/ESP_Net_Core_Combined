@@ -1,13 +1,16 @@
 // tft_test — 驗「TFT class 唔綁 SPI」：用 mock bus／mock HAL 跑完整 init＋draw，
 // 逐條核對 descriptor 驅動出嚟嘅 panel 命令（唔需要真機）。
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nc_tft.h"
 #include "nc_tft_bus.h"
+#include "tft_cache.h"
 
 // ── HAL stub 帳面（hals.c）──
 extern int g_gpio_level[64];
@@ -200,7 +203,7 @@ static void test_install_and_init(void)
     reset();
     ok("install OK", install(1, true, -1, -1, -1, -1) == ESP_OK);
     ok("panel id", strcmp(nc_tft_panel_id(), "ST7789") == 0);
-    ok("descriptor 來源 fat（唯一來源）", strcmp(nc_tft_panel_src(), "fat") == 0);
+    ok("descriptor 來源 cache（loader 只讀 cache）", strcmp(nc_tft_panel_src(), "cache") == 0);
     ok("view 320×240（rotation 90）", nc_tft_view_width() == 320 &&
                                       nc_tft_view_height() == 240);
     ok("madctl=0x60", nc_tft_madctl() == 0x60);
@@ -348,7 +351,7 @@ static void test_i80(void)
     ok("install ST7796（kind=I80、8 lanes、DC）",
        install_panel(NC_TFT_LINK_I80, "ST7796", 8, true, -1, -1, -1, -1) == ESP_OK);
     ok("panel id ST7796", strcmp(nc_tft_panel_id(), "ST7796") == 0);
-    ok("descriptor 來源 fat（唯一來源）", strcmp(nc_tft_panel_src(), "fat") == 0);
+    ok("descriptor 來源 cache（loader 只讀 cache）", strcmp(nc_tft_panel_src(), "cache") == 0);
     ok("view 320×480（rotation 0）", nc_tft_view_width() == 320 &&
                                     nc_tft_view_height() == 480);
     ok("madctl=0x00", nc_tft_madctl() == 0x00);
@@ -484,10 +487,135 @@ static void test_init_v2_fixture(void)
     nc_tft_uninstall();
 }
 
+// cache 流程：來源 /data/tft/<ID>.json → /data/cache/tft.ncst；loader 只讀 cache。
+// 有 cache 之後刪來源仍 boot；來源改 → rebuild；cache 爛 → rebuild；兩者都冇 → 明示失敗。
+static void test_cache_flow(void)
+{
+    printf("· cache 流程（NCTFT：來源→cache、刪來源仍 boot、rebuild）\n");
+    const char *src = NC_TFT_PANEL_DIR "/CACHEPANEL.json";
+    const char *cache = NC_TFT_CACHE_PATH;
+
+    FILE *f = fopen(src, "rb");
+    ok("cache flow：讀到 CACHEPANEL 來源", f != NULL);
+    if (f == NULL) {
+        return;
+    }
+    (void)fseek(f, 0, SEEK_END);
+    const long sz = ftell(f);
+    (void)fseek(f, 0, SEEK_SET);
+    char *orig = (char *)malloc((size_t)sz + 1);
+    size_t got = 0;
+    if (orig != NULL && sz > 0) {
+        got = fread(orig, 1, (size_t)sz, f);
+        orig[got] = '\0';
+    }
+    fclose(f);
+
+    struct stat st;
+    nc_tft_uninstall();
+    reset();
+    ok("cache flow：有來源 → install", install_panel(NC_TFT_LINK_SPI, "CACHEPANEL", 1,
+                                                    true, -1, -1, -1, 0) == ESP_OK);
+    ok("cache flow：src=cache", strcmp(nc_tft_panel_src(), "cache") == 0);
+    ok("cache flow：cache 檔已建立", stat(cache, &st) == 0 && st.st_size > 48);
+    const long cache_len = (stat(cache, &st) == 0) ? (long)st.st_size : 0;
+    nc_tft_uninstall();
+
+    // 刪來源：cache 有效 → 照 boot（loader 唔讀 /data/tft）。
+    ok("cache flow：刪來源檔", remove(src) == 0);
+    reset();
+    ok("cache flow：刪咗 <ID>.json 仍可由 cache boot",
+       install_panel(NC_TFT_LINK_SPI, "CACHEPANEL", 1, true, -1, -1, -1, 0) == ESP_OK);
+    ok("cache flow：來源冇、src 仍 cache", strcmp(nc_tft_panel_src(), "cache") == 0);
+    nc_tft_uninstall();
+
+    // 來源返嚟但 cache 爛 → 由來源 rebuild。
+    f = fopen(src, "wb");
+    if (f != NULL) {
+        (void)fwrite(orig, 1, got, f);
+        fclose(f);
+    }
+    f = fopen(cache, "wb");
+    if (f != NULL) {
+        (void)fwrite("broken", 1, 6, f);
+        fclose(f);
+    }
+    reset();
+    ok("cache flow：cache 爛 → 由來源 rebuild",
+       install_panel(NC_TFT_LINK_SPI, "CACHEPANEL", 1, true, -1, -1, -1, 0) == ESP_OK);
+    ok("cache flow：rebuild 後 cache 大細返", stat(cache, &st) == 0 &&
+       (long)st.st_size == cache_len);
+    nc_tft_uninstall();
+
+    // 來源改內容（多一個換行）→ CRC 變 → rebuild，cache 大細 +1。
+    f = fopen(src, "ab");
+    if (f != NULL) {
+        (void)fwrite("\n", 1, 1, f);
+        fclose(f);
+    }
+    reset();
+    ok("cache flow：來源改咗 → rebuild OK",
+       install_panel(NC_TFT_LINK_SPI, "CACHEPANEL", 1, true, -1, -1, -1, 0) == ESP_OK);
+    ok("cache flow：rebuild 後 cache 大細 +1", stat(cache, &st) == 0 &&
+       (long)st.st_size == cache_len + 1);
+    nc_tft_uninstall();
+
+    // 來源冇、cache 都冇 → 明示 NOT_FOUND。
+    (void)remove(src);
+    (void)remove(cache);
+    reset();
+    ok("cache flow：來源同 cache 都冇 → NOT_FOUND",
+       install_panel(NC_TFT_LINK_SPI, "CACHEPANEL", 1, true, -1, -1, -1, 0) == ESP_ERR_NOT_FOUND);
+    nc_tft_uninstall();
+
+    // 還原來源（＋再建 cache），唔影響其他測試。
+    f = fopen(src, "wb");
+    if (f != NULL) {
+        (void)fwrite(orig, 1, got, f);
+        fclose(f);
+    }
+    reset();
+    ok("cache flow：還原來源後 install",
+       install_panel(NC_TFT_LINK_SPI, "CACHEPANEL", 1, true, -1, -1, -1, 0) == ESP_OK);
+    nc_tft_uninstall();
+    free(orig);
+
+    // 多 profile：cache 記住全部見過嘅型號；刪另一個來源仍可切換去佢。
+    const char *st6 = NC_TFT_PANEL_DIR "/ST7796.json";
+    FILE *f6 = fopen(st6, "rb");
+    ok("cache flow：讀到 ST7796 來源", f6 != NULL);
+    if (f6 != NULL) {
+        (void)fseek(f6, 0, SEEK_END);
+        const long sz6 = ftell(f6);
+        (void)fseek(f6, 0, SEEK_SET);
+        char *orig6 = (char *)malloc((size_t)sz6 + 1);
+        size_t got6 = 0;
+        if (orig6 != NULL && sz6 > 0) {
+            got6 = fread(orig6, 1, (size_t)sz6, f6);
+            orig6[got6] = '\0';
+        }
+        fclose(f6);
+        ok("cache flow：刪 ST7796 來源", remove(st6) == 0);
+        reset();
+        ok("cache flow：刪咗另一型號來源仍可切換（cache 有全部 profile）",
+           install_panel(NC_TFT_LINK_I80, "ST7796", 8, true, -1, -1, -1, 0) == ESP_OK);
+        ok("cache flow：切換後 src=cache", strcmp(nc_tft_panel_src(), "cache") == 0);
+        nc_tft_uninstall();
+        f6 = fopen(st6, "wb");
+        if (f6 != NULL && orig6 != NULL) {
+            (void)fwrite(orig6, 1, got6, f6);
+            fclose(f6);
+        } else if (f6 != NULL) {
+            fclose(f6);
+        }
+        free(orig6);
+    }
+}
+
 int main(void)
 {
     printf("tft_test — TFT class 唔綁總線（mock backend／mock HAL）\n");
-    printf("  （驅動由 NC_TFT_PANEL_DIR 嘅 FAT 模擬目錄讀入；冇內嵌 pack）\n");
+    printf("  （來源 NC_TFT_PANEL_DIR → cache NC_TFT_CACHE_PATH；loader 只讀 cache；冇內嵌 pack）\n");
 
     test_install_and_init();
     test_mode_overrides();
@@ -497,6 +625,7 @@ int main(void)
     test_cumulative_variants();
     test_variant_range();
     test_init_v2_fixture();
+    test_cache_flow();
     // 冇檔＝明示失敗（唔會 fallback 任何內嵌 driver）。
     nc_tft_uninstall();
     reset();

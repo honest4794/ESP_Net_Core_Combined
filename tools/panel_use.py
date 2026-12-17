@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""一鍵切換 TFT 型號（FAT-only）：`ports/panels/<ID>.json` → `/data/tft/<ID>.json` ＋ driver.json TFT → reboot → status display。
+"""一鍵切換 TFT 型號（cache 流程）：`ports/panels/<ID>.json` → `/data/tft/<ID>.json` ＋ driver.json TFT → reboot → cache → status display。
 
 為什麼要呢支工具：
-    TFT 驅動唯一 runtime 來源係裝置 FAT `/data/tft/<ID>.json`（firmware 唔內嵌、冇後備）。
+    TFT 驅動嘅來源係 FAT `/data/tft/<ID>.json`：boot 時 tft_cache 會打包成
+    `/data/cache/tft.ncst`（同其他 cache 一樣入字典／manifest），loader **只讀 cache**；
+    所以 cache 有效之後，來源 `<ID>.json` 刪咗都照 boot。firmware 唔內嵌、冇後備。
     `ports/panels/<ID>.json` 係 repo 型號庫：**檔名＝型號 profile＝`TFT.profile`**，冇 `id` 欄位。
     切換型號＝（1）上傳 descriptor 去 `/data/tft/<ID>.json`；（2）改
     `/data/config/driver.json` 的 `TFT` 段；（3）reboot 後核對 `status display`。
@@ -24,18 +26,19 @@
       `enable` 設 1；driver.json 其他 sections 同 TFT 其他 keys（bus／pipeline／brightness／
       `_comment`…）一律保留。
     · FAT 路徑：裝置 `/data/tft/<ID>.json`、`/data/config/driver.json`；NC4 FILE 以 FAT 根
-      `/data` 為基準 → `/tft/<ID>.json`、`/config/driver.json`。
+      `/data` 為基準 → `/tft/<ID>.json`、`/config/driver.json`。boot 後 cache 係
+      `/data/cache/tft.ncst`（NC4 `/cache/tft.ncst`）。
     · `/data/config/driver.json` 唔存在（或 0 B／壞 JSON／冇 TFT 段）＝error 並提示，
       **唔會**建立新 config、唔會覆寫；`/data/tft/` 會自動 mkdir。
       （流程上 descriptor 可能已經上傳；driver.json 一定唔改，工具會 confirm 已上傳嘅檔再交還 FAT。）
     · FAT 權限：寫入前 claim（`file_mode=1`）；做完 reboot 由開機交還，或者 `--no-reboot`
       明確 release（`file_mode=0`）。中途失敗會盡量 confirm 已寫入嘅檔再 release。
-    · `--no-upload`：跳過上傳 descriptor（假設 FAT 已有檔，例如 project seed 或之前上傳）；
-      仍會改 driver.json。
+    · `--no-upload`：跳過上傳 descriptor（假設 FAT 已有來源檔，例如 project seed／之前上傳，
+      或者已有有效 cache）；仍會改 driver.json。
     · `--no-reboot`：寫完＋confirm＋release，唔 reboot、唔核對。
     · 只改 `TFT` 段（profile／尺寸／方向／顏色／invert／variant）；**唔改** `TFT.bus` 同
       `wiring.json`。由 SPI 換 I80／QSPI 型號要自己改 wiring＋`TFT.bus`（工具會喺開機核對報錯）。
-    · 開機後核對：`status display` 要 `en=1`、`panel=<ID>`、`src=fat`、`fail=0`。
+    · 開機後核對：`status display` 要 `en=1`、`panel=<ID>`、`src=cache`、`fail=0`。
       STATUS 廣播預設 DROP，所以要 `--addr 0x<CID>` 單播；冇 `--addr` 就照做上傳／reboot，
       但跳過核對（會明文講）。
     · `--list`／`--dry-run` 唔會開 serial，亦唔 require pyserial；真做才 import pyserial。
@@ -359,8 +362,8 @@ def verify_display(disp: dict, canonical: str) -> tuple[list[str], str]:
     if fail != 0:
         problems.append(f"fail={fail!r}（預期 0）")
     src = disp.get("src")
-    if src != "fat":
-        problems.append(f"src={src!r}（預期 fat；FAT-only 冇內嵌後備）")
+    if src != "cache":
+        problems.append(f"src={src!r}（預期 cache；boot 要成功打包 /data/cache/tft.ncst）")
     extra = "、".join(f"{k}={disp[k]}" for k in ("w", "h", "rot", "fmt", "madctl")
                      if k in disp)
     return problems, extra
@@ -379,11 +382,13 @@ def do_dry_run(args: argparse.Namespace, src_path: Path, canonical: str,
     print(f"本地 descriptor：{rel_path(src_path)}（profile={canonical}；repo 型號庫）")
     if args.no_upload:
         print(f"  → 跳過上傳 descriptor（--no-upload）；裝置 FAT {FAT_PANEL_DIR}/{canonical}.json 不變")
-        print("    前提：FAT 已有該檔（例如 project seed 或之前上傳），否則 reboot 後 panel 唔存在。")
+        print("    前提：FAT 已有該來源檔（例如 project seed／之前上傳）或有效 cache "
+              "/data/cache/tft.ncst；否則 reboot 後 panel 唔存在。")
     else:
         print(f"  → 會上傳：{rel_path(src_path)} → {FAT_PANEL_DIR}/{canonical}.json"
               f"（NC4 FILE {remote_panel}）")
-        print("    TFT 驅動唯一 runtime 來源係 FAT；上傳後 status display 預期 src=fat。")
+        print("    上傳後 boot 會打包 /data/cache/tft.ncst；status display 預期 src=cache。")
+    print("  cache：/data/cache/tft.ncst（NC4 /cache/tft.ncst；boot 打包，loader 只讀 cache）")
     print(f"driver.json：{FAT_DRIVER}（NC4 FILE {NC4_DRIVER}）")
     print("  保留其他 sections 同 TFT 其他 keys（例如 bus／pipeline／brightness／_comment）；"
           "只 merge／覆寫：")
@@ -397,11 +402,11 @@ def do_dry_run(args: argparse.Namespace, src_path: Path, canonical: str,
               f"put driver.json → {FAT_DRIVER}",
               "confirm 上傳咗嘅檔（清 .bak）"]
     if args.no_reboot:
-        steps += ["release FAT（file_mode=0）；唔 reboot"]
+        steps += ["release FAT（file_mode=0）；唔 reboot（cache 仍未 rebuild，下次 reboot 先更新）"]
     else:
-        steps += ["reboot → 等起機"]
+        steps += ["reboot → 等起機（boot 由來源打包 /data/cache/tft.ncst）"]
         if args.addr is not None:
-            steps += [f"status display（單播 --addr {hex(args.addr)}）核對 en/panel/src/fail"]
+            steps += [f"status display（單播 --addr {hex(args.addr)}）核對 en/panel/src=cache/fail"]
         else:
             steps += ["（冇 --addr：STATUS 廣播預設 DROP，會跳過 status display 核對）"]
     print("預定流程（真做）：")
@@ -446,6 +451,7 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
         print(f"開始切換 TFT：{canonical}（來源：{rel_path(src_path)}）")
         print(f"  裝置 FAT：{FAT_PANEL_DIR}/{canonical}.json、{FAT_DRIVER}")
         print(f"  NC4 FILE：{remote_panel}、{NC4_DRIVER}")
+        print("  boot 後 cache：/data/cache/tft.ncst（NC4 /cache/tft.ncst；loader 只讀 cache）")
         if args.addr is None:
             print("  WARN 冇 --addr：FILE 指令用廣播；STATUS 廣播預設 DROP，開機後唔會自動核對")
 
@@ -456,8 +462,9 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
         panel_uploaded_note = ""
         if args.no_upload:
             print("→ 跳過上傳 descriptor（--no-upload）")
-            print(f"  假設 FAT {FAT_PANEL_DIR}/{canonical}.json 已有檔"
-                  "（project seed 或之前上傳），否則 reboot 後 panel 唔存在")
+            print(f"  假設 FAT {FAT_PANEL_DIR}/{canonical}.json 已有來源檔"
+                  "（project seed／之前上傳），或者已有有效 cache（/data/cache/tft.ncst）；"
+                  "如果兩樣都冇，reboot 後 panel 唔存在")
         else:
             _must(f"建目錄 {FAT_PANEL_DIR}（NC4 {NC4_PANEL_DIR}）",
                   _nc4_file_cmd(args, "mkdir", NC4_PANEL_DIR))
@@ -543,10 +550,10 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
                   f"{'冇上傳 descriptor' if args.no_upload else f'{FAT_PANEL_DIR}/{canonical}.json'}）；"
                   "未 reboot（--no-reboot）。")
             print(f"  下一步：自行 reboot 後用 `tools/nc4.py --port <PORT> --addr 0x<CID> "
-                  f"status display` 核對 en=1、panel={canonical}、fail=0。")
+                  f"status display` 核對 en=1、panel={canonical}、src=cache、fail=0。")
             return EXIT_OK
 
-        print("→ reboot（等起機）")
+        print("→ reboot（等起機；boot 會由來源打包 /data/cache/tft.ncst）")
         p = _spawn(_nc4_cmd(args, "reboot"), label="reboot", timeout=30.0)
         _show(p)
         if p.returncode != 0:
@@ -557,7 +564,7 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
             print("WARN 冇提供 --addr：STATUS 廣播預設 DROP → 跳過開機後 status display 核對。")
             print(f"  切換已寫入並已送 reboot；請自行用 `tools/nc4.py --port <PORT> --addr 0x<CID> "
                   f"status display` 核對 en=1、panel={canonical}、"
-                  "src=fat、fail=0。")
+                  "src=cache、fail=0。")
             return EXIT_OK
 
         print("→ 等起機 ＋ status display 核對")
@@ -576,16 +583,17 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
         if problems:
             for m in problems:
                 print(f"  FAIL：{m}", file=sys.stderr)
-            if disp.get("src") != "fat":
-                print("  提示：FAT-only 之下 src 應該一律係 fat；如果係其他值，"
-                      "image 可能係舊 build，或者 FAT /data/tft 嘅 JSON 未被採用（睇開機 log）。",
+            if disp.get("src") != "cache":
+                print("  提示：cache 流程之下 src 應該係 cache（boot 打包 /data/cache/tft.ncst）；"
+                      "如果係 fat／其他值，image 可能係舊 build，或 cache 打包失敗（睇開機 log）。",
                       file=sys.stderr)
             if disp.get("en") != 1:
                 print("  提示：en=0 → 檢查 wiring.TFT.enable／driver.json TFT.enable／"
                       "tasks.json 有冇 display 任務。", file=sys.stderr)
             if args.no_upload and (disp.get("panel") != canonical or disp.get("en") != 1):
                 print(f"  提示：--no-upload 假設 FAT {FAT_PANEL_DIR}/{canonical}.json 已存在"
-                      "（project seed 或之前上傳）；如果冇檔，panel 唔存在。", file=sys.stderr)
+                      "（project seed／之前上傳）或已有有效 cache；如果兩樣都冇，panel 唔存在。",
+                      file=sys.stderr)
             raise Fail("status display 核對唔過", EXIT_FAIL)
 
         print(f"核對結果：PASS（en={disp.get('en')}、panel={disp.get('panel')}、"
@@ -624,7 +632,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="列 ports/panels/ 型號（唔使板、唔使 pyserial）")
     ap.add_argument("--port", help="序列埠（例 COM5／/dev/cu.usbmodem*）；--list／--dry-run 可省")
     ap.add_argument("--profile", metavar="ID",
-                    help="型號 profile＝ports/panels/<ID>.json 檔名（大小寫不敏感；冇 id 欄位）")
+                    help="型號 profile＝ports/panels/<ID>.json 檔名（大小寫不敏感；可寫 ID 或 ID.json；冇 id 欄位）")
     ap.add_argument("--rotation", type=int, choices=[0, 90, 180, 270],
                     help="覆寫 descriptor panel.rotation（預設用 descriptor）")
     ap.add_argument("--color-order", choices=["RGB", "BGR"],
@@ -636,7 +644,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--addr", type=lambda v: int(v, 0), default=None, metavar="0xCID",
                     help="目標位址（STATUS 單播；FILE 指令亦用；預設廣播）")
     ap.add_argument("--no-upload", action="store_true",
-                    help="跳過上傳 descriptor（FAT 已有檔，例如 project seed／之前上傳）；仍會改 driver.json")
+                    help="跳過上傳 descriptor（FAT 已有來源檔或有效 cache）；仍會改 driver.json")
     ap.add_argument("--no-reboot", action="store_true",
                     help="寫完 confirm＋release FAT（file_mode=0），唔 reboot")
     ap.add_argument("--dry-run", action="store_true",

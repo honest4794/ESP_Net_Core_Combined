@@ -66,6 +66,7 @@ typedef enum {
     NC_CACHE_TBL_OWNER_STATE,
     NC_CACHE_TBL_OWNER_SCHED,
     NC_CACHE_TBL_OWNER_TEST,
+    NC_CACHE_TBL_OWNER_TFT,        // TFT 面板 cache（tft.ncst；boot 由 tft_cache 打包）
     NC_CACHE_TBL_OWNER_N,
 } nc_cache_tbl_owner_t;
 

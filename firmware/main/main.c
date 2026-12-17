@@ -387,12 +387,15 @@ static const char k_readme_ui_fonts[] =
     "  icons_16.bin    圖示 16 px\n"
     "冇檔就用內嵌字型。\n";
 
-// TFT 驅動目錄：firmware 只讀 FAT `/data/tft/<ID>.json`；出廠預置由 project data/tft seed。
+// TFT 驅動來源目錄：boot 由 tft_cache 掃描 → `/data/cache/tft.ncst`（loader 只讀 cache）。
+// 出廠預置由 project data/tft seed（每次開機缺檔補回）。
 static const char k_readme_tft[] =
     "# tft/ — TFT 面板驅動（FAT）\n"
     "\n"
     "一個檔一個型號：<ID>.json。檔名＝driver.json 的 TFT.profile（JSON 內唔使 id）。\n"
-    "firmware 只讀呢個目錄；冇檔＝panel 唔存在（冇內嵌 driver／冇 fallback）。\n"
+    "boot 時 tft_cache 會將所選 <ID>.json 打包成 /data/cache/tft.ncst；loader 只讀 cache。\n"
+    "有有效 cache 之後，刪 <ID>.json 都照 boot；改 <ID>.json 內容會自動 rebuild。\n"
+    "來源同 cache 都冇＝panel 唔存在（冇內嵌 driver／冇 fallback）。\n"
     "上傳／切換：tools/panel_use.py --port <PORT> --profile <ID>；或 USB MSC／WebMaster。\n"
     "微調：複製一份改名（例 ST7789_slow.json）、改內容、TFT.profile 改嗰個名。\n";
 
@@ -493,7 +496,8 @@ static void seed_dirs(void)
         MSC_MOUNT_POINT "/ui/fonts",
         // 外部任務（.nct）放這裡；ncm 開機掃描 /data/pixel/effects + /data/tasks。
         MSC_MOUNT_POINT "/tasks",
-        // TFT 驅動（2026-12-17 FAT-only）：<ID>.json；出廠預置由 project data/tft seed。
+        // TFT 驅動來源（2026-12-17 FAT 來源＋cache）：<ID>.json → boot 打包 /data/cache/tft.ncst；
+        // 出廠預置由 project data/tft seed。
         MSC_MOUNT_POINT "/tft",
     };
     for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
@@ -534,7 +538,7 @@ static void seed_presets(void)
 #endif
 
     // TFT 出廠預置（project data/tft/*.json → FAT /data/tft/<name>.json）：
-    // 只係「燒錄時預先放去 FAT」；runtime loader 仍然只讀 FAT（冇內嵌 driver fallback）。
+    // 只係「燒錄時預先放去 FAT」；boot 由 tft_cache 打包 /data/cache/tft.ncst，loader 只讀 cache。
     {
         size_t n_tft = 0;
         const nc_tft_seed_t *seeds = nc_tft_seeds_all(&n_tft);

@@ -4,10 +4,11 @@
 // 呢一層只識「panel 語義」（descriptor）同「backend 契約」（nc_tft_bus_ops_t）；
 // 唔識 SPI／I80 細節，亦唔識 LVGL／pixel／NC4。所有總線經同一個 tft 入口顯示。
 //
-// 2026-12-17（TFT 驅動統一）：型號 class 層退場；型號差異全部由 FAT 上嘅 descriptor
-// `/data/tft/<profile>.json` 表達。**冇內嵌 pack、冇 fallback**——冇檔＝明示失敗。
-// repo 嘅型號庫喺 ports/panels/（只做來源，唔入 firmware）；出廠預置由 project
-// data/tft/ seed 去 FAT（main.c）。
+// 2026-12-17（TFT 驅動統一）：型號 class 層退場；型號差異全部由 descriptor 表達。
+// **cache 流程（用家定案）**：boot 時 owner 由 FAT `/data/tft/<profile>.json` 打包成
+// `/data/cache/tft.ncst`（tft_cache.c，同其他 cache 一樣入字典／manifest）；呢個 loader
+// **只讀 cache**。有 cache 後來源 <ID>.json 刪咗都照 boot；來源改咗會自動 rebuild。
+// 冇內嵌 pack、冇 fallback；repo 型號庫 `ports/panels/` 只做來源，唔入 firmware。
 #include "nc_tft.h"
 
 #include <stdarg.h>
@@ -20,15 +21,9 @@
 #include "freertos/task.h"
 #include "nc_tft_ctrl.h"
 #include "nc_tft_panel.h"
+#include "tft_cache.h"
 
 static const char *TAG = "tft";
-
-// 裝置 FAT 上嘅驅動目錄；host test 可以用 -DNC_TFT_PANEL_DIR="..." 指去 temp dir。
-#ifndef NC_TFT_PANEL_DIR
-#define NC_TFT_PANEL_DIR "/data/tft"
-#endif
-
-#define PANEL_PATH_MAX   256
 
 typedef struct {
     bool                      ready;
@@ -53,7 +48,7 @@ typedef struct {
     uint16_t                  raw_h;
     uint16_t                  view_w;
     uint16_t                  view_h;
-    char                      src[8];        // 一律 "fat"（保持 status display 相容）
+    char                      src[8];        // 一律 "cache"（loader 只讀 cache）
     uint32_t                  draws;
     uint32_t                  pixels;
     uint32_t                  fail;
@@ -88,74 +83,32 @@ static bool parse_into(const char *json, size_t len, nc_panel_t *out, const char
     return true;
 }
 
-// FAT /data/tft/<profile>.json：**唯一** runtime 驅動來源。冇檔／壞檔／太大＝明示失敗，
-// 唔會 fallback 任何內嵌嘢（firmware 根本冇 driver pack）。型號＝profile＝檔名。
-static bool load_panel(const char *id, nc_panel_t *out)
+// loader：只讀 `/data/cache/tft.ncst`（由 tft_cache.c 喺 boot 由來源 JSON 打包）。
+// 唔會讀 /data/tft/*.json；冇有效 cache＝明示失敗，唔會 fallback 任何內嵌嘢。
+static bool load_panel(const char *prof, nc_panel_t *out)
 {
-    if (id == NULL || id[0] == '\0') {
-        set_err("TFT profile 未填");
-        return false;
-    }
-    // 容忍 profile 寫成 "ST7789.json"（同檔名一樣）；內部一律用 stem（檔名唔包 .json）。
-    char stem[NC_PANEL_ID_MAX];
-    const char *prof = id;
-    const size_t ilen = strlen(id);
-    if (ilen > 5) {
-        const char *t = id + ilen - 5;
-        if (t[0] == '.' && (t[1] == 'j' || t[1] == 'J') &&
-            (t[2] == 's' || t[2] == 'S') && (t[3] == 'o' || t[3] == 'O') &&
-            (t[4] == 'n' || t[4] == 'N')) {
-            size_t sl = ilen - 5;
-            if (sl >= sizeof(stem)) {
-                ESP_LOGE(TAG, "TFT profile 太長：%s（上限 %u 字元）", id,
-                         (unsigned)(sizeof(out->id) - 1));
-                set_err("profile 太長（上限 %u 字元）", (unsigned)(sizeof(out->id) - 1));
-                return false;
-            }
-            memcpy(stem, id, sl);
-            stem[sl] = '\0';
-            prof = stem;
-        }
-    }
-    if (strlen(prof) >= sizeof(out->id)) {
-        ESP_LOGE(TAG, "TFT profile 太長：%s（上限 %u 字元）", prof,
-                 (unsigned)(sizeof(out->id) - 1));
-        set_err("profile 太長（上限 %u 字元）", (unsigned)(sizeof(out->id) - 1));
-        return false;
-    }
-    char path[PANEL_PATH_MAX];
-    snprintf(path, sizeof(path), NC_TFT_PANEL_DIR "/%s.json", prof);
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
-        ESP_LOGE(TAG, "panel %s 唔存在：冇 %s（要用 panel_use.py／USB／WebMaster 上傳，"
-                      "或 project data/tft seed）", prof, path);
-        set_err("panel %s 唔存在（%s）", prof, path);
-        return false;
-    }
     char *buf = malloc(NC_PANEL_JSON_MAX + 1);
     if (buf == NULL) {
-        fclose(f);
         set_err("malloc %u 失敗", (unsigned)(NC_PANEL_JSON_MAX + 1));
         return false;
     }
-    const size_t n = fread(buf, 1, NC_PANEL_JSON_MAX + 1, f);
-    fclose(f);
-    if (n > NC_PANEL_JSON_MAX) {
-        ESP_LOGE(TAG, "FAT %s 太大（>%u B）→ 拒絕", path, (unsigned)NC_PANEL_JSON_MAX);
-        set_err("%s 太大（>%u B）", path, (unsigned)NC_PANEL_JSON_MAX);
+    size_t n = 0;
+    if (!nc_tft_cache_load(prof, buf, NC_PANEL_JSON_MAX + 1, &n)) {
+        ESP_LOGE(TAG, "panel %s 唔存在：冇有效 cache /data/cache/tft.ncst"
+                      "（boot 打包失敗／來源同 cache 都冇）", prof);
+        set_err("panel %s 唔存在（cache 冇）", prof);
         free(buf);
         return false;
     }
-    buf[n] = '\0';
-    if (!parse_into(buf, n, out, "fat")) {
+    if (!parse_into(buf, n, out, "cache")) {
         free(buf);
         return false;
     }
     free(buf);
     // 型號＝檔名（JSON 內唔使／唔會有 id；舊檔有 id 都忽略）。
     snprintf(out->id, sizeof(out->id), "%s", prof);
-    snprintf(s_r.src, sizeof(s_r.src), "fat");
-    ESP_LOGI(TAG, "panel %s 來自 FAT %s（%u B）", prof, path, (unsigned)n);
+    snprintf(s_r.src, sizeof(s_r.src), "cache");
+    ESP_LOGI(TAG, "panel %s 來自 cache /data/cache/tft.ncst（%u B）", prof, (unsigned)n);
     return true;
 }
 
@@ -198,7 +151,26 @@ esp_err_t nc_tft_install(const nc_tft_install_cfg_t *cfg)
     }
     memset(&s_r, 0, sizeof(s_r));
 
-    if (!load_panel(cfg->panel_id, &s_r.panel)) {
+    char stem[NC_PANEL_ID_MAX];
+    if (!nc_tft_profile_stem(cfg->panel_id, stem, sizeof stem)) {
+        ESP_LOGE(TAG, "TFT profile 唔合法：%s（只准英數／底線／減號、≤%u 字元）",
+                 cfg->panel_id, (unsigned)(NC_PANEL_ID_MAX - 1));
+        set_err("profile 唔合法（英數／底線／減號、≤%u 字元）",
+                (unsigned)(NC_PANEL_ID_MAX - 1));
+        return ESP_ERR_INVALID_ARG;
+    }
+    // boot 打包：來源 /data/tft/<stem>.json → cache /data/cache/tft.ncst（每次 install 都同步；
+    // 來源冇、cache 有效 → 保留 cache；來源改咗 → rebuild）。之後 load_panel 只讀 cache。
+    const esp_err_t ce = nc_tft_cache_boot(stem);
+    if (ce != ESP_OK) {
+        if (ce == ESP_ERR_NOT_FOUND) {
+            set_err("panel %s 唔存在（來源同 cache 都冇）", stem);
+        } else {
+            set_err("panel %s cache 建立失敗", stem);
+        }
+        return ce;
+    }
+    if (!load_panel(stem, &s_r.panel)) {
         return ESP_ERR_NOT_FOUND;
     }
     s_r.bus = cfg->bus;
