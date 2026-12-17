@@ -12,24 +12,9 @@ if ! python3 "$ROOT/tools/gen_state_keys.py" --check; then
     echo "—— state key schema 唔同步"
     exit 1
 fi
-# 中央示範設定（ports/presets/）：JSON 結構、schema 範圍、四層四任務
-if ! python3 "$ROOT/tools/preset_check.py" --quiet; then
-    echo "—— ports/presets 檢查失敗"
-    exit 1
-fi
-# STATUS.md 係生成物：preset／schema 改過就要 --write-status，否則呢個閘門會失敗
-if ! python3 "$ROOT/tools/preset_check.py" --check-status --quiet; then
-    echo "—— ports/presets/STATUS.md 過期（跑 python3 tools/preset_check.py --write-status）"
-    exit 1
-fi
 # 狀態儲存預算文件：schema／value key 改過就要 --write
 if ! python3 "$ROOT/tools/state_budget.py" --check >/dev/null; then
     echo "—— docs/03_notes/state-storage-budget.md 過期（跑 python3 tools/state_budget.py --write）"
-    exit 1
-fi
-# 中央示範 preset ↔ 硬件＋project pair：防止 project 只更新一部分
-if ! python3 "$ROOT/tools/sync_preset_pairs.py" --check >/dev/null 2>&1; then
-    echo "—— preset pair drift（跑 python3 tools/sync_preset_pairs.py --check 睇詳情）"
     exit 1
 fi
 # 面板 descriptor＋TFT cache（ports/TFT/＋project data/tft/；NCTFT／src=cache）：schema／命令可解析／參數長度／腳位唔准出現

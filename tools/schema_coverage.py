@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S6：schema 覆蓋率報告——字典宣告的每個 key，喺真實 config 檔案裡面對唔對得上。
 
-    python3 tools/schema_coverage.py                 # 全部 project／preset 摘要
+    python3 tools/schema_coverage.py                 # 全部 project 摘要
     python3 tools/schema_coverage.py --config ports/project/S3/ESP32-S3-Matrix-LED-Textkit/data/config -v
     python3 tools/schema_coverage.py --write docs/03_notes/schema-coverage.md
 
@@ -116,8 +116,6 @@ def check(docs: dict, keys: list) -> dict:
 
 def configs() -> list[Path]:
     out = sorted((ROOT / "ports/project").glob("*/*/data/config"))
-    out += sorted((ROOT / "ports/presets").glob("*/config"))
-    out += sorted((ROOT / "ports/presets").glob("*/data/config"))
     return out
 
 
