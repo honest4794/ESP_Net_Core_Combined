@@ -31,7 +31,9 @@
     · `/data/config/driver.json` 唔存在（或 0 B／壞 JSON／冇 TFT 段）＝error 並提示，
       **唔會**建立新 config、唔會覆寫；`/data/tft/` 會自動 mkdir。
       （流程上 descriptor 可能已經上傳；driver.json 一定唔改，工具會 confirm 已上傳嘅檔再交還 FAT。）
-    · FAT 權限：寫入前 claim（`file_mode=1`）；做完 reboot 由開機交還，或者 `--no-reboot`
+    · FAT 權限：寫入前 claim（`file_mode=1`）；如果 storage 已經係 `mode=app`（例如
+      平時 app 模式、USB 冇交 FAT 出去），`claim` 會回 `switch failed` 但寫入唔需要 claim
+      → 工具照繼續（真機 2026-12-17 驗證）。做完 reboot 由開機交還，或者 `--no-reboot`
       明確 release（`file_mode=0`）。中途失敗會盡量 confirm 已寫入嘅檔再 release。
     · `--no-upload`：跳過上傳 descriptor（假設 FAT 已有來源檔，例如 project seed／之前上傳，
       或者已有有效 cache）；仍會改 driver.json。
@@ -319,6 +321,26 @@ def _must(label: str, cmd: list[str], timeout: float = 120.0):
     return p
 
 
+def _claim_fat(args: argparse.Namespace) -> None:
+    """claim FAT（file_mode=1）；已經係 mode=app 時 claim 會 switch failed，但寫入照得。
+
+    2026-12-17 真機 CP-F 實測：storage.mode=app 時 `nc4_file.py claim` 回
+    `file_mode=1 mode=app (switch failed)`（exit 1），但 file put／delete 正常。
+    呢個唔係錯誤，只係 FAT 已經由裝置接管；照繼續，唔好叫用家再 claim。
+    """
+    print("→ claim FAT（file_mode=1；寫入前接管）")
+    p = _spawn(_nc4_file_cmd(args, "claim"), label="claim FAT", timeout=60.0)
+    _show(p)
+    if p.returncode == 0:
+        return
+    out = (p.stdout or "") + "\n" + (p.stderr or "")
+    if "mode=app" in out:
+        print("  FAT 已經係 app 模式（mode=app；switch failed 係正常）→ 寫入唔需要 claim，照繼續")
+        return
+    raise Fail("claim FAT（file_mode=1；寫入前接管）失敗（exit %d）" % p.returncode,
+               EXIT_FAIL)
+
+
 # ─────────────────────────── 開機後核對 ───────────────────────────
 
 def wait_status_display(args: argparse.Namespace) -> tuple[dict | None, str]:
@@ -455,7 +477,7 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
         if args.addr is None:
             print("  WARN 冇 --addr：FILE 指令用廣播；STATUS 廣播預設 DROP，開機後唔會自動核對")
 
-        _must("claim FAT（file_mode=1；寫入前接管）", _nc4_file_cmd(args, "claim"))
+        _claim_fat(args)
         claimed = True
 
         # 上傳 descriptor（--no-upload 就跳過）；driver.json 之後才讀／改。
