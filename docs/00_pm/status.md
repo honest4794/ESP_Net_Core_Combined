@@ -24660,3 +24660,4 @@ records CRC。原本 §7.781 嘅限制不變。
   - 證據註：`board_display_after.txt`／`board_display_cache_only.txt` 係 **partial capture**（完整 JSON 見 `board_display_final.txt`）；`status sys.idf=6dcfd938` 係 build env 污染（工具鏈／bootloader v6.1.1；見上）；`rst` final=11（`board_sys_final.txt`）。
 - **commit／push**：`6dcfd938`（cache flow firmware）＋`00c7f3bf`（`fix(panel_use): 真機 mode=app 時 claim switch failed 唔再當錯（照寫入）`；host tool only、firmware artifact 不變）＋下一個 docs commit；**未 push**。證據：`artifacts/board_evidence_summary.md`、`artifacts/board_*`（before／ota／display／boot／panel_use／board_files）。
 - **文件**：`../03_notes/tft-display.md` §5／§8、`../03_notes/cache-files.md` §10.1、`../03_notes/cache-dictionary.md` §11、`../02_guides/driver-config.md` §2.5、`../03_notes/fat-ownership.md`、`../../ports/panels/README.md`、`tft-generic-architecture.md`、`panel-descriptor-plan.md`、`../README.md`、`AGENTS.md`。
+- **Verifier T15 證據審核 PASS（66/66）**。
