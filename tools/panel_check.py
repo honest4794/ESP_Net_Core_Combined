@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""面板 descriptor 驗證器（schema v2；內嵌 `ports/_panels/`＋型號庫 `ports/_panel_lib/`）。
+"""面板 descriptor 驗證器（schema v2；型號庫 `ports/panels/`＋project seed `data/tft/`）。
 
 為什麼要有呢支工具：
     面板型號差異全部用文件表達（初始化指令／顯示指令／模式設定）。文件錯 = 開機黑屏，
-    所以喺 build 之前就要擋：schema、數值範圍、命令可解析、參數長度、型號 id 唯一、
+    所以喺 build／上傳 FAT 之前就要擋：schema、數值範圍、命令可解析、參數長度、
     以及「腳位唔准出現喺 descriptor」（腳位永遠在 wiring.json）。
 
-    2026-12-17（TFT 驅動統一）：schema v2 — init 上限 64、data ≤40 B、variants 逐層
-    疊加（每層 ≤16 條、key 由 "1" 連續）、init_delay_ms／init_repeat／reset；
-    預設同時驗 `ports/_panels/`（內嵌）同 `ports/_panel_lib/`（型號庫）。
+    2026-12-17（FAT-only 定案）：schema v2 — init 上限 64、data ≤40 B、variants 逐層
+    疊加（每層 ≤16 條、key 由 "1" 連續）、init_delay_ms／init_repeat／reset。
+    **檔名＝型號 profile**（`TFT.profile`）；descriptor 冇 `id` 欄位（有都會被忽略）。
+    預設驗 `ports/panels/`（型號庫）＋所有 `ports/project/*/*/data/tft/*.json`（project seed）。
 
 用法：
-    python3 tools/panel_check.py                 # 預設：_panels＋_panel_lib（存在嘅）
+    python3 tools/panel_check.py                 # 預設：ports/panels/＋所有 project data/tft/
     python3 tools/panel_check.py --json          # 機器可讀
     python3 tools/panel_check.py --dir <path>    # 只驗一個目錄
 
@@ -26,10 +27,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PANELS_DIR = ROOT / "ports" / "_panels"
-PANEL_LIB_DIR = ROOT / "ports" / "_panel_lib"
-# 預設驗兩個目錄（存在嗰個）；--dir 就只驗指定嗰個。
-DEFAULT_DIRS = (PANELS_DIR, PANEL_LIB_DIR)
+PANELS_DIR = ROOT / "ports" / "panels"
+PROJECTS_DIR = ROOT / "ports" / "project"
 # 舊名（單一目錄）；保留畀舊 caller／文件引用。
 DEFAULT_DIR = PANELS_DIR
 
@@ -38,17 +37,24 @@ COLOR_FORMATS = {"RGB565_BE", "RGB565_LE", "RGB888"}
 REGS_REQUIRED = ("slpout", "madctl", "colmod", "caset", "raset", "ramwr",
                  "inv_on", "inv_off", "dispon")
 # caps 要同 firmware/components/sw/tft/nc_tft_panel.h 一致（超過＝明示錯誤，唔截斷）
-ID_MAX = 23               # NC_PANEL_ID_MAX 24（含 NUL）
 PARAM_MAX = 40            # NC_PANEL_PARAM_MAX（GC9D01 0x6E 用 32 B）
 INIT_MAX = 64             # NC_PANEL_INIT_MAX（GC9A01 50 條）
 VARIANT_MAX = 16          # NC_PANEL_VARIANT_MAX（每層）
 REG_MAX = 16              # NC_PANEL_REG_MAX
 REG_NAME_MAX = 11         # NC_PANEL_NAME_MAX 12（含 NUL）
 JSON_MAX = 16 * 1024      # NC_PANEL_JSON_MAX（FAT descriptor 上限；超過＝拒絕）
+PROFILE_MAX = 23          # 檔名＝TFT.profile（NC_CFG_TFT_PROFILE_MAX 24 含 NUL）
+# 要同 tools/tft_seed_gen.py 的 NAME_RE、tools/board.py 的 TFT_PROFILE_RE 一致。
+PROFILE_RE = re.compile(r"^[A-Za-z0-9_\-]{1,%d}$" % PROFILE_MAX)
 VARIANT_KEYS = ("1", "2", "3")
 RESET_KEYS = ("high_ms", "low_ms", "post_ms", "wait_ms")
 V2_ROOT_KEYS = ("init_delay_ms", "init_repeat", "reset")
 HEX_RE = re.compile(r"^0[xX][0-9A-Fa-f]+$")
+
+
+def is_profile_name(s) -> bool:
+    """檔名＝型號 profile：英數／底線／減號、1..23 字元。"""
+    return isinstance(s, str) and bool(PROFILE_RE.fullmatch(s))
 
 
 class Issues:
@@ -121,6 +127,10 @@ def check_cmd_list(seq, where: str, r: Issues, regs: dict) -> None:
 
 def check_file(path: Path, r: Issues) -> dict | None:
     where = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+    # 檔名＝型號 profile（TFT.profile）；descriptor 冇 id 欄位（有都忽略）。
+    profile = path.stem
+    if not is_profile_name(profile):
+        r.err(where, f"檔名 {profile!r} 要係 profile 名（英數／底線／減號、1..{PROFILE_MAX} 字元）")
     try:
         raw = path.read_bytes()
     except OSError as e:
@@ -162,16 +172,6 @@ def check_file(path: Path, r: Issues) -> dict | None:
             for k in RESET_KEYS:
                 if k in rst:
                     num(rst[k], f"{where}.reset.{k}", r, 0, 5000)
-
-    pid = d.get("id")
-    if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]+", pid or ""):
-        r.err(where, "id 要係英數／底線／減號")
-        pid = None
-    else:
-        if len(pid) > ID_MAX:
-            r.err(where, f"id 長度 {len(pid)} > {ID_MAX}（NC_PANEL_ID_MAX 24 含 NUL）")
-        if path.stem.lower() != pid.lower():
-            r.err(where, f"檔名 {path.stem!r} 要同 id {pid!r} 一致")
 
     # 腳位一定唔可以出現喺 descriptor
     def scan_pins(o, p=""):
@@ -340,7 +340,8 @@ def check_file(path: Path, r: Issues) -> dict | None:
     elif "xy_bytes" in disp and disp["xy_bytes"] not in (1, 2):
         r.err(where, "display.xy_bytes 要係 1 或 2")
 
-    return {"id": pid, "width": w, "height": h}
+    # id 只係畀顯示用（＝檔名）；唔係 descriptor 欄位，亦唔做任何對應檢查。
+    return {"id": profile, "profile": profile, "width": w, "height": h}
 
 
 def check_descriptor(path: Path) -> tuple[dict | None, Issues]:
@@ -353,20 +354,33 @@ def _display_path(p: Path) -> str:
     return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
 
 
-def _dir_label(dirpath: Path) -> tuple[str, bool]:
-    """(目錄標籤, 是否內嵌)。只有 ports/_panels/ 算內嵌（build 時 panel_pack 打包）。"""
-    if dirpath.resolve() == PANELS_DIR.resolve():
-        return "embedded", True
-    if dirpath.resolve() == PANEL_LIB_DIR.resolve():
-        return "library", False
-    return dirpath.name, False
+def _project_seed_dirs() -> list[Path]:
+    """所有 project 的 data/tft/（已排序）。"""
+    return sorted(p for p in PROJECTS_DIR.glob("*/*/data/tft") if p.is_dir())
+
+
+def _dir_kind(dirpath: Path) -> str:
+    """目錄角色：library（ports/panels）／seed（project data/tft）／custom（--dir 其他）。"""
+    resolved = dirpath.resolve()
+    if resolved == PANELS_DIR.resolve():
+        return "library"
+    for seed in _project_seed_dirs():
+        if resolved == seed.resolve():
+            return "seed"
+    return "custom"
+
+
+def default_dirs() -> list[Path]:
+    """預設：ports/panels/ ＋ 所有有 *.json 的 project data/tft/（存在嗰啲）。"""
+    dirs = [PANELS_DIR] + _project_seed_dirs()
+    return [d for d in dirs if d.is_dir() and any(d.glob("*.json"))]
 
 
 def run(dirs: Path | list[Path], as_json: bool) -> int:
     if isinstance(dirs, Path):
         dirs = [dirs]
     r = Issues()
-    targets: list[tuple[Path, str, bool]] = []
+    targets: list[tuple[Path, str]] = []
     for dirpath in dirs:
         if not dirpath.is_dir():
             print(f"ERROR 目錄不存在：{_display_path(dirpath)}", file=sys.stderr)
@@ -374,31 +388,32 @@ def run(dirs: Path | list[Path], as_json: bool) -> int:
         if not sorted(dirpath.glob("*.json")):
             print(f"ERROR {_display_path(dirpath)} 冇 *.json", file=sys.stderr)
             return 2
-        label, embedded = _dir_label(dirpath)
-        targets.append((dirpath, label, embedded))
+        targets.append((dirpath, _dir_kind(dirpath)))
 
-    seen: dict[str, str] = {}
     panels = []
-    for dirpath, label, embedded in targets:
+    for dirpath, kind in targets:
+        # 跨目錄同名合法（型號庫 vs project seed、project seed 之間）；
+        # 同一個目錄大小寫唔分嘅同名就唔得（FAT 同名／tft_seed_gen 都會撞）。
+        seen: dict[str, str] = {}
         for p in sorted(dirpath.glob("*.json")):
             where = _display_path(p)
             info = check_file(p, r)
             if info is None:
                 continue
-            panels.append({**info, "dir": _display_path(dirpath), "embedded": embedded})
-            pid = info["id"]
-            if pid:
-                key = pid.lower()
-                if key in seen:
-                    r.err(where, f"id 重複：{pid}（另一份 {seen[key]}）")
-                else:
-                    seen[key] = where
+            key = p.stem.lower()
+            if key in seen:
+                r.err(where, f"同一個目錄有重複 profile 名：{p.stem}（另一份 {seen[key]}）")
+            else:
+                seen[key] = where
+            panels.append({**info, "dir": _display_path(dirpath), "kind": kind})
 
     counts: dict[str, int] = {}
-    for _dirpath, label, _embedded in targets:
-        counts[label] = sum(1 for p in panels if p["dir"] == _display_path(_dirpath))
-    dirs_meta = [{"dir": _display_path(d), "label": label, "embedded": emb}
-                 for d, label, emb in targets]
+    for _dirpath, kind in targets:
+        counts[kind] = sum(1 for p in panels if p["kind"] == kind)
+    dirs_meta = [{"dir": _display_path(d), "kind": kind,
+                  "files": sum(1 for p in panels
+                               if p["kind"] == kind and p["dir"] == _display_path(d))}
+                 for d, kind in targets]
 
     if as_json:
         print(json.dumps({
@@ -423,16 +438,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", default=None,
-                    help="只驗一個目錄（預設同時驗 ports/_panels/ 同 ports/_panel_lib/）")
+                    help="只驗一個目錄（預設：ports/panels/＋所有 ports/project/*/*/data/tft/）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check", action="store_true", help="同預設行為（run_all gate 用）")
     args = ap.parse_args(argv)
     if args.dir is not None:
         return run(Path(args.dir), args.json)
-    dirs = [d for d in DEFAULT_DIRS if d.is_dir()]
+    dirs = default_dirs()
     if not dirs:
-        missing = "、".join(_display_path(d) for d in DEFAULT_DIRS)
-        print(f"ERROR 目錄不存在：{missing}", file=sys.stderr)
+        print("ERROR 冇任何 descriptor：ports/panels/ 同 ports/project/*/*/data/tft/ 都冇 *.json",
+              file=sys.stderr)
         return 2
     return run(dirs, args.json)
 

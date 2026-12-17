@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""一鍵切換 TFT 型號：本地 descriptor → FAT → driver.json TFT → reboot → status display。
+"""一鍵切換 TFT 型號（FAT-only）：`ports/panels/<ID>.json` → `/data/tft/<ID>.json` ＋ driver.json TFT → reboot → status display。
 
 為什麼要呢支工具：
-    型號差異全部落 descriptor（`ports/_panels/`＝內嵌、`ports/_panel_lib/`＝型號庫）。
-    切換型號＝（1）把 descriptor 上傳去裝置 FAT `/data/panels/<ID>.json`；
-    （2）改 `/data/config/driver.json` 的 `TFT` 段；（3）reboot 後核對 `status display`。
+    TFT 驅動唯一 runtime 來源係裝置 FAT `/data/tft/<ID>.json`（firmware 唔內嵌、冇後備）。
+    `ports/panels/<ID>.json` 係 repo 型號庫：**檔名＝型號 profile＝`TFT.profile`**，冇 `id` 欄位。
+    切換型號＝（1）上傳 descriptor 去 `/data/tft/<ID>.json`；（2）改
+    `/data/config/driver.json` 的 `TFT` 段；（3）reboot 後核對 `status display`。
     呢支工具一次過做齊，唔使手動改 JSON／記住 FAT 權限流程；只改 FAT config，唔係 OTA。
 
 用法：
@@ -16,26 +17,27 @@
     python tools/panel_use.py --port <PORT> --profile ST7789 --no-reboot
 
 規則：
-    · 本地 descriptor 先搵 `ports/_panels/`、再搵 `ports/_panel_lib/`（id 大小寫不敏感）；
-      兩邊都有同一個 id＝error（唔知用邊份）。驗證用 `tools/panel_check.py` 同一套規則。
-    · `TFT.profile` 寫 descriptor 的 canonical `id`；`width/height` 用 descriptor `panel`；
+    · 來源只有 `ports/panels/<ID>.json`（大小寫不敏感；canonical＝檔名 stem，冇 id 欄位）。
+      驗證用 `tools/panel_check.py` 同一套規則。
+    · `TFT.profile` 寫 canonical 檔名；`width/height` 用 descriptor `panel`；
       `rotation/color_order/invert/init_variant` 用 descriptor 預設，CLI 有覆寫就用 CLI。
       `enable` 設 1；driver.json 其他 sections 同 TFT 其他 keys（bus／pipeline／brightness／
       `_comment`…）一律保留。
+    · FAT 路徑：裝置 `/data/tft/<ID>.json`、`/data/config/driver.json`；NC4 FILE 以 FAT 根
+      `/data` 為基準 → `/tft/<ID>.json`、`/config/driver.json`。
     · `/data/config/driver.json` 唔存在（或 0 B／壞 JSON／冇 TFT 段）＝error 並提示，
-      **唔會**建立新 config、唔會覆寫；`/data/panels/` 會自動 mkdir。
-      （流程上 panel 可能已經上傳；driver.json 一定唔改，工具會 confirm 已上傳嘅檔再交還 FAT。）
+      **唔會**建立新 config、唔會覆寫；`/data/tft/` 會自動 mkdir。
+      （流程上 descriptor 可能已經上傳；driver.json 一定唔改，工具會 confirm 已上傳嘅檔再交還 FAT。）
     · FAT 權限：寫入前 claim（`file_mode=1`）；做完 reboot 由開機交還，或者 `--no-reboot`
       明確 release（`file_mode=0`）。中途失敗會盡量 confirm 已寫入嘅檔再 release。
-    · `--no-upload`：跳過上傳 descriptor（假設 FAT 已有或已內嵌）；仍會改 driver.json。
+    · `--no-upload`：跳過上傳 descriptor（假設 FAT 已有檔，例如 project seed 或之前上傳）；
+      仍會改 driver.json。
     · `--no-reboot`：寫完＋confirm＋release，唔 reboot、唔核對。
     · 只改 `TFT` 段（profile／尺寸／方向／顏色／invert／variant）；**唔改** `TFT.bus` 同
       `wiring.json`。由 SPI 換 I80／QSPI 型號要自己改 wiring＋`TFT.bus`（工具會喺開機核對報錯）。
-    · 開機後核對：`status display` 要 `en=1`、`panel=<ID>`、`fail=0`；預設上傳時要
-      `src=fat`。STATUS 廣播預設 DROP，所以要 `--addr 0x<CID>` 單播；冇 `--addr`
-      就照做上傳／reboot，但跳過核對（會明文講）。
-    · NC4 FILE 路徑以裝置 FAT 根（`/data`）為基準：remote 係 `/panels/<ID>.json`、
-      `/config/driver.json`（即 FAT `/data/panels/<ID>.json`、`/data/config/driver.json`）。
+    · 開機後核對：`status display` 要 `en=1`、`panel=<ID>`、`src=fat`、`fail=0`。
+      STATUS 廣播預設 DROP，所以要 `--addr 0x<CID>` 單播；冇 `--addr` 就照做上傳／reboot，
+      但跳過核對（會明文講）。
     · `--list`／`--dry-run` 唔會開 serial，亦唔 require pyserial；真做才 import pyserial。
     · `--settle` 傳畀 `nc4_file.py`（開埠後 settle 秒數）；`nc4.py` 冇呢個旗標。
     · 臨時檔（下載／改寫 driver.json）用系統 temp；寫唔到（受限環境）就 fallback 去
@@ -65,16 +67,15 @@ sys.path.insert(0, str(TOOLS))
 import panel_check  # noqa: E402
 
 PANELS_DIR = panel_check.PANELS_DIR
-PANEL_LIB_DIR = panel_check.PANEL_LIB_DIR
 
 EXIT_OK = 0
 EXIT_FAIL = 1
 EXIT_USAGE = 2
 
 # 裝置 FAT 路徑 ↔ NC4 FILE 路徑（FILE 指令以 FAT 根 /data 為基準）。
-FAT_PANEL_DIR = "/data/panels"
+FAT_PANEL_DIR = "/data/tft"
 FAT_DRIVER = "/data/config/driver.json"
-NC4_PANEL_DIR = "/panels"
+NC4_PANEL_DIR = "/tft"
 NC4_DRIVER = "/config/driver.json"
 
 BOOT_TIMEOUT_S = 30.0
@@ -97,32 +98,31 @@ def rel_path(p: Path) -> str:
 
 # ─────────────────────────── 本地 descriptor ───────────────────────────
 
-def _descriptor_dirs() -> list[tuple[str, Path]]:
-    return [("embedded", PANELS_DIR), ("library", PANEL_LIB_DIR)]
-
-
-def find_descriptor(profile: str) -> tuple[Path, str, bool]:
-    """搵本地 descriptor：(_panels 先、_panel_lib 後)；重複或搵唔到＝Fail(2)。"""
+def find_descriptor(profile: str) -> Path:
+    """喺 `ports/panels/` 搵 `<profile>.json`（大小寫不敏感；canonical＝檔名 stem）。"""
+    if not PANELS_DIR.is_dir():
+        raise Fail("目錄唔存在：ports/panels/", EXIT_USAGE)
     q = profile.strip()
-    if not any(d.is_dir() for _, d in _descriptor_dirs()):
-        raise Fail("兩個目錄都唔存在：ports/_panels/、ports/_panel_lib/", EXIT_USAGE)
-    matches: list[tuple[Path, str, bool]] = []
-    for label, dirpath in _descriptor_dirs():
-        if not dirpath.is_dir():
-            continue
-        for p in sorted(dirpath.glob("*.json")):
-            if p.stem.lower() == q.lower():
-                matches.append((p, label, label == "embedded"))
-    if not matches:
+    if q.lower().endswith(".json"):
+        q = q[:-5]
+    if not panel_check.is_profile_name(q):
         raise Fail(
-            f"本地搵唔到 profile {profile!r}（ports/_panels/ 同 ports/_panel_lib/ 都冇）；"
-            "用 `python tools/panel_use.py --list` 睇可用型號", EXIT_USAGE)
+            f"profile {profile!r} 唔合法（檔名只准英數／底線／減號、1.."
+            f"{panel_check.PROFILE_MAX} 字元）", EXIT_USAGE)
+    files = sorted(PANELS_DIR.glob("*.json"))
+    for p in files:
+        if p.stem == q:          # 精確大小寫優先（Windows 上 Path.is_file() 唔分大小寫）
+            return p
+    matches = [p for p in files if p.stem.lower() == q.lower()]
+    if len(matches) == 1:
+        return matches[0]
     if len(matches) > 1:
-        where = "、".join(f"{rel_path(p)}（{label}）" for p, label, _ in matches)
         raise Fail(
-            f"profile {profile!r} 喺多過一個位置搵到：{where}；重複 id 唔知用邊份——"
-            "請先移走／改名其中一份（`tools/panel_check.py` 都會報）", EXIT_USAGE)
-    return matches[0]
+            f"profile {profile!r} 喺 ports/panels/ 有多過一份（大小寫唔同）："
+            + "、".join(p.name for p in matches), EXIT_USAGE)
+    raise Fail(
+        f"本地搵唔到 profile {profile!r}（ports/panels/ 冇 {q}.json）；"
+        "用 `python tools/panel_use.py --list` 睇可用型號", EXIT_USAGE)
 
 
 def load_checked(path: Path) -> tuple[dict, dict]:
@@ -138,8 +138,8 @@ def load_checked(path: Path) -> tuple[dict, dict]:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise Fail(f"讀唔到 {rel_path(path)}：{e}", EXIT_FAIL)
-    if not isinstance(doc, dict) or not isinstance(info, dict) or not info.get("id"):
-        raise Fail(f"{rel_path(path)}：descriptor 唔完整（冇 id？）", EXIT_FAIL)
+    if not isinstance(doc, dict) or not isinstance(info, dict):
+        raise Fail(f"{rel_path(path)}：descriptor 唔完整", EXIT_FAIL)
     return doc, info
 
 
@@ -198,67 +198,45 @@ def build_tft_updates(doc: dict, args: argparse.Namespace, canonical: str) -> di
 
 # ─────────────────────────── --list ───────────────────────────
 
-def list_panels() -> int:
-    present = [(label, d) for label, d in _descriptor_dirs() if d.is_dir()]
-    if not present:
-        print("ERROR 兩個目錄都唔存在：ports/_panels/、ports/_panel_lib/", file=sys.stderr)
+def list_profiles() -> int:
+    if not PANELS_DIR.is_dir():
+        print("ERROR 目錄唔存在：ports/panels/", file=sys.stderr)
+        return EXIT_USAGE
+    files = sorted(PANELS_DIR.glob("*.json"))
+    if not files:
+        print("ERROR ports/panels/ 冇 *.json", file=sys.stderr)
         return EXIT_USAGE
 
     rows: list[dict] = []
     errors: list[str] = []
-    seen: dict[str, str] = {}
-    dups: set[str] = set()
-    for label, dirpath in present:
-        for p in sorted(dirpath.glob("*.json")):
-            try:
-                doc = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as e:
-                errors.append(f"{rel_path(p)}：讀唔到／唔係合法 JSON：{e}")
-                rows.append({
-                    "id": p.stem, "size": "?", "embedded": label == "embedded",
-                    "where": dirpath.name, "desc": f"（壞檔：{e}）", "dup": False,
-                })
-                continue
-            if not isinstance(doc, dict):
-                errors.append(f"{rel_path(p)}：頂層要係物件")
-                rows.append({
-                    "id": p.stem, "size": "?", "embedded": label == "embedded",
-                    "where": dirpath.name, "desc": "（壞檔：頂層唔係物件）", "dup": False,
-                })
-                continue
-            raw_id = doc.get("id")
-            pid = raw_id if isinstance(raw_id, str) and raw_id else p.stem
-            panel = doc.get("panel") if isinstance(doc.get("panel"), dict) else {}
-            w, h = panel.get("width"), panel.get("height")
-            size = f"{w}x{h}" if isinstance(w, int) and isinstance(h, int) else "?"
-            desc = " ".join(str(doc.get("desc", "")).split())
-            key = pid.lower()
-            dup = key in seen
-            if dup:
-                dups.add(pid)
-                errors.append(f"id 重複：{pid}（{seen[key]} 同 {rel_path(p)}）")
-            else:
-                seen[key] = rel_path(p)
-            rows.append({
-                "id": pid, "size": size, "embedded": label == "embedded",
-                "where": dirpath.name, "desc": desc, "dup": dup,
-            })
+    for p in files:
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            errors.append(f"{rel_path(p)}：讀唔到／唔係合法 JSON：{e}")
+            rows.append({"id": p.stem, "size": "?", "desc": f"（壞檔：{e}）"})
+            continue
+        if not isinstance(doc, dict):
+            errors.append(f"{rel_path(p)}：頂層要係物件")
+            rows.append({"id": p.stem, "size": "?", "desc": "（壞檔：頂層唔係物件）"})
+            continue
+        panel = doc.get("panel") if isinstance(doc.get("panel"), dict) else {}
+        w, h = panel.get("width"), panel.get("height")
+        size = f"{w}x{h}" if isinstance(w, int) and isinstance(h, int) else "?"
+        desc = " ".join(str(doc.get("desc", "")).split())
+        rows.append({"id": p.stem, "size": size, "desc": desc})
 
-    print(f"{'ID':<14} {'尺寸':<10} {'embedded':<9} {'位置':<12} desc")
-    print("-" * 88)
+    print(f"{'ID':<14} {'尺寸':<10} desc")
+    print("-" * 72)
     for r in rows:
-        mark = "  ← 重複 id" if r["dup"] else ""
-        print(f"{r['id']:<14} {r['size']:<10} "
-              f"{('yes' if r['embedded'] else 'no'):<9} {r['where']:<12} {r['desc']}{mark}")
+        print(f"{r['id']:<14} {r['size']:<10} {r['desc']}")
 
-    emb = sum(1 for r in rows if r["embedded"])
-    lib = len(rows) - emb
     if errors:
         for e in errors:
             print(f"ERROR {e}", file=sys.stderr)
         print(f"FAIL — 列出 {len(rows)} 個 descriptor，但 {len(errors)} 個問題", file=sys.stderr)
         return EXIT_FAIL
-    print(f"\n{len(rows)} 個型號（embedded {emb}、library {lib}）；"
+    print(f"\n{len(rows)} 個型號（ports/panels/）；"
           "切換：`--profile <ID>`（先 `--dry-run` 睇會改乜）")
     return EXIT_OK
 
@@ -369,7 +347,7 @@ def wait_status_display(args: argparse.Namespace) -> tuple[dict | None, str]:
     return None, last
 
 
-def verify_display(disp: dict, canonical: str, expect_src: str | None) -> tuple[list[str], str]:
+def verify_display(disp: dict, canonical: str) -> tuple[list[str], str]:
     problems: list[str] = []
     en = disp.get("en")
     if en not in (1, True):
@@ -381,8 +359,8 @@ def verify_display(disp: dict, canonical: str, expect_src: str | None) -> tuple[
     if fail != 0:
         problems.append(f"fail={fail!r}（預期 0）")
     src = disp.get("src")
-    if expect_src is not None and src != expect_src:
-        problems.append(f"src={src!r}（預期 {expect_src}）")
+    if src != "fat":
+        problems.append(f"src={src!r}（預期 fat；FAT-only 冇內嵌後備）")
     extra = "、".join(f"{k}={disp[k]}" for k in ("w", "h", "rot", "fmt", "madctl")
                      if k in disp)
     return problems, extra
@@ -395,20 +373,17 @@ def _print_updates(updates: dict) -> None:
         print("    " + line)
 
 
-def do_dry_run(args: argparse.Namespace, src_path: Path, label: str, embedded: bool,
-               canonical: str, updates: dict, remote_panel: str) -> int:
+def do_dry_run(args: argparse.Namespace, src_path: Path, canonical: str,
+               updates: dict, remote_panel: str) -> int:
     print("DRY-RUN：唔開 serial、唔讀寫裝置；下面係真做時會上傳／改動嘅嘢。")
-    print(f"本地 descriptor：{rel_path(src_path)}（{label}；id={canonical}）")
+    print(f"本地 descriptor：{rel_path(src_path)}（profile={canonical}；repo 型號庫）")
     if args.no_upload:
         print(f"  → 跳過上傳 descriptor（--no-upload）；裝置 FAT {FAT_PANEL_DIR}/{canonical}.json 不變")
-        if not embedded:
-            print("  WARN 型號庫 descriptor 未內嵌；--no-upload 前提係 FAT 已有（或已搬入 "
-                  "ports/_panels/ 再 build），否則 reboot 後 panel 唔存在。")
+        print("    前提：FAT 已有該檔（例如 project seed 或之前上傳），否則 reboot 後 panel 唔存在。")
     else:
         print(f"  → 會上傳：{rel_path(src_path)} → {FAT_PANEL_DIR}/{canonical}.json"
               f"（NC4 FILE {remote_panel}）")
-        if embedded:
-            print("    注意：FAT 優先於內嵌；上傳後 status display 預期 src=fat。")
+        print("    TFT 驅動唯一 runtime 來源係 FAT；上傳後 status display 預期 src=fat。")
     print(f"driver.json：{FAT_DRIVER}（NC4 FILE {NC4_DRIVER}）")
     print("  保留其他 sections 同 TFT 其他 keys（例如 bus／pipeline／brightness／_comment）；"
           "只 merge／覆寫：")
@@ -454,8 +429,8 @@ def do_dry_run(args: argparse.Namespace, src_path: Path, label: str, embedded: b
 
 # ─────────────────────────── 真做 ───────────────────────────
 
-def do_real(args: argparse.Namespace, src_path: Path, label: str, embedded: bool,
-            canonical: str, updates: dict, remote_panel: str) -> int:
+def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
+            updates: dict, remote_panel: str) -> int:
     ensure_serial()
     t0 = time.time()
     claimed = False
@@ -468,7 +443,7 @@ def do_real(args: argparse.Namespace, src_path: Path, label: str, embedded: bool
         driver_read = workdir / "driver.json"
         driver_new = workdir / "driver.new.json"
 
-        print(f"開始切換 TFT：{canonical}（{label}：{rel_path(src_path)}）")
+        print(f"開始切換 TFT：{canonical}（來源：{rel_path(src_path)}）")
         print(f"  裝置 FAT：{FAT_PANEL_DIR}/{canonical}.json、{FAT_DRIVER}")
         print(f"  NC4 FILE：{remote_panel}、{NC4_DRIVER}")
         if args.addr is None:
@@ -481,10 +456,8 @@ def do_real(args: argparse.Namespace, src_path: Path, label: str, embedded: bool
         panel_uploaded_note = ""
         if args.no_upload:
             print("→ 跳過上傳 descriptor（--no-upload）")
-            if not embedded:
-                print("  WARN 型號庫 descriptor 未內嵌；--no-upload 前提係 FAT 已有"
-                      "（或已搬入 ports/_panels/ 再 build），否則 reboot 後 panel 唔存在",
-                      file=sys.stderr)
+            print(f"  假設 FAT {FAT_PANEL_DIR}/{canonical}.json 已有檔"
+                  "（project seed 或之前上傳），否則 reboot 後 panel 唔存在")
         else:
             _must(f"建目錄 {FAT_PANEL_DIR}（NC4 {NC4_PANEL_DIR}）",
                   _nc4_file_cmd(args, "mkdir", NC4_PANEL_DIR))
@@ -584,7 +557,7 @@ def do_real(args: argparse.Namespace, src_path: Path, label: str, embedded: bool
             print("WARN 冇提供 --addr：STATUS 廣播預設 DROP → 跳過開機後 status display 核對。")
             print(f"  切換已寫入並已送 reboot；請自行用 `tools/nc4.py --port <PORT> --addr 0x<CID> "
                   f"status display` 核對 en=1、panel={canonical}、"
-                  f"src={'fat' if not args.no_upload else 'embed/fat'}、fail=0。")
+                  "src=fat、fail=0。")
             return EXIT_OK
 
         print("→ 等起機 ＋ status display 核對")
@@ -596,21 +569,23 @@ def do_real(args: argparse.Namespace, src_path: Path, label: str, embedded: bool
                 "FAT 已寫入；請手動 `tools/nc4.py --port <PORT> --addr 0x<CID> status display` "
                 "核對。", EXIT_FAIL)
 
-        expect_src = None if args.no_upload else "fat"
-        problems, extra = verify_display(disp, canonical, expect_src)
+        problems, extra = verify_display(disp, canonical)
         print("  status display：" + json.dumps(disp, ensure_ascii=False))
         if extra:
             print("  " + extra)
         if problems:
             for m in problems:
                 print(f"  FAIL：{m}", file=sys.stderr)
-            if expect_src is not None and disp.get("src") != expect_src:
-                print("  提示：FAT descriptor 未被採用（src 唔係 fat）——睇開機 log；"
-                      "確認有 confirm、descriptor id 同 profile 一致、JSON 冇被改壞。",
+            if disp.get("src") != "fat":
+                print("  提示：FAT-only 之下 src 應該一律係 fat；如果係其他值，"
+                      "image 可能係舊 build，或者 FAT /data/tft 嘅 JSON 未被採用（睇開機 log）。",
                       file=sys.stderr)
             if disp.get("en") != 1:
                 print("  提示：en=0 → 檢查 wiring.TFT.enable／driver.json TFT.enable／"
                       "tasks.json 有冇 display 任務。", file=sys.stderr)
+            if args.no_upload and (disp.get("panel") != canonical or disp.get("en") != 1):
+                print(f"  提示：--no-upload 假設 FAT {FAT_PANEL_DIR}/{canonical}.json 已存在"
+                      "（project seed 或之前上傳）；如果冇檔，panel 唔存在。", file=sys.stderr)
             raise Fail("status display 核對唔過", EXIT_FAIL)
 
         print(f"核對結果：PASS（en={disp.get('en')}、panel={disp.get('panel')}、"
@@ -646,10 +621,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true",
-                    help="列 ports/_panels（內嵌）＋ports/_panel_lib（型號庫）型號")
+                    help="列 ports/panels/ 型號（唔使板、唔使 pyserial）")
     ap.add_argument("--port", help="序列埠（例 COM5／/dev/cu.usbmodem*）；--list／--dry-run 可省")
     ap.add_argument("--profile", metavar="ID",
-                    help="型號 id（大小寫不敏感；_panels 先、_panel_lib 後；兩邊都有＝error）")
+                    help="型號 profile＝ports/panels/<ID>.json 檔名（大小寫不敏感；冇 id 欄位）")
     ap.add_argument("--rotation", type=int, choices=[0, 90, 180, 270],
                     help="覆寫 descriptor panel.rotation（預設用 descriptor）")
     ap.add_argument("--color-order", choices=["RGB", "BGR"],
@@ -661,7 +636,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--addr", type=lambda v: int(v, 0), default=None, metavar="0xCID",
                     help="目標位址（STATUS 單播；FILE 指令亦用；預設廣播）")
     ap.add_argument("--no-upload", action="store_true",
-                    help="跳過上傳 descriptor（已喺 FAT 或內嵌）；仍會改 driver.json")
+                    help="跳過上傳 descriptor（FAT 已有檔，例如 project seed／之前上傳）；仍會改 driver.json")
     ap.add_argument("--no-reboot", action="store_true",
                     help="寫完 confirm＋release FAT（file_mode=0），唔 reboot")
     ap.add_argument("--dry-run", action="store_true",
@@ -676,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.list:
-        return list_panels()
+        return list_profiles()
     if not args.profile:
         ap.error("要 --profile <ID>（或用 --list 睇型號）")
     if not args.dry_run and not args.port:
@@ -687,15 +662,14 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--settle 要 >= 0")
 
     try:
-        src_path, label, embedded = find_descriptor(args.profile)
-        doc, info = load_checked(src_path)
-        canonical = str(info["id"])
+        src_path = find_descriptor(args.profile)
+        doc, _info = load_checked(src_path)
+        canonical = src_path.stem
         updates = build_tft_updates(doc, args, canonical)
         remote_panel = f"{NC4_PANEL_DIR}/{canonical}.json"
         if args.dry_run:
-            return do_dry_run(args, src_path, label, embedded, canonical,
-                              updates, remote_panel)
-        return do_real(args, src_path, label, embedded, canonical, updates, remote_panel)
+            return do_dry_run(args, src_path, canonical, updates, remote_panel)
+        return do_real(args, src_path, canonical, updates, remote_panel)
     except Fail as e:
         print(f"FAIL：{e}", file=sys.stderr)
         return e.code

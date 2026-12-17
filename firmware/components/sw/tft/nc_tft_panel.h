@@ -80,7 +80,7 @@ typedef struct {
 
 typedef struct {
     uint8_t  version;        // descriptor version（1／2）
-    char     id[NC_PANEL_ID_MAX];
+    char     id[NC_PANEL_ID_MAX];  // ＝ TFT.profile／檔名（由 load_panel 填入；JSON 冇 id 欄位）
     char     desc[NC_PANEL_DESC_MAX];
 
     // transport

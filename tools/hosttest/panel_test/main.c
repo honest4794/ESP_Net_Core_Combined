@@ -1,14 +1,14 @@
-// panel_test — panel descriptor（文件化驅動）＋內嵌 pack 表＋型號庫的 host 測試。
+// panel_test — panel descriptor（文件化驅動）＋型號庫的 host 測試。
 //
-// 驗「文件本身」：pack 表完整、JSON → struct 解析正確、ST7789／ST7796 真值、
+// FAT-only（2026-12-17）：冇內嵌 pack；descriptor 只喺 ports/panels/（repo 來源）。
+// 驗「文件本身」：JSON → struct 解析正確、ST7789／ST7796 真值、
 // schema v2 新欄位（cumulative variants／init_delay_ms／init_repeat／reset／caps）、
-// ports/_panel_lib/ 7 個舊專案 controller 逐個解析＋關鍵數值；
+// ports/panels/ 9 個型號逐個解析＋關鍵數值；
 // 壞 descriptor 會被拒絕。唔需要 IDF／板。
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "nc_panels_gen.h"
 #include "nc_tft_panel.h"
 
 static int fails;
@@ -23,23 +23,6 @@ static void ok(const char *name, int cond)
     } else {
         printf("  PASS %s\n", name);
     }
-}
-
-static int parse_packed(const nc_panel_src_t *src, nc_panel_t *out)
-{
-    char err[96] = {0};
-    return nc_panel_parse(src->json, src->len, out, err, sizeof(err)) ? 1 : 0;
-}
-
-static const nc_panel_src_t *find(const char *id, size_t n)
-{
-    const nc_panel_src_t *all = nc_panels_all(&n);
-    for (size_t i = 0; i < n; i++) {
-        if (strcmp(all[i].id, id) == 0) {
-            return &all[i];
-        }
-    }
-    return NULL;
 }
 
 static char *slurp(const char *path, size_t *len_out)
@@ -182,21 +165,23 @@ static void make_data_cmd(char *dst, size_t cap, int nbytes)
     snprintf(dst + off, cap - off, "]}]");
 }
 
-static void test_packed(void)
+// 核心兩個型號（ST7789／ST7796）：直接讀 ports/panels/<ID>.json。
+static void test_core_panels(const char *dir)
 {
-    size_t n = 0;
-    const nc_panel_src_t *all = nc_panels_all(&n);
-    ok("內嵌 pack 表非空", all != NULL && n > 0);
-    printf("  （pack 咗 %u 個 panel）\n", (unsigned)n);
-
-    const nc_panel_src_t *st = find("ST7789", n);
-    ok("pack 表有 ST7789", st != NULL);
-    if (st == NULL) {
+    printf("· 核心型號（%s：ST7789／ST7796）\n", dir);
+    char path[512];
+    size_t len = 0;
+    char err[96] = {0};
+    snprintf(path, sizeof(path), "%s/ST7789.json", dir);
+    char *json = slurp(path, &len);
+    ok("讀到 ports/panels/ST7789.json", json != NULL);
+    if (json == NULL) {
         return;
     }
     nc_panel_t p;
-    ok("ST7789 descriptor 解析成功", parse_packed(st, &p));
-    ok("id 正確、version=2", strcmp(p.id, "ST7789") == 0 && p.version == 2);
+    ok("ST7789 descriptor 解析成功", nc_panel_parse(json, len, &p, err, sizeof(err)));
+    free(json);
+    ok("version=2（冇 id 欄位；型號＝檔名）", p.version == 2);
     ok("transport=spi、1 line、有 DC",
        p.transport == NC_PANEL_TRANSPORT_SPI && p.lanes == 1 && p.dc);
     ok("raw 240×320", p.width == 240 && p.height == 320);
@@ -247,13 +232,16 @@ static void test_packed(void)
        semantic_cmd_sends(&p) == 5 && semantic_init_delay(&p) == 170 &&
        reset_total(&p) == 210);
 
-    const nc_panel_src_t *st6 = find("ST7796", n);
-    ok("pack 表有 ST7796", st6 != NULL);
-    if (st6 == NULL) {
+    snprintf(path, sizeof(path), "%s/ST7796.json", dir);
+    len = 0;
+    json = slurp(path, &len);
+    ok("讀到 ports/panels/ST7796.json", json != NULL);
+    if (json == NULL) {
         return;
     }
     nc_panel_t q;
-    ok("ST7796 descriptor 解析成功", parse_packed(st6, &q));
+    ok("ST7796 descriptor 解析成功", nc_panel_parse(json, len, &q, err, sizeof(err)));
+    free(json);
     ok("ST7796 version=2、I80 8-bit、320×480",
        q.version == 2 && q.transport == NC_PANEL_TRANSPORT_I80 && q.lanes == 8 &&
        q.width == 320 && q.height == 480);
@@ -417,7 +405,7 @@ static void test_schema_v2(void)
         "\"init\":[{\"op\":\"nope\"}]}", 300, &p, err, sizeof(err)));
 }
 
-// 由舊專案 TFT.py 搬過嚟的 7 個型號（ports/_panel_lib/）；數值同舊碼對照過。
+// 由舊專案 TFT.py 搬過嚟的 7 個型號（ports/panels/）；數值同舊碼對照過。
 static void test_panel_lib(const char *dir)
 {
     printf("· 型號庫（%s）\n", dir);
@@ -478,8 +466,8 @@ static void test_panel_lib(const char *dir)
             printf("      err=%s\n", err);
             continue;
         }
-        snprintf(name, sizeof(name), "%s：version=2、id 同檔名一致", e->id);
-        ok(name, p.version == 2 && strcmp(p.id, e->id) == 0);
+        snprintf(name, sizeof(name), "%s：version=2（型號＝檔名；冇 id 欄位）", e->id);
+        ok(name, p.version == 2);
         snprintf(name, sizeof(name), "%s：transport/尺寸/模式預設", e->id);
         ok(name, p.transport == e->transport && p.lanes == e->lanes &&
                  (p.dc ? 1 : 0) == e->dc && p.width == e->w && p.height == e->h &&
@@ -558,9 +546,9 @@ static void test_panel_lib(const char *dir)
 int main(int argc, char **argv)
 {
     printf("panel_test — 文件化面板 descriptor（schema v2＋型號庫）\n");
-    const char *libdir = (argc > 1) ? argv[1] : "ports/_panel_lib";
+    const char *libdir = (argc > 1) ? argv[1] : "ports/panels";
 
-    test_packed();
+    test_core_panels(libdir);
     test_schema_v2();
     test_panel_lib(libdir);
 

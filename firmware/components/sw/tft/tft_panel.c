@@ -201,13 +201,7 @@ bool nc_panel_parse(const char *json, size_t len, nc_panel_t *out,
         ERR("不是合法 JSON");
     }
 
-    const cJSON *id = cJSON_GetObjectItemCaseSensitive(root, "id");
-    if (!cJSON_IsString(id) || id->valuestring == NULL ||
-        strlen(id->valuestring) >= sizeof(out->id)) {
-        cJSON_Delete(root);
-        ERR("缺／過長 id");
-    }
-    snprintf(out->id, sizeof(out->id), "%s", id->valuestring);
+    // 型號 id ＝檔名／TFT.profile（load_panel 填入）；JSON 內唔需要 `id`（有都忽略）。
     const cJSON *desc = cJSON_GetObjectItemCaseSensitive(root, "desc");
     if (cJSON_IsString(desc) && desc->valuestring != NULL) {
         snprintf(out->desc, sizeof(out->desc), "%s", desc->valuestring);

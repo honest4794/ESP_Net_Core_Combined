@@ -32,7 +32,7 @@ if ! python3 "$ROOT/tools/sync_preset_pairs.py" --check >/dev/null 2>&1; then
     echo "—— preset pair drift（跑 python3 tools/sync_preset_pairs.py --check 睇詳情）"
     exit 1
 fi
-# 面板 descriptor（ports/_panels/＋ports/_panel_lib/）：schema／命令可解析／參數長度／腳位唔准出現
+# 面板 descriptor（ports/panels/＋project data/tft/）：schema／命令可解析／參數長度／腳位唔准出現
 if ! python3 "$ROOT/tools/panel_check.py" >/dev/null; then
     echo "—— panel descriptor 檢查失敗（跑 python3 tools/panel_check.py 睇詳情）"
     exit 1

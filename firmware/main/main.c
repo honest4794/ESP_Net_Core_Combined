@@ -123,6 +123,7 @@
 #include "nc4_udp.h"
 #include "nc_cfg.h"
 #include "nc_port.h"          // build-time 由 hardware/board.json + _chips/*.json 產生
+#include "nc_tft_seed.h"      // build-time 由 project data/tft/*.json 產生（只做 FAT seed）
 
 // nc_cfg_defaults.c 以 weak 方式引用 generated nc_port_usb_kind()：weak undefined
 // symbol **唔會**令 linker 由 libmain.a 抽出 nc_port.o，於是 nc_cfg_usb_default_kind()
@@ -386,6 +387,15 @@ static const char k_readme_ui_fonts[] =
     "  icons_16.bin    圖示 16 px\n"
     "冇檔就用內嵌字型。\n";
 
+// TFT 驅動目錄：firmware 只讀 FAT `/data/tft/<ID>.json`；出廠預置由 project data/tft seed。
+static const char k_readme_tft[] =
+    "# tft/ — TFT 面板驅動（FAT）\n"
+    "\n"
+    "一個檔一個型號：<ID>.json。檔名＝driver.json 的 TFT.profile（JSON 內唔使 id）。\n"
+    "firmware 只讀呢個目錄；冇檔＝panel 唔存在（冇內嵌 driver／冇 fallback）。\n"
+    "上傳／切換：tools/panel_use.py --port <PORT> --profile <ID>；或 USB MSC／WebMaster。\n"
+    "微調：複製一份改名（例 ST7789_slow.json）、改內容、TFT.profile 改嗰個名。\n";
+
 // 框架檔（缺檔才寫、唔覆蓋）。加減 skeleton 只需要改這張表。
 static const struct {
     const char *path;
@@ -398,6 +408,7 @@ static const struct {
     { MSC_MOUNT_POINT "/pixel/modes/README.md",     k_readme_modes },
     { MSC_MOUNT_POINT "/ui/pages/README.md",        k_readme_ui_pages },
     { MSC_MOUNT_POINT "/ui/fonts/README.md",        k_readme_ui_fonts },
+    { MSC_MOUNT_POINT "/tft/README.md",             k_readme_tft },
 };
 
 
@@ -482,6 +493,8 @@ static void seed_dirs(void)
         MSC_MOUNT_POINT "/ui/fonts",
         // 外部任務（.nct）放這裡；ncm 開機掃描 /data/pixel/effects + /data/tasks。
         MSC_MOUNT_POINT "/tasks",
+        // TFT 驅動（2026-12-17 FAT-only）：<ID>.json；出廠預置由 project data/tft seed。
+        MSC_MOUNT_POINT "/tft",
     };
     for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
         if (mkdir(dirs[i], 0777) != 0 && errno != EEXIST) {
@@ -519,6 +532,23 @@ static void seed_presets(void)
 #else
     seed_text(PRESET_RESOURCES_PATH, k_min_resources);
 #endif
+
+    // TFT 出廠預置（project data/tft/*.json → FAT /data/tft/<name>.json）：
+    // 只係「燒錄時預先放去 FAT」；runtime loader 仍然只讀 FAT（冇內嵌 driver fallback）。
+    {
+        size_t n_tft = 0;
+        const nc_tft_seed_t *seeds = nc_tft_seeds_all(&n_tft);
+        for (size_t i = 0; i < n_tft; i++) {
+            char path[64];
+            const int pn = snprintf(path, sizeof path, MSC_MOUNT_POINT "/tft/%s.json",
+                                    seeds[i].name);
+            if (pn <= 0 || (size_t)pn >= sizeof path) {
+                ESP_LOGW(TAG, "TFT seed 名太長：%s", seeds[i].name);
+                continue;
+            }
+            seed_bytes(path, (const uint8_t *)seeds[i].json, seeds[i].len);
+        }
+    }
 
     // UI／pixel 的框架：只建立骨架、唔覆蓋（seed_bytes 見檔就唔動）。
     // 具體內容由用戶／WebMaster 上傳；換韌體清 /data 之後仍然有「擺位＋格式」可依。

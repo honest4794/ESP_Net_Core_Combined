@@ -6,7 +6,6 @@
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "nc_panels_gen.h"
 #include "nc_tft.h"
 #include "nc_tft_bus.h"
 
@@ -201,7 +200,7 @@ static void test_install_and_init(void)
     reset();
     ok("install OK", install(1, true, -1, -1, -1, -1) == ESP_OK);
     ok("panel id", strcmp(nc_tft_panel_id(), "ST7789") == 0);
-    ok("descriptor 來源 embed", strcmp(nc_tft_panel_src(), "embed") == 0);
+    ok("descriptor 來源 fat（唯一來源）", strcmp(nc_tft_panel_src(), "fat") == 0);
     ok("view 320×240（rotation 90）", nc_tft_view_width() == 320 &&
                                       nc_tft_view_height() == 240);
     ok("madctl=0x60", nc_tft_madctl() == 0x60);
@@ -349,7 +348,7 @@ static void test_i80(void)
     ok("install ST7796（kind=I80、8 lanes、DC）",
        install_panel(NC_TFT_LINK_I80, "ST7796", 8, true, -1, -1, -1, -1) == ESP_OK);
     ok("panel id ST7796", strcmp(nc_tft_panel_id(), "ST7796") == 0);
-    ok("descriptor 來源 embed", strcmp(nc_tft_panel_src(), "embed") == 0);
+    ok("descriptor 來源 fat（唯一來源）", strcmp(nc_tft_panel_src(), "fat") == 0);
     ok("view 320×480（rotation 0）", nc_tft_view_width() == 320 &&
                                     nc_tft_view_height() == 480);
     ok("madctl=0x00", nc_tft_madctl() == 0x00);
@@ -488,9 +487,7 @@ static void test_init_v2_fixture(void)
 int main(void)
 {
     printf("tft_test — TFT class 唔綁總線（mock backend／mock HAL）\n");
-    size_t n = 0;
-    const nc_panel_src_t *all = nc_panels_all(&n);
-    ok("pack 表有 descriptor", all != NULL && n > 0);
+    printf("  （驅動由 NC_TFT_PANEL_DIR 嘅 FAT 模擬目錄讀入；冇內嵌 pack）\n");
 
     test_install_and_init();
     test_mode_overrides();
@@ -500,6 +497,19 @@ int main(void)
     test_cumulative_variants();
     test_variant_range();
     test_init_v2_fixture();
+    // 冇檔＝明示失敗（唔會 fallback 任何內嵌 driver）。
+    nc_tft_uninstall();
+    reset();
+    ok("唔存在 panel → ESP_ERR_NOT_FOUND",
+       install_panel(NC_TFT_LINK_SPI, "NOPE", 1, true, -1, -1, -1, 0) == ESP_ERR_NOT_FOUND);
+    ok("last_err 講 panel 唔存在", strstr(nc_tft_last_err(), "唔存在") != NULL);
+    nc_tft_uninstall();
+    // 容忍 profile 寫成 "ST7789.json"（同檔名一樣）；內部用 stem。
+    reset();
+    ok("profile=ST7789.json → 接受", install_panel(NC_TFT_LINK_SPI, "ST7789.json", 1,
+                                                   true, -1, -1, -1, 0) == ESP_OK);
+    ok("panel id 仍係 stem ST7789", strcmp(nc_tft_panel_id(), "ST7789") == 0);
+    nc_tft_uninstall();
 
     printf("—— %d/%d\n", checks - fails, checks);
     return fails == 0 ? 0 : 1;
