@@ -339,6 +339,9 @@ python tools/panel_use.py --port <PORT> --profile ST7789 --no-reboot
 
 真做流程：讀 `ports/panels/<ID>.json`（大小寫不敏感；canonical＝檔名 stem）→ 用 `panel_check`
 同一套規則驗 → `claim`（`file_mode=1`）→ `mkdir /data/tft` → 上傳 `/data/tft/<ID>.json`
+（**真機注意**：板已喺 `storage.mode=app` 時 `claim` 會回 `FAIL file_mode=1 mode=app (switch failed)`；
+**寫入本身唔需要再 claim**。`panel_use.py` 已容忍（`00c7f3bf`，見 `_claim_fat()`））；手動 script 見
+`mode=app` 可直接寫）
 → 讀 `/data/config/driver.json` → 改 `TFT` 段 → 寫返 driver.json → `confirm` 上傳咗嘅檔（清
 `.bak`）→ `reboot` → boot 由來源打包 `/data/cache/tft.ncst` → `status display` 核對
 `en=1`／`panel=<ID>`／`src=cache`／`fail=0`。
@@ -377,17 +380,21 @@ cp ports/panels/ST7789_slow.json ports/project/S3/ESP32-S3-Control-Panel-F/data/
 - 上傳新來源後，下次 boot 會比 CRC 自動 rebuild cache entry。
 - JSON 內就算有 `id` 都會被忽略；profile 名只准英數／底線／減號、≤23 字元。
 
-## 未上板聲明（2026-12-17）
+## 真機／未上板聲明（2026-12-17）
 
-- **ST7789**：唯一之前已上板嘅型號（Control-Panel-F；舊 profile 真機驗證）。
+- **ST7789**：唯一已上板嘅型號（Control-Panel-F；舊 profile 真機驗證）。**2026-12-17 真機 USB 驗證
+  PASS（status §7.789；CP-F `0xEAB4`／COM11）**：OTA 後 `src=embed`→**`src=cache`**；`/data/cache/tft.ncst`
+  3,452 B（count=1）→ 6,856 B（count=2）；`panel_use --profile ST7789_c` PASS；**刪
+  `/data/tft/ST7789_c.json` reboot 仍 boot**（cache-only）；restore ST7789 PASS；claim `mode=app` bug 修
+  `00c7f3bf`（host tool only）。
 - **ST7796（I80）**、**ST7735／GC9A01／GC9D01／ILI9341／NV3030B／RM67162／SH8601**：
   只有 host 驗證（schema／命令數／參數 bytes／delay／reset／repeat／variants／transport）＋舊專案
   `TFT.py` 逐項對照；**未上板**（QSPI 面板亦未有硬件）。
 - **cache 流程**（boot 掃描／merge、NCTFT 寫入、刪來源仍 boot、切換已 cache 型號、來源壞丟
-  entry、字典 STALE→VALID）由 host `tft_test` 覆蓋；**未上真板**。
-- **project seed 每次開機缺檔補回**、**`panel_use.py` 真機 upload／reboot 路徑**：未上真板；
-  只經 build／host／假 subprocess 層＋code review。真機前要預期可能要調 init／方向／offset／
-  reset 時序，以及 cache／seed 寫入時序。
+  entry、字典 STALE→VALID）＋**project seed 每次開機缺檔補回**＋**`panel_use.py` 真機 upload／reboot
+  路徑**：**ST7789 真機 PASS（§7.789）**；其餘 8 個型號／QSPI／跨硬件切換未上真板；
+  `--no-reboot`／`--no-upload` 真機路徑未單獨跑。
+- 未上板型號真機前要預期可能要調 init／方向／offset／reset 時序，以及 cache／seed 寫入時序。
 
 ## 新增型號 5 步
 

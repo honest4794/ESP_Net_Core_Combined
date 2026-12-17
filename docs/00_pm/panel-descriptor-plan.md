@@ -15,7 +15,8 @@
 > **狀態**：2026-12-06 起草；**R1 ✔**（SPI/QSPI＋ST7789 文件化＋renderer，上板，status §7.589）；
 > **R2 ✔**（I80 backend＋config 鏈＋ST7796 I80 descriptor，host 驗證，status §7.591；本板冇 I80 硬件未實機驗）。
 > **R4 ✔（2026-12-17）**（schema v2＋型號庫＋class 層退場；同日 FAT-only 簡化＋cache 流程補正；
-> 只有 ST7789 已上板，其餘 8 個只有 host＋舊碼對照；首版 status §7.786、FAT-only §7.787、cache §7.788）。
+> 只有 ST7789 已上板，其餘 8 個只有 host＋舊碼對照；首版 status §7.786、FAT-only §7.787、cache §7.788；
+> **2026-12-17 真機 USB 驗證（§7.789）：ST7789 cache 流程／seed／`panel_use` PASS（刪來源 reboot 仍 boot）**）。
 > **目標板**：`ports/hardware/S3/ESP32-S3-Control-Panel-F`（ST7789 240×320 SPI）。
 > **前置**：M1/M2 已完成（`drv_spi`＋`drv_tft`＋LVGL＋JSON UI runtime；status §7.587／§7.588）。
 
@@ -248,10 +249,14 @@ init 重複 3 次、ILI9341／RM67162／SH8601 面板專屬 RST 時序。
 
 - **9 個 controller 文件化**（`ports/panels/`）：ST7789、ST7796、ST7735、GC9A01、GC9D01、ILI9341、
   NV3030B、RM67162、SH8601；全部 `version:2` descriptor。
-- **只有 ST7789 已上板**（Control-Panel-F）；ST7796（I80）＋其餘 7 個＋QSPI **未上板**。
+- **只有 ST7789 已上板**（Control-Panel-F；2026-12-17 cache 流程／seed／`panel_use` 真機 PASS，§7.789）；
+  ST7796（I80）＋其餘 7 個＋QSPI **未上板**。
 - 首版（embedded 設計）驗證：status §7.786（歷史；舊碼對照 9/9、T6 218 checks／0 FAIL；labs 已刪）。
 - FAT-only 來源版驗證：status §7.787（歷史）。
-- **cache 流程驗證：status §7.788（`tft_test` 131、`cacheDict_test` fixed 9／reload 11、
-  `cache_admin --selftest`、WebMaster cache tests 39 passed、build／strings）；未上真板。**
+- **cache 流程 host 驗證：status §7.788（`tft_test` 131、`cacheDict_test` fixed 9／reload 11、
+  `cache_admin --selftest`、WebMaster cache tests 39 passed、build／strings）。**
+- **ST7789 真機 USB 驗證：status §7.789（CP-F `0xEAB4`：OTA→`src=cache`；`tft.ncst` 3,452→6,856 B；
+  `panel_use --profile ST7789_c` PASS；刪 `ST7789_c.json` reboot 仍 boot；restore ST7789 PASS；claim bug
+  `00c7f3bf`）→ cache 流程／seed／`panel_use` PASS；其餘 8 個／QSPI 未上真板。**
 - 已知未驗：GC9D01 rotation 180/270（舊 class 自訂 set_window 未搬，見 `tft-driver-unification.md` §4）、
   NV3030B rotation 90/270 的 y_offset 方向。

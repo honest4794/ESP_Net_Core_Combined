@@ -277,6 +277,9 @@ CONFIG_NETCORE_CONTENT=y
 
 - **上板狀態**：9 個 controller 只有 **ST7789 已上板**（Control-Panel-F）；ST7796（I80，本板冇 I80
   面板）＋其餘 7 個＋QSPI 未上板（舊碼逐項對照歷史見 status §7.786；labs 已刪）。
+  **2026-12-17 真機 USB 驗證（§7.789）**：CP-F `0xEAB4`／COM11；OTA 後 `src=embed`→**`src=cache`**；
+  `tft.ncst` 3,452→6,856 B、keys `tft/0` valid、manifest 含 `/cache/tft.ncst`；`panel_use --profile
+  ST7789_c` PASS；**刪 `/data/tft/ST7789_c.json` reboot 仍 boot**（cache-only）；restore ST7789 PASS。
 - **出廠預置（project seed）**：`ports/project/<chip>/<board>/data/tft/<ID>.json` 喺 build 時嵌做
   FAT seed；**每次開機**（同其他 preset 一樣）檢查 `/data/tft/<ID>.json`，**缺檔才寫、已有檔
   （例如你改過）唔覆蓋**。所以手動刪咗 `/data/tft/<ID>.json` 再 reboot 會自動 seed 返（唔使
@@ -326,6 +329,9 @@ python3 tools/panel_use.py --port <PORT> --addr 0x<CID> --profile GC9A01 --no-re
   `driver.json`。`--dry-run` 只印計劃，唔改板。
 - 流程：讀 `ports/panels/<ID>.json` → 驗證 → claim FAT → mkdir `/data/tft` → put
   `/data/tft/<ID>.json`（來源）→ get `/data/config/driver.json` → 改 `TFT`
+  （**真機注意**：板已喺 `storage.mode=app` 時 `claim` 會回 `FAIL file_mode=1 mode=app (switch failed)`；
+  **寫入本身唔需要再 claim**。`panel_use.py` 已容忍（`00c7f3bf`，`_claim_fat()` 見 `mode=app` 就當已
+  接管、照寫）；手動 script 見 `mode=app` 可直接寫，唔好當 claim 失敗＝寫唔到。）
   （`profile`、`width`、`height`、`rotation`、`color_order`、`invert`、`init_variant`；其餘 key／
   其他 device 保留）→ put → confirm → reboot →（有 `--addr` 先）等起機 → `status display` 核對
   `en=1`／`panel=<ID>`／`src=cache`／`fail=0`（reboot 時 boot 會打包 `/data/cache/tft.ncst`）。
@@ -459,6 +465,11 @@ python3 tools/cache_admin.py /cache/tft.ncst                      # 離線睇 NC
 > `profile` 選 profile 名（來源檔名）；descriptor 的 `transport.kind` 會同 config 揀嘅 backend 核對，
 > SPI descriptor 掛 I80／I80 descriptor 掛 SPI 會直接拒絕（唔會靜默錯協議）。
 
+> **2026-12-17 真機 USB 驗證（ST7789；status §7.789）**：OTA 後 `status display` 見 `en=1`／
+> `panel=ST7789`／`src=cache`／`fail=0`；`panel_use --profile ST7789_c` PASS（cache 6,856 B、count=2）；
+> **刪 `/data/tft/ST7789_c.json` reboot 仍 boot**（`panel=ST7789_c`、`src=cache`）；restore ST7789 PASS。
+> 只有 ST7789 真機；其餘 8 個／QSPI 未上板；`--no-reboot`／`--no-upload` 未單獨跑。
+>
 > ⚠ STATUS 預設用**單播**（`--addr`）；FF 廣播 STATUS 預設 DROP（2026-12 政策），
 > 「廣播冇回覆」唔代表板死。
 

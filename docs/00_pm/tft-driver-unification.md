@@ -231,3 +231,39 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
   merge；來源刪咗 entry 保留）；`/data/tft/*.json` 全部會 parse（boot 時間隨檔案數升）；
   cache 內容冇變唔寫（但每次 boot 仍掃／parse 來源）；WebMaster 機器檔檢視器未支援 NCTFT
   （字典頁／verify／cache_admin 支援）。
+
+## 8. 真機 USB 驗證（2026-12-17；CP-F cid 0xEAB4；`6dcfd938`；§7.789）
+
+- **板／環境**：ESP32-S3 Control-Panel-F、cid **0xEAB4（60084）**、Windows **COM11**
+  （USB-Serial-JTAG）、`idf=v6.1.1`。OTA 前：fw `c514c87f-dirty`／app `93886330`／
+  display `src=embed`、panel ST7789、en=1（舊 firmware）。
+- **OTA**：`python tools/ota.py --port COM11 --addr 0xEAB4 artifacts/ESP32-S3-Control-Panel-F.bin`
+  → `WRITE ok（26.4 s，58.6 KB/s）`、`END ok`、`APPLY`；之後 **fw `6dcfd938`／app `d6b78d05`／
+  rst 3**。`status display` → `en=1, panel=ST7789, src=cache, w=320, h=240, rot=90,
+  madctl=96, fmt=1, fail=0`；ui `spec=1, page=control_panel`。**src 由舊 embed → cache**。
+- **FAT（OTA factory reset 之後首次 boot）**：
+  - `/data/tft/ST7789.json` 3368 B（project seed 補回）；
+  - `/data/cache/tft.ncst` **3452 B** → `cache_admin` `nctft／tft`、count=1、ST7789、
+    magic／ver／header／payload CRC／entry CRC 全部 OK；
+  - `/data/cache/keys.ncst` 788 B → `count=9 fixed=9`；**`tft/0 state=valid owner=tft
+    flags=predeclared|derived ver=1 payload=tft.ncst size=3452 source_fp=0xaa6ac9c5 gen=2`**；
+  - `/data/cache/manifest.ncst` 1277 B、20 SET、含 `/cache/tft.ncst`；
+  - `driver.json` TFT `profile=ST7789`、rotation 90、RGB、invert 0。
+- **真機工具 bug（已修 `00c7f3bf`，host tool only）**：`panel_use.py` claim FAT 在
+  `storage.mode=app` 時回 `FAIL file_mode=1 mode=app (switch failed)`（寫入其實唔需要 claim）→
+  工具當錯。修：`_claim_fat()` 見 `mode=app` 當已接管、照繼續；`--no-reboot`／cleanup 不變。
+- **真機 `panel_use`＋cache-only**：
+  - `--profile ST7789_c`（ST7789 嘅 copy；ST7789_c 冇 project seed）→ **PASS**：
+    `en=1, panel=ST7789_c, src=cache, fail=0`（23.6 s）；cache **6856 B／count=2**
+    （ST7789＋ST7789_c）；keys `tft/0 valid size=6856 gen=3`。
+  - **刪 `/data/tft/ST7789_c.json`**（get → 0 B；冇 seed、唔會補回）→ reboot → **照 boot**：
+    `en=1, panel=ST7789_c, src=cache, fail=0`；來源仍 absent；cache 仍 6856 B／count=2。
+    → loader 真係只讀 cache（唔係靠來源檔）。
+  - `--profile ST7789` 還原 → **PASS**（23.7 s）；final `en=1, panel=ST7789, src=cache,
+    fail=0`；driver `profile=ST7789`；cache 6856 B（ST7789＋ST7789_c）。
+  - 開機 log：`tft_cache: cache hit：/data/cache/tft.ncst（2 profiles，6856 B；active=ST7789）`；
+    `tft: panel ST7789 來自 cache /data/cache/tft.ncst（3368 B）`。
+- **未上板**：ST7796（I80）＋其餘 7 個型號＋QSPI 仍**未上真板**；跨硬件換屏未驗；
+  `--no-upload`／`--no-reboot` 真機路徑未單獨跑。ST7789 嘅 cache flow／seed／`panel_use`
+  真機路徑今次已驗；artifact 仍然 `fw=6dcfd938`／1,586,224 B／sha `17faa0bf…2fe58f97`／
+  `git_dirty=false`（`00c7f3bf` 只改 host tool，唔使 rebuild）。詳見 status §7.789。

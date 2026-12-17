@@ -19,7 +19,8 @@
 > （**每次開機缺檔補回** seed 去 FAT；已有檔唔覆蓋）；`TFT.profile`＝檔名（JSON 冇 `id`）。
 > **冇** embed／fallback／`_panels`／`_panel_lib`／`panel_pack`／labs。**只有 ST7789 已上板**；
 > ST7796（I80，本板冇 I80 面板）＋其餘 7 個＋QSPI 未上板。首版（embedded 設計）驗證見 status
-> §7.786、FAT-only 來源版 §7.787、cache 流程 §7.788；細節見
+> §7.786、FAT-only 來源版 §7.787、cache 流程 §7.788；**2026-12-17 真機 USB 驗證（§7.789）：ST7789
+> cache 流程／seed／`panel_use` PASS（CP-F `0xEAB4`；`src=cache`；刪來源 reboot 仍 boot）**；細節見
 > [`tft-driver-unification.md`](tft-driver-unification.md)。**S2b／S3 仍然待做。**
 >
 > **參考**：
@@ -69,7 +70,7 @@ lvgl_task（只生產）── job／2 頁 ring（PSRAM slot）──► render_
   要永久唔 seed 就移除 project `data/tft/` 再 build）。
   切換／微調用 `tools/panel_use.py` 上傳來源＋改 `TFT.profile`＋reboot（或複製改檔名）；
   `ports/_panels`／`ports/_panel_lib`／`tools/panel_pack.py`／`modules/lab/panel_*` 已刪。
-  **只有 ST7789 已上板；ST7796（I80）＋其餘 7 個＋QSPI 未上板**。
+  **只有 ST7789 已上板**（2026-12-17 cache 流程／seed／`panel_use` 真機 PASS，§7.789）；ST7796（I80）＋其餘 7 個＋QSPI 未上板。
 - **總線種類＝backend**：`nc_tft_bus_ops_t` 有 `cmd()`／`set_window()`／`write_pixels()`／
   `present()`／`wait_idle()`／`lanes()`／`has_dc()`＋`caps`；CASET／RASET 交 backend，
   renderer 管 offset／rotation／MADCTL／init。
@@ -92,7 +93,7 @@ lvgl_task（只生產）── job／2 頁 ring（PSRAM slot）──► render_
 | P5 | **panel 控制（RST／BL／TE）直接 GPIO＋LEDC** | 板子用 I2C expander（XL9555）／PMIC 就唔通用；亦令 `sw/` 直接摸 GPIO，違反「硬件擁有權」。**◐ 部分（S1）**：`nc_tft_ctrl_ops_t`＋GPIO／LEDC 預設實作；expander／PMIC 未有實作。 |
 | P6 | **panel descriptor 只覆蓋 command panel** | 冇 `mode: framebuffer`／frame buffer 尺寸／porch／pclk 等 RGB／DSI 參數；RGB 面板資料無處可放。**❌ 未做（S3）**。 |
 | P7 | **read-ID／自動選型未做** | 同一 firmware 換 panel 要改 `driver.json`；舊專案有 read-ID probe 計劃（R3）。**❌ 未做**（換型號仍要改 `TFT.profile`／`panel_use.py`）。 |
-| P8 | **型號庫太少** | 只有 ST7789／ST7796；舊專案 9 個控制器（ST7735／GC9A01／ILI9341／NV3030B／RM67162／SH8601…）。**✅ 已處理（R4 2026-12-17）**：9 個 controller 全部文件化（repo 型號庫 `ports/panels/`；FAT 來源＋cache）；只有 ST7789 已上板，其餘 8 個未上板。 |
+| P8 | **型號庫太少** | 只有 ST7789／ST7796；舊專案 9 個控制器（ST7735／GC9A01／ILI9341／NV3030B／RM67162／SH8601…）。**✅ 已處理（R4 2026-12-17）**：9 個 controller 全部文件化（repo 型號庫 `ports/panels/`；FAT 來源＋cache）；ST7789 cache 流程真機 PASS（§7.789），其餘 8 個未上板。 |
 | P9 | **chunk／PSRAM 記憶體策略散落** | 32 KB 分塊、PSRAM 直送、DMA-capable buffer 規則喺各 backend／task 各寫一次；舊專案有 `buffer_alloc`／chunked session 統一。**◐ 部分（S2a）**：PSRAM→SPI internal bounce 已落地；chunk 32 KB 統一未做（S2b）。 |
 
 ## 2.5 輸出層邊界（用家提醒 2026-12-09）
@@ -170,7 +171,7 @@ bus_spi / bus_i80 / bus_rgb / bus_dsi（司機層；esp_lcd 或自研）
 | **S2a ✅** | display backend 搬入 `render_task`（面板／stage 鏈／overlay／submit／亮度）；`lvgl_task` 只生產頁面 job；2 頁 ring（PSRAM double buffer）＋背壓；PSRAM→SPI internal bounce | 已達：host 41/41、build 0x18a5f0；上板 `fail=0`／`drops=0`、underflow 0；滾動頁率 13.4→18.5 頁/s（+38%）、靜止 14.1→20.6（+46%）；`h_int` 48.5→31.6 KB（最終 lazy 30.9）；display-only（pixel=n）補 LCD-only render task，production OTA `en=1/fail=0` |
 | **S2b** | async 輸出：`write_pixels` 回 token；backend 用 double buffer／等待上一筆完成；continuous window（`begin/present`）；chunk 32 KB 統一 | stage 同 SPI 真重疊；`fail=0`；host test＋上板 soak |
 | **S3** | RGB framebuffer backend（P4 用 esp_lcd／IDF 6.1）＋ TE 同步；descriptor schema 加 framebuffer 段 | P4 RGB 面板上板（有硬件才做）；模擬／host 測試 |
-| **S4 ◐（R4 ✔ 2026-12-17；FAT 來源＋cache 流程）** | **型號庫（由舊專案搬 9 個 controller）已落地**：descriptor schema v2；**FAT 來源＋cache**——repo 型號庫 `ports/panels/`（9 個，唔入 firmware）、來源 FAT `/data/tft/<ID>.json`、`tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT；loader 只讀；`src=cache`）、`TFT.profile`＝檔名（JSON 冇 `id`）、project `data/tft/` seed；`panel_use` 切換；冇 embed／fallback／`_panels`／`_panel_lib`／`panel_pack`／labs；**read-ID probe／自動選 profile 未做** | 首版 R4 驗證（embedded 設計）見 status §7.786；FAT-only 來源版 §7.787；cache 流程 §7.788；**只有 ST7789 已上板**；ST7796（I80）＋其餘 7 個＋QSPI 未上板 |
+| **S4 ◐（R4 ✔ 2026-12-17；FAT 來源＋cache 流程；ST7789 真機 ✔）** | **型號庫（由舊專案搬 9 個 controller）已落地**：descriptor schema v2；**FAT 來源＋cache**——repo 型號庫 `ports/panels/`（9 個，唔入 firmware）、來源 FAT `/data/tft/<ID>.json`、`tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT；loader 只讀；`src=cache`）、`TFT.profile`＝檔名（JSON 冇 `id`）、project `data/tft/` seed；`panel_use` 切換；冇 embed／fallback／`_panels`／`_panel_lib`／`panel_pack`／labs；**read-ID probe／自動選 profile 未做** | 首版 R4 驗證（embedded 設計）見 status §7.786；FAT-only 來源版 §7.787；cache 流程 §7.788；**ST7789 真機 §7.789（cache 流程／seed／`panel_use`／cache-only PASS）**；ST7796（I80）＋其餘 7 個＋QSPI 未上板 |
 | **S5** | 多 display／mirror／rotation 組合（如需要） | 按需求 |
 
 ## 5. 主要風險
@@ -189,7 +190,7 @@ bus_spi / bus_i80 / bus_rgb / bus_dsi（司機層；esp_lcd 或自研）
 > 補正 **cache 流程**（boot 掃來源→`/data/cache/tft.ncst`、loader 只讀 cache、`src=cache`）；
 > 舊 `_panels`／`_panel_lib`／labs 已刪。read-ID 自動選型仍屬未做。設計契約
 > [`tft-driver-unification.md`](tft-driver-unification.md)、首版數字 status §7.786（歷史）、
-> FAT-only 來源版 §7.787（歷史）、cache 流程 §7.788、未上板清單
+> FAT-only 來源版 §7.787（歷史）、cache 流程 §7.788、真機 §7.789、未上板清單
 > [`tft-display.md`](../03_notes/tft-display.md) §8。
 
 ## 6. 需要用家拍板

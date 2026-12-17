@@ -293,6 +293,14 @@ CONFIG_LV_DEF_REFR_PERIOD=16
 > （**歷史**）；**cache 流程**驗證見 [status §7.788](../00_pm/status.md)（`tft_test` 131、`panel_test`
 > 108、`run_all` 45/45、`cacheDict_test` fixed 9／reload 11、`cache_admin --selftest`（37 checks）、WebMaster cache
 > tests 39 passed）；**T13 verifier PASS**。ST7796、其餘 7 個型號同 QSPI **未上板**（§8）。
+>
+> **2026-12-17 真機 USB 驗證（cache 流程；status §7.789）**：CP-F `0xEAB4`／COM11；OTA `c514c87f-dirty`
+> →`6dcfd938`（app `d6b78d05`、`src=embed`→**`src=cache`**）；`/data/cache/tft.ncst` 3,452 B（count=1）
+> → 6,856 B（count=2）；`panel_use --profile ST7789_c` PASS；**刪 `/data/tft/ST7789_c.json` reboot
+> 仍 boot**（`panel=ST7789_c`、`src=cache`、`fail=0`）＝cache-only 證明；restore ST7789 PASS；
+> claim `mode=app` bug 修 `00c7f3bf`（host tool only）。工具鏈／bootloader `ESP-IDF v6.1.1`；app `status
+> sys.idf=6dcfd938`（build env `GIT_DIR` 污染；非功能）；`board_display_after`／`board_display_cache_only`
+> 係 partial capture（完整 final 見 `board_display_final.txt`）。
 > 下面係 2026-12-05 首次上板時嘅記錄，保留作歷史。
 
 **關鍵陷阱（真機踩過／查證）**
@@ -443,15 +451,16 @@ python3 tools/panel_use.py --port <PORT> --addr 0x<CID> --profile GC9A01 --dry-r
 | ST7796（I80） | **未上板** | descriptor 已有（R2）、host 驗證（`tft_test`／`i80_backend_test`）；本板冇 I80 面板（舊專案 config 16-bit 未接通） |
 | ST7735、GC9A01、GC9D01、ILI9341、NV3030B、RM67162、SH8601 | **未上板** | 只有 host 驗證＋舊專案程式碼逐項對照（首版 2026-12-17）；全部 `version:2` descriptor |
 | QSPI（RM67162／SH8601） | **未上板** | 本 repo 冇 QSPI 面板；`nc_spi_bus` 協議 `0x02`／`0x32`＋無參數命令 1 byte dummy `0x00` 同舊專案一致，但未有實機 |
-| cache 流程（boot 掃來源→`tft.ncst`；刪來源仍 boot／rebuild／壞來源／cache 壞） | **未上真板** | host `tft_test` 131（cache flow：多 profile、刪來源仍 boot、切換已 cache 型號、rebuild、壞 cache、全冇→NOT_FOUND）＋`cacheDict_test` 11 entries／fixed 9＋`cache_admin --selftest`（37 checks）＋WebMaster cache tests 覆蓋；NCTFT 32 profiles／64 KB；**冇 LRU**；boot parse 全部來源；WebMaster 機器檔檢視器未支援 NCTFT；板上未做新一輪上板 |
-| project seed → FAT（每次開機缺檔補回） | **未上真板** | 改動後未做新一輪上板；`tft_seed_gen`／seed 寫入只經 build＋host／code review |
-| `panel_use.py` 真機 upload／reboot 路徑 | **未上真板** | 只經假 subprocess 層＋code review |
+| cache 流程（boot 掃來源→`tft.ncst`；刪來源仍 boot／rebuild／壞來源／cache 壞） | **ST7789 真機 PASS（§7.789）** | 2026-12-17 CP-F `0xEAB4`：OTA → `src=cache`；`tft.ncst` 3,452→6,856 B（count=1→2）；**刪 `ST7789_c.json` reboot 仍 boot**＝cache-only；host `tft_test` 131＋`cacheDict_test` fixed 9／reload 11＋`cache_admin`（37 checks）＋WebMaster 39 passed；NCTFT 32 profiles／64 KB；冇 LRU；boot parse 全部來源；WebMaster 機器檔檢視器未支援 NCTFT；其餘 8 個／QSPI 未上真板 |
+| project seed → FAT（每次開機缺檔補回） | **ST7789 真機 PASS（§7.789）** | OTA factory reset 後 `/data/tft/ST7789.json` 3,368 B 由 seed 補回；`ST7789_c` 冇 seed → 刪來源後只靠 cache |
+| `panel_use.py` 真機 upload／reboot 路徑 | **ST7789 真機 PASS（§7.789）** | `--profile ST7789_c`／`ST7789` PASS（23.6／23.7 s）；真機發現 claim 喺 `mode=app` 回 `switch failed` → 修 `00c7f3bf`；`--no-reboot`／`--no-upload` 未單獨跑 |
+| 跨硬件型號切換（不同面板） | **未上真板** | 只有 ST7789 硬件；ST7789→ST7789_c（同一硬件、另一 profile）真機 PASS |
 | GC9D01 rotation 180/270 | **未驗** | 舊 class 自訂 `set_window`（反轉座標）未搬；新 renderer 同舊 LVGL 路徑一致（直接邏輯座標＋MADCTL），要真機才確認 |
 | NV3030B rotation 90/270 的 offset | **未驗** | `y_offset:20` 只在 rotation 0 對照；旋轉後 offset 方向未經真機 |
 
-- **已上板**：只有 ST7789（Control-Panel-F 240×320 SPI，2026-12-05 首版）；2026-12-17 首版統一、
-  FAT-only 來源版同 cache 流程之後嘅行為以 host test／build 為主，**未另做新一輪上板目視**；
-  要上板確認就照 §7.3 切換，`status display` 核 `panel`／`src=cache`／`fail`。
+- **已上板**：只有 ST7789（Control-Panel-F 240×320 SPI，2026-12-05 首版）。2026-12-17 真機 USB 驗證
+  （§7.789）已覆蓋 **cache 流程／seed／`panel_use`／cache-only 開機**；畫面顏色／方向／可讀性仍**未由 AI
+  目視確認**（§6）。要上板確認就照 §7.3 切換，`status display` 核 `panel`／`src=cache`／`fail`。
 - **舊碼對照（2026-12-17 首版 embedded 設計；labs 已刪，結果保留 status §7.786）**：
   `modules/lab/panel_port_lab/` 9/9 一致（3 PASS＋6 PASS*，0 FAIL）；獨立期望表
   `modules/lab/panel_verify_lab/` 218 checks（204 PASS、14 PASS*、0 FAIL）。PASS* 全部已記錄：

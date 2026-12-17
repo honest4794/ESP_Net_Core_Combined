@@ -466,8 +466,11 @@ STALE ──owner clear────────────▶ EMPTY
   `VALID`。
 - **manifest**：寫成功 `note_file("/cache/tft.ncst")`（NCMANIF SET）；刪 cache → forget（下次 boot
   重建）；`.tmp`／`.bak` 不入索引。
-- **未上板**：host `tft_test` 131（多 profile／刪來源仍 boot／切換已 cache 型號／rebuild／壞 cache／
-  全冇→NOT_FOUND）；`cacheDict_test` fixed 9／reload 11；cache 流程**未上真板**。
+- **真機驗證（2026-12-17；ST7789 CP-F `0xEAB4`；status §7.789）**：OTA 後 `/data/cache/tft.ncst`
+  3,452 B（count=1）；`panel_use --profile ST7789_c` 後 6,856 B（count=2）；**刪 `/data/tft/ST7789_c.json`
+  reboot 仍 boot**（`panel=ST7789_c`、`src=cache`）＝cache-only；keys `tft/0` valid、size 跟 cache、
+  manifest 含 `/cache/tft.ncst`。host `tft_test` 131／`cacheDict_test` fixed 9／reload 11；**ST7789 PASS**；
+  其餘 8 個型號／QSPI／跨硬件切換未上真板。
 
 ---
 
@@ -889,7 +892,7 @@ python3 tools/cache_admin.py ./keys.ncst
 
 | 項目 | 現時狀態 | 影響／備註 |
 |---|---|---|
-| **TFT cache（2026-12-17）** | **未上真板**；只有 host（`tft_test` 131／`cacheDict_test`／`cache_admin`／WebMaster tests）＋build／strings | NCTFT count ≤32、payload ≤64 KB；**冇 LRU**（來源刪 entry 保留）；cache 記住全部見過嘅 profile（刪來源照 boot）；**boot parse 全部來源**；來源壞 active＝明示失敗；**WebMaster 機器檔檢視器未支援 NCTFT**（`cache_admin.py` 有 `_parse_tft`）；TFT 冇 cache_tbl slot；real generated `tft.ncst` `cache_admin.validate_payload` payload_ok（profiles 11）；見 §2.12／status §7.788。 |
+| **TFT cache（2026-12-17）** | **ST7789 真機 PASS（§7.789；CP-F `0xEAB4`）**：OTA→`src=cache`；`tft.ncst` 3,452→6,856 B（count=1→2）；**刪 `ST7789_c.json` reboot 仍 boot**＝cache-only；keys `tft/0` valid、manifest 含 `/cache/tft.ncst`；其餘 8 個／QSPI 未上真板（host `tft_test` 131／`cacheDict_test`／`cache_admin`／WebMaster tests 覆蓋） | NCTFT count ≤32、payload ≤64 KB；**冇 LRU**（來源刪 entry 保留）；cache 記住全部見過嘅 profile（刪來源照 boot）；**boot parse 全部來源**；來源壞 active＝明示失敗；**WebMaster 機器檔檢視器未支援 NCTFT**（`cache_admin.py` 有 `_parse_tft`）；TFT 冇 cache_tbl slot；real generated `tft.ncst` `cache_admin.validate_payload` payload_ok（profiles 11）；見 §2.12／status §7.788／§7.789。 |
 | **Pixel 來源仍然 boot 全掃 JSON** | 字典持久化 `MODE`／`LAYOUT`，owner incremental reconcile；但 pixel layer 開機仍然掃 `/data/pixel` JSON 去發現 effects／map／modes／registry；**未有持久化 pixel catalog／真 incremental source discovery** | boot 仍然要讀／驗 JSON；「唔使重掃 pixel JSON」係 future work。本輪唔可以宣稱已做到。 |
 | 字典 save 成本／容量 | 每次 mutation 整份 `keys.ncst` 重寫（tmp→rename）；`generation++`；無 batching／journal；1024 entries（internal fallback 128） | 大 dictionary／頻繁 mode 切換會多 FAT 寫；滿咗 dynamic upsert 失敗。 |
 | Fixed `source_fp`／`payload_crc` | `source_fp` per-domain opaque；`payload_crc` 只有 CFG 填，其餘 0；字典唔會驗 payload bytes | 唔可以跨 domain 比較；verify 唔重算 CRC（只讀頭 64 B magic／ver＋size）；各格式自身 CRC 仍由 firmware／Web parser 驗。 |
@@ -922,6 +925,14 @@ bash tools/hosttest/run_all.sh
   `tft_test` **131/131**（cache flow：多 profile、刪來源仍 boot、切換已 cache 型號、rebuild、壞
   cache、全冇→NOT_FOUND）；`cacheDict_test` **fixed 9／reload 11**；`panel_test` 108；
   `cache_admin.py --selftest` **37 checks OK**；WebMaster cache tests **39 passed**；real generated `tft.ncst` `cache_admin.validate_payload` → payload_ok（profiles 11）；**T13 verifier PASS**（詳見 status §7.788）。
+- **2026-12-17 真機 USB（ST7789；status §7.789）**：CP-F `0xEAB4`／COM11；OTA `6dcfd938` 後 `src=cache`；
+  `/data/cache/tft.ncst` 3,452 B（count=1）→ `panel_use --profile ST7789_c` 6,856 B（count=2）；
+  **刪 `/data/tft/ST7789_c.json` reboot 仍 boot**（`panel=ST7789_c`、`src=cache`、`fail=0`、來源 absent）→
+  **cache-only 真機證明**；`keys.ncst` 788 B fixed 9＋`tft/0` valid（`source_fp=0xaa6ac9c5`）；manifest 1,277 B
+  20 SET 含 `/cache/tft.ncst`；boot log `tft_cache: cache hit（2 profiles，6856 B；active=ST7789）`；
+  restore ST7789 PASS；`panel_use` claim `mode=app` bug 修 `00c7f3bf`（host tool only）；工具鏈／bootloader
+  `ESP-IDF v6.1.1`、app `status sys.idf=6dcfd938`（build env 污染）；`board_display_after`／`cache_only`
+  係 partial capture（完整 final 見 `board_display_final.txt`）。
 - 之前（2026-12-15，WSL Ubuntu）：`run_all` 45/45；`cache_admin.py --selftest` 33 checks（fixed 8）。
 - 同 cache 直接相關：
   | 測試 | 覆蓋 |
@@ -957,8 +968,9 @@ python -m pytest -q
 ### 10.3 上板／Web live validation（本輪摘要）
 
 > ⚠ **2026-12-17**：以下 1–8 係 **2026-12-15 舊驗證**（當時 fixed 8、10 entries）；之後字典加
-> TFT cache（fixed 9／kind 11／owner 10）。TFT cache 只有 host／build／strings 驗證，**未上板**，
-> 見 status §7.788。
+> TFT cache（fixed 9／kind 11／owner 10）。TFT cache host／build／strings 驗證見 §7.788；
+> **ST7789 真機 USB 驗證 PASS 見 status §7.789**（OTA→`src=cache`、`tft.ncst` 3,452→6,856 B、
+> 刪來源 reboot 仍 boot、keys `tft/0` valid、manifest 含 `/cache/tft.ncst`）；其餘 8 個／QSPI 未上板。
 
 Lead 已完成嘅 live validation（詳細 build／OTA／最終數字見 `status.md` §7.780–§7.783）：
 
@@ -1020,7 +1032,7 @@ Lead 已完成嘅 live validation（詳細 build／OTA／最終數字見 `status
 | [`04_evolution/cache-plan-history.md`](../04_evolution/cache-plan-history.md) | 更舊 plan（2026-12-14；已過時） | 追溯舊計劃；**唔好照做** |
 | [`status.md`](../00_pm/status.md) §7.770–§7.779 | **過程記錄**（2026-12-14～15；`.ncc` 年代／舊 API） | 查舊上板／舊發現；唔係現況 |
 | [`status.md`](../00_pm/status.md) 最新段 | 本輪最終驗證數字（§7.780–§7.783） | 要最新 build／OTA／上板數字 |
-| [`status.md`](../00_pm/status.md) §7.786–§7.788 | TFT descriptor 統一／FAT-only 來源版／**cache 流程**（最新） | 查 TFT cache 驗證／未上板聲明 |
+| [`status.md`](../00_pm/status.md) §7.786–§7.789 | TFT descriptor 統一／FAT-only 來源版／cache 流程／**ST7789 真機 USB 驗證**（最新） | 查 TFT cache 驗證／真機證據／未上板聲明 |
 | [`tft-display.md`](tft-display.md) §2.4／§7 | TFT cache 流程（`tft.ncst`）同 TFT 一般架構 | 改 TFT descriptor／cache |
 | [`state-storage-format.md`](state-storage-format.md) | NCSTATE／NCSTORE／NCMANIF／NCMODES／NCNAMES／NCCFGC／NCRED／NCSCHED／NCDICT 格式 | 改格式／解 blob |
 | [`pixel-storage-layout.md`](pixel-storage-layout.md) | pixel 路徑／副檔名／NCLAYOUT ver 5／NCNAMES | 改 pixel 儲存 |

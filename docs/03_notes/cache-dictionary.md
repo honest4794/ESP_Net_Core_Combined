@@ -609,6 +609,10 @@ frontend wired。完整 WebMaster pytest 數量見 [`web_tools/README.md`](../..
 - **2026-12-17（TFT cache 加入後，WSL）**：`run_all` **45/45**；`cacheDict_test` **fixed 9／reload 11
   entries**；`tft_test` **131/131**；`cache_admin.py --selftest` **37 checks OK**；WebMaster cache tests **39 passed**；**T13 verifier PASS**
   （詳見 status §7.788）。
+- **2026-12-17 真機 USB（ST7789；status §7.789）**：`/data/cache/keys.ncst` 788 B → count=9、fixed=9、
+  dynamic=0；`tft/0` state=valid、owner=tft、flags=predeclared|derived、ver=1、payload=tft.ncst、
+  size=3452→6856、source_fp=0xaa6ac9c5、gen=2→3；manifest 1,277 B／20 SET 含 `/cache/tft.ncst`。
+  （工具鏈／bootloader `ESP-IDF v6.1.1`；app `status sys.idf=6dcfd938` 係 build env 污染；見 status §7.789。）
 - 之前（2026-12-15，WSL Ubuntu）：`run_all` **45/45**；`test_cache_tool.py` **39 passed**；
   `cache_admin.py --selftest` **33 checks OK**（當時 fixed 8／10 entries）。
 
@@ -618,7 +622,8 @@ frontend wired。完整 WebMaster pytest 數量見 [`web_tools/README.md`](../..
 
 > ⚠ **2026-12-17**：字典已加 **TFT cache**（kind `tft`=11／owner `tft`=10／fixed **9**／payload
 > `tft.ncst`／ver 1；見 §4.1、§6、§8）。以下 §12 係 **2026-12-15 舊驗證**（當時 fixed 8、10 entries），
-> 保留作歷史；TFT cache 只有 host／build／strings 驗證，**未上板**（見 status §7.788）。
+> 保留作歷史；TFT cache host／build／strings 驗證見 status §7.788；**ST7789 真機 USB 驗證 PASS 見
+> §7.789**（`tft/0` valid、`tft.ncst` 3,452→6,856 B、manifest 含 `/cache/tft.ncst`）；其餘 8 個／QSPI 未上板。
 
 Lead 已完成嘅 live validation 摘要（詳細 build／OTA／最終數字見
 [`../00_pm/status.md`](../00_pm/status.md) §7.780–§7.783）：
@@ -673,7 +678,7 @@ Lead 已完成嘅 live validation 摘要（詳細 build／OTA／最終數字見
 | Dynamic entries 只由 owner reconcile | `MODE`／`LAYOUT` 只會由 pixel_paint cleanup／prebuild／apply／reload 或 names 壞檔清走；如果日後有新 owner 寫 `LAYOUT`／新增 kind，要自己叫 cleanup／保護 fixed；字典本身唔會掃描／自動發現。 |
 | 舊 content-key layout 只作 legacy | `nc_px_layout_cache_file_key()` 仍識別 strict 8-hex `.ncc`，但只用嚟清理；唔會再被 load。舊 `<8hex>.ncc` 唔再係有效 cache 名。 |
 | WebMaster delete 唔改來源 | 只支援刪 `LAYOUT` payload（會重建）；`MODE` entry 唔可以喺 Web 刪（API 409／UI 停用）；要真正移除 mode 要改來源 JSON。 |
-| TFT cache（2026-12-17） | **NCTFT ver 1**：48 B header＋N 個 entry；count **≤32 profiles**、payload **≤64 KB**；cache 記住全部見過嘅 profile（有 cache 後刪 `/data/tft/<ID>.json` 照 boot）；來源改→rebuild；來源壞→丟 entry（active 壞＝明示失敗）；來源同 cache 都冇→`panel <ID> 唔存在`；TFT **冇 cache_tbl slot**（同 schedule 一樣只經字典／manifest）；`/tft` 路徑變→字典 TFT entry STALE；**冇 LRU**（來源刪 entry 保留）；**boot parse 全部來源**；**WebMaster 機器檔檢視器未支援 NCTFT**；real generated `tft.ncst` `cache_admin.validate_payload` payload_ok（profiles 11）；**未上真板**（host `tft_test` 131／`cacheDict_test`／`cache_admin`／WebMaster tests）。 |
+| TFT cache（2026-12-17） | **NCTFT ver 1**：48 B header＋N 個 entry；count **≤32 profiles**、payload **≤64 KB**；cache 記住全部見過嘅 profile（有 cache 後刪 `/data/tft/<ID>.json` 照 boot）；來源改→rebuild；來源壞→丟 entry（active 壞＝明示失敗）；來源同 cache 都冇→`panel <ID> 唔存在`；TFT **冇 cache_tbl slot**（同 schedule 一樣只經字典／manifest）；`/tft` 路徑變→字典 TFT entry STALE；**冇 LRU**（來源刪 entry 保留）；**boot parse 全部來源**；**WebMaster 機器檔檢視器未支援 NCTFT**；real generated `tft.ncst` `cache_admin.validate_payload` payload_ok（profiles 11）；**ST7789 真機 PASS（§7.789）**；其餘 8 個／QSPI 未上板（host `tft_test` 131／`cacheDict_test`／`cache_admin`／WebMaster tests）。 |
 | 上板驗證範圍 | 見 §12；LRU 新制、fault injection、大 layout SHA、上傳 ack 未在本輪重驗；舊 final v2 數字唔可以直接搬。 |
 | `keys.ncst` 唔入 manifest | 係刻意設計（索引唔索引自己）；WebMaster 快取頁直接讀；如果工具只讀 manifest 會見唔到字典／`keys.ncst`，要另外下載。 |
 | 舊文件／舊圖 | `docs/00_pm/px-cache-plan.md`、`docs/04_evolution/cache-plan-history.md`、`status.md` §7.770–§7.779 係舊制／過程記錄；現況以本文件＋`cache-files.md` 為準。 |
