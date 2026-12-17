@@ -1,12 +1,17 @@
-# TFT 驅動：FAT-only＋文件化（2026-12-17 定案）
+# TFT 驅動：FAT-only＋文件化＋cache 流程（2026-12-17 定案）
 
 > **用家定案**：
-> 1. **firmware 唔打包任何 TFT 驅動**；runtime 只讀 FAT；
+> 1. **firmware 唔打包任何 TFT 驅動**；來源係 FAT `/data/tft/<ID>.json`，boot 打包成 cache；
 > 2. 之後透過 FAT 放新驅動（`/data/tft/<ID>.json`）；
 > 3. 燒錄／出廠時可以預先放一份去 FAT（project seed）；
 > 4. `TFT.profile` 同檔名係同一樣嘢；**唔使喺 JSON 內部再寫 `id`／綁定另一個名**；
 > 5. 有時要微調某個驅動 → 複製一份、改名、改內容、設定揀嗰個檔名就得；
 > 6. 臨時要換熒幕 → 放另一個 JSON 上 FAT＋改 `TFT.profile`＋reboot，唔使 rebuild。
+>
+> **同日用家補正（cache 流程）**：TFT 同其他組件一樣走狀態管理員／cache 流程——
+> boot 時掃 `/data/tft/*.json` 打包成 `/data/cache/tft.ncst`（NCTFT）；`tft.c` loader
+> **只讀 cache**，唔再直接讀 `<ID>.json`。**有 cache 之後，刪咗 `<ID>.json` 都照 boot**；
+> 來源改咗就自動 rebuild。cache 記住全部見過嘅 profile（可以切換去已 cache 嘅另一型號）。
 
 ## 0. 一句話
 
@@ -14,13 +19,31 @@
 ports/panels/<ID>.json            repo 型號庫（唯一來源；唔入 firmware）
         │ panel_use.py 上傳
         ▼
-裝置 FAT /data/tft/<ID>.json      ★ 唯一 runtime 驅動來源（冇檔＝明示 panel 唔存在）
+裝置 FAT /data/tft/<ID>.json      ★ 來源（boot 由 tft_cache 掃描／merge）
+        │ boot：/data/tft/*.json → /data/cache/tft.ncst（NCTFT；同其他 cache 一樣）
+        ▼
+裝置 FAT /data/cache/tft.ncst     ★ 唯一 runtime 驅動來源（loader 只讀 cache）
         │ driver.json: TFT.profile = "<ID>"（＝檔名，唔使改 JSON 內任何 id）
         ▼
 nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fallback）
 ```
 
 - **冇** `panel_pack`、**冇** `nc_panels_gen.c`、**冇** embedded fallback、**冇** `_panels`／`_panel_lib` 分家。
+- **cache 流程（2026-12-17 補正）**：
+  - boot（`nc_tft_install` 開頭）`tft_cache.c` 掃 `/data/tft/*.json`：來源有就 parse／normalize／
+    計 CRC；同舊 `/data/cache/tft.ncst` merge（**來源已刪嘅 entry 保留**；來源改咗→rebuild；
+    新來源→加入；來源壞→丟該 entry）；寫 cache（atomic tmp→bak→rename；內容一樣唔重寫）。
+  - `NCTFT` ver 1：48 B header（magic／ver／count／payload_len／payload_crc）＋ N 個 entry
+    `{profile[24], source_crc, json_len, json_crc, JSON}`；count ≤32、payload ≤64 KB；
+    寫 cache 成功先 `nc_cache_tbl_note_file("/cache/tft.ncst")`（NCMANIF SET）；
+    字典 fixed entry：`NC_CACHE_KIND_TFT`（11）／payload `tft.ncst`／owner
+    `NC_CACHE_TBL_OWNER_TFT`／flags PREDECLARED|DERIVED／payload_ver 1；source_fp＝active
+    profile 嘅 source CRC；`/tft` 路徑變 → 字典 TFT entry STALE；下次 boot 重建後 VALID。
+  - **loader 只讀 cache**：`tft.c` → `nc_tft_cache_load()` 讀 `/data/cache/tft.ncst`；
+    `src` 一律 `cache`（唔再係 fat）。
+  - **有 cache 後刪來源**：來源唔存在、cache 有該 profile → 照 boot（連切換去已 cache 嘅
+    另一型號都得）。**來源存在但壞** → 丟 entry、active 壞＝明示失敗（唔用舊 cache 蓋）。
+    兩樣都冇 → `panel <ID> 唔存在`。
 - 加型號＝加一個 `<ID>.json`（放 `ports/panels/` 做來源；上傳 FAT）；切換＝改
   `driver.json` 的 `TFT.profile`（或 `panel_use.py` 一鍵做）。
 - **微調**：例如 `cp ports/panels/ST7789.json ports/panels/ST7789_slow.json` → 改內容 →
@@ -54,10 +77,12 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - caps：`init` 64、每條 data 40 B、每層 variant 16、JSON 16 KB、profile／檔名 23 字元
   （`NC_CFG_TFT_PROFILE_MAX` 24 含 NUL）。
 - 數值只收整數（浮點＝error）；未知 op／mode、非字串欄位、未知 reset key、空 init 全部明示 error。
-- **FAT 路徑**：`/data/tft/<profile>.json`；NC4 FILE 路徑以 FAT 根 `/data` 為基準 →
+- **來源路徑**：`/data/tft/<profile>.json`；NC4 FILE 路徑以 FAT 根 `/data` 為基準 →
   `/tft/<profile>.json`（唔係 `/data/tft/...`；USB MSC／WebMaster 才用 `/data/tft/...`）。
-- 冇檔／解析失敗／太大（>16 KB）→ `panel <profile> 唔存在`／parse error（明示；唔會 fallback 任何內嵌）。
-- `status display.src` 一律 `fat`。
+  **cache 路徑**：`/data/cache/tft.ncst`（NC4 `/cache/tft.ncst`）。
+- 來源冇 + cache 冇／解析失敗／太大（>16 KB）→ `panel <profile> 唔存在`／parse error（明示；
+  唔會 fallback 任何內嵌）。
+- `status display.src` 一律 `cache`。
 - `TFT.profile` 寫 `<ID>` 或 `<ID>.json` 都得（firmware／`panel_use.py`／`board.py` 會 strip
   `.json`）；建議寫 `<ID>`。
 
@@ -92,7 +117,8 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
   - `--port <PORT> --profile <ID> [--addr 0xCID]`：讀 `ports/panels/<ID>.json` → claim FAT →
     mkdir `/data/tft` → put `/data/tft/<ID>.json` → get `/data/config/driver.json` → 改
     `TFT.profile=<ID>`（＋尺寸／rotation／color／invert／variant；保留其他 key）→ put →
-    confirm → reboot → `status display` 核對 `en=1`／`panel=<ID>`／`src=fat`／`fail=0`。
+    confirm → reboot →（boot 打包 `/data/cache/tft.ncst`）→ `status display` 核對
+    `en=1`／`panel=<ID>`／`src=cache`／`fail=0`。
   - `--dry-run`／`--no-upload`／`--no-reboot`／`--rotation`／`--color-order`／`--invert`／
     `--variant`／`--settle`。`--no-upload` 用喺 FAT 已有檔（例如 project seed 或之前上傳）。
 - `tools/panel_pack.py` 已刪（冇 build-time pack）。
@@ -101,16 +127,23 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - `tools/board.py`：`TFT.profile` 只當檔名；project seed `data/tft/<profile>.json` 或
   `ports/panels/<profile>.json` 有就核尺寸／rotation／variant；只喺 library＝warn「未預載」；
   兩處都冇＝warn「要確保 FAT 有檔」；唔會因為唔喺 repo 而 build fail。
+- `tools/cache_admin.py`／`web_tools/webmaster/nccachedict.py`：字典新增 kind `tft`（11）、
+  owner `tft`（10）、fixed 9（payload `tft.ncst`、ver 1）；`cache_admin` 有 `NCTFT` parser。
+  `cache_admin.py --selftest` OK、WebMaster `test_cache_tool.py` 39 passed。
+- `ports/panels/README.md`：加 cache 流程（來源→`tft.ncst`→loader；刪來源仍 boot；多 profile）。
 
 ## 4. 檔案改動
 
-- 核心（lead）：`firmware/components/sw/tft/{tft.c,tft_panel.c,nc_tft_panel.h,CMakeLists.txt}`、
+- 核心（lead）：`firmware/components/sw/tft/{tft.c,tft_cache.c,tft_cache.h,tft_panel.c,nc_tft_panel.h,CMakeLists.txt}`、
   `firmware/components/sw/tft/include/nc_tft.h`、`firmware/main/{main.c,CMakeLists.txt}`、
-  `firmware/components/sys/config/include/nc_cfg_types.h`（profile 24，已做）。
+  `firmware/components/sys/config/include/nc_cfg_types.h`（profile 24，已做）、
+  `firmware/components/sys/cache_tbl/{include/nc_cache_dict.h,include/nc_cache_tbl.h,nc_cache_dict.c,nc_cache_tbl.c}`
+  （kind tft 11／owner tft 10／fixed 9／`/tft` path→dict STALE）。
 - 資料（lead）：`ports/panels/*.json`（9 個，去 `id`）、`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`、
   刪 `ports/_panels/`、`ports/_panel_lib/`、`modules/lab/panel_port_lab/`、`modules/lab/panel_verify_lab/`。
-- 工具（tooling）：`tools/panel_check.py`、`tools/board.py`、`tools/panel_use.py`、
-  `ports/panels/README.md`、`tools/hosttest/run_all.sh` 註解。
+- 工具：`tools/panel_check.py`、`tools/board.py`、`tools/panel_use.py`（src=cache）、
+  `tools/cache_admin.py`、`web_tools/webmaster/nccachedict.py`、`ports/panels/README.md`、
+  `tools/hosttest/run_all.sh` 註解。
 - 測試（lead）：`tools/hosttest/panel_test/{main.c,run.sh}`、`tools/hosttest/tft_test/{main.c,run.sh,fixtures/}`。
 - 文件（docs）：`docs/02_guides/driver-config.md` §2.5、`docs/03_notes/tft-display.md`、
   `docs/00_pm/tft-generic-architecture.md`、`docs/00_pm/panel-descriptor-plan.md`、`docs/README.md`、
@@ -120,8 +153,9 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 
 - [x] 冇 driver pack／fallback（`nc_panels_gen`／`panel_pack` 已刪）；firmware 只有 project seed
   （CP-F／ModeTest 嘅 `data/tft/ST7789.json`）嵌做 FAT seed，唔係 runtime driver；
-- [x] `tft.c` 只讀 `/data/tft/<profile>.json`；冇檔＝明示 error；`src=fat`；`TFT.profile`
-  可寫 `<ID>` 或 `<ID>.json`；
+- [x] boot `tft_cache` 掃 `/data/tft/*.json` → `/data/cache/tft.ncst`（NCTFT 多 profile）；
+  `tft.c` **只讀 cache**；`src=cache`；有 cache 後刪來源仍 boot；來源改自動 rebuild；
+  `TFT.profile` 可寫 `<ID>` 或 `<ID>.json`；
 - [x] `TFT.profile`＝檔名；JSON 冇 `id`／唔綁定（有都忽略）；
 - [x] CP-F `data/tft/ST7789.json` → `tft_seed_gen.py` → `nc_tft_seed.c` → `/data/tft/ST7789.json`
   seed（build 已見 seed table／`strings` 見 `/data/tft`；每次開機缺檔補回，寫入未上真板）；
@@ -131,7 +165,7 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
   `/data/tft/README.md`、seed `ST7789`；冇 `/data/panels`；
 - [x] 文件同步；未上板聲明；本地 commit、未 push。
 
-## 6. 實測結果（2026-12-17，FAT-only 定案）
+## 6. 實測結果（2026-12-17，FAT-only 首版；已被 §7 cache 流程取代）
 
 - **Code commit**：`6235ec10`（`refactor(tft): FAT-only 驅動——firmware 唔打包、只讀 /data/tft；project seed；filename=profile`；含 T10 修正：seed CRLF normalize／length、`tft.c` path 256／過長 `.json` reject）。
   Docs commit：下一個 docs commit（本文件＋guides／notes／plans／README／AGENTS／status）。
@@ -162,3 +196,38 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - **限制**：ST7796 I80 8-bit（舊 config 16-bit）、ST7789/ST7796 pre-delay 10ms 未 encode、
   ST7735/GC9A01/GC9D01 reset +10ms、SH8601 BGR override、GC9D01 自訂 set_window 唔搬、
   QSPI dummy 未上板、parser 少數寬鬆位（FAT 直餵繞過 panel_check）——同 §7.786 記錄。
+
+## 7. Cache 流程（2026-12-17 用家補正；`6dcfd938`）
+
+- **Code commit**：`6dcfd938`（`feat(tft): TFT descriptor 走 cache 流程——boot 打包 tft.ncst；loader 只讀 cache`）；
+  docs commit：下一個 docs commit（本文件＋guides／notes／cache docs／AGENTS／status §7.788）。
+- **新檔**：`firmware/components/sw/tft/tft_cache.c/.h`（NCTFT ver 1；48 B header＋多 profile entry；
+  count ≤32、payload ≤64 KB；CRC32）；`tft.c` loader 只讀 `/data/cache/tft.ncst`，`src` 一律 `cache`。
+- **行為**：boot（`nc_tft_install` 開頭）掃 `/data/tft/*.json` merge 舊 cache；來源刪→entry 保留；
+  來源改→rebuild；新來源→加入；來源壞→丟 entry（active 壞＝明示失敗）；cache 爛→由來源 rebuild；
+  全冇→`panel <ID> 唔存在`；有 cache 後刪來源仍 boot，可切換去已 cache 嘅另一型號；內容冇變
+  唔重寫 FAT；寫成功先 `note_file("/cache/tft.ncst")`。
+- **cache 字典**：`NC_CACHE_KIND_TFT`（11）／`NC_CACHE_TBL_OWNER_TFT`（10）／fixed **9**
+  （`tft.ncst`、ver 1、PREDECLARED|DERIVED）；`/tft` 路徑變→字典 TFT entry STALE；
+  `status cache` 7 slots 不變（同 schedule 一樣只經字典／manifest）。
+- **工具**：`cache_admin.py` kind 11／fixed 9／`NCTFT` parser（selftest **37 checks**）；
+  `nccachedict.py` kind 11／fixed／NCTFT sniff；`panel_use.py` 核 `src=cache`；README 改
+  cache 流程（來源→`tft.ncst`→loader；刪來源；多 profile）。
+- **Host**：`tft_test` **131/131**（cache flow：來源→cache、刪來源仍 boot、切換已 cache 另一型號、
+  cache 爛→rebuild、來源改→rebuild（大細 +1）、全冇→NOT_FOUND）；`panel_test` **108/108**；
+  `run_all` **45/45**；`cache_test`／`cacheFile_test`／`cacheDict_test` OK（fixed 9／reload 11）；
+  `cache_admin --selftest` 37 checks；WebMaster `test_cache_tool.py` **39 passed**；
+  `cache_admin.validate_payload(real tft.ncst)` → payload_ok、profiles 11 個（host test cache）。
+- **Build**（WSL、`idf=v6.1.1`；code commit `6dcfd938` tree clean；build dir 已刪再 rebuild）：
+  rc=0、`fw=6dcfd938`、image `0x183430`＝**1,586,224 B**、sha256
+  **`17faa0bfd5af85a5289f9e109210a977c8a87cc38eb28d7e1c5621612fe58f97`**；245 s；
+  `git_dirty=false`；warnings **18**（既有非 TFT：px 1／render 1／LVGL 16；TFT 0）。
+  `strings`：`NCTFT`、`tft.ncst`、`/data/cache/tft.ncst`、`/cache/tft.ncst`、`tft_cache`、
+  `/data/tft`、`/data/tft/%s.json`；冇 `/data/panels`。比 FAT-only 首版 clean（1,578,960 B）
+  +7,264 B（cache code／dict／README／多 profile 邏輯）。
+- **未上板**：cache 流程（scan／merge／刪來源／切換／dict STALE→VALID／`src=cache`）、seed 寫入、
+  `panel_use` 真機 upload／reboot 全部**未上真板**；只有 ST7789 之前已上板；今輪冇 OTA。
+- **限制**：NCTFT 最多 32 profiles／64 KB payload；cache 唔會 LRU（同 schedule 一樣，靠 boot
+  merge；來源刪咗 entry 保留）；`/data/tft/*.json` 全部會 parse（boot 時間隨檔案數升）；
+  cache 內容冇變唔寫（但每次 boot 仍掃／parse 來源）；WebMaster 機器檔檢視器未支援 NCTFT
+  （字典頁／verify／cache_admin 支援）。
