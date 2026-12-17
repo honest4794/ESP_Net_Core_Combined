@@ -62,7 +62,7 @@
 >   IDF component**：冇 CMakeLists）；**`components/sw/lvgl` 唔需要**——`components/tasks/lvgl_task/` 照舊一手處理
 >   LVGL runtime＋task＋display wrapper（LVGL 9.6 仍 managed fetch）；`web_tools/ui_design/` 工具工作區不變；
 >   `tools/ui_*` 預設讀 `firmware/components/ui/lvgl/`。`ui_spec` 兩邊 PASS＋baseline OK、`ui_page_pack` 12 pages OK；
->   host run_all／CP-F build 進行中；commit 待 lead。
+>   host run_all **45/45**、WebMaster pytest **404 passed／2 skipped**；CP-F build **OK**（249 s；image `0x183460`／1,586,272 B，+32 B；18 warnings／0 errors）；commit **`dff8cec1`**（未 push）。
 > - **2026-12-17 UI 設計分家（§7.791；路徑之後搬入 `firmware/components/ui/lvgl/`，見 §7.792）**：用家定案 WebMaster 工具同 firmware **完全獨立、唔共享 UI 設計**；
 >   舊 root `ui_design/` → **`firmware/components/ui/lvgl/`**（正式版本 snapshot；build 唯一來源；冇 targets／variants）＋
 >   **`web_tools/ui_design/`**（工具工作區：targets／variants／工具 pages；獨立、唔自動入 build）。流程：工具揀
@@ -24727,7 +24727,7 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.792 2026-12-17（UI 設計搬入 `firmware/components/ui/lvgl/`：跟 參考專案擺法；唔開 `components/sw/lvgl`、`tasks/lvgl_task` 照舊一手處理 runtime）— final
 
-> **結論**：用家睇完 參考專案擺法後定案——**firmware 同 UI 設計分開**；**`firmware/components/ui/lvgl/` 放 UI 設計**（原封由 `firmware/ui_design/` 搬入：project.json／ui.json／theme*.json／icons／osd／actions／bindings／fonts／pages／baseline／README；**冇 CMakeLists，唔係 IDF component**）；**`components/sw/lvgl` 唔需要**——「tasks/lvgl_task 如果能完全處理就不需要工具了」→ 唔另開 tool／LVGL library component；`firmware/components/tasks/lvgl_task/` 照舊一手處理 LVGL runtime＋task＋display wrapper（LVGL 9.6 繼續由 managed component fetch）。舊 path `firmware/ui_design/` 冇咗（§7.791 嘅分家結構仍成立；只係正式 snapshot 位置搬入 `components/ui/lvgl`）。`ui_spec.py check`＋`check-baseline`（firmware snapshot＋web_tools 工具）PASS；`ui_page_pack` 12 pages OK；host `run_all`／CP-F build 進行中（待 lead 補數字）；commit 待 lead。
+> **結論**：用家睇完 參考專案擺法後定案——**firmware 同 UI 設計分開**；**`firmware/components/ui/lvgl/` 放 UI 設計**（原封由 `firmware/ui_design/` 搬入：project.json／ui.json／theme*.json／icons／osd／actions／bindings／fonts／pages／baseline／README；**冇 CMakeLists，唔係 IDF component**）；**`components/sw/lvgl` 唔需要**——「tasks/lvgl_task 如果能完全處理就不需要工具了」→ 唔另開 tool／LVGL library component；`firmware/components/tasks/lvgl_task/` 照舊一手處理 LVGL runtime＋task＋display wrapper（LVGL 9.6 繼續由 managed component fetch）。舊 path `firmware/ui_design/` 冇咗（§7.791 嘅分家結構仍成立；只係正式 snapshot 位置搬入 `components/ui/lvgl`）。`ui_spec.py check`＋`check-baseline`（firmware snapshot＋web_tools 工具）PASS；`ui_page_pack` 12 pages OK；host `run_all` **45/45**、WebMaster pytest **404 passed／2 skipped**；CP-F build **OK**（249 s；`0x183460`／1,586,272 B，+32 B；18 warnings／0 errors；`ui_page_pack` 12 頁）；commit **`dff8cec1`**（未 push）。
 
 - **用家定案（原話精神）**：firmware 同 UI 設計分開；`firmware/components/ui/lvgl/` 放 UI 設計；`components/sw/lvgl` 唔需要（若 `tasks/lvgl_task` 能完全處理就唔需要另開工具／library component）。
 - **結構**：
@@ -24736,12 +24736,12 @@ records CRC。原本 §7.781 嘅限制不變。
   - **冇** `firmware/components/sw/lvgl`（`components/sw/` 只有 pixel／tft／plugin 等既有工具層）。
   - `web_tools/ui_design/`＝工具工作區（不變；獨立於 firmware、唔自動入 build）。
   - `firmware/ui_design/` 已冇。
-- **Code／工具路徑（lead 改；未 commit）**：
+- **Code／工具路徑（commit `dff8cec1`）**：
   - `tasks/lvgl_task/CMakeLists.txt` `_nc_ui_dir` → `${CMAKE_CURRENT_LIST_DIR}/../../ui/lvgl`。
   - `firmware/main/CMakeLists.txt` → `../components/ui/lvgl/ui.json`。
   - `tools/ui_page_pack.py`／`ui_spec.py`／`ui_preview.py`／`ui_fontbin.py` 預設 → `firmware/components/ui/lvgl`（工具工作區仍 `--ui-dir web_tools/ui_design`）；`run_all` 訊息；firmware C comments／strings；`web_tools/ui_design` READMEs 路徑已由 lead 換。
 - **流程（不變）**：喺 WebMaster 設計好（`web_tools/ui_design/targets/<design>`）→ 用家講要邊份 → agent／人手抄 `targets/<name>/fw/*.json` 去 `firmware/components/ui/lvgl/pages/`（＋`project.json` pages）→ `python3 tools/ui_spec.py check` → build。兩邊唔會互相讀寫。
-- **驗證**：`ui_spec.py check`＋`check-baseline`（firmware snapshot＋web_tools 工具）PASS；`ui_page_pack` 12 pages OK；host `run_all`／CP-F build 進行中（build 數字待 lead）；WebMaster pytest 之前 404 passed／2 skipped（本輪未見變化）。
+- **驗證**：`ui_spec.py check`＋`check-baseline`（firmware snapshot＋web_tools 工具）PASS；`ui_page_pack` 12 pages OK；host `run_all` **45/45**；WebMaster pytest **404 passed／2 skipped**；CP-F build **OK**（249 s；image `0x183460` = 1,586,272 B；18 warnings／0 errors；`ui_page_pack: 12 page(s) start=control_panel`；build.ninja 讀 `firmware/components/ui/lvgl/`；artifact sha256 `9e694fb7…`；log `artifacts/logs/ui_path_build.log`）。
 - **文件**：`AGENTS.md`（頂部／§0／§3 tree／§15 commands／§17）、`README.md`、`docs/README.md`、`docs/02_guides/ui-design.md`、`docs/02_guides/lvgl-studio.md`、`docs/03_notes/lvgl-wasm-simulator.md`、`docs/00_pm/ui-feature-matrix.md`、`docs/00_pm/display-lvgl-plan.md`、`docs/00_pm/lvgl-ui-framework.md`、`docs/03_notes/display-pipeline.md`、`docs/03_notes/tft-display.md`、`docs/03_notes/ui-style-directions-2026-12-06.md`、`docs/03_notes/control-panel-f-device-2026-12-06.md`、`docs/03_notes/behavior-taxonomy.md`、`firmware/components/ui/lvgl/README.md`、`web_tools/ui_design/README.md`／`targets/README.md`／`variants/README.md`。
 - **歷史**：§7.791（工具／firmware 分家）仍成立，只係正式 snapshot 位置由 `firmware/ui_design/` 搬到 `firmware/components/ui/lvgl/`；舊 path 保留喺 §7.791 歷史。
-- **commit／push**：待 lead（code＋docs；未 push）。
+- **commit／push**：code＋docs **`dff8cec1`**（本 docs 補充喺下一個 commit）；**未 push**。
