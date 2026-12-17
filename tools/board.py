@@ -100,7 +100,9 @@ DRV_KNOWN = {"version", "_comment", "USB", "TFT", "SDcard", "Audio", "PCM5102",
              "LED_WS2812", "LED_PWM", "LED_PCA9685", "LED_APA102",
              "GT1151Q", "HUSB238", "PCA9685", "APA102", "WS2812", "uartMotor",
              "LED", "IMU"}
-PANELS = ROOT / "ports" / "_panels"  # 面板 profile（TFT 等 device 的硬體事實）
+PANELS = ROOT / "ports" / "TFT"  # TFT 型號庫（唯一 source；唔入 firmware；boot 打包 /data/cache/tft.ncst，loader 只讀 cache）
+# TFT.profile＝檔名（＝型號 id）：同 panel_check.PROFILE_RE／tools/tft_seed_gen.py NAME_RE 一致。
+TFT_PROFILE_RE = re.compile(r"^[A-Za-z0-9_\-]{1,23}$")
 BUS_KINDS = {"spi": "SPI", "i2c": "I2C", "uart": "UART", "i2s": "I2S",
              "sdio": "SDIO", "i80": "I80", "rmt": "RMT"}
 
@@ -921,7 +923,68 @@ def _check_tft_pipeline(d: dict, r: Report) -> None:
                     r.err(f"{where}.width={w} 只可以 1..8")
 
 
-def _check_tft(wiring: dict | None, drv: dict | None, r: Report) -> None:
+def _panel_file(dirpath: Path, prof: str) -> Path | None:
+    """喺 dirpath 搵 <profile>.json（大小寫不敏感；精確檔名優先）。"""
+    if not dirpath.is_dir():
+        return None
+    files = sorted(dirpath.glob("*.json"))
+    for p in files:
+        if p.stem == prof:
+            return p
+    for p in files:
+        if p.stem.lower() == prof.lower():
+            return p
+    return None
+
+
+def find_tft_descriptor(prof: str, pdirs: list[Path] | None = None,
+                        default_pdir: Path | None = None) -> dict[str, Path | None]:
+    """TFT descriptor 來源：project seed（default project 優先）→ `ports/TFT/`。
+
+    來源→cache：兩邊都冇唔算 error（裝置 FAT 嘅來源／cache 可能已有檔）。
+    回 {"seed", "seed_project", "library"}；冇就 None。
+    """
+    ordered: list[Path] = []
+    if default_pdir is not None:
+        ordered.append(default_pdir)
+    for p in pdirs or []:
+        if p not in ordered:
+            ordered.append(p)
+    seed: Path | None = None
+    seed_project: Path | None = None
+    for pdir in ordered:
+        f = _panel_file(pdir / "data" / "tft", prof)
+        if f is not None:
+            seed, seed_project = f, pdir
+            break
+    return {"seed": seed, "seed_project": seed_project,
+            "library": _panel_file(PANELS, prof)}
+
+
+def panel_init_variants(panel: dict) -> list[int]:
+    """TFT.init_variant 可選值：0 ＋ variants 連續層 1..N；兼容舊式 `init_variants`。
+
+    schema v2 嘅 variants 係逐層疊加（層 key 由 "1" 連續），所以可選值係 0..N；
+    冇 `variants` 就淨係得 0（唔再當 0..3 全部有效）。舊 descriptor 有寫
+    `init_variants` 就照舊用嗰個 list。
+    """
+    legacy = panel.get("init_variants")
+    if isinstance(legacy, list) and legacy and all(
+            isinstance(v, int) and not isinstance(v, bool) for v in legacy):
+        return legacy
+    out = [0]
+    variants = panel.get("variants")
+    if isinstance(variants, dict):
+        n = 0
+        while n < 3 and str(n + 1) in variants:
+            n += 1
+        out += list(range(1, n + 1))
+    return out
+
+
+def _check_tft(wiring: dict | None, drv: dict | None, r: Report,
+               pdirs: list[Path] | None = None,
+               default_pdir: Path | None = None) -> None:
     """TFT 面板兩層：腳位在 wiring.TFT（hardware），參數在 driver.json:TFT（device）。"""
     w = wiring if isinstance(wiring, dict) else {}
     t = w.get("TFT")
@@ -1000,34 +1063,68 @@ def _check_tft(wiring: dict | None, drv: dict | None, r: Report) -> None:
     if not (isinstance(t, dict) and _int_of(t.get("enable"), 0)):
         r.err("driver.json TFT.enable=1，但 wiring.json 的 TFT 段未 enable／未填腳位")
     prof = d.get("profile")
+    panel: dict | None = None
+    panel_path: Path | None = None
     if not isinstance(prof, str) or not prof:
         r.err("driver.json TFT.profile 未填（例 \"ST7789\"）")
-    elif not ((PANELS / f"{prof}.json").exists() or (CHIPS / f"{prof}.json").exists()):
-        r.err(f"driver.json TFT.profile={prof!r}：ports/_panels/{prof}.json 不存在")
+    elif not TFT_PROFILE_RE.fullmatch(prof[:-5] if prof.lower().endswith(".json") else prof.strip()):
+        r.err(f"driver.json TFT.profile={prof!r} 要係檔名（英數／底線／減號、≤23 字元）")
     else:
-        import json as _json
-        panel = _json.loads((PANELS / f"{prof}.json").read_text(encoding="utf-8")) \
-            if (PANELS / f"{prof}.json").exists() else {}
-        raw = panel.get("panel") or {}
-        for k in ("width", "height"):
-            v = _int_of(d.get(k))
-            if v is None or v <= 0:
-                r.err(f"driver.json TFT.{k} 要係正整數")
-            elif raw.get(k) and v != raw[k]:
-                r.warn(f"driver.json TFT.{k}={v} 同 ports/_panels/{prof}.json 的 {raw[k]} 唔同"
-                       "（例外：面板有 offset／窗口版本先好改）")
-        rot = _int_of(d.get("rotation"), 0)
-        if rot not in (0, 90, 180, 270):
-            r.err(f"driver.json TFT.rotation={rot} 只可以 0/90/180/270")
-        co = d.get("color_order")
-        if co is not None and co not in ("RGB", "BGR"):
-            r.err(f"driver.json TFT.color_order={co!r} 只可以 RGB／BGR")
-        iv = _int_of(d.get("init_variant"), 0)
-        variants = panel.get("init_variants") or [0, 1, 2, 3]
-        if iv not in variants:
-            r.err(f"driver.json TFT.init_variant={iv} 唔在 ports/_panels/{prof}.json 的 "
-                  f"{variants}")
-        _check_tft_pipeline(d, r)
+        if prof.lower().endswith(".json"):
+            prof = prof[:-5]
+        found = find_tft_descriptor(prof, pdirs, default_pdir)
+        seed, seed_pdir, lib = found["seed"], found["seed_project"], found["library"]
+        if seed is not None:
+            panel_path = seed
+            if default_pdir is not None and seed_pdir != default_pdir:
+                r.warn(f"profile {prof} 嘅 project seed 只喺 {rel(seed_pdir)}/data/tft/；"
+                       f"default project {default_pdir.name} 冇 seed（用 default build 時要確保 "
+                       f"FAT /data/tft/{prof}.json 已有檔）")
+        elif lib is not None:
+            panel_path = lib
+            r.warn(f"profile {prof} 未預載（project data/tft/ 冇 seed）；可放 project data/tft/ "
+                   f"做 seed，或用 tools/panel_use.py 上傳 FAT /data/tft/{prof}.json")
+        else:
+            r.warn(f"profile {prof} 喺 project data/tft/ 同 ports/TFT/ 都冇；要確保裝置 FAT "
+                   f"/data/tft/{prof}.json 有檔（可用 tools/panel_use.py 上傳），"
+                   "否則開機 panel 唔存在")
+    if panel_path is not None:
+        try:
+            loaded = json.loads(panel_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            r.err(f"{rel(panel_path)} 讀唔到／唔係合法 JSON：{e}"
+                  "（跑 tools/panel_check.py 睇詳情）")
+        else:
+            if isinstance(loaded, dict):
+                panel = loaded
+            else:
+                r.err(f"{rel(panel_path)} 頂層要係物件（跑 tools/panel_check.py 睇詳情）")
+
+    raw = panel.get("panel") if isinstance(panel, dict) else None
+    raw = raw if isinstance(raw, dict) else {}
+    for k in ("width", "height"):
+        v = _int_of(d.get(k))
+        if v is None or v <= 0:
+            r.err(f"driver.json TFT.{k} 要係正整數")
+        elif raw.get(k) and v != raw[k]:
+            ref = rel(panel_path) if panel_path is not None else "descriptor"
+            r.warn(f"driver.json TFT.{k}={v} 同 {ref} 的 {raw[k]} 唔同"
+                   "（例外：面板有 offset／窗口版本先好改）")
+    rot = _int_of(d.get("rotation"), 0)
+    if rot not in (0, 90, 180, 270):
+        r.err(f"driver.json TFT.rotation={rot} 只可以 0/90/180/270")
+    co = d.get("color_order")
+    if co is not None and co not in ("RGB", "BGR"):
+        r.err(f"driver.json TFT.color_order={co!r} 只可以 RGB／BGR")
+    iv = _int_of(d.get("init_variant"), 0)
+    if iv not in (0, 1, 2, 3):
+        r.err(f"driver.json TFT.init_variant={iv} 只可以 0..3")
+    elif panel is not None:
+        allowed = panel_init_variants(panel)
+        if iv not in allowed:
+            r.err(f"driver.json TFT.init_variant={iv} 唔在 {rel(panel_path)} 的可選值 "
+                  f"{allowed}（0＋variants 連續層 1..N）")
+    _check_tft_pipeline(d, r)
 
 
 def _check_driver_layers(d: Path, drv: dict, wiring: dict | None,
@@ -1196,22 +1293,28 @@ def check_board(d: Path, cfg_common: dict, cfg_port: dict) -> Report:
             r.err(f"driver.json 不是合法 JSON：{e}")
             drv = None
         if isinstance(drv, dict):
-            def walk(o):
+            def walk(o, section: str = ""):
                 if isinstance(o, dict):
                     for k, v in o.items():
                         if k == "profile" and isinstance(v, str):
-                            yield v
+                            yield section, v
                         else:
-                            yield from walk(v)
+                            yield from walk(v, section or k)
                 elif isinstance(o, list):
                     for v in o:
-                        yield from walk(v)
-            for prof in walk(drv):
-                if not ((PANELS / f"{prof}.json").exists() or (CHIPS / f"{prof}.json").exists()):
-                    r.err(f"driver.json 引用 profile {prof!r}，但 ports/_panels/{prof}.json "
+                        yield from walk(v, section)
+            for section, prof in walk(drv):
+                if section == "TFT":
+                    # 來源→cache：TFT.profile 係檔名；seed／型號庫／裝置 FAT 都合法，
+                    # generic walk 唔要求 repo 內存在（由 _check_tft 核尺寸／方向／variant）。
+                    continue
+                elif not ((PANELS / f"{prof}.json").exists() or
+                          (CHIPS / f"{prof}.json").exists()):
+                    r.err(f"driver.json 引用 profile {prof!r}，但 ports/TFT/{prof}.json "
                           f"同 ports/_chips/{prof}.json 都唔存在")
             drv_led_on = _check_driver_layers(d, drv, wiring, cfg_port, r)
-            _check_tft(wiring, drv, r)
+            _check_tft(wiring, drv, r, projects_for_hardware(d),
+                       default_project_for_hardware(d))
             _check_enc(wiring, r)
     else:
         r.warn("沒有 build-time driver.json（只有 USB 配置的板子可以沒有）")

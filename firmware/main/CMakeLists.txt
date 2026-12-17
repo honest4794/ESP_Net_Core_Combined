@@ -141,24 +141,53 @@ foreach(_cfg system network tasks resources)
         list(APPEND _preset_embed "${_preset_out}")
     endif()
 endforeach()
+# ── TFT 出廠預置（project data/tft/*.json → FAT /data/tft/ seed）──
+# ⚠ 呢個唔係 driver pack／runtime fallback：只係「燒錄時預先放去 FAT」嘅 seed。
+# firmware 嘅 TFT loader 只讀 FAT `/data/tft/<profile>.json`，冇內嵌 driver、冇 fallback。
+# 冇 project data/tft/＝空表（唔影響 build）；用家要預置就放 JSON 入 project data/tft/。
+set(_gen_tft_seed "${CMAKE_CURRENT_BINARY_DIR}/tft_seed")
+set(_tft_seed_dir "")
+if(NC_PROJECT_DIR)
+    set(_tft_seed_dir "${NC_PROJECT_DIR}/data/tft")
+endif()
+set(_tft_seed_json "")
+if(NOT CMAKE_SCRIPT_MODE_FILE AND NC_PROJECT_DIR)
+    file(GLOB _tft_seed_json CONFIGURE_DEPENDS "${_tft_seed_dir}/*.json")
+endif()
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_LIST_DIR}/../../tools/tft_seed_gen.py"
+            --dir "${_tft_seed_dir}" --out "${_gen_tft_seed}"
+    RESULT_VARIABLE _tft_seed_rc)
+if(NOT _tft_seed_rc EQUAL 0)
+    message(FATAL_ERROR "tft_seed_gen 失敗（project data/tft）")
+endif()
+if(NOT CMAKE_SCRIPT_MODE_FILE)
+    add_custom_command(
+        OUTPUT "${_gen_tft_seed}/nc_tft_seed.c" "${_gen_tft_seed}/nc_tft_seed.h"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_LIST_DIR}/../../tools/tft_seed_gen.py"
+                --dir "${_tft_seed_dir}" --out "${_gen_tft_seed}"
+        DEPENDS ${_tft_seed_json} "${CMAKE_CURRENT_LIST_DIR}/../../tools/tft_seed_gen.py"
+        COMMENT "project data/tft → TFT 出廠 seed"
+        VERBATIM)
+endif()
 # ── 系統最基礎的預設形狀（同 project 無關）──
-# ui.json 是 repo 全域的 ui_design/ui.json，不是 project 資產；不論這個 project
+# ui.json 是 firmware 正式版本 firmware/components/ui/lvgl/ui.json，不是 project 資產；不論這個 project
 # 有沒有 UI（NC_DISPLAY），都嵌入並在開機 seed 到 /data/ui/ui.json。
 # 為什麼不靠 lvgl_task 的內嵌版本（nc_ui_global_json）：冇 display 的 build 冇
 # 呢個 component，骨架就會少一支 —— 同一份「系統預設形狀」在不同 project 之間
 # 就唔一致，而用家要的正正係「所有 project 一樣」。
 set(_preset_ui "${CMAKE_CURRENT_BINARY_DIR}/preset_ui.json")
-if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../ui_design/ui.json")
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../components/ui/lvgl/ui.json")
     # configure 階段先複製：EMBED_FILES 在 configure 就要見得到檔。
     execute_process(
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_LIST_DIR}/../../ui_design/ui.json" "${_preset_ui}")
+                "${CMAKE_CURRENT_LIST_DIR}/../components/ui/lvgl/ui.json" "${_preset_ui}")
     if(NOT CMAKE_SCRIPT_MODE_FILE)
         add_custom_command(
             OUTPUT  "${_preset_ui}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${CMAKE_CURRENT_LIST_DIR}/../../ui_design/ui.json" "${_preset_ui}"
-            DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../../ui_design/ui.json"
+                    "${CMAKE_CURRENT_LIST_DIR}/../components/ui/lvgl/ui.json" "${_preset_ui}"
+            DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../components/ui/lvgl/ui.json"
             COMMENT "系統預設 ui.json → build")
     endif()
     list(APPEND _preset_embed "${_preset_ui}")
@@ -213,8 +242,8 @@ endif()
 #   PRIV_REQUIRES，2026-11-19 清掉。）
 
 idf_component_register(
-    SRCS "main.c" "nc_wifi.c" "boot.c" ${_gen_c}
-    INCLUDE_DIRS "." "${_gen_dir}"
+    SRCS "main.c" "nc_wifi.c" "boot.c" ${_gen_c} "${_gen_tft_seed}/nc_tft_seed.c"
+    INCLUDE_DIRS "." "${_gen_dir}" "${_gen_tft_seed}"
     PRIV_REQUIRES fatfs esp_timer esp_partition esp_driver_gpio esp_driver_uart esp_driver_sdmmc
               wear_levelling esp_eth esp_netif lwip esp_event esp_psram nvs_flash
               # driver/：匯流排驅動器（對照舊專案 slave/driver/*_drv.py）

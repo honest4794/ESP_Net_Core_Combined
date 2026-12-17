@@ -5,12 +5,16 @@
 //
 // 架構：
 //   LVGL／UI／JPEG… → nc_tft_submit({pixels,rect,fmt})
-//        → 讀 panel descriptor（ports/_panels/<ID>.json，pack 入 firmware；FAT 可覆蓋）
+//        → boot：tft_cache 由 FAT `/data/tft/<profile>.json` 打包 `/data/cache/tft.ncst`
+//          （同其他 cache 一樣入字典／manifest）；loader 只讀 cache（有 cache 後來源可刪）；
+//          冇內嵌 pack／冇 fallback；來源改咗自動 rebuild。
 //        → set_window（descriptor regs.caset/raset + offset）
 //        → backend write_pixels（SPI/QSPI/I80…）
 //
 // TFT 層唔識 pixel／LED／NC4；唔直接寫 register（交 tft_bus_*）。
 // 腳位仍然只在 wiring.json；descriptor 冇腳位。
+// 2026-12-17：型號 class 層已退場；加型號＝加 descriptor JSON 上傳 FAT（schema v2，見
+// ports/TFT/README.md）。檔名＝profile＝型號；repo 型號庫 `ports/TFT/` 唔入 firmware。
 #pragma once
 
 #include <stdbool.h>
@@ -86,8 +90,8 @@ uint8_t   nc_tft_madctl(void);
 uint8_t   nc_tft_color_format(void);
 bool      nc_tft_qspi(void);
 const char *nc_tft_panel_id(void);
-const char *nc_tft_class_id(void);    // 型號 class（"ST7789"…）；冇 class = "generic"
-const char *nc_tft_panel_src(void);   // "fat"／"embed"
+// 一律 "cache"（boot 打包後 loader 只讀 /data/cache/tft.ncst；保留欄位作 status 相容）。
+const char *nc_tft_panel_src(void);
 
 // 帳面
 uint32_t  nc_tft_draws(void);

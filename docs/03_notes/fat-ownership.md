@@ -67,6 +67,11 @@
 
 `file_mode` 不落盤（`persist` 忽略）；它是執行期狀態。
 
+> **真機注意（2026-12-17；`panel_use.py`，`00c7f3bf`）**：板已經喺 `storage.mode=app` 時，再送
+> `{"System":{"file_mode":1}}` 會回 `FAIL file_mode=1 mode=app (switch failed)`；**寫入本身唔需要再
+> claim**（`file_mode` 已係 1）。`tools/panel_use.py` 嘅 `_claim_fat()` 見到 `mode=app` 就當已接管、
+> 照寫；手動 script 見 `mode=app` 可直接寫，唔好當 claim 失敗＝寫唔到。
+
 ### 為什麼唯讀視圖是安全的
 
 - `wear_levelling` 每個 handle 有自己的 lock → 區塊層不會交錯損壞。

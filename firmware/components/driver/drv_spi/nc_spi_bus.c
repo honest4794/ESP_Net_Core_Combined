@@ -195,8 +195,14 @@ static esp_err_t dev_cmd_locked(nc_spi_dev_t *dev, uint32_t cmd,
     esp_err_t e;
     if (dev->qspi) {
         // 一條 transaction 完成 cmd+addr+params；addr = cmd << 8（Waveshare 慣例）。
+        // 舊專案 SpiBusAdapter 對「無參數」QSPI 命令（例 RM67162／SH8601 的
+        // SLPOUT 0x11、DISPON 0x29）會跟 1 byte dummy 0x00；呢度保持一致，
+        // 唔係就同舊專案真機波形唔同（2026-12-17 TFT 驅動統一對照發現）。
+        static const uint8_t dummy = 0x00;
+        const void *p = (nparams == 0) ? (const void *)&dummy : params;
+        const size_t n = (nparams == 0) ? 1u : nparams;
         return tx_raw(dev, SPI_TRANS_VARIABLE_CMD | SPI_TRANS_VARIABLE_ADDR,
-                      8, 0x02, 24, (uint32_t)(cmd & 0xFF) << 8, params, nparams);
+                      8, 0x02, 24, (uint32_t)(cmd & 0xFF) << 8, p, n);
     }
     dev_set_dc(dev, 0);
     if (nparams > 0) {

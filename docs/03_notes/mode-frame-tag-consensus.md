@@ -1,7 +1,7 @@
 # 模式生命週期移入 render_task＋pixel ring mode/step tag（共識＋實作，2026-12-16；schedule mirror 2026-12-17）
 
 > **狀態：** 2026-12-16 已實作＋host build／上板驗證；CPU 量測見 §12。
-> **2026-12-17：** mode schedule × subscriber mirror 已實作、host 46/46、上板 matrix 最終 91/91；LVGL 已改跟 manager observed step，見 §13／status §7.789。
+> **2026-12-17：** mode schedule × subscriber mirror 已實作、host 46/46、上板 matrix 最終 91/91；LVGL 已改跟 manager observed step，見 §13／status §7.797。
 > 目的：固定資料契約同 ownership，並驗證呢個設計可以流暢支援
 > **LVGL（display 路徑）** 同 **pixel_effect_task（效果器）**。
 > 相關文件：`task-boundaries.md`、`state-ownership-plan.md`、`pixel-renderer.md`。
@@ -598,7 +598,7 @@ CP-F、ModeTest、控制面板 UI（`control_panel`）＋mode 1 `demo_eyes` 重�
   ahead／behind、END→next-late、pause／stop／off、unknown total、STOP event 重發、
   follow_observed 唔自己 advance／reconcile only 同 token 校 step 等）。
 - Board：`python3 tools/mode_matrix_test.py --base http://127.0.0.1:8011` →
-  **91/91**（firmware `fw=c058e313-dirty`、app `4d413c60`；log 見 status §7.789）。
+  **91/91**（firmware `fw=c058e313-dirty`、app `4d413c60`；log 見 status §7.797）。
   覆蓋 mode 指令（0x3101/0x3103/0x3105/0x3106/0x3107/0xF06D/0xF06F/0xF087）、
   payload／type／id／empty 邊界、delay／pending 覆蓋／pause 取消 pending、on_end
   loop/stop/next、broadcast 0x3105/0x3106、local feed 忽略、self-fetch、

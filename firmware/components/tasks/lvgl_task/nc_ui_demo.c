@@ -1,4 +1,4 @@
-// nc_ui_demo.c — M1 顯示測試頁（英文；中文 UI 喺 M2 由 ui_design/ JSON 來）。
+// nc_ui_demo.c — M1 顯示測試頁（英文；中文 UI 喺 M2 由 firmware/components/ui/lvgl/ JSON 來）。
 //
 // 目的：證明「面板 + LVGL + flush」整條路跑得通，而且睇得到數字：
 //   · 三條色條（R／G／B）確認像素次序／顏色冇調轉；

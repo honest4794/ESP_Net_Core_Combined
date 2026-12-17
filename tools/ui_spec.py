@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI 設計規格（`ui_design/`）驗證器 ＋ 基線工具。
+"""UI 設計規格（`firmware/components/ui/lvgl/`＝正式運行版本；工具工作區另用 `--ui-dir web_tools/ui_design`）驗證器 ＋ 基線工具。
 
 設計↔代碼分離嘅閘門：
   · 設計檔（project／theme／pages／fonts／icons／actions／bindings）只係資料；
@@ -8,8 +8,8 @@
     缺字、設計漂移。
 
 用法：
-    python3 tools/ui_spec.py check              # 全套驗證（預設 ui_design/）
-    python3 tools/ui_spec.py baseline           # 寫 ui_design/baseline.json
+    python3 tools/ui_spec.py check              # 全套驗證（預設 firmware/components/ui/lvgl/）
+    python3 tools/ui_spec.py baseline           # 寫 firmware/components/ui/lvgl/baseline.json
     python3 tools/ui_spec.py check-baseline     # CI：設計檔有冇漂移
     python3 tools/ui_spec.py fonts              # 字型覆蓋率／缺字
     python3 tools/ui_spec.py --json check       # 機器輸出（CI）
@@ -31,7 +31,7 @@ sys.path.insert(0, str(TOOLS))
 
 from ui_fontbin import BinFont  # noqa: E402
 
-DEFAULT_UI_DIR = ROOT / "ui_design"
+DEFAULT_UI_DIR = ROOT / "firmware" / "components" / "ui" / "lvgl"
 
 WIDGET_TYPES = {"screen", "obj", "label", "icon", "switch", "slider", "bar", "arc", "button", "list", "chart"}
 NAV_KINDS = {"info", "switch", "enum", "slider", "button", "list"}
@@ -117,7 +117,7 @@ def sha256(path: Path) -> str:
 
 
 class UiDesign:
-    """載入＋驗證 ui_design/；preview 都共用呢個 class。"""
+    """載入＋驗證 UI 設計目錄（預設 firmware/components/ui/lvgl/）；preview 都共用呢個 class。"""
 
     def __init__(self, ui_dir: Path = DEFAULT_UI_DIR):
         self.ui_dir = Path(ui_dir)
@@ -746,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", nargs="?", default="check",
                     choices=["check", "fonts", "baseline", "check-baseline"])
-    ap.add_argument("--ui-dir", default=str(DEFAULT_UI_DIR), help="設計目錄（預設 ui_design/）")
+    ap.add_argument("--ui-dir", default=str(DEFAULT_UI_DIR), help="設計目錄（預設 firmware/components/ui/lvgl/）")
     ap.add_argument("--json", action="store_true", help="機器可讀輸出（check）")
     args = ap.parse_args(argv)
 

@@ -1,5 +1,8 @@
 # 實機記錄：Control-Panel-F（2026-12-06）
 
+> 2026-12-17 註：本文係歷史實機紀錄；文中 `ui_design/` 路徑當時未分家（現時 firmware 正式版本＝
+> `firmware/components/ui/lvgl/`；工具工作區＝`web_tools/ui_design/`，`targets/` 只喺工具側；見 status §7.791）。
+
 ## 身份
 
 | 項目 | 值 |

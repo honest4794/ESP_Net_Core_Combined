@@ -1,0 +1,132 @@
+{
+  "_comment": "主頁（renderdock-glass home 設計，2026-12-09）：圓形頁數＋標題＋可捲動頁面清單；行有 icon／標題／描述，點入＝page.enter。頁數由 ui.pages.count 綁定，加頁自動更新。",
+  "version": 1,
+  "meta": {
+    "id": "launcher",
+    "title": "控制台",
+    "icon": "layout-dashboard",
+    "desc": "主控 · 選頁",
+    "order": 0,
+    "category": "main",
+    "accent": "primary"
+  },
+  "root": {
+    "type": "screen",
+    "style": {
+      "bg": "0x07080C"
+    },
+    "children": [
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x4B3A7D",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 55,
+          "border": 0
+        }
+      },
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x1F7A63",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 40,
+          "border": 0
+        }
+      },
+      {
+        "type": "obj",
+        "x": 8,
+        "y": 5,
+        "w": 28,
+        "h": 28,
+        "style": {
+          "bg": "0x0B0F16",
+          "opa": 230,
+          "radius": 14,
+          "border": 2,
+          "border_color": "0x3DDC97"
+        }
+      },
+      {
+        "type": "label",
+        "text": "0",
+        "x": 17,
+        "y": 10,
+        "font": "zh_s",
+        "color": "0x3DDC97",
+        "bind": {
+          "text": "state:ui.pages.count"
+        }
+      },
+      {
+        "type": "label",
+        "text": "控制台",
+        "x": 44,
+        "y": 5,
+        "font": "zh",
+        "color": "0xE9EEF7"
+      },
+      {
+        "type": "label",
+        "text": "主控 · 旋鈕選頁",
+        "x": 44,
+        "y": 25,
+        "font": "zh_s",
+        "color": "0x8B95A8"
+      },
+      {
+        "type": "list",
+        "id": "menu",
+        "x": 8,
+        "y": 42,
+        "w": 304,
+        "h": 190,
+        "row_h": 44,
+        "items": "ui.pages",
+        "show_desc": true,
+        "flat": true,
+        "scroll": true,
+        "row_text": "0xE9EEF7",
+        "row_desc": "0x8B95A8",
+        "row_icon": "0x9FDCFF",
+        "row_chev": "0x5F6B7F",
+        "on_press": {
+          "action": "page.enter"
+        },
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "pad": 6,
+        "row_radius": 10,
+        "row_opa": 8,
+        "row_bg": "0xFFFFFF",
+        "icon_tile": true
+      }
+    ]
+  },
+  "nav": [],
+  "update": {
+    "every": 20
+  },
+  "focus_color": "0x3DDC97"
+}

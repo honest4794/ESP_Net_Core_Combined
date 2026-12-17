@@ -145,7 +145,7 @@ typedef struct {
 #define NC_CFG_MAX_SPI  2
 #define NC_CFG_MAX_RMT  8          // 同 schema 的 rmt0..rmt7（S3／P4 有 8 個 TX 通道）
 #define NC_CFG_SPI_DATA_MAX 8      // QSPI 1/2/4/8 條 data（2026-12-05）
-#define NC_CFG_TFT_PROFILE_MAX 12  // "ST7789" 等
+#define NC_CFG_TFT_PROFILE_MAX 24  // "ST7789" 等；同 nc_tft_panel.h 的 NC_PANEL_ID_MAX 對齊
 #define NC_CFG_I80_DATA_MAX 16     // D0..D15（8-bit 用前 8 支）
 #define NC_CFG_PIN_LABEL_MAX 16
 #define NC_CFG_PWM_LABEL_MAX 16

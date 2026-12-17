@@ -1120,7 +1120,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
               <button id="lvglFwAdd" class="btn sm"
                       title="為目前 HTML 分頁開一頁 LVGL 復現（寫入 <項目>/fw/<分頁id>.json）">＋ 復現</button>
               <button id="lvglFwImport" class="btn sm ghost"
-                      title="由韌體內建 ui_design/pages 匯入復現頁（已存在的不覆蓋）">匯入</button>
+                      title="由工具工作區 pages（web_tools/ui_design/pages）匯入復現頁（已存在的不覆蓋）">匯入</button>
               <button id="lvglFwDelete" class="btn sm ghost"
                       title="刪除目前復現頁（HTML 分頁唔受影響）">刪復現</button>
             </div>
@@ -1136,7 +1136,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
                         title="右邊切換：HTML 預覽 ⇄ HTML 編輯">編輯</button>
                 <button id="lvglJsonToggle" class="btn sm ghost" aria-pressed="false"
                         title="右邊切換去 JSON 設計（頁面 JSON／元件樹／設計版本）">JSON</button>
-                <button id="lvglReload" class="btn sm ghost" title="由 ui_design/ 重新載入" aria-label="重新載入">⟳</button>
+                <button id="lvglReload" class="btn sm ghost" title="由工具工作區 web_tools/ui_design/ 重新載入" aria-label="重新載入">⟳</button>
               </div>
               <div class="lvgl-stage" id="lvglStage">
                 <div class="lvgl-device">
@@ -1148,11 +1148,11 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
                     <div class="nofw-title">呢個設計項目未有 LVGL 復現</div>
                     <p class="nofw-hint">
                       設計原意：一個項目＝一套 HTML 設計 ＋ 一套對應的模擬器復現。<br>
-                      呢個項目仲未有 <code>fw/</code>；可以自己開一頁，或者由韌體內建匯入。
+                      呢個項目仲未有 <code>fw/</code>；可以自己開一頁，或者由工具工作區 pages 匯入。
                     </p>
                     <div class="nofw-actions">
                       <button id="lvglNoFwAdd" class="btn sm primary">＋ 開一頁復現</button>
-                      <button id="lvglNoFwImport" class="btn sm">由韌體內建匯入</button>
+                      <button id="lvglNoFwImport" class="btn sm">由工具工作區匯入</button>
                       <button id="lvglNoFwJson" class="btn sm ghost">去 JSON 睇</button>
                     </div>
                   </div>
@@ -1175,7 +1175,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
               <div class="card-h">
                 <span class="label">HTML 設計</span>
                 <span class="chip led" id="lvglDesignModeChip">預覽</span>
-                <span class="chip" id="lvglUiDir">ui_design/targets/</span>
+                <span class="chip" id="lvglUiDir">web_tools/ui_design/targets/</span>
                 <span class="grow"></span>
                 <!-- 預覽模式：項目／分頁直接用 dropdown（唔另佔一行，右邊畫面才撐得高） -->
                 <select id="lvglPreviewProjectSel" class="sel lvgl-hdr-sel hidden" aria-label="設計項目" title="設計項目"></select>
@@ -1209,7 +1209,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
                   <div class="lvgl-json-actions lvgl-target-bar">
                     <select id="lvglTargetSel" class="sel" aria-label="設計項目" title="設計項目（一整個設計）"></select>
                     <button id="lvglTargetNew" class="btn sm" title="新增設計項目">＋ 項目</button>
-                    <button id="lvglTargetReload" class="btn sm ghost" title="由 ui_design/targets/ 重新讀取" aria-label="重新讀取">⟳</button>
+                    <button id="lvglTargetReload" class="btn sm ghost" title="由 web_tools/ui_design/targets/ 重新讀取" aria-label="重新讀取">⟳</button>
                     <button id="lvglTargetDelete" class="btn sm danger" title="刪除目前設計項目">刪除</button>
                     <span class="grow"></span>
                   </div>
@@ -1261,7 +1261,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
                     <button id="lvglExport" class="btn sm ghost">匯出 JSON</button>
                   </div>
                   <div id="lvglDesigns" class="lvgl-designs"><p class="hint">載入中…</p></div>
-                  <p class="hint" style="padding:0 12px 10px">儲存位置：<code>ui_design/variants/</code>（設計快照；唔會自動入 build）</p>
+                  <p class="hint" style="padding:0 12px 10px">儲存位置：<code>web_tools/ui_design/variants/</code>（工具工作區設計快照；唔會自動入 build）</p>
                 </div>
               </div>
             </section>

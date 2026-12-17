@@ -145,6 +145,9 @@ static const cache_dict_fixed_t k_fixed[] = {
     { NC_CACHE_KIND_FILE_INDEX, NC_CACHE_TBL_OWNER_FILE_ACTION,
       NC_CACHE_F_PREDECLARED | NC_CACHE_F_DERIVED | NC_CACHE_F_INDEX,
       "manifest.ncst", 1 },
+    { NC_CACHE_KIND_TFT, NC_CACHE_TBL_OWNER_TFT,
+      NC_CACHE_F_PREDECLARED | NC_CACHE_F_DERIVED,
+      "tft.ncst", 1 },
 };
 
 #define FIXED_N (sizeof(k_fixed) / sizeof(k_fixed[0]))
@@ -164,7 +167,7 @@ static const cache_dict_fixed_t *fixed_for(nc_cache_kind_t kind, uint32_t id)
 
 static const char *const k_kind_name[] = {
     "none", "cfg", "state", "store", "ui_registry", "schedule",
-    "mode_catalog", "name_dict", "file_index", "layout", "mode",
+    "mode_catalog", "name_dict", "file_index", "layout", "mode", "tft",
 };
 
 const char *nc_cache_dict_kind_name(nc_cache_kind_t kind)

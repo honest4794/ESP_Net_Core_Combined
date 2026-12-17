@@ -53,6 +53,7 @@ typedef enum {
     NC_CACHE_KIND_FILE_INDEX,       // manifest.ncst        fixed, INDEX
     NC_CACHE_KIND_LAYOUT,           // layout_<mode_id:04x>.ncst dynamic, EVICTABLE
     NC_CACHE_KIND_MODE,             // mode metadata (id=mode_id; no payload) dynamic
+    NC_CACHE_KIND_TFT,              // tft.ncst             fixed；boot 由 /data/tft/<ID>.json 打包
     NC_CACHE_KIND_MAX,
 } nc_cache_kind_t;
 

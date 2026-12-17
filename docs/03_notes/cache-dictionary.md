@@ -85,7 +85,7 @@ cache_tbl（7-slot 狀態／查詢 dispatch）＋ NCMANIF（檔案索引，keys.
 1. 字典唔係 cache owner：唔 build payload、唔解讀 payload bytes、唔保管 payload pointer。
 2. `keys.ncst` 缺失／壞 → 開機重建 fixed entries；dynamic entries 由 owner 重新 discover
    （paint 嘅 cleanup／prebuild／apply／reload；見 §7）。唔可以因此令開機失敗。
-3. Fixed entries（8 個）由 firmware **predeclare**，唔掃描、唔可以 remove；dictionary init 會
+3. Fixed entries（9 個）由 firmware **predeclare**，唔掃描、唔可以 remove；dictionary init 會
    merge fixed descriptors（owner／flags／payload／payload_ver 以 firmware 為準），再 stat payload
    設定 VALID／EMPTY。
 4. 動態 entries（`MODE`、`LAYOUT`）由 owner 新增／更新／移除；`LAYOUT` 係 EVICTABLE（LRU 可清）。
@@ -192,9 +192,10 @@ cache_tbl（7-slot 狀態／查詢 dispatch）＋ NCMANIF（檔案索引，keys.
 | 8 | `file_index` | 0 | fixed | `manifest.ncst` | `file_action` | PREDECLARED｜DERIVED｜INDEX | 1 |
 | 9 | `layout` | `mode_id` | dynamic | `layout_<mode_id:04x>.ncst` | `pixel_paint` | DYNAMIC｜DERIVED｜EVICTABLE | 5 |
 | 10 | `mode` | `mode_id` | dynamic | `""`（冇 payload） | `mode` | DYNAMIC｜DERIVED | 0 |
+| 11 | `tft` | 0 | fixed | `tft.ncst` | `tft` | PREDECLARED｜DERIVED | 1 |
 
 `kind_name[]`：`none`／`cfg`／`state`／`store`／`ui_registry`／`schedule`／`mode_catalog`／
-`name_dict`／`file_index`／`layout`／`mode`。WebMaster parser 用同一組名；`MODE` 用 `mode`。
+`name_dict`／`file_index`／`layout`／`mode`／**`tft`**。WebMaster parser 用同一組名；`MODE` 用 `mode`。
 
 **Fixed descriptors 係寫死喺 `nc_cache_dict.c` 嘅 `k_fixed[]`**：
 - `seed_fixed()` 喺第一次 init／重建時加入全部 fixed（state=EMPTY、gen=1）；
@@ -222,8 +223,9 @@ WebMaster delete 額外要求 `dynamic == true` 同非 pinned／predeclared。
 ### 4.3 owner／state
 
 owner（`nc_cache_tbl_owner_t`，`nc_cache_tbl.h`）：`none`=0、`boot`=1、`lvgl`=2、
-`pixel_paint`=3、`pixel_effect`=4、`mode`=5、`file_action`=6、**`state`=7**、**`sched`=8**、`test`=9。
-（本輪新增 `state`／`sched`，因為 `state.ncst`／`store.ncst`／`schedule.ncst` 需要字典 owner。）
+`pixel_paint`=3、`pixel_effect`=4、`mode`=5、`file_action`=6、**`state`=7**、**`sched`=8**、`test`=9、
+**`tft`=10**。
+（2026-12-15 新增 `state`／`sched`；2026-12-17 新增 `tft`，因為 `tft.ncst` 需要字典 owner。）
 
 state（`nc_cache_tbl_state_t`）：`empty`=0、`valid`=1、`stale`=2、`default`=3。
 - fixed：`refresh_stats()` 依 stat 結果：有 payload → `VALID`（除非係 `STALE`／`DEFAULT`，唔會覆蓋）；
@@ -274,7 +276,7 @@ nc_cache_dict_init("/data/cache");
 4. 嘗試 load `keys.ncst`；缺失／壞 → reset + 之後 seed fixed；
 5. `seed_fixed()`＋`merge_fixed()`＋`refresh_stats()`；
 6. 若 `!loaded || changed` → `nc_cache_dict_save()`（失敗回 `ESP_FAIL`／log）；
-7. log「載入／重建：N entries（fixed 8）」同清走幾多 legacy 檔。
+7. log「載入／重建：N entries（fixed 9）」同清走幾多 legacy 檔。
 
 因為 init 早過 file_action 註冊 file hook，migration 嘅 `forget_file()` 會暫存喺 `cache_tbl`
 note ring（容量 16）；如果 drop 過，`nc_file_action_init()` 會要求一次 reconcile scan，避免
@@ -345,6 +347,7 @@ Fixed 項由 owner 喺「真係有 cache（load／hit／成功寫入）」時 `t
 | `mode_catalog`／`modes.ncst` | NCMODES ver 3 | mode | `s_gen`（未寫過用 source enum） | 0 | `nc_mode_catalog_boot()` load 成功；`save_now()` 成功 |
 | `name_dict`／`names.ncst` | NCNAMES ver 1 | pixel_paint | name count | 0 | `names_load()` load 成功；`names_save()` 成功 |
 | `file_index`／`manifest.ncst` | NCMANIF ver 1 | file_action | manifest `mtime ^ size` | 0 | `res_sync`/append 成功；scan 重建成功；開機驗證 OK |
+| `tft`／`tft.ncst` | NCTFT ver 1 | tft | active profile 嘅 source CRC | 0 | `nc_tft_cache_boot()` 寫 cache 成功（`note_file("/cache/tft.ncst")`）；cache hit（冇重寫）→ `VALID` |
 | `layout`／`layout_<mode_id:04x>.ncst` | NCLAYOUT ver 5 | pixel_paint | layout content key | 0 | `layout_dict_layout_upsert()`（load／prebuild／apply 成功） |
 | `mode`／`""` | — | mode | mode hash | 0 | `layout_dict_mode_upsert()`（pixel cleanup／reconcile） |
 
@@ -466,7 +469,7 @@ reload／cleanup：
 
 ## 8. Fixed payload 流程（layout 以外）
 
-Fixed payload 流程（cfg／state／store／UI／schedule／modes／names／manifest）保持 final v2 行為，
+Fixed payload 流程（cfg／state／store／UI／schedule／modes／names／manifest／tft）保持 final v2 行為，
 只係檔名轉 `.ncst`、成功後多咗 `nc_cache_dict_touch()`、成功寫入仍然 `note_file()`；詳細格式、
 重建來源、`.bak`、manifest reconcile 走 [`cache-files.md`](cache-files.md) §2–§5。
 
@@ -479,6 +482,7 @@ Fixed payload 流程（cfg／state／store／UI／schedule／modes／names／man
 | mode catalog | `modes.ncst` | NCMODES ver 3 不變；boot load／`save_now()` `touch` | 無舊名 |
 | names | `names.ncst` | NCNAMES ver 1 payload 不變；load／save 成功 `touch`；壞格式先清 layout（見 §7.3） | `names.ncd`／`names.ncc` → forget |
 | manifest | `manifest.ncst` | NCMANIF ver 1 不變；append／scan／開機驗證 OK `touch`；`keys.ncst` 唔入索引 | 舊 `manifest.json` 清理維持 |
+| tft | `tft.ncst` | **NCTFT ver 1**：boot（`nc_tft_install` 開頭）`tft_cache.c` 掃 `/data/tft/*.json`、同舊 cache merge → 多 profile cache；寫成功 `note_file("/cache/tft.ncst")`＋`touch(source_fp=active source CRC, payload_ver=1)`；cache hit 唔重寫→`VALID`；`/tft` 路徑變→`STALE`；**loader 只讀 cache**（`src=cache`）；見 [`cache-files.md`](cache-files.md) §2.12 | 無舊名（舊 `_panels`／`_panel_lib`／`panel_pack` 已刪） |
 | layout | `layout_<mode_id:04x>.ncst` | NCLAYOUT ver 5（見 §7） | `<8hex>.ncc`／`*.layout` → forget |
 
 共同規矩：atomic 寫入（`.tmp`→rename／`.bak` 如適用）→ 成功才 `note_file()`；刪檔／corrupt unlink／
@@ -593,7 +597,7 @@ frontend wired。完整 WebMaster pytest 數量見 [`web_tools/README.md`](../..
 
 | 測試 | 覆蓋 |
 |---|---|
-| `cacheDict_test`（新） | legacy sweep（`.ncc`／`.ncr`／`.layout`／`.ncd`／舊未補零 layout 清走；canonical `.ncst` 保留）；8 fixed descriptors＋owner／flags；payload path／default 命名（4 位 hex）；fixed `touch` 欄位／gen；**unchanged touch 唔 incremen gen**；fixed upsert 保護；fixed／pinned remove 拒絕；LAYOUT dynamic（size／state／gen）；MODE attrs；stale；save→load 持久化；payload traversal／fixed payload／id 對唔上／MODE 有 payload 拒絕；**畸形字典（LAYOUT→store.ncst）→ rebuild fixed 8＋store 保留**；dynamic remove（連 payload unlink）；壞 CRC → rebuild fixed 8＋清 dynamic；touch missing payload → refresh_fixed EMPTY。 |
+| `cacheDict_test` | legacy sweep（`.ncc`／`.ncr`／`.layout`／`.ncd`／舊未補零 layout 清走；canonical `.ncst` 保留）；**9 fixed descriptors**（含 `tft`）＋owner／flags；**reload 11 entries**；payload path／default 命名（4 位 hex）；fixed `touch` 欄位／gen；**unchanged touch 唔 incremen gen**；fixed upsert 保護；fixed／pinned remove 拒絕；LAYOUT dynamic（size／state／gen）；MODE attrs；stale；save→load 持久化；payload traversal／fixed payload／id 對唔上／MODE 有 payload 拒絕；**畸形字典（LAYOUT→store.ncst）→ rebuild fixed 9＋store 保留**；dynamic remove（連 payload unlink）；壞 CRC → rebuild fixed 9＋清 dynamic；touch missing payload → refresh_fixed EMPTY。 |
 | `pxLayout_test` | NCLAYOUT ver 5 key 敏感度／content-only key；新 `layout_<mode_id:04x>.ncst` 命名與逆向解析；legacy strict 8-hex `.ncc` 只作 migration 辨認；atomic save／load；[3b] range 子集 regression。 |
 | `cacheFile_test` | NCRED：key version 2 save→load、fingerprint 唔夾保留檔／stale、key=NULL、header／payload CRC 壞刪檔、缺檔、atomic save／`.bak`。 |
 | `cache_test` | `cache_tbl` registry／owner 閘／publish／gen／bytes／STALE／clear／lookup ops／`on_path_changed` 前綴矩陣／status JSON／note ring（filter 包括 `keys.ncst`）。 |
@@ -602,14 +606,24 @@ frontend wired。完整 WebMaster pytest 數量見 [`web_tools/README.md`](../..
 | `nameDict_test`／`pxScan_test`／`stateBlob_test`／`ncStore_test`／`cfgstruct_test` | NCNAMES／scan／NCSTATE／NCSTORE／cfg parser（未直接覆蓋板上 encode/decode 全路徑）。 |
 
 - 改 cache 測試要同時更新 `run_all.sh` 同 `policy.json` `expected`；唔好只跑自己嗰支。
-- 本文件最後更新時（2026-12-15，WSL Ubuntu）跑 `bash tools/hosttest/run_all.sh` → **45/45 全綠**；
-  `python -m pytest web_tools/webmaster/tests/test_cache_tool.py -q` → **39 passed**。
-- `python3 tools/cache_admin.py --selftest` → **33 checks OK**（NCDICT 10 entries／壞 CRC／
-  payload CRC／legacy／traversal／empty-state 缺 payload／expected kind-ver 等）。
+- **2026-12-17（TFT cache 加入後，WSL）**：`run_all` **45/45**；`cacheDict_test` **fixed 9／reload 11
+  entries**；`tft_test` **131/131**；`cache_admin.py --selftest` **37 checks OK**；WebMaster cache tests **39 passed**；**T13 verifier PASS**
+  （詳見 status §7.788）。
+- **2026-12-17 真機 USB（ST7789；status §7.789）**：`/data/cache/keys.ncst` 788 B → count=9、fixed=9、
+  dynamic=0；`tft/0` state=valid、owner=tft、flags=predeclared|derived、ver=1、payload=tft.ncst、
+  size=3452→6856、source_fp=0xaa6ac9c5、gen=2→3；manifest 1,277 B／20 SET 含 `/cache/tft.ncst`。
+  （工具鏈／bootloader `ESP-IDF v6.1.1`；app `status sys.idf=6dcfd938` 係 build env 污染；見 status §7.789。）
+- 之前（2026-12-15，WSL Ubuntu）：`run_all` **45/45**；`test_cache_tool.py` **39 passed**；
+  `cache_admin.py --selftest` **33 checks OK**（當時 fixed 8／10 entries）。
 
 ---
 
 ## 12. 上板／Web live validation（本輪）
+
+> ⚠ **2026-12-17**：字典已加 **TFT cache**（kind `tft`=11／owner `tft`=10／fixed **9**／payload
+> `tft.ncst`／ver 1；見 §4.1、§6、§8）。以下 §12 係 **2026-12-15 舊驗證**（當時 fixed 8、10 entries），
+> 保留作歷史；TFT cache host／build／strings 驗證見 status §7.788；**ST7789 真機 USB 驗證 PASS 見
+> §7.789**（`tft/0` valid、`tft.ncst` 3,452→6,856 B、manifest 含 `/cache/tft.ncst`）；其餘 8 個／QSPI 未上板。
 
 Lead 已完成嘅 live validation 摘要（詳細 build／OTA／最終數字見
 [`../00_pm/status.md`](../00_pm/status.md) §7.780–§7.783）：
@@ -664,6 +678,7 @@ Lead 已完成嘅 live validation 摘要（詳細 build／OTA／最終數字見
 | Dynamic entries 只由 owner reconcile | `MODE`／`LAYOUT` 只會由 pixel_paint cleanup／prebuild／apply／reload 或 names 壞檔清走；如果日後有新 owner 寫 `LAYOUT`／新增 kind，要自己叫 cleanup／保護 fixed；字典本身唔會掃描／自動發現。 |
 | 舊 content-key layout 只作 legacy | `nc_px_layout_cache_file_key()` 仍識別 strict 8-hex `.ncc`，但只用嚟清理；唔會再被 load。舊 `<8hex>.ncc` 唔再係有效 cache 名。 |
 | WebMaster delete 唔改來源 | 只支援刪 `LAYOUT` payload（會重建）；`MODE` entry 唔可以喺 Web 刪（API 409／UI 停用）；要真正移除 mode 要改來源 JSON。 |
+| TFT cache（2026-12-17） | **NCTFT ver 1**：48 B header＋N 個 entry；count **≤32 profiles**、payload **≤64 KB**；cache 記住全部見過嘅 profile（有 cache 後刪 `/data/tft/<ID>.json` 照 boot）；來源改→rebuild；來源壞→丟 entry（active 壞＝明示失敗）；來源同 cache 都冇→`panel <ID> 唔存在`；TFT **冇 cache_tbl slot**（同 schedule 一樣只經字典／manifest）；`/tft` 路徑變→字典 TFT entry STALE；**冇 LRU**（來源刪 entry 保留）；**boot parse 全部來源**；**WebMaster 機器檔檢視器未支援 NCTFT**；real generated `tft.ncst` `cache_admin.validate_payload` payload_ok（profiles 11）；**ST7789 真機 PASS（§7.789）**；其餘 8 個／QSPI 未上板（host `tft_test` 131／`cacheDict_test`／`cache_admin`／WebMaster tests）。 |
 | 上板驗證範圍 | 見 §12；LRU 新制、fault injection、大 layout SHA、上傳 ack 未在本輪重驗；舊 final v2 數字唔可以直接搬。 |
 | `keys.ncst` 唔入 manifest | 係刻意設計（索引唔索引自己）；WebMaster 快取頁直接讀；如果工具只讀 manifest 會見唔到字典／`keys.ncst`，要另外下載。 |
 | 舊文件／舊圖 | `docs/00_pm/px-cache-plan.md`、`docs/04_evolution/cache-plan-history.md`、`status.md` §7.770–§7.779 係舊制／過程記錄；現況以本文件＋`cache-files.md` 為準。 |

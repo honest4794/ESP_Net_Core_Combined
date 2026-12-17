@@ -7,6 +7,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(ESP_PLATFORM)
+#include "nc_cache_dict.h"   // /tft 路徑變 → mark 字典 TFT entry STALE
+#endif
+
 typedef struct {
     nc_cache_tbl_state_t state;
     uint32_t key;
@@ -40,7 +44,7 @@ static const nc_cache_tbl_owner_t k_owner_id[NC_CACHE_TBL_SLOT_N] = {
 
 static const char *const k_owner_name[] = {
     "none", "boot", "lvgl", "pixel_paint", "pixel_effect", "mode", "file_action",
-    "state", "sched", "test",
+    "state", "sched", "test", "tft",
 };
 
 const char *nc_cache_tbl_slot_name(nc_cache_tbl_slot_t slot)
@@ -179,6 +183,12 @@ void nc_cache_tbl_on_path_changed(const char *path)
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_UI_PAGES, "file");
     } else if (path_under(path, "/config") || path_under(path, "/data/config")) {
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_CFG, "file");
+    } else if (path_under(path, "/tft") || path_under(path, "/data/tft")) {
+        // TFT 冇 cache_tbl slot（同 schedule 一樣只經字典／manifest）；來源 JSON 變就
+        // 標字典 TFT entry STALE，下次 boot nc_tft_cache_boot() 會比 CRC 重打包。
+#if defined(ESP_PLATFORM)
+        (void)nc_cache_dict_mark_stale(NC_CACHE_KIND_TFT, 0);
+#endif
     }
     if (!path_under(path, "/cache") && !path_under(path, "/data/cache")) {
         (void)nc_cache_tbl_mark_stale(NC_CACHE_TBL_RES_INDEX, "file");

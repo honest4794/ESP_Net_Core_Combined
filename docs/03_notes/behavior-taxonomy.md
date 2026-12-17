@@ -170,7 +170,7 @@ pixel_task（core1）：playlist → mode → generator → array('H') 畫布
 | **task** | `tasks/*_task/` | `modules/tasks/<name>_tasks/` → `.nct` | `config/tasks.json`（開關／核心） |
 | **action** | `action/*_action/` | `modules/actions/<name>_actions/` → `.nct`（`cmds`） | `schema/*.json`（build 時生成，唔入 FAT） |
 | **sys** | `sys/ncm/`（loader；「怎麼跑」在 `sw/plugin/`） | ❌ 永遠唔准 | — |
-| **ui** | `ui/*`（未落地） | 未來可做 view 插件 | `ui.json`（未落地） |
+| **ui** | `ui/*`（未落地；**UI 設計 data 喺 `firmware/components/ui/lvgl/`（非 component）**；runtime／task 喺 `firmware/components/tasks/lvgl_task/`） | 未來可做 view 插件 | `ui.json`（未落地；正式 snapshot 喺 `firmware/components/ui/lvgl/ui.json`） |
 | **schema** | 生成物 | ❌ | 來源 JSON（build 時） |
 
 六個「❌ 永遠唔准」的角色：**driver、hw、bus、sys、sw、host** —— 佢哋碰硬件、記憶體、載入器；

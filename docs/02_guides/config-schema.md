@@ -5,7 +5,8 @@
 > schema registry 契約見 [state-schema.md §8](../03_notes/state-schema.md)。
 >
 > **driver 微調**：[`driver-config.md`](driver-config.md)（LED 10 個 key、實際 parser 範圍、範例、陷阱）
-> ｜**中央基準實際值**：[`ports/presets/STATUS.md`](../../ports/presets/STATUS.md)（生成）
+> ｜**實際值以 project config 為準**：`ports/project/<chip>/<board>/data/config/`（`ports/presets/` 已移除）
+> ｜**覆蓋率**：[`schema-coverage.md`](../03_notes/schema-coverage.md)（`tools/schema_coverage.py` 生成）
 > ｜**值會佔幾多**：[`state-storage-budget.md`](../03_notes/state-storage-budget.md)（生成；26 個 value key = 174–209 B blob）
 > ｜圖：[設定流轉與權威層](../00_pm/config-layers.svg)｜
 > [schema registry：可以設定什麼](../00_pm/schema-registry.svg)（兩張都由

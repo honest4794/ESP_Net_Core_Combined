@@ -12,7 +12,7 @@ import server  # noqa: E402
 
 @pytest.fixture()
 def lvgl_client(workdir, monkeypatch):
-    """用臨時 variants dir，避免測試寫入 repo 的 ui_design/。"""
+    """用臨時 variants dir，避免測試寫入 repo 的 web_tools/ui_design/。"""
     monkeypatch.setattr(server, "LVGL_VARIANTS_DIR", workdir / "variants")
     app = server.create_app(sim_root=workdir / "fs")
     with TestClient(app) as c:
@@ -95,7 +95,7 @@ def test_lvgl_view_lives_in_spa_shell():
 
 @pytest.fixture()
 def targets_client(workdir, monkeypatch):
-    """設計目標（HTML 設計稿）API：用臨時 targets dir，避免寫 repo 的 ui_design/。"""
+    """設計目標（HTML 設計稿）API：用臨時 targets dir，避免寫 repo 的 web_tools/ui_design/。"""
     monkeypatch.setattr(server, "LVGL_TARGETS_DIR", workdir / "targets")
     app = server.create_app(sim_root=workdir / "fs")
     with TestClient(app) as c:
@@ -292,7 +292,7 @@ def test_renderdock_target_fw_covers_every_html_page():
     fw 復現頁；復現頁只可以用兩個 renderer 都畫到的 node／hex 顏色，nav 個 id
     亦一定要存在（唔係撳確認會冇反應）。呢個 test 就係擋「只有 control 可用」那類
     回歸。"""
-    root = server.REPO_ROOT / "ui_design" / "targets" / "renderdock-glass"
+    root = server.REPO_ROOT / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
     proj = json.loads((root / "project.json").read_text(encoding="utf-8"))
     fw_dir = root / "fw"
     fw_ids = {p.stem for p in fw_dir.glob("*.json")}

@@ -62,6 +62,7 @@ KIND_NAME_DICT = 7
 KIND_FILE_INDEX = 8
 KIND_LAYOUT = 9
 KIND_MODE = 10
+KIND_TFT = 11
 
 KIND_NAMES: dict[int, str] = {
     KIND_NONE: "none",
@@ -75,14 +76,15 @@ KIND_NAMES: dict[int, str] = {
     KIND_FILE_INDEX: "file_index",
     KIND_LAYOUT: "layout",
     KIND_MODE: "mode",
+    KIND_TFT: "tft",
 }
 KIND_ORDER = [
     KIND_CFG, KIND_STATE, KIND_STORE, KIND_UI_REGISTRY, KIND_SCHEDULE,
-    KIND_MODE_CATALOG, KIND_NAME_DICT, KIND_FILE_INDEX, KIND_LAYOUT, KIND_MODE,
+    KIND_MODE_CATALOG, KIND_NAME_DICT, KIND_FILE_INDEX, KIND_LAYOUT, KIND_MODE, KIND_TFT,
 ]
 FIXED_KINDS = frozenset({
     KIND_CFG, KIND_STATE, KIND_STORE, KIND_UI_REGISTRY, KIND_SCHEDULE,
-    KIND_MODE_CATALOG, KIND_NAME_DICT, KIND_FILE_INDEX,
+    KIND_MODE_CATALOG, KIND_NAME_DICT, KIND_FILE_INDEX, KIND_TFT,
 })
 # fixed descriptor 的 payload 名（同 firmware k_fixed[] 一致；只作展示／核對用）
 FIXED_PAYLOADS: dict[int, str] = {
@@ -94,6 +96,7 @@ FIXED_PAYLOADS: dict[int, str] = {
     KIND_MODE_CATALOG: "modes.ncst",
     KIND_NAME_DICT: "names.ncst",
     KIND_FILE_INDEX: "manifest.ncst",
+    KIND_TFT: "tft.ncst",
 }
 # MODE entry 的 attr[4] 標籤（nc_cache_dict.h `NC_CACHE_MODE_ATTR_*`）
 MODE_ATTR_LABELS = ["name_id", "mapping_id", "assets_hash", "layout_key"]
@@ -132,6 +135,7 @@ OWNER_NAMES: dict[int, str] = {
     7: "state",
     8: "sched",
     9: "test",
+    10: "tft",
 }
 
 # ── state（同 nc_cache_tbl.h 的 nc_cache_tbl_state_t）─────────────────────
@@ -159,6 +163,7 @@ _PAYLOAD_FORMAT_ROWS: list[tuple[bytes, str, str | None, str, int]] = [
     (b"NCNAMES\0", "ncnames", "name_dict", "u16", 8),
     (b"NCMANIF\0", "ncmanif", "file_index", "u16", 8),
     (b"NCLAYOUT", "nclayout", "layout", "u32", 8),
+    (b"NCTFT\0\0\0", "nctft", "tft", "u16", 8),
     (b"NCDICT\0\0", "ncdict", "dictionary", "u16", 8),
 ]
 
@@ -187,6 +192,7 @@ KIND_FORMATS: dict[int, str] = {
     KIND_NAME_DICT: "ncnames",
     KIND_FILE_INDEX: "ncmanif",
     KIND_LAYOUT: "nclayout",
+    KIND_TFT: "nctft",
     # KIND_MODE：冇 payload，所以冇格式
 }
 

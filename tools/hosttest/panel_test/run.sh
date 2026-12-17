@@ -1,28 +1,26 @@
 #!/bin/sh
-# 面板 descriptor＋pack 表的 host 測試（POSIX；唔需要 IDF／板）。
+# 面板 descriptor＋型號庫的 host 測試（POSIX；唔需要 IDF／板）。
+# FAT-only（2026-12-17）：冇內嵌 pack；descriptor 由 ports/TFT/*.json 直接讀。
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 OUT="${TMPDIR:-/tmp}/panel_test_build"
-GEN="$OUT/gen"
 CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-# 1) descriptor schema 驗證＋打包（同 firmware build 用同一支工具）
+# 1) descriptor schema 驗證（ports/TFT＋project data/tft）
 python3 "$ROOT/tools/panel_check.py" >/dev/null
-python3 "$ROOT/tools/panel_pack.py" --dir "$ROOT/ports/_panels" --out "$GEN" >/dev/null
 
 # 2) cJSON（第三方：關警告）
 cc -std=c11 -w -I"$CJSON" -c "$CJSON/cJSON.c" -o "$OUT/cJSON.o"
 
-# 3) parser＋pack 表＋測試
+# 3) parser＋型號庫＋測試
 cc -std=c11 -Wall -Wextra -Werror \
    -D_POSIX_C_SOURCE=200809L \
    -I"$ROOT/firmware/components/sw/tft" \
-   -I"$GEN" -I"$CJSON" \
+   -I"$CJSON" \
    "$ROOT/tools/hosttest/panel_test/main.c" \
    "$ROOT/firmware/components/sw/tft/tft_panel.c" \
-   "$GEN/nc_panels_gen.c" \
    "$OUT/cJSON.o" \
    -o "$OUT/panel_test"
-"$OUT/panel_test"
+"$OUT/panel_test" "$ROOT/ports/TFT"

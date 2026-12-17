@@ -1,7 +1,7 @@
-// nc_ui_spec.h — UI runtime：`ui_design/` 的 JSON spec → LVGL widget。
+// nc_ui_spec.h — UI runtime：`firmware/components/ui/lvgl/` 的 JSON spec → LVGL widget。
 //
 // 設計↔代碼分離的「解釋器」：
-//   · 設計資料：theme.json／icons.json／pages/*.json（ui_design/，人改）；
+//   · 設計資料：theme.json／icons.json／pages/*.json（firmware/components/ui/lvgl/，人改）；
 //   · C 只做「解釋」：JSON → LVGL 物件；行為＝具名 action（nc_ui_data.c 註冊）；
 //   · 資料＝具名 binding key（nc_ui_data.c 提供）。
 // 所以改版面／文字／顏色唔使 rebuild：FAT `/data/ui/*.json` 熱載入（mtime 監測），
@@ -70,7 +70,7 @@ bool nc_ui_home(void);
 // 原因：同步 200 次 rebuild 會阻塞 UI loop >5 s → task watchdog reboot（實測 rst=6）。
 void nc_ui_selftest_start(int cycles);
 
-// ── OSD 設計資料（ui_design/osd.json；FAT /data/ui/osd.json 熱載入）──
+// ── OSD 設計資料（firmware/components/ui/lvgl/osd.json；FAT /data/ui/osd.json 熱載入）──
 #define NC_UI_OSD_FIELDS_MAX 3
 typedef struct {
     bool     bars;          // 是否畫 pipeline overlay 三條 bar

@@ -2,7 +2,7 @@
 //
 // 任務邊界（2026-12-09 S2）：
 //   · on_start：查詢 panel（由 render_task 的 display backend boot）→ LVGL init →
-//               建 UI（ui_design/ JSON spec）＋頁 ring。
+//               建 UI（firmware/components/ui/lvgl/ JSON spec）＋頁 ring。
 //   · loop：lv_timer_handler＋UI tick（5 ms 節拍）。
 //   · flush：LVGL dirty area → 持久整頁 frame；loop 尾 pack 成 job（整頁或 dirty 矩形）
 //            → 放上 s_job_q，交 render_task 的 lcd_out loop。
@@ -288,7 +288,7 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 #endif  // NC_LVGL_FULL_MODE
 }
 
-// ── OSD（設計資料 ui_design/osd.json）：top layer 文字＋pipeline overlay bars ──
+// ── OSD（設計資料 firmware/components/ui/lvgl/osd.json）：top layer 文字＋pipeline overlay bars ──
 static uint8_t  *s_osd_buf[2];
 static int       s_osd_active;
 static bool      s_osd_on;
@@ -714,7 +714,7 @@ static void ui_build_page(void)
         ESP_LOGI(TAG, "UI：JSON spec page=%s src=%s %d widgets／%d bindings／%d nav",
                  st.page_id, st.src, st.widgets, st.bindings, st.nav);
     } else {
-        ESP_LOGE(TAG, "UI：JSON spec 載入失敗 → fallback demo 頁（ui_design/ 熱載入停用）");
+        ESP_LOGE(TAG, "UI：JSON spec 載入失敗 → fallback demo 頁（firmware/components/ui/lvgl/ 熱載入停用）");
         nc_ui_demo_build();
     }
     // 恢復 OSD 偏好（NVS）：要等 LVGL／UI 起好先可以建 top layer。
@@ -859,7 +859,7 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     s_out_frames = 0;
     s_fps_mark_ms = tick_ms();
 
-    // UI：設計層（ui_design/ JSON spec）優先；失敗就 fallback 內建 demo 頁（明示，唔靜默）。
+    // UI：設計層（firmware/components/ui/lvgl/ JSON spec）優先；失敗就 fallback 內建 demo 頁（明示，唔靜默）。
     //
     // 分兩步，次序係關鍵（2026-12-10 用家指正「runtime 跳得過去、開機唔得」）：
     //   ① nc_ui_init()：LVGL／字型／theme／registry 掃描 —— 留在 on_start。
@@ -870,7 +870,7 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     //      runtime 跳去同一頁冇事，正正因為嗰陣 loop task 已經存在。
     const bool ui_ready = nc_ui_init();
     if (!ui_ready) {
-        ESP_LOGE(TAG, "UI：JSON spec 載入失敗 → fallback demo 頁（ui_design/ 熱載入停用）");
+        ESP_LOGE(TAG, "UI：JSON spec 載入失敗 → fallback demo 頁（firmware/components/ui/lvgl/ 熱載入停用）");
         nc_ui_demo_build();
     }
     s_ui_pending = ui_ready;

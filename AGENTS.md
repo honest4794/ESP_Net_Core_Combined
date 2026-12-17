@@ -4,7 +4,7 @@
 > 這個專案，**先由頭讀到落尾**，再開始改任何東西。細節文件在 `docs/`，但方向、鐵律、
 > 工作流程、最常踩的坑全部在這一份。
 >
-> **最後更新**：2026-12-17（mode schedule × subscriber mirror 已完成／測試見 `status.md` §7.788 及 `docs/03_notes/mode-frame-tag-consensus.md` §13；以下保留前序：**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 8＋dynamic `MODE`／`LAYOUT`）；layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例 `layout_0001.ncst`；NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零 `layout_<id>.ncst` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字見 `status.md` §7.780–§7.784。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
+> **最後更新**：2026-12-17（**TFT 驅動統一（FAT 來源＋cache 流程）**：型號＝descriptor 文件（schema v2：cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps）；firmware 唔打包驅動；來源 FAT `/data/tft/<ID>.json` → boot 打包 `/data/cache/tft.ncst`（NCTFT；loader 只讀；`src` 一律 `cache`）；`TFT.profile`＝檔名、JSON 冇 `id`；repo 型號庫 `ports/TFT/`＋project `data/tft/` seed；`tools/panel_use.py`；移除型號 class 層；冇 embed／fallback／`panel_pack`／labs；9 個 controller 全部文件化，只有 ST7789 已上板，其餘 8 個＋QSPI 未上板；**統一 cache key 字典（Option A）**：所有 cache 檔轉 ID-addressed `.ncst`；`/data/cache/keys.ncst` 為 NCDICT v1 共用字典（fixed 9＋dynamic `MODE`／`LAYOUT`；TFT cache：kind `tft`=11／owner `tft`=10／`tft.ncst`）；layout 改 `layout_<mode_id:04x>.ncst`（4 位 hex，例 `layout_0001.ncst`；NCLAYOUT ver 5）＋content key 存 header／字典 `source_fp`；舊 `.ncc`／`.ncr`／`.layout`／`names.ncd`／未補零 `layout_<id>.ncst` 退役，boot sweep＋owner 清理＋forget；manifest 排除 `keys.ncst`；WebMaster 快取頁 `#cache`（`/api/cache` GET、`/api/cache/scan|delete|verify` POST、`nccachedict.py`）；`tools/cache_admin.py` 升級（字典／payload／目錄／legacy 檢查＋`--selftest`）；host **45 支**（新增 `cacheDict_test`）。**權威文件 [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；final v2（`.ncc` 年代）設計 [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md) 已標歷史；本輪板／Web 驗證摘要見 cache-files.md §10.3，最終 build／OTA 數字見 `status.md` §7.780–§7.784。舊 `status.md` §7.770–§7.779 係過程記錄，**唔係現況**。其他近期：UI／LVGL Studio（9 頁、zh_s 字型、真 LVGL wasm；§7.595–§7.704、§7.725–§7.768）、TFT S2a（`render_task` 雙頁 ring、PSRAM DMA bounce；§7.743）、PCNT 硬件正交解碼（§7.769）、NCSTATE ver 2＋NCSTORE 權威 DB（§7.693–§7.695）。）
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 >
 > **2026-12-16 更新（模式生命週期 → render_task＋ring mode/step tag）**：
@@ -18,7 +18,51 @@
 > 增加約 36.9 ms／30 s（1.23 ms/s、0.123% 一個 core），render loops 合計約 −21.1 ms／30 s
 > （−0.070% core，因 `lcd_out` 少約 50 ms）。詳見 `docs/03_notes/mode-frame-tag-consensus.md` §12。
 >
-> **2026-12-17 更新（mode schedule × subscriber mirror；LVGL timer 已修正）**：`render_task` mode manager 每 tick 發佈唯讀 `nc_mode_state_t`（current／next mode＋token＋steps_total＋frame_ms＋play_state；seqlock）。`token` 每次成功 apply／restart +1（同 mode 重播都 +1），`next_token=token+1`；有 pending apply 時 next 用 `s_applying`，避免 queue 已推前一格嘅暫態錯 next。Subscribers：`pixel_effect_task` 用 `nc_mode_mirror_t` 自己數步、到 `steps_total` 停產等 manager token；`lvgl_task` 只 cache，`follow_observed` mode 每 tick 跟 manager 發佈的 observed step，**唔用 LVGL fps／elapsed 造 step**（用家 2026-12-17 指出舊版 0.4–0.6 s 領先太高）。冇 completion callback。Manager 仍用 paint ring observed step 決定 queue（不變）。Host **46/46**（`modeState_test` 78 checks）；ModeTest **91/91** board matrix；build `fw=c058e313-dirty`／app `4d413c60`；LVGL token lag 實測 12–16 ms；文件 `docs/03_notes/mode-frame-tag-consensus.md` §13／`docs/00_pm/status.md` §7.788–§7.789。
+> **2026-12-17 更新（TFT 驅動統一；FAT 來源＋cache 流程）**：
+> 型號＝**descriptor 文件**（schema v2：cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／
+> caps 64／40／16、JSON 16 KB、profile 23 字元（buffer 24））；**型號 class 層已移除**（`st7789.c`／
+> `st7796.c`／`tft_class.c`／`nc_tft_class*`）；**FAT 來源＋cache 流程**：firmware 唔打包任何 TFT
+> 驅動；**來源**係 FAT `/data/tft/<ID>.json`，boot 時 `tft_cache.c` 掃描／merge 打包成
+> **`/data/cache/tft.ncst`（NCTFT ver 1；多 profile）**；**loader 只讀 cache**（`status display.src`
+> 一律 `cache`）；有 cache 之後刪咗 `<ID>.json` 都照 boot（可切換已 cache 型號）；來源改→rebuild；
+> 新來源→加入；來源壞→丟 entry（active 壞＝明示失敗）；cache 壞→由來源重打包；來源同 cache 都冇＝
+> `panel <ID> 唔存在`；冇 fallback。repo 型號庫＝`ports/TFT/`（9 個 controller，唔入 firmware）；
+> 出廠預置＝project `data/tft/<ID>.json`（build 入 seed；**每次開機缺檔補回** FAT（同其他 preset）；
+> 已有檔唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed 就移除 project `data/tft/` 再 build）；
+> `TFT.profile`＝**檔名**（JSON 冇 `id`；可寫 `<ID>` 或 `<ID>.json`，會 strip `.json`；建議 `<ID>`）；
+> 切換／微調＝`tools/panel_use.py` 或複製改檔名；**冇** `panel_pack`／`_panels`／`_panel_lib`／
+> `modules/lab/panel_*`（首版 embedded 設計已取代：status §7.786 歷史；FAT-only 來源版 §7.787 歷史）。
+> **cache 字典**：kind `tft`（11）／owner `tft`（10）／fixed **9**／payload `tft.ncst`／
+> `PREDECLARED｜DERIVED`／ver 1；`source_fp`＝active profile source CRC；寫 cache 成功
+> `note_file("/cache/tft.ncst")`（NCMANIF SET）；`/tft` 路徑變 → 字典 TFT entry STALE；`status cache`
+> 7 slots 不變（TFT 同 schedule 一樣只經字典／manifest，冇 slot）；`cache_admin.py`／WebMaster 可見。
+> **ST7789 cache 流程／project seed／`panel_use` 真機 USB 驗證 PASS（§7.789；CP-F `0xEAB4`／COM11；工具鏈／bootloader `ESP-IDF v6.1.1`）**：OTA
+> 舊 `c514c87f-dirty` → `6dcfd938`（app `d6b78d05`、`src=embed`→**`src=cache`**；app `status sys.idf=6dcfd938` ＝ build env `GIT_DIR` 污染、`rst=11`；`board_display_after`／`cache_only` 係 partial capture）；`/data/cache/tft.ncst`
+> 3,452→6,856 B、keys fixed 9＋`tft/0` valid、manifest 含 `/cache/tft.ncst`；`panel_use --profile ST7789_c`
+> PASS、**刪 `/data/tft/ST7789_c.json` reboot 仍 boot**；claim `mode=app` bug 修 **`00c7f3bf`**（host tool only、
+> firmware artifact 不變）；`--no-reboot`／`--no-upload` 未單獨跑。**只有 ST7789 已上板**；ST7796（I80）＋
+> 其餘 7 個＋QSPI＋跨硬件切換未上真板。
+> Host 45/45（`panel_test` 108、`tft_test` 131）、`panel_check` PASS 11（library 9＋seed 2）、
+> `cacheDict_test` fixed 9／reload 11、`cache_admin --selftest`（37 checks OK）、WebMaster cache tests 39 passed；
+> CP-F display build OK（`6dcfd938`／`0x183430`＝1,586,224 B／sha256 `17faa0bf…2fe58f97`／`fw=6dcfd938`／245 s／TFT 0 new warning／18 條既有）；本地 code commit **`6dcfd938`**＋`00c7f3bf`（host tool）＋下一個 docs commit、未 push（**verifier 重驗 PASS（T13）**；真機 §7.789；**T15 PASS**；數字見 status §7.788／§7.789）。
+> **`ports/presets/` 已移除（2026-12-17；用家定案）**：project 自己 config 已處理好；刪
+> `ports/presets/`（README／STATUS／`_schema-template`／s3-generic-psram／nopsram）＋
+> `tools/preset_check.py`／`tools/sync_preset_pairs.py`；`run_all` 3 個 presets 閘門移除、仍 **45/45**；
+> `schema_coverage` 唔再掃 presets、report 已重生；保留 `ports/hardware|project/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`
+> （standalone S3 demo）；code commit **`cd60b131`**；見 status §7.790。
+> **UI 設計（2026-12-17 用家定案：工具／firmware 完全獨立、唔共享）**：舊 root `ui_design/` 已拆——
+> **`firmware/components/ui/lvgl/`**＝firmware 正式版本 snapshot（build 唯一來源；pages／theme／fonts／baseline；
+> **冇** targets／variants）；**`web_tools/ui_design/`**＝WebMaster 工具工作區（targets／variants／工具
+> pages 工作副本；獨立、唔會自動入 build）。出貨＝喺工具揀 `targets/<name>/fw/*.json` → 抄去
+> `firmware/components/ui/lvgl/pages/`（＋`project.json` pages）→ `ui_spec.py check` → build。`tools/ui_*` 預設讀
+> `firmware/components/ui/lvgl/`（工具工作區用 `--ui-dir web_tools/ui_design`）；`ui_page_pack`／CMake／WebMaster
+> server／tests／run_all 兩個 design 閘門已跟新；**`ui/lvgl/` 只係 UI 設計 data snapshot（唔係 IDF component：冇 CMakeLists／唔編譯）；UI runtime／task＋display wrapper 仍由 `firmware/components/tasks/lvgl_task/` 一手處理；冇 `components/sw/lvgl`（LVGL 9.6 仍由 `tasks/lvgl_task/idf_component.yml` managed fetch）**；見 status §7.791／§7.792。
+> 設計契約 [`docs/00_pm/tft-driver-unification.md`](docs/00_pm/tft-driver-unification.md)、設定
+> [`docs/02_guides/driver-config.md`](docs/02_guides/driver-config.md) §2.5、現況
+> [`docs/03_notes/tft-display.md`](docs/03_notes/tft-display.md)、cache 流程
+> [`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md) §2.12、真機 §7.789、數字 status §7.788／§7.789。
+
+> **2026-12-17 更新（mode schedule × subscriber mirror；LVGL timer 已修正）**：`render_task` mode manager 每 tick 發佈唯讀 `nc_mode_state_t`（current／next mode＋token＋steps_total＋frame_ms＋play_state；seqlock）。`token` 每次成功 apply／restart +1（同 mode 重播都 +1），`next_token=token+1`；有 pending apply 時 next 用 `s_applying`，避免 queue 已推前一格嘅暫態錯 next。Subscribers：`pixel_effect_task` 用 `nc_mode_mirror_t` 自己數步、到 `steps_total` 停產等 manager token；`lvgl_task` 只 cache，`follow_observed` mode 每 tick 跟 manager 發佈的 observed step，**唔用 LVGL fps／elapsed 造 step**（用家 2026-12-17 指出舊版 0.4–0.6 s 領先太高）。冇 completion callback。Manager 仍用 paint ring observed step 決定 queue（不變）。Host **46/46**（`modeState_test` 78 checks）；ModeTest **91/91** board matrix；build `fw=c058e313-dirty`／app `4d413c60`；LVGL token lag 實測 12–16 ms；文件 `docs/03_notes/mode-frame-tag-consensus.md` §13／`docs/00_pm/status.md` §7.796–§7.797。
 
 ---
 
@@ -32,15 +76,28 @@
   1. **NC4／緩衝／任務／網絡**：協議、通道、分核、`nc_buf`。
   2. **Pixel**：12-bit 效果 → 抖動／配對 → 8-bit 環 → I80／SPI 後端。
 - **板子差異**在 `ports/hardware/`，**跑咩**在 `ports/project/`，**runtime 設定**在
-  裝置 FAT 的 `/data/config/*.json`。
+  裝置 FAT 的 `/data/config/*.json`。**冇中央 `ports/presets/`**（2026-12-17 移除；用 project 自己 config 做 template，見 §7.790）。
 - **快取系統（統一 cache key 字典）**：`/data/cache` 派生快取（唯一例外：`store.ncst` 係權威 DB）；
-  payload 全部 ID-addressed `.ncst`；`keys.ncst`（NCDICT v1）做 `(kind,id)` 字典（fixed 8＋
+  payload 全部 ID-addressed `.ncst`；`keys.ncst`（NCDICT v1）做 `(kind,id)` 字典（fixed 9＋
   dynamic `MODE`／`LAYOUT`）；`sys/cache_tbl`（registry／diagnostics，唔係 cache owner）＋7 slot；
   layout `layout_<mode_id:04x>.ncst`（NCLAYOUT ver 5）＋FAT LRU／cleanup；manifest CRC／reconcile＋
   自動入索引（`keys.ncst` 除外）。**權威文件：[`docs/03_notes/cache-files.md`](docs/03_notes/cache-files.md)
   ＋[`docs/03_notes/cache-dictionary.md`](docs/03_notes/cache-dictionary.md)**；舊 final v2 設計
   [`docs/00_pm/px-cache-plan.md`](docs/00_pm/px-cache-plan.md)（歷史）；更舊 plan 在
   [`docs/04_evolution/cache-plan-history.md`](docs/04_evolution/cache-plan-history.md)。
+- **TFT／顯示**：型號＝**descriptor JSON**——firmware 唔打包驅動；來源 `/data/tft/<ID>.json`；boot
+  由 `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT；多 profile）；**loader 只讀 cache**
+  （`TFT.profile`＝檔名、JSON 冇 `id`、`src` 一律 `cache`）；有 cache 後刪來源照 boot；來源改→
+  rebuild；來源同 cache 都冇＝明示 `panel <ID> 唔存在`；repo 型號庫 `ports/TFT/`（9 個 controller）；
+  出廠預置＝project `data/tft/`（每次開機缺檔補回 seed 去 FAT；已有檔唔覆蓋）；切換／微調＝
+  `tools/panel_use.py` 或複製改檔名；型號 class 層已移除；冇 embed／fallback／`_panels`／
+  `_panel_lib`／`panel_pack`／labs。**ST7789 cache 流程／seed／`panel_use` 真機驗證 PASS（§7.789）**；其餘 8 個／QSPI 未上板。
+- **UI 設計（2026-12-17 工具／firmware 分家）**：`firmware/components/ui/lvgl/`＝firmware 正式版本 snapshot（build 唯一來源；
+  冇 targets／variants）；`web_tools/ui_design/`＝WebMaster 工具工作區（targets／variants／工具 pages；獨立、
+  唔自動入 build）。喺工具揀 `targets/<name>/fw/*.json` → 抄去 `firmware/components/ui/lvgl/pages/`（＋project pages）→
+  `ui_spec.py check` → build；`tools/ui_*` 預設讀 `firmware/components/ui/lvgl/`（工具工作區用 `--ui-dir web_tools/ui_design`）。
+  `firmware/components/ui/lvgl/` **只係 design data snapshot**（唔係 IDF component；冇 CMakeLists）；UI runtime／task 仍
+  由 `firmware/components/tasks/lvgl_task/` 一手處理；**冇 `components/sw/lvgl`**。見 §7.791／§7.792。
 - **平時更新 firmware 用 USB NC4 OTA**（`tools/ota.py`），**唔使** download mode／
   唔使叫用家按 BOOT。詳見 §2。
 
@@ -415,6 +472,7 @@ esp_Net-Core/
 │  │  ├─ px-cache-plan.md    ★ 快取 final 設計／收尾（舊 plan 已搬 04_evolution）
 │  │  ├─ pixel-tiers-plan.md ★ pixel 三層落地計劃（Task 1–8）
 │  │  ├─ effect-perf.md      EffectPerf 專案與量測
+│  │  ├─ tft-driver-unification.md ★ TFT 驅動統一＋FAT 來源＋cache 流程（schema v2／`ports/TFT`／`/data/tft`→`/data/cache/tft.ncst`）
 │  │  └─ night-report-*.md   夜間執行報告
 │  ├─ 01_protocol/           frame、commands、transports
 │  ├─ 02_guides/             build/flash、testing、configuration、connectivity
@@ -435,16 +493,17 @@ esp_Net-Core/
 │  ├─ components/effects/    內建效果
 │  ├─ components/driver/     drv_i80、drv_spi、drv_rmt、drv_uart、drv_usb、drv_sd、
 │  │                         drv_enc（旋轉編碼器：PCNT 硬件正交＋軟件 fallback）
-│  ├─ components/sw/tft/     tft（panel descriptor＋init/window/draw＋bus backend）
+│  ├─ components/sw/tft/     tft＋tft_cache（panel descriptor v2＋init/window/draw＋bus backend；boot 掃 `/data/tft`→`/data/cache/tft.ncst`；loader 只讀 cache；型號 class 層已移除）
 │  │                         ＋ nc_disp_stage（stage 鏈：fmt／brightness／γ／overlay）
 │  └─ components/bench/      0xF065／0xF077 量測
 ├─ ports/
 │  ├─ hardware/<chip>/<board>/   board.json／wiring.json／driver.json／sdkconfig
-│  ├─ project/<chip>/<board>/    project.json＋data/config＋data/pixel
-│  ├─ presets/                   中央示範設定（唔綁板；S3 有／冇 PSRAM 兩版＋STATUS.md 生成快照）
+│  ├─ project/<chip>/<board>/    project.json＋data/config＋data/pixel＋data/tft（出廠 TFT seed）
+│  ├─ panels/                    面板型號庫（9 個 controller descriptor；唔入 firmware；上傳 FAT／project seed 來源）
 │  └─ _profiles/                 能力碎片（eth-rmii、nc4-ws…）
-├─ ui_design/                UI 設計層（JSON spec＋真機字型＋theme／osd；11 頁／多頁導覽／list provider／chart；同 C 實作分離）
-├─ tools/                    主機工具（nc4.py、ota.py、layout_bench.py、ui_spec.py、hosttest/…）
+├─ firmware/components/ui/lvgl/  UI 設計正式版本 snapshot（data only；非 IDF component／冇 CMakeLists；build 唯一來源；冇 targets／variants；runtime 喺 tasks/lvgl_task）
+├─ web_tools/ui_design/      WebMaster 設計工作區（工具側；targets／variants／工具 pages；獨立於 firmware；唔自動入 build）
+├─ tools/                    主機工具（nc4.py、ota.py、panel_use.py、panel_check.py、tft_seed_gen.py、layout_bench.py、ui_spec.py、hosttest/…）
 ├─ web_tools/                ESP WebMaster（REST／WS／檔案／OTA）
 ├─ modules/                  外掛 .nct／.nce ＋ lab/ 一次性實驗
 └─ artifacts/                建置產物（gitignore）
@@ -553,7 +612,7 @@ python3 tools/nc4.py --port <PORT> raw 0xF061 00
   用 `python3 tools/bench/cpu_tasks.py --port … --seconds 10` 取兩次差額算每任務 CPU%。
 - `rst` 代碼：1=power-on、3=software、4=panic、5=int WDT、6=task WDT、11=USB。
 - `status cfg`：parse 錯／預設數；`status storage`：FAT／MSC 狀態；
-  `status display`（`display:true` 的 project）：panel／src（embed/fat）／w·h／rotation／MADCTL／fmt／draws／fail／ui。
+  `status display`（`display:true` 的 project）：panel／src（一律 `cache`）／w·h／rotation／MADCTL／fmt／draws／fail／ui。
 
 ### 6.3 命令域
 
@@ -713,7 +772,7 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
   A/B 交 PCNT 硬件正交計數，`phases`／`filter_ns` 可調；見 §7.769）。**`I80` 由 2026-11-24 起真的生效**：
   `/data/config/hardware.json` 的 `I80.list[]`（`data`／`wr`／`dc`／`cs`／`freq`；
   `bus_width` 由 `len(data)` 推出）開機由 `nc_cfg_apply_hardware()` 讀，改腳位唔使重 build。
-- **應用硬件（device）層（2026-11-26）**：`/data/config/driver.json`（runtime **最高權威**，改完 reboot 生效；壞檔／缺檔才回 build-time `driver.json`）；`nc_cfg_devices()` 解析，render 優先讀它；未支援 device 寫 `enable=1` 會大聲 warn。目前只有 LED 有 runtime device 支援；**LED 的定案形狀 = `LED_WS2812`**（每 item 一條線、`bus` 引用 hardware 的 list；`i80`／`rmt` 都收），完整規則見 [`driver-config.md`](docs/02_guides/driver-config.md) §1.5。
+- **應用硬件（device）層（2026-11-26）**：`/data/config/driver.json`（runtime **最高權威**，改完 reboot 生效；壞檔／缺檔才回 build-time `driver.json`）；`nc_cfg_devices()` 解析，render 優先讀它；未支援 device 寫 `enable=1` 會大聲 warn。目前 runtime device 支援 **LED＋TFT**（TFT 2026-12-05 起）；**LED 的定案形狀 = `LED_WS2812`**（每 item 一條線、`bus` 引用 hardware 的 list；`i80`／`rmt` 都收），完整規則見 [`driver-config.md`](docs/02_guides/driver-config.md) §1.5；**TFT＝FAT 來源＋cache 流程（來源 `/data/tft/<ID>.json` → boot `tft_cache.c` 打包 `/data/cache/tft.ncst`（NCTFT）；loader 只讀 cache、`src` 一律 `cache`；repo 型號庫 `ports/TFT/`；`TFT.profile`＝檔名、可寫 `<ID>`／`<ID>.json`、JSON 冇 `id`；project `data/tft/` seed），切換用 `tools/panel_use.py`**，見該文 §2.5。
 - **硬件能力要 per-chip**：大表（[`hw-matrix.md`](docs/03_notes/hw-matrix.md)）＋真實資源對照
   （[`hw-coverage.md`](docs/03_notes/hw-coverage.md)）；S3 冇 ETH MAC（只可 SPI PHY）、C3 冇
   PCNT／MCPWM／SDIO／LCD／PARLIO／touch，RMT 只有 4；用單一最大值會靜默越界。
@@ -727,15 +786,19 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
 - **可以設定什麼＝一份表**：`docs/02_guides/config-schema.md`（key 一覽由
   `schema/state-keys.json` 生成）＋圖 [`config-layers.svg`](docs/00_pm/config-layers.svg)／
   [`schema-registry.svg`](docs/00_pm/schema-registry.svg)（`python3 tools/config_diagram.py`）。
-  開新 project 由 [`ports/presets/`](ports/presets/README.md) 起步（**中央基準版本**）；
-  `python3 tools/preset_check.py` 驗 JSON／schema 範圍；`--write-status` 生成
-  [`ports/presets/STATUS.md`](ports/presets/STATUS.md)（實際值／覆蓋率／driver LED），
-  run_all 用 `--check-status` 擋過期。
+  開新 project 用**現有 project config 做 template**（例 `ports/project/<chip>/<board>/data/config/`；
+  `ports/presets/` 已於 2026-12-17 移除，見 §7.790）；`tools/schema_coverage.py` 可重生
+  [`docs/03_notes/schema-coverage.md`](docs/03_notes/schema-coverage.md)（coverage 範圍＝project configs）。
   **driver.json 微調**（LED 10 個 key、實際 parser 範圍、範例、陷阱）→
   [`docs/02_guides/driver-config.md`](docs/02_guides/driver-config.md)。
-- `driver.json` **只有 `LED` 段會被讀**（build 時 `ncportgen` → `nc_led_cfg_t`）；
-  其餘段（TFT／SDcard／PCA9685…）仍然冇人讀。規矩：**driver 層唔准寫腳位**，
-  腳位只在 hardware 層；`driver.json` 用 `bus:{type,index}` 引用。
+- `driver.json` **`LED`＋`TFT` 段會被讀**（LED：build 時 `ncportgen` → `nc_led_cfg_t`＋runtime
+  `nc_cfg_load`；TFT：2026-12-05 起 `apply_dev_tft()` 讀 profile／尺寸／rotation／`pipeline`；
+  **FAT 來源＋cache 流程**——來源 `/data/tft/<profile>.json`；boot 由 `tft_cache.c` 打包
+  `/data/cache/tft.ncst`（NCTFT；多 profile）；loader 只讀 cache（`src=cache`）；`TFT.profile`＝
+  檔名、JSON 冇 `id`；project `data/tft/` 只係每次開機缺檔補回 seed 去 FAT（已有檔唔覆蓋）；
+  有 cache 後刪來源照 boot）；其餘段（SDcard／PCA9685／
+  GT1151Q…）仍然冇人讀。規矩：**driver 層唔准寫腳位**，腳位只在 hardware 層；`driver.json` 用
+  `bus:{type,index}` 引用。
 
 ---
 
@@ -1033,8 +1096,15 @@ python3 tools/nc4.py --port <PORT> status mem
 | `/Volumes/NC-*` 看到但寫入失敗 | FAT 由 host 掛住，device 未接管 | `nc4_file.py claim` 或 release |
 | 9,600 px 量測 OOM | entry／值流太大 | 用 2,400 px 或分兩段量 |
 | **display 任務 level=4 但 `status display.en=0`**／log `安全模式：跳過 display` | boot guard 連續 3 次早崩（常見：main task 3,072 B 爆棧；display on_start 要跑 LVGL／字型／cJSON） | project `sdkconfig.defaults` 加 `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192`；正常開機 20 s 後 guard 自動清 |
-| **`renderer: panel XXX 唔存在`**／FAT descriptor 壞 | `driver.json:TFT.profile` 對唔到 `ports/_panels/<ID>.json`；或 FAT `/data/panels/<ID>.json` 解析失敗 | 睇 log（會講 fallback）；`python3 tools/panel_check.py`；FAT 檔錯就刪 `/data/panels/<ID>.json` |
-| **`transport 同 backend 唔配`**／`lanes 同 backend 唔配` | descriptor 寫錯介面（例 QSPI descriptor 但 wiring 係 1-line + DC） | 修 `ports/_panels/<ID>.json` 或 `wiring.json`；renderer 故意拒絕，避免靜默錯協議 |
+| **log `panel <ID> 唔存在：冇有效 cache /data/cache/tft.ncst`** | **冇 fallback**：來源同 cache 都冇該 profile（`/data/tft/<ID>.json` 唔存在且 cache 冇）；或 active 來源解析失敗／太大（>16 KB）／讀唔到（壞來源會丟 entry、明示失敗）；或 `TFT.profile` 打錯檔名 | 睇 log；`python3 tools/panel_check.py`；`python3 tools/panel_use.py --port <PORT> --profile <ID>` 上傳來源（reboot boot 自動打包 cache）；project seed 放 `ports/project/<chip>/<board>/data/tft/<ID>.json` 再 build；檢查 FAT `/data/tft/` 同 `/data/cache/tft.ncst`（`python3 tools/cache_admin.py /cache/tft.ncst`）；NC4 FILE 用 `/tft/<ID>.json` |
+| **`panel_use.py` claim 回 `FAIL file_mode=1 mode=app (switch failed)`** | 板已經喺 `storage.mode=app`（之前寫入／reboot 後）；再送 `file_mode=1` 會 switch failed；**寫入本身唔需要再 claim**（`file_mode` 已 1） | 已修（`00c7f3bf`）：`_claim_fat()` 見 `mode=app` 就當已接管、照寫；手動 script 見 `mode=app` 可直接寫，唔好當 claim 失敗＝寫唔到 |
+| **改完 `TFT.profile` 開機仍舊型號／新 JSON 冇效** | 新來源未上傳／未 reboot；或 `driver.json` 未更新；或上傳錯檔名（`TFT.profile` 同檔名要一樣）；或切換去未 cache 且冇來源嘅 profile | 用 `panel_use.py`；`status display` 核 `panel`／`src=cache`；改咗 `/data/tft/<ID>.json` 要 reboot 等 boot 比 CRC rebuild cache entry；FAT `/data/tft/` 對檔名 |
+| **刪咗 `/data/tft/<ID>.json` 但仲開到機／仲切換到** | **正常**：cache 記住全部見過嘅 profile；有 cache 之後刪來源照 boot（`src=cache`） | 唔要個 profile 就清 cache（刪 `/data/cache/tft.ncst` 再 reboot；或 cache_admin／WebMaster）或唔再切換去佢；要換內容就重新上傳來源再 reboot |
+| **`/data/cache/tft.ncst` 壞／唔見** | boot 由 `/data/tft/*.json` 重打包；來源都冇 → `panel <ID> 唔存在`（明示） | 睇 boot log `cache rebuilt`；`python3 tools/cache_admin.py /cache/tft.ncst`；放返來源（project seed／`panel_use.py`）再 reboot；唔會 fallback 內嵌 |
+| **NC4 FILE 上傳 panel／driver 但唔生效** | `nc4_file.py` remote 路徑以 FAT 根 `/data` 為基準：寫 `/data/tft/X.json` 會落 FAT 的 `/data/data/tft/` | NC4 FILE 用 `/tft/X.json`、`/config/driver.json`；USB MSC／WebMaster 用 `/data/...`；cache 檔係 `/cache/tft.ncst`；`panel_use.py` 已處理 |
+| **開機後 `/data/tft/` 冇 seed 檔** | project `data/tft/` 冇放該型號（或已移除）；或型號只喺 `ports/TFT/`；或刪咗檔未 reboot | 放 `ports/project/<chip>/<board>/data/tft/<ID>.json` rebuild（每次開機缺檔補回）；或 `panel_use.py` 上傳；刪咗檔 reboot 會自動 seed 返；**cache 有該 profile 就照 boot** |
+| 開機 log **`init_variant=N 但 panel ... 只有 0..M 層 variants`**（`status display.last_err` 見「超出 panel 層數」） | `TFT.init_variant` 大過 descriptor 的 `variants` 層數（冇 `variants` 只准 0；ST7789 0–3） | 改 `init_variant`；`python3 tools/panel_check.py` |
+| **`transport 同 backend 唔配`**／`lanes 同 backend 唔配` | descriptor 寫錯介面（例 QSPI descriptor 但 wiring 係 1-line + DC） | 修 FAT `/data/tft/<ID>.json`（來源 `ports/TFT/<ID>.json`）或 `wiring.json`；renderer 故意拒絕，避免靜默錯協議 |
 | **`status`／`nc4.py` 冇回覆但板活住** | 2026-12 FF 廣播政策：STATUS_GET 廣播預設 **DROP**（只有 0x100D 等例外） | 用單播 `--addr 0x<CID>`（例 `--addr 0x9830`） |
 
 ---
@@ -1131,6 +1201,11 @@ python3 tools/nc4.py --port /dev/cu.usbmodemXXXX reboot
 # Host 測試
 bash tools/hosttest/run_all.sh
 
+# UI 設計（預設讀 firmware/components/ui/lvgl/＝firmware 正式 snapshot；data only，runtime 喺 tasks/lvgl_task；工具工作區用 --ui-dir web_tools/ui_design）
+python3 tools/ui_spec.py check
+python3 tools/ui_spec.py check-baseline
+python3 tools/ui_spec.py check --ui-dir web_tools/ui_design
+
 # 驗收清單（自動跑命令類項目；網頁 docs/00_pm/verify.html 匯入 JSON）
 python3 tools/verify_checks.py --port /dev/cu.usbmodemXXXX \
     --board ESP32-S3-SuperMini --project ESP32-S3-SuperMini-16lane \
@@ -1139,10 +1214,6 @@ python3 tools/verify_checks.py --port /dev/cu.usbmodemXXXX \
 # 測試台（人手逐項：送出 → 觀察 → 交接；計劃在 web_tools/testplans/）
 ./web_tools/web.sh --no-open
 # 開 http://127.0.0.1:8011/#test
-
-# 中央示範設定（ports/presets）：狀態快照／驗過期
-python3 tools/preset_check.py --status
-python3 tools/preset_check.py --write-status    # 改 preset／schema 後重跑；run_all 會驗
 
 # 量測（EffectPerf 映像）
 python3 modules/lab/i80_pack_lab/run_ab.py --port /dev/cu.usbmodemXXXX --px 9600 --variant 17 --reps 8
@@ -1261,7 +1332,7 @@ commit message 說明。
 | 2026-11-28 | **16 IO × 16×16 功能測試 project**：`S3/ESP32-S3-Generic-16IO`＋同名 project；16 條 I80 直驅 lane、每條 256 px、`LED_WS2812.list` 16 線；pixel 16 group／16 個不同 effect（4 個長 end_Time 8,192–32,768 幀、play_loop=-1、低亮度）。Build 772.2 KB、show_upload --check 4 檔全 OK、board check 0 error。已改 Zero 可用 16 腳（1,2,4..15,21,38）並 **OTA 上 Zero 成功**：act.match=1、四個 pixel task running、plan PSRAM 51,959 B；未有 16 條實體燈鏈所以視覺未驗。status §7.312 | lead（AI） |
 | 2026-11-28 | **LED_WS2812 每線獨立內容＋16×600 極限 benchmark**：frame=Σpx、DMA=maxpx；`pack_bus_seg` 逐線 offset／active mask；`pack_bus_seg_mask`＋DMA 槽預填（只寫中間 mask）；fast16 一次砌 3×64-bit lane word。host 402 checks；16×600 獨立 **10.37 ms**（舊同內容 6.45 ms；初版 19.44，32-bit/load、O3、unroll 皆冇幫助）。仍 <20ms 預算；舊 broadcast 測試全部保留。status §7.311 | lead（AI） |
 | 2026-11-28 | **LED_WS2812 系列正式落地（只改設定定義）**：driver.json `LED_WS2812.list[]` 每 item 一條線（`bus.index`=線號、`px`、`order`、`d_stay`；冇 timing/format/backend/lanes）；`ncportgen`／runtime parser 都轉成 legacy `nc_led_cfg_t` 餵現有 I80 16-line driver，driver 零改動。schema `LED_CLK/BIT_CELLS` min 0=driver 預設。新 pair（754.0／748.1 KB）＋presets 已遷移；Zero 實測新格式 `hit=1`、`bytes=137`、`schema.bad=0`。status §7.310 | lead（AI） |
-| 2026-11-28 | **兩個中央示範「監察 pair」**：新增 `ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`＋同名 project（完整 6 檔、可 build／OTA／status），由 preset 作 runtime 真相；`tools/sync_preset_pairs.py --check` 擋 project 只更新一部分（run_all 閘門）。建置：PSRAM 752.4 KB、NoPSRAM 746.6 KB，`board.py check` 0 error；sync_hardware／driver 全部 OK。 | lead（AI） |
+| 2026-11-28 | **兩個中央示範「監察 pair」**：新增 `ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`＋同名 project（完整 6 檔、可 build／OTA／status），由 preset 作 runtime 真相；`tools/sync_preset_pairs.py --check` 擋 project 只更新一部分（run_all 閘門）。建置：PSRAM 752.4 KB、NoPSRAM 746.6 KB，`board.py check` 0 error；sync_hardware／driver 全部 OK。（**`ports/presets/`／`sync_preset_pairs.py` 已於 2026-12-17 移除，見 §7.790**） | lead（AI） |
 | 2026-11-28 | **state store 改開機掃描→動態配置**（用家要求、呼應 §7.298）：`nc_state_store_t` 由固定 96 格（1,156 B）改成 pointer＋cap（8 B），B02 掃 records／舊 blob 筆數＋8 reserve 後 `heap_caps_malloc(INTERNAL)` 一次；`status cfg.state.cap` 可見。Zero 實測 static bss **104,208→103,056 B（−1,152）**、heap +324 B（cap 27），淨 +~808 B；state 19 筆／140 B、`hit=1` 不變；host 25/25。status §7.308 | lead（AI） |
 | 2026-11-28 | **遮罩機制前後拆解**：class 遮罩（286→26 value key）令 store 由 3,432 B→1,156 B（實際 228 B／全開 312 B）、blob 1,981→140／184 B；activation mask 只省 record／blob（固定 array 不變）；真正 SRAM 下降係 entry 32→12（−1,280）＋s_recs 搬 PSRAM（−764）＋96 格（+384）＝ 2,820→1,160 B。對比舊 JSON 模式最終仍 +2,640 B（§7.305）。status §7.307 | lead（AI） |
 | 2026-11-28 | **狀態前後對比工具＋真機實測**：新增 `tools/state_dump.py`（解 NCSTATE、逐 key 對 JSON 標 同／OVERRIDE／衍生、列未入 blob 的 key）＋`nc4_file.py get`（FILE_READ 下載）。Zero 實測：原狀 19 筆／140 B、全部同 JSON；`STATUS_SET state{key:2,value:25,persist:1}`→reboot：state 25 vs JSON 20（OVERRIDE、`cmp_ok=0`、JSON sha 不變、src_hash 不變、blob_crc 變、size 仍 140 B）；還原 20 後 blob CRC 同原狀完全一樣。status §7.306 | lead（AI） |
@@ -1549,5 +1620,13 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-15 | **cache 系統最終審計＋close-out（P1 加固）**：獨立 audit → P0 零、可收尾；修 P1：字典 load／upsert 驗 kind→payload（LAYOUT 要對 id、load 接受舊未補零 migration；MODE 冇 payload；其他只可 fixed）、`remove(...,true)` 拒絕 fixed payload、畸形字典重建（唔再可能借 cleanup／delete 刪 `store.ncst` 等）；dict 未 ready fallback sweep 只清 legacy／非 canonical；`.ncst.tmp` boot sweep；WebMaster 只可刪 LAYOUT（MODE 409／UI 停用）、sim FILE_SCAN filter 對齊；補測試 unchanged touch／protected payload／keys.ncst filter／deleted semantics；改正 dictionary rebuild／refresh_fixed／MODE delete 文件。commit `b156900b`；host 45/45、Web 404 passed＋2 skipped（cache 39／ncbin 32）、cache_admin 33；clean build 1,688,640 B／`3321fa24`／app `52dc0e79`／OTA 32.08 s；上板：10 entries、verify clean、cfg hit、7/7 valid、manifest 24 冇 keys；畸形字典（LAYOUT/7→cfg.ncst）被拒、cfg 3956 B 保留、tmp 404；舊 layout migration 重測 layout_1 404／layout_0001 300 B。status §7.783。 | lead（AI） |
 | 2026-12-15 | **下一階段 state producer／控制範圍方向（草案）**：唯讀審計 → 今日「所有成員可經 state manager 讀 status」**未成立**（6 個 production component 有 state 依賴、production getter 只有 main、26 value／260 struct key、read API 冇 per-key state／source／producer）；0x1103 可寫任何 schema key；多 writer／重複真相（log_debug、last mode、on_end、wifi cred、persist 語義）。提案：per-leaf 一個 producer；schema 加 producer／write／persist／apply 生成 C 表；task `controls[]` claim（唔放 tasks.json）；`nc_state_read()`／status 給所有人；owner-only write＋request；先 read／manifest／claim／shadow，pilot `log_debug_mode`（nclog）或 `mode/last_mode`；cache dictionary owner 完全分開。未改 firmware；文件 [`docs/00_pm/state-ownership-plan.md`](docs/00_pm/state-ownership-plan.md)；commit `3321fa24`。 | lead（AI） |
 | 2026-12-16 | **mode manager 搬入 render_task＋pixel ring mode/step tag**：`nc_px_content`＋action 由 effect 搬 render；ring header `mode`（0xFFFF 中性）／`step`（u16）＋`nc_px_ring_hdr()`；paint 本地步數權威＋寫 tag＋到 total 停，render push loop tick／由 ready metadata observe／到頂發布下一 mode；effect 只 evaluate aprog；修 `nc_px_ring_abort()` SLOT_FREE 字面 `\n` bug；UI 相容層保留。Host 45/45、pixel_test 415；ModeTest／Matrix-LED-Textkit／display-only build OK；上板 mode loop／pause／off／set mode／display fps48 fail0 drops0 errors0；CPU（3×30 s，active UI＋demo_eyes）push 中位 165.6→202.5 ms/30 s（+36.9 ms、+0.123% core），render loops 合計 1,672.3→1,651.2 ms/30 s（−0.070% core），effect 751.1→255.3 ms，paint 1,978.7→2,293.2 ms；文件 [`docs/03_notes/mode-frame-tag-consensus.md`](docs/03_notes/mode-frame-tag-consensus.md) §12。 | lead（AI） |
-| 2026-12-17 | **mode schedule × subscriber mirror**：`nc_mode_state.{h,c}` seqlock publisher（current/next＋token＋steps＋play_state）＋純 `nc_mode_mirror_t`；manager 每 tick publish、token 只在成功 apply/restart +1、next 預覽對齊 queue＋pending `s_applying` override；effect 自己數／到 total 停產等 token；LVGL 初版 time-step，同日修正為 `follow_observed` 跟 manager observed step（唔用 fps／elapsed）；唔收 completion；修 STOP-event flood。Host 46/46（modeState 78）；board matrix 91/91；app `4d413c60`；未做 GPIO adapter／UI confirm 入 queue。status §7.788–§7.789、`docs/03_notes/mode-frame-tag-consensus.md` §13。 | lead（AI） |
-| 2026-12-17 | **LVGL timer 修正（用家指出 elapsed 自數步會早 0.4–0.6 s）**：mirror 加 `follow_observed`，sync 唔 auto-advance、step no-op；新 `nc_mode_mirror_reconcile_step()` 每 tick 跟 manager observed step；LVGL 移除 elapsed 累積。Host 46/46（modeState 78）；board 91/91；LVGL token lag [16,12,16] ms（max 16 ms）；image 1,691,392 B、app 4d413c60。status §7.789。 | lead（AI） |
+| 2026-12-17 | **TFT 驅動統一（descriptor schema v2＋型號庫＋`panel_use`、型號 class 層退場）**：型號＝descriptor 文件；schema v2 加 cumulative variants／`init_delay_ms`／`init_repeat`／`reset`／caps（init 64／param 40／每層 variant 16／JSON 16 KB／id 23）；移除 `st7789.c`／`st7796.c`／`tft_class.c`／`nc_tft_class*`；9 個舊專案 controller 全部文件化（`ports/_panels` 2 內嵌＋`ports/_panel_lib` 7 型號庫）；FAT 優先＋id 核對＋16 KB；`tools/panel_use.py` 一鍵切換；`panel_check`／`board.py` 支援雙目錄＋`init_variant` 推導；QSPI 無參數命令補 1 byte dummy `0x00`；`sizeof(nc_panel_t)` 2,932→6,160 B。Host 45/45（panel_test 109、tft_test 111）；`panel_check` PASS（2＋7）；CP-F display build OK（TFT 0 new warning／全 build 18 條既有；`446a8659`／`0x181760`＝1,578,848 B／sha256 `a630a072…4aa121`）；舊碼對照 9/9（3 PASS＋6 PASS*）＋T6 218 checks／0 FAIL。只有 ST7789 已上板；ST7796（I80）＋7 型號庫＋QSPI＋`panel_use` 真機路徑未上板。文件 `docs/00_pm/tft-driver-unification.md`／`docs/02_guides/driver-config.md` §2.5／`docs/03_notes/tft-display.md`／`docs/00_pm/tft-generic-architecture.md`／`docs/00_pm/panel-descriptor-plan.md`；status §7.786。**（首版 embedded 設計；同日用家定案改 FAT-only，見下一行）** | lead（AI）／docs（AI） |
+| 2026-12-17 | **TFT 驅動改 FAT-only（已被 cache 流程取代；用家定案；取代首版 embedded 設計；code commit `6235ec10`；T10 CRLF seed `_len` 修正 → PASS）**：firmware 唔打包任何 TFT 驅動、冇 embed／fallback／雙目錄；runtime 只讀 FAT `/data/tft/<ID>.json`（冇檔＝明示 `panel <ID> 唔存在`；`src` 一律 `fat`）；repo 型號庫 `ports/TFT/`（9 個 controller，去 `id`；`TFT.profile`＝檔名，可寫 `<ID>`／`<ID>.json`，strip `.json`）；project `data/tft/<ID>.json` seed（`tools/tft_seed_gen.py` → FAT seed；**每次開機缺檔補回**（同其他 preset）；已有檔唔覆蓋；刪咗檔 reboot 會 seed 返；要永久唔 seed 就移除 project `data/tft/` 再 build；CP-F／ModeTest 預置 ST7789、seed 3,368 B）；`main.c` seed＋`/data/tft/README.md`；`panel_use.py` 上傳 `/data/tft/<ID>.json`／NC4 `/tft/<ID>.json`；刪 `ports/_panels`／`ports/_panel_lib`／`tools/panel_pack.py`／`modules/lab/panel_*`（舊對照結果保留 status §7.786）；`panel_check` PASS 11（library 9＋seed 2）、`board.py` 只當檔名（未預載 warn）；Host 45/45（`panel_test` 108、`tft_test` 114）；CP-F display build OK（`6235ec10`／`0x1817d0`＝1,578,960 B／sha256 `3e753e50…100b56`；TFT 0 new warning／全 build 18 條既有；`git_dirty=false`、clean metadata no-op rebuild 9 s 同 sha）；`strings` 見 `/data/tft`、冇 `/data/panels`；只有 ST7789 已上板；ST7796（I80）＋其餘 7 個＋QSPI＋seed 寫入＋`panel_use` 真機路徑未上板。文件 `docs/00_pm/tft-driver-unification.md`／`docs/02_guides/driver-config.md` §2.5／`docs/03_notes/tft-display.md`／`docs/00_pm/tft-generic-architecture.md`／`docs/00_pm/panel-descriptor-plan.md`／`docs/README.md`；status §7.787（§7.786 標歷史）。 | lead（AI）／docs（AI） |
+| 2026-12-17 | **TFT 走 cache 流程（用家補正；取代 FAT-only 直接讀來源）**：來源 `/data/tft/*.json` → boot `tft_cache.c` 掃描／merge 舊 cache → `/data/cache/tft.ncst`（**NCTFT ver 1**：48 B header＋多 profile entry `{profile[24], source_crc, json_len, json_crc, JSON}`；count ≤32、payload ≤64 KB；atomic tmp→bak→rename；內容一樣唔重寫）；**loader 只讀 cache**（`tft.c` → `nc_tft_cache_load()`；`src` 一律 `cache`）；有 cache 後刪 `<ID>.json` 照 boot（可切換已 cache 型號）；來源改→rebuild；新來源→加入；來源壞→丟 entry（active 壞＝明示失敗）；cache 壞→由來源重打包；兩樣都冇→`panel <ID> 唔存在`；字典 fixed **9**（加 kind `tft`=11／owner `tft`=10／payload `tft.ncst`／PREDECLARED｜DERIVED／ver 1；source_fp＝active source CRC）；寫 cache 成功 `note_file("/cache/tft.ncst")`（NCMANIF SET）；`/tft` 路徑變→字典 TFT entry STALE；`status cache` 7 slots 不變（TFT 同 schedule 一樣冇 slot）；`panel_use` 上傳來源→reboot→核 `src=cache`；`tft_test` **131/131**、`panel_test` 108、`run_all` 45/45、`cacheDict_test` fixed 9／reload 11、`cache_admin --selftest`（37 checks OK）、WebMaster cache tests 39 passed；code commit `6dcfd938`／clean build `0x183430`＝1,586,224 B／sha256 `17faa0bf…2fe58f97`／fw=6dcfd938／245 s／18 條既有 warning（TFT 0）／`git_dirty=false`；real generated `tft.ncst` `cache_admin.validate_payload` payload_ok（profiles 11）；只有 ST7789 已上板；cache 流程未上真板；verifier 重驗 PASS（T13）；docs：driver-config §2.5／tft-display／cache-files §2.12／cache-dictionary／tft-generic／panel-descriptor-plan／docs/README／status §7.788（§7.787 標歷史）。 | lead（AI）／docs（AI） |
+| 2026-12-17 | **TFT cache 真機 USB 驗證（CP-F `0xEAB4`／COM11；工具鏈／bootloader `ESP-IDF v6.1.1`；用家要求）**：before fw `c514c87f-dirty`／app `93886330`／`src=embed` → OTA `6dcfd938`（app `d6b78d05`、`src=cache`）；`board_sys_final.txt`：`rst=11`、`idf="6dcfd938"`（**build env `GIT_DIR`／`GIT_WORK_TREE` 污染 → `IDF_VER`=project hash；非功能問題；follow-up clean env rebuild 返 v6.1.1**；首次 post-OTA 見過 `rst=3` 未存檔）；`board_display_after`／`cache_only` 係 partial capture（完整 final 見 `board_display_final.txt`）；`/data/tft/ST7789.json` 3,368 B seed；`/data/cache/tft.ncst` 3,452 B（count=1）→ 6,856 B（count=2）；`keys.ncst` 788 B fixed 9＋`tft/0` valid（owner=tft、flags=predeclared|derived、ver=1、payload=tft.ncst、source_fp=0xaa6ac9c5）；manifest 1,277 B 20 SET 含 `/cache/tft.ncst`；真機 bug：`panel_use` claim 喺 `mode=app` 回 `FAIL file_mode=1 mode=app (switch failed)` → 修 `_claim_fat()`（**`00c7f3bf`**；host tool only、firmware artifact 不變 `6dcfd938`／sha `17faa0bf…`）；`panel_use --profile ST7789_c` PASS（23.6 s）、cache 6,856 B；**刪 `/data/tft/ST7789_c.json` reboot 仍 boot**（`panel=ST7789_c`、`src=cache`、`fail=0`、來源 absent）＝cache-only 證明；restore ST7789 PASS（23.7 s）；boot log `tft_cache: cache hit（2 profiles，6856 B；active=ST7789）`；只有 ST7789 已上板；其餘 8 個／QSPI／跨硬件切換未上真板；`--no-reboot`／`--no-upload` 未單獨跑；status §7.789；證據 `artifacts/board_evidence_summary.md`；**T15 PASS**。 | lead（AI）／docs（AI） |
+| 2026-12-17 | **移除 `ports/presets/`（用家定案；project 自己 config 已處理好）**：刪 `ports/presets/`（README／STATUS／`_schema-template`／s3-generic-psram／s3-generic-nopsram）＋`tools/preset_check.py`／`tools/sync_preset_pairs.py`；`run_all.sh` 移除 3 個 presets 閘門（gen_state_keys／state_budget／panel_check／ui_spec 等仍留）；host `run_all` **45/45**；`tools/schema_coverage.py` 唔再掃 presets、`docs/03_notes/schema-coverage.md` 已重生（仍包含 project configs）；保留 `ports/hardware/S3/ESP32-S3-Generic-{PSRAM,NoPSRAM}`＋同名 project（唔再叫 preset pair；standalone S3 demo）；code commit `cd60b131`；docs／README／guides／hardware README 已清 presets 引用；見 status §7.790。 | lead（AI）／docs（AI） |
+| 2026-12-17 | **UI 設計分家（用家定案：WebMaster 網頁工具同 firmware 完全獨立、唔共享）**：舊 root `ui_design/` 拆成 **`firmware/ui_design/`**（firmware 正式版本 snapshot＝build 唯一來源；project.json／ui.json／theme*.json／icons／osd／actions／bindings／fonts／pages／baseline；**冇** targets／variants）＋**`web_tools/ui_design/`**（WebMaster 工具工作區：targets／variants／工具 pages；獨立、唔自動入 build）；流程＝喺 WebMaster 設計 → 用家揀 `targets/<name>/fw/*.json` → agent／人手抄去 `firmware/ui_design/pages/`（＋project.json pages）→ `ui_spec.py check` → build；`tools/ui_page_pack.py`／`ui_spec.py`／`ui_preview.py`／`ui_fontbin.py` 預設改讀 `firmware/ui_design/`（工具工作區用 `--ui-dir web_tools/ui_design`）；`web_tools/webmaster/server.py` `LVGL_UI_DIR`→`web_tools/ui_design`（API 值 `from:"ui_design"` 不變）；`web_tools/wasm/README` copy 路徑改 `web_tools/ui_design/...`；run_all 對兩個 design 都有 `ui_spec.py check`＋`check-baseline`；host `run_all` 45/45、WebMaster pytest 404 passed／2 skipped；docs／README／ui-design／lvgl-studio／wasm／feature-matrix／display-plan／WebMaster static 字眼跟新；CP-F build OK（250 s；`0x183440`／1,586,240 B，18 warnings／0 errors）；commit `2c123280`；見 status §7.791。（**路徑其後搬入 `firmware/components/ui/lvgl/`，見 §7.792**） | lead（AI）／docs（AI） |
+| 2026-12-17 | **UI 設計搬入 `firmware/components/ui/lvgl/`（用家跟參考專案擺法定案）**：firmware 同 UI 設計分開；`firmware/ui_design/` → **`firmware/components/ui/lvgl/`**（原封 design snapshot；project.json／ui.json／theme*.json／icons／osd／actions／bindings／fonts／pages／baseline／README；**冇 CMakeLists、唔係 IDF component**）；**`components/sw/lvgl` 唔需要**——`components/tasks/lvgl_task/` 照舊一手處理 LVGL runtime＋task＋display wrapper（LVGL 9.6 仍 managed component fetch）；code／tools 路徑跟新（`tasks/lvgl_task/CMakeLists.txt` `_nc_ui_dir`→`../../ui/lvgl`；`main/CMakeLists.txt`→`../components/ui/lvgl/ui.json`；`ui_page_pack.py`／`ui_spec.py`／`ui_preview.py`／`ui_fontbin.py` 預設→`firmware/components/ui/lvgl`；工具工作區仍 `--ui-dir web_tools/ui_design`；`run_all` 訊息；firmware C comments／strings；web_tools READMEs）；`ui_spec.py check`＋`check-baseline`（firmware snapshot＋工具）PASS、`ui_page_pack` 12 pages OK；host run_all／CP-F build 進行中；docs／README／guides／notes／behavior-taxonomy 跟新；status §7.792（§7.791 歷史）。 | lead（AI）／docs（AI）；CP-F build OK（249 s；`0x183460`／1,586,272 B；18 warnings／0 errors）；commit `dff8cec1`。 |
+| 2026-12-17 | **UI 路徑搬遷真機燒錄驗證（§7.793）**：WebMaster API NC4 OTA（COM11／0xEAB4）由 `6dcfd938`（app `d6b78d05`）→ 新 image `0x183460`／1,586,272 B／sha256 `9e694fb7…`（33.3 s，`applied:true`）；after `app=3a24a792`、`fw=unknown`（WSL worktree `.git` Windows 路徑 → `git rev-parse` rc=128；artifact `git=unknown`、`idf=v6.1.1`）、`rst=3`；`display en=1, panel=ST7789, src=cache, w=320,h=240,rot=90,madctl=96,fmt=1,fail=0,flush_fail=0,draws=3`；ui `spec=1, src=embed, page=control_panel, pages=12, widgets=46, errors=0`；input `en=1,src=pcnt`；pipe `pages_done=3`；證據 `artifacts/ui_flash_*`；只燒錄驗證、冇改 code／firmware。 | lead（AI） |
+| 2026-12-17 | **mode schedule × subscriber mirror**：`nc_mode_state.{h,c}` seqlock publisher（current/next＋token＋steps＋play_state）＋純 `nc_mode_mirror_t`；manager 每 tick publish、token 只在成功 apply/restart +1、next 預覽對齊 queue＋pending `s_applying` override；effect 自己數／到 total 停產等 token；LVGL 初版 time-step，同日修正為 `follow_observed` 跟 manager observed step（唔用 fps／elapsed）；唔收 completion；修 STOP-event flood。Host 46/46（modeState 78）；board matrix 91/91；app `4d413c60`；未做 GPIO adapter／UI confirm 入 queue。status §7.796–§7.797、`docs/03_notes/mode-frame-tag-consensus.md` §13。 | lead（AI） |
+| 2026-12-17 | **LVGL timer 修正（用家指出 elapsed 自數步會早 0.4–0.6 s）**：mirror 加 `follow_observed`，sync 唔 auto-advance、step no-op；新 `nc_mode_mirror_reconcile_step()` 每 tick 跟 manager observed step；LVGL 移除 elapsed 累積。Host 46/46（modeState 78）；board 91/91；LVGL token lag [16,12,16] ms（max 16 ms）；image 1,691,392 B、app 4d413c60。status §7.797。 | lead（AI） |

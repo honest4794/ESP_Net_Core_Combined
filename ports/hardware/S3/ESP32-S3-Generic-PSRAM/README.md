@@ -1,9 +1,8 @@
-# ESP32-S3-Generic-PSRAM（中央示範 pair：硬件）
+# ESP32-S3-Generic-PSRAM（standalone S3 demo：硬件）
 
-> **用途**：監察「最新情況」的**基準硬件＋project pair**之一（有 PSRAM（2 MB quad））。
+> **用途**：**standalone S3 demo** 嘅硬件（有 PSRAM（2 MB quad））；原 preset pair，`ports/presets/` 已於 2026-12-17 移除（見 status §7.790）。
 > 呢塊係**通用示範板**，唔綁任何實體板；改 wiring／sdkconfig 要 rebuild。
-> 姊妹 pair：`../ESP32-S3-Generic-NoPSRAM/`。
-> 中央 preset（runtime 值來源）：[`ports/presets/s3-generic-psram/`](../../../presets/s3-generic-psram/)。
+> 姊妹 demo：`../ESP32-S3-Generic-NoPSRAM/`。
 
 ## 內容
 
@@ -27,14 +26,13 @@ python3 tools/nc4.py --port <PORT> status tasks   # 四層四任務
 python3 tools/state_dump.py --port <PORT>         # 逐 key 對 JSON
 ```
 
-## 保持最新（唔會再「project 更新唔全面」）
+## 保持 hardware／driver 鏡像同步
 
 ```bash
-python3 tools/sync_preset_pairs.py --check   # run_all 已加閘門
 python3 tools/sync_hardware_presets.py --check
 python3 tools/sync_driver_presets.py --check
 ```
 
-- `system／network／tasks／resources`：由 `ports/presets/s3-generic-psram/data/config/` 同步。
+- `system／network／tasks／resources`：以 project `ports/project/S3/ESP32-S3-Generic-PSRAM/data/config/` 為準（原由 `ports/presets/` 同步；presets 已移除）。
 - `hardware.json`：由 `wiring.json` 經 `ncportgen` 生成（`sync_hardware_presets.py`）。
 - `driver.json`：由 `board.json`＋`driver.json` 經 `ncportgen` 生成（`sync_driver_presets.py`）。

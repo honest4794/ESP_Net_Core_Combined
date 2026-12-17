@@ -1,25 +1,34 @@
 # esp_Net-Core 文件索引
 
 > **用途**：全部文件的單一入口。依「你是誰」分五類，從這裡找你要的。
-> **最後整理**：2026-12-15（統一 cache key 字典 Option A＋WebMaster 快取頁；`.ncc`／`.ncr` 退役）
+> **最後整理**：2026-12-17（TFT 驅動統一＋FAT 來源／cache 流程：來源 `/data/tft/<ID>.json`、boot 打包 `/data/cache/tft.ncst`（NCTFT）、loader 只讀 cache（`src=cache`）、repo 型號庫 `ports/TFT/`、project `data/tft/` seed、`TFT.profile`＝檔名（JSON 冇 `id`）、`tools/panel_use.py`、移除型號 class 層；統一 cache key 字典 Option A（fixed 9，新增 `tft`）＋WebMaster 快取頁；`.ncc`／`.ncr` 退役；**§7.789 ST7789 真機 USB 驗證：OTA→`src=cache`、cache-only 開機、`panel_use` PASS、claim bug `00c7f3bf`**；**UI 設計分家 §7.791：`firmware/components/ui/lvgl/` 正式＋`web_tools/ui_design/` 工具工作區，舊 root `ui_design/` 冇咗**）
 >
 > **快取系統（cache）入口**：最終權威 → [`03_notes/cache-files.md`](03_notes/cache-files.md)；
 > NCDICT 格式／API／lifecycle → [`03_notes/cache-dictionary.md`](03_notes/cache-dictionary.md)；
 > 舊 final v2 設計（歷史） → [`00_pm/px-cache-plan.md`](00_pm/px-cache-plan.md)；
 > 舊 plan 歷史 → [`04_evolution/cache-plan-history.md`](04_evolution/cache-plan-history.md)；
 > 最終驗證數字 → [`00_pm/status.md`](00_pm/status.md) §7.778–§7.784（2026-12-15 Option A build／OTA／上板／Web live；§7.781 layout 4 位 hex 檔名補正；§7.782 WebMaster 機器檔檢視器；§7.783 cache 最終審計 close-out；§7.784 cache 正式收尾；未觸發項目有明示）。下一階段 state producer 方向草案 → [`00_pm/state-ownership-plan.md`](00_pm/state-ownership-plan.md)。
+>
+> **TFT 驅動（2026-12-17 統一＋FAT 來源＋cache 流程）入口**：設計契約 → [`00_pm/tft-driver-unification.md`](00_pm/tft-driver-unification.md)；
+> 設定（`TFT.profile`＝檔名／`ports/TFT/`／project `data/tft/`／`panel_use.py`／cache `tft.ncst`）→
+> [`02_guides/driver-config.md`](02_guides/driver-config.md) §2.5；
+> 現況架構 → [`03_notes/tft-display.md`](03_notes/tft-display.md)；
+> cache 流程（`tft.ncst`／NCTFT／字典 `tft`）→ [`03_notes/cache-files.md`](03_notes/cache-files.md) §2.12；
+> 驗證數字＋未上板聲明 → [`00_pm/status.md`](00_pm/status.md) §7.789（ST7789 真機 USB 驗證）；§7.788（cache 流程 host／build）、§7.787（FAT-only 來源版）、§7.786（首版 embedded）係歷史。
+>
+> **UI 設計（2026-12-17 工具／firmware 分家）入口**：firmware 正式版本 snapshot → [`firmware/components/ui/lvgl/`](../firmware/components/ui/lvgl/README.md)（build 唯一來源；冇 targets／variants）；WebMaster 工具工作區 → [`web_tools/ui_design/`](../web_tools/ui_design/README.md)（targets／variants／工具 pages；獨立、唔自動入 build）；指南 → [`02_guides/ui-design.md`](02_guides/ui-design.md)、[`02_guides/lvgl-studio.md`](02_guides/lvgl-studio.md)；現況 → [`00_pm/status.md`](00_pm/status.md) §7.791；流程＝工具揀 `targets/<name>/fw/*.json` → 抄去 `firmware/components/ui/lvgl/pages/` → `ui_spec.py check` → build。
 
 ## 五個分類怎麼選
 
 | 分類 | 看什麼的人 | 內容 | 份數 |
 |---|---|---|---|
-| **00_pm** 項目管理 | 想知道「做到哪、接下來做什麼」的人 | 現況、路線圖、決策與待辦 | 34 |
+| **00_pm** 項目管理 | 想知道「做到哪、接下來做什麼」的人 | 現況、路線圖、決策與待辦 | 36 |
 | **01_protocol** 協議層 | 對接方 / 寫 transport / 寫 PC 工具的人 | NC4 在哪些通道上跑、每個通道要自己做什麼 | 4 |
 | **02_guides** 使用教學 | 要 build / 燒錄 / 跑測試 / 選連線 / 改設定 / 改 UI 的人 | 工具怎麼用、測試怎麼跑、**每台機的測試環境怎樣識別**、連線怎麼選、**設定放哪怎樣生效**、**可以設定什麼**、**UI 設計怎樣迭代**、數字怎麼判讀 | 13 |
-| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 131 |
+| **03_notes** 設計筆記 | 維護者 / 想了解設計脈絡的人 | 架構、分層、路由、任務模型、記憶體、研究、上板紀錄 | 132 |
 | **04_evolution** 進化日誌 | 想知道「為什麼變快、試過什麼、失敗過什麼」的人 | 時間線、每步數字、負結果、量測點 | 4 |
 
-> 份數＝該目錄 Markdown 檔數（2026-12-16 清點）；`00_pm` 另有 7 個 HTML／圖檔、`03_notes`／`04_evolution` 另有圖檔。
+> 份數＝該目錄 Markdown 檔數（2026-12-17 清點）；`00_pm` 另有 7 個 HTML／圖檔、`03_notes`／`04_evolution` 另有圖檔。
 
 > **趕時間先看**：[00_pm/status.md](00_pm/status.md) —— 一頁涵蓋「已驗證的數字、已定案的架構、還沒做的事、要測的場景」。
 
@@ -32,8 +41,9 @@
 | [status.md](00_pm/status.md) | **單頁現況**：已驗證的數字（各通道吞吐／RTT／上限）、已定案架構、未完成事項、待測場景 |
 | [px-cache-plan.md](00_pm/px-cache-plan.md) | **（已被統一 dictionary 取代，保留作歷史）快取系統 final v2 設計／收尾（2026-12-15）**：`.ncc` 年代嘅 status／architecture／decisions；現行睇 `03_notes/cache-files.md`＋`03_notes/cache-dictionary.md`；更舊 plan 在 `04_evolution/cache-plan-history.md` |
 | [display-lvgl-plan.md](00_pm/display-lvgl-plan.md) | **顯示＋LVGL 正式項目計劃（2026-12-05）**：SPI／QSPI 通用匯流排（唔綁 LCD、線寬自動）、面板層（M1 `drv_tft` → R1 `tft`）、LVGL port、JSON UI spec＋熱載入；M1/M2/M3 分期、風險同已拍板決定（S2a 2026-12-09 已上板） |
-| [panel-descriptor-plan.md](00_pm/panel-descriptor-plan.md) | **面板文件化＋統一渲染器計劃（2026-12-06）**：panel descriptor JSON schema（init／display regs／模式／variants）、`tft` 與 bus backend 契約、FAT `/data/panels` 覆蓋、R1–R4 里程碑 |
-| [tft-generic-architecture.md](00_pm/tft-generic-architecture.md) | **TFT 通用化（2026-12-09）**：現況 P1–P9、目標三層（panel／bus／ctrl）、S1–S5 分期；**S1＋S1.5＋S2a 已上板**（display backend 搬入 render、雙頁 ring、PSRAM DMA bounce），S2b async／S3 RGB 待做 |
+| [panel-descriptor-plan.md](00_pm/panel-descriptor-plan.md) | **面板文件化＋統一渲染器計劃（2026-12-06）**：panel descriptor JSON schema（init／display regs／模式／variants）、`tft` 與 bus backend 契約、R1–R4 里程碑；**R4 ✔（2026-12-17）**：schema v2、9 個 controller 文件化、型號 class 層退場；**FAT 來源＋cache 流程**（**ST7789 真機 USB 驗證 PASS，§7.789**）（`ports/TFT/` 型號庫、來源 `/data/tft/`、cache `/data/cache/tft.ncst`（NCTFT）、loader 只讀 cache、project seed）；只有 ST7789 已上板（§1–§6 係歷史，現況見 §7） |
+| [tft-generic-architecture.md](00_pm/tft-generic-architecture.md) | **TFT 通用化（2026-12-09）**：現況 P1–P9、目標三層（panel／bus／ctrl）、S1–S5 分期；**S1＋S1.5＋S2a 已上板**（display backend 搬入 render、雙頁 ring、PSRAM DMA bounce）；**R4／型號庫（2026-12-17）＋FAT 來源＋cache 流程、型號 class 層退場**；只有 ST7789 已上板（**cache 流程／seed／`panel_use` 真機 PASS，§7.789**）；S2b async／S3 RGB 待做 |
+| [tft-driver-unification.md](00_pm/tft-driver-unification.md) | **TFT 驅動統一＋FAT 來源＋cache 流程（2026-12-17 定案）**：firmware 唔打包驅動；來源 FAT `/data/tft/<ID>.json`；boot 由 `tft_cache.c` 掃描／merge → `/data/cache/tft.ncst`（NCTFT ver 1；多 profile）；loader 只讀 cache（`src=cache`）；有 cache 後刪來源照 boot；repo 型號庫 `ports/TFT/`（9 個）；project `data/tft/` seed；`TFT.profile`＝檔名（JSON 冇 `id`）；schema v2；`tools/panel_use.py`；字典 fixed `tft`（11）／owner `tft`（10）；移除型號 class 層；冇 embed／fallback／`panel_pack`／labs；**ST7789 真機 USB 驗證 PASS（§7.789）**；只有 ST7789 已上板，ST7796（I80）／其餘 7 個／QSPI 未上板 |
 | [gap-review.md](00_pm/gap-review.md) | **固件缺口清單（2026-11-28）**：10 條硬缺口（RMT／PARLIO／真面板／ETH-SPI／NC4 轉發／外掛指令／device 層／OTA rollback／跨機同步／UI-BLE）＋半成品＋工程債；§6 記錄「`host` 唔應該獨立存在」的方向同兩個合規落位 |
 | [effect-perf.md](00_pm/effect-perf.md) | **純效果效能專案（EffectPerf）**：只測 program／配對／12→8／抖動／分塊／多 job，不開 render／pixel／tests；64／960／4,096／9,600 px 的 internal vs PSRAM 真機數字 |
 | [next-steps.md](00_pm/next-steps.md) | **下一步計劃（依序）**：已完成／已撤回／待決定的項目、每項的大小與風險、需要使用者拍板的清單。**§9 是緩衝工具收斂（`nc_buf`）的 P0–P5** |
@@ -63,15 +73,15 @@
 | [build_and_flash.md](02_guides/build_and_flash.md) | **建置與燒錄**：IDF **v6.1.1** 安裝、macOS 26 的兩個地雷（libexpat / pip truststore）、`app-flash` vs `flash`、**OTA＝factory reset（換版抹 `/data`）**、疑難排解 |
 | [configuration.md](02_guides/configuration.md) | **配置實務**：一個設定放哪（build 層 vs runtime 層）、**WiFi 的兩道閘**、**LED 的 Kconfig／runtime 分工**、開機 B01–B11 邊一步讀它、改完怎樣驗證 |
 | [config-schema.md](02_guides/config-schema.md) | **可以設定什麼、在哪裡設（schema registry）**：`schema/state-keys.json` 生成的 key 一覽（type／範圍／config 路徑）、三種「有冇入 schema」狀態、三種設定路徑、驗證清單；配 [設定流轉圖](00_pm/config-layers.svg)／[schema registry 圖](00_pm/schema-registry.svg) |
-| [driver-config.md](02_guides/driver-config.md) | **`driver.json` 微調指南**：三個位置同權威、LED 10 個 key（含實際 parser 範圍 vs schema 差異）、1 lane／2 lane／SPI／mock 完整範例、驗證步驟、常見陷阱；中央基準實際值見 [`ports/presets/STATUS.md`](../ports/presets/STATUS.md)（生成） |
+| [driver-config.md](02_guides/driver-config.md) | **`driver.json` 微調指南**：三個位置同權威、LED 10 個 key（含實際 parser 範圍 vs schema 差異）、1 lane／2 lane／SPI／mock 完整範例、**TFT 面板（§2.5：FAT 來源＋cache 流程、`TFT.profile`＝檔名、`ports/TFT/`、project seed、`panel_use.py` 切換、`src=cache`、微調 copy、schema v2 上限）**、驗證步驟、常見陷阱；實際值以 project `data/config/` 為準（`ports/presets/` 已移除）；coverage 見 [`schema-coverage.md`](03_notes/schema-coverage.md)（`tools/schema_coverage.py` 生成） |
 | [testing.md](02_guides/testing.md) | **測試方法與結果**：環境、9 個解碼器 case、benchmark 怎麼打、OTA 怎麼推、怎麼重跑、未測清單、紀錄表 |
 | [test-environment.md](02_guides/test-environment.md) | **每台機的測試環境（tenv）**：政策／本機紀錄／現場探測三層、`tenv brief`／`plan`／`stamp`／`verify`、IDF 與板 cid 漂移怎樣判、`.testenv/` 為何不進 git |
 | [measurement-method.md](02_guides/measurement-method.md) | **量測方法（可重跑）**：四條原則（含**用物理上限當參考線／達標率**）、S0–S7 流程、`buf_probe.py` 每個子命令回答什麼、尺寸公式（region/slot/slots/stack/環）、雙核＋同核隔離驗收、偶發事件追法、**十條踩過的陷阱**、紀錄模板（多了「物理上限／達標率」兩欄）、OTA-only 的安全規則 |
 | [connectivity.md](02_guides/connectivity.md) | **連線方式怎麼選**：`lan` / `wifi` / `bt` / `espnow` 的分別、每個參數的意思、能力矩陣（哪塊板支援什麼）、一起開會怎樣、藍牙專章 |
 | [esp-webmaster-test.md](02_guides/esp-webmaster-test.md) | **ESP WebMaster 上板驗收（CDC FAT）**：build/flash、COM 選擇（P4 JTAG vs OTG）、列出／上傳／pending／confirm／undo／下載／刪除／OTA 的逐步預期結果、失敗模式對照、要留低嘅證據 |
-| [lvgl-studio.md](02_guides/lvgl-studio.md) | **WebMaster LVGL Studio（2026-12-06；已併入 SPA）**：rail「LVGL」＝`#lvgl` view，左邊真機 `.bin` 字型**真 LVGL（wasm）**模擬項目的復現頁（冇 JS canvas 切換）；右邊**HTML 設計目標**（預覽固定在設計目標位置；`✎ 編輯` 寫稿、`JSON` 切回；多項目×多分頁、自動儲存）同可切換的 JSON／元件樹／設計版本；共用外殼連線狀態同終端；真機 `0x1401 HW_CTL` 與模擬操作分開 |
-| [ui-feature-matrix.md](00_pm/ui-feature-matrix.md) | **UI／顯示功能總覽（2026-12-06）**：11 頁、widget／items／chart、輸入模型、熱載入／NVS 矩陣、驗證工具同實測數字、未做清單 |
-| [ui-design.md](02_guides/ui-design.md) | **LVGL UI 設計系統（2026-12-05；2026-12-06 多頁）**：`ui_design/` JSON spec（theme token／action／binding）、真機 `.bin` 字型、`ui_spec.py` 驗證（爆界／缺字／未知 token 全擋）、PNG 預覽、baseline；**11 頁**（launcher＋10）＋page packer＋多頁導覽（`page.enter/back`、FAT 熱切頁、list 滾動） |
+| [lvgl-studio.md](02_guides/lvgl-studio.md) | **WebMaster LVGL Studio（2026-12-06；已併入 SPA；2026-12-17 工具工作區獨立於 firmware）**：rail「LVGL」＝`#lvgl` view，左邊真機 `.bin` 字型**真 LVGL（wasm）**模擬項目的復現頁（冇 JS canvas 切換）；右邊**HTML 設計目標**（預覽固定在設計目標位置；`✎ 編輯` 寫稿、`JSON` 切回；多項目×多分頁、自動儲存）同可切換的 JSON／元件樹／設計版本；共用外殼連線狀態同終端；真機 `0x1401 HW_CTL` 與模擬操作分開 |
+| [ui-feature-matrix.md](00_pm/ui-feature-matrix.md) | **UI／顯示功能總覽（2026-12-06；2026-12-17 分家註）**：11 頁（`firmware/components/ui/lvgl/pages/`）、widget／items／chart、輸入模型、熱載入／NVS 矩陣、驗證工具同實測數字、未做清單 |
+| [ui-design.md](02_guides/ui-design.md) | **LVGL UI 設計系統（2026-12-05；2026-12-06 多頁；2026-12-17 分家）**：**`firmware/components/ui/lvgl/` 正式版本 snapshot（build 唯一來源）／`web_tools/ui_design/` WebMaster 工具工作區**（targets／variants；獨立）；JSON spec（theme token／action／binding）、真機 `.bin` 字型、`ui_spec.py` 驗證（預設讀 `firmware/components/ui/lvgl/`；工具工作區用 `--ui-dir web_tools/ui_design`；爆界／缺字／未知 token 全擋）、PNG 預覽、baseline；**11 頁**（launcher＋10）＋page packer＋多頁導覽（`page.enter/back`、FAT 熱切頁、list 滾動） |
 | [fps-stability.md](02_guides/fps-stability.md) | **FPS 穩定度量測**：`nc_fps_clock` 的時間緩衝、`0xF081`／`0xF082`、四支工具（快測／ppm／長跑／夜間）的用法 |
 
 ---
@@ -83,7 +93,7 @@
 | [cache-files.md](03_notes/cache-files.md) | **快取系統現行權威文件（2026-12-15 Option A）**：定義／不變量、manager（registry／diagnostics，唔係 owner；無 data／KV）、7 slots、`keys.ncst` 字典＋全部 `.ncst` 檔案表（cfg ver2／state／store 權威／modes ver3／ui_registry NCRED ver2／names／`layout_<mode_id:04x>` NCLAYOUT ver5／schedule／manifest）、失效／索引／reconcile、clear／rebuild／delete／verify、failure semantics、remaining debt、tests、新 cache checklist |
 | [cache-dictionary.md](03_notes/cache-dictionary.md) | **統一 cache key 字典（NCDICT v1）設計與現況**：Option A、wire format、kinds／flags／attrs、fixed vs dynamic、lifecycle／API、owner／payload 對照、MODE／LAYOUT reconcile、legacy migration、WebMaster API／UI、host tests、限制 |
 | [driver-layer.md](03_notes/driver-layer.md) | **驅動與匯流排層（`driver/` / `bus/`）**：舊專案 `slave/driver/*_drv.py` 怎麼落地；**`bus/` 是通用匯流排（NC4／LED(SPI)／LCD(I80) 都係它的 personality，唔綁 NC4）**；driver／bus／sys 三層判準、六條 driver 規則、遷移順序 |
-| [ui-style-directions-2026-12-06.md](03_notes/ui-style-directions-2026-12-06.md) | **UI 風格提案（2026-12-06；已選 RenderDock 玻璃膠囊）**：RenderDock／A股 AMOLED／餃子游三系，各 2 頁 320×240 HTML 設計稿（`ui_design/targets/`）＋色板／節奏／LVGL 落地需求 |
+| [ui-style-directions-2026-12-06.md](03_notes/ui-style-directions-2026-12-06.md) | **UI 風格提案（2026-12-06；已選 RenderDock 玻璃膠囊）**：RenderDock／A股 AMOLED／餃子游三系，各 2 頁 320×240 HTML 設計稿（歷史；設計稿現喺工具工作區 `web_tools/ui_design/targets/`）＋色板／節奏／LVGL 落地需求 |
 | [hw-ownership.md](03_notes/hw-ownership.md) | **硬體門面 `nc_hw`（owner／command／snapshot）**：中央只做目錄＋命令入口＋最新 snapshot；真正寫硬體的是 owner task；UI／NC4 只讀 snapshot 或送 command；GPIO owner 已上板、`ph_hwcheck` 第一版、claim／保留腳位 |
 | [hw-pwm-uart.md](03_notes/hw-pwm-uart.md) | **PWM／UART／PIN 硬體設定與驅動**：舊專案 config 風格、typed `hardware.json`、LEDC PWM、UART／RS485 DE、`0xF039`–`0xF03B`；A 板上板結果 |
 | [led-controller-plan.md](03_notes/led-controller-plan.md) | **LED Controller 規劃（C 版，無 OOP）**：`nc_led` struct＋ops、frame／dStay、I80/SPI/PCA9685 backend、50 FPS 閘門；**尚未實作，等硬件** |
@@ -140,7 +150,7 @@
 | [buffer-manager.md](03_notes/buffer-manager.md) | **（設計已被 [buffers.md](03_notes/buffers.md) 取代，保留作歷史）** 三階段 declare→commit→take、四種機制、三層 tier、撇除規則、S3 記憶體圖、P0–P4 分期 |
 | [memory.md](03_notes/memory.md) | **記憶體原語**：pool / arena 兩種壽命、三種 heap class、為什麼熱路徑不 malloc、緩衝能不能靠 config 改 |
 | [display-pipeline.md](03_notes/display-pipeline.md) | **顯示緩衝管線（2026-12-06 P1 上板；2026-12-09 S2a）**：LVGL 生產頁面 job（2 個整頁 slot）→ render_task display backend → stage 鏈（fmt／brightness／overlay）→ `nc_tft_submit`；雙頁重疊、背壓；host 41/41＋真機 A/B（+38%） |
-| [tft-display.md](03_notes/tft-display.md) | **TFT 顯示（2026-12-05 上板；2026-12-09 S2a）**：通用 SPI／QSPI 匯流排 → `sw/tft`（panel descriptor JSON、型號 class、stage 鏈）→ `lvgl_task`（只生產頁面）→ `render_task` display backend；PSRAM→SPI DMA bounce、FAT descriptor 覆蓋、上板實測（fail=0、underflow 0）、未做（RGB／async／真 QSPI 硬件） |
+| [tft-display.md](03_notes/tft-display.md) | **TFT 顯示（2026-12-05 上板；2026-12-09 S2a；2026-12-17 驅動統一＋FAT 來源＋cache 流程＋真機 USB 驗證）**：通用 SPI／QSPI 匯流排 → `sw/tft`（panel descriptor schema v2；來源 `/data/tft/<ID>.json` → boot 打包 `/data/cache/tft.ncst`（NCTFT；loader 只讀；`src=cache`）；`ports/TFT/`＋project seed；型號 class 層已移除；冇 embed／fallback）→ `lvgl_task` → `render_task` display backend；PSRAM→SPI DMA bounce、上板實測（fail=0、underflow 0）；**ST7789 cache 流程／seed／`panel_use` 真機 PASS（§7.789）**、未上板（ST7796（I80）／其餘 7 個／QSPI／GC9D01 rotation 180/270／NV3030B 旋轉 offset／跨硬件切換） |
 | [cpu-profile-20261209.md](03_notes/cpu-profile-20261209.md) | **每任務 CPU 時間（2026-12-09）**：`status rt` run counter＋`tools/bench/cpu_tasks.py`；control panel 靜止 79.3% 兩核忙（顯示三任務 72.7%）、旋鈕注入 85.4%、靜態 settings 只 3.6%／0 頁；成本來自持續 invalidation，唔係管線本身。修正 brightness=100 no-op 後 stage 15.7→4.2 ms/頁；SPI data 改 interrupt queue 後 lcd_out 38.9→13.7%、頁率 24.8→38.2 頁/s |
 | [extension-architecture.md](03_notes/extension-architecture.md) | **擴充架構（兩個插槽、一個帳本、三個仲裁）**：為什麼 TFT 吃 config、LVGL 必須是 code；把 gpio_claim / hw=("lcd") / nc_plan 收斂成一個 ledger；接線 / 排程 / 畫面三個仲裁；六個現在就存在的衝突；P0–P5 計劃 |
 | [ncm-contract.md](03_notes/ncm-contract.md) | **NCM 模組契約**：安全邊界（模組只能碰自己的線性記憶體）、交接緩衝區佈局與時序、ABI 表、失敗模型、狀態機、P0–P4 計劃 |
@@ -171,6 +181,7 @@
 | [../firmware/README.md](../firmware/README.md) | ESP-IDF 工程：目錄、配置疊層、出廠預置怎麼進裝置 |
 | [../tools/README.md](../tools/README.md) | 主機端工具：哪支工具、需要板子嗎 |
 | [../ports/README.md](../ports/README.md) | 板子配置：怎麼加一塊新板子 |
+| [../ports/TFT/README.md](../ports/TFT/README.md) | 面板型號庫（`ports/TFT/`；schema v2、冇 `id`、FAT 來源→cache 流程、新增型號／微調、`panel_check` 規則、未上板聲明） |
 | `firmware/components/sys/nc4/` | NC4 framing + 解碼器 + 通道框架 |
 | `firmware/components/sys/mem/` | pool / arena + config 驅動的尺寸 |
 | `firmware/components/action/ota_action/` | OTA 0x22xx（action） |

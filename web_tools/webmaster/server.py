@@ -55,11 +55,11 @@ REPO_ROOT = Path(os.environ.get("ESPWM_REPO_ROOT") or BASE_DIR.parent.parent).re
 # 頁面燒錄請求的暫存映像（用完即刪）。env 可覆寫；測試會 monkeypatch 佢。
 FLASH_DIR = Path(os.environ.get("ESPWM_FLASH_DIR") or (BASE_DIR / ".flashq"))
 
-# ── LVGL Studio（/lvgl）：讀 ui_design/、儲存設計變體 ──
-LVGL_UI_DIR = Path(os.environ.get("ESPWM_UI_DIR") or (REPO_ROOT / "ui_design"))
+# ── LVGL Studio（/lvgl）：讀 web_tools/ui_design/（工具工作區；獨立於 firmware）、儲存設計變體 ──
+LVGL_UI_DIR = Path(os.environ.get("ESPWM_UI_DIR") or (REPO_ROOT / "web_tools" / "ui_design"))
 LVGL_VARIANTS_DIR = Path(os.environ.get("ESPWM_UI_VARIANTS") or (LVGL_UI_DIR / "variants"))
 # 設計目標（HTML 設計稿）：一個項目＝一整個設計，項目內部有自己的分頁。
-# 存 ui_design/targets/<slug>/project.json ＋ pages/<id>.html；獨立於 build 用的 pages/*.json。
+# 存 web_tools/ui_design/targets/<slug>/project.json ＋ pages/<id>.html；獨立於 firmware/ui_design 正式版本。
 LVGL_TARGETS_DIR = Path(os.environ.get("ESPWM_UI_TARGETS") or (LVGL_UI_DIR / "targets"))
 LVGL_TARGET_STARTER_HTML = """<!doctype html>
 <html lang="zh-Hant">
@@ -2656,15 +2656,15 @@ def create_app(sim_root: str | Path | None = None,
     # ── LVGL Studio ──────────────────────────────────────
     # 前端係 SPA 內的一個 view（static/js/79-lvgl.js），只用呢幾條 API：
     # 讀設計、讀字型、存/載設計變體、真機 HW_CTL。
-    # 刻意唔經 device FAT：工作室睇嘅係 host 上嘅 ui_design/（同 build 用同一份）。
+    # 刻意唔經 device FAT：工作室睇嘅係 host 上嘅 web_tools/ui_design/（工具工作區；firmware 用另一份 firmware/ui_design snapshot）。
     def _ui_json(rel: str) -> Any:
         p = LVGL_UI_DIR / rel
         if not p.is_file():
-            raise HTTPException(status_code=404, detail=f"ui_design/{rel} 唔存在")
+            raise HTTPException(status_code=404, detail=f"web_tools/ui_design/{rel} 唔存在")
         try:
             return json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:
-            raise HTTPException(status_code=500, detail=f"ui_design/{rel} JSON 錯：{e}")
+            raise HTTPException(status_code=500, detail=f"web_tools/ui_design/{rel} JSON 錯：{e}")
 
     def _all_pages(project: dict) -> list[dict[str, Any]]:
         pages = []
@@ -2834,7 +2834,7 @@ def create_app(sim_root: str | Path | None = None,
         return {"ok": True}
 
     # ── LVGL 設計目標：HTML 設計稿（多項目；每個項目自己一組分頁）──
-    # 用家在 HTML 版直接畫目標，agent 照稿轉 ui_design JSON；呢啲檔唔入 build。
+    # 用家在 HTML 版直接畫目標，agent 照稿轉設計 JSON；呢啲檔只喺工具工作區，唔入 firmware build。
     def _target_dir(slug: str) -> Path:
         s = Path(str(slug or "")).name
         if not s or s in {".", ".."}:
@@ -2859,7 +2859,7 @@ def create_app(sim_root: str | Path | None = None,
 
     # ── 每個設計項目自帶一套「模擬器真實復現」──────────────────
     # 設計原意：一個項目＝一套 HTML 設計 ＋ 同一套嘅 LVGL 復現。
-    # 復現檔放 <項目>/fw/<頁面id>.json（同 firmware ui_design/pages 同一種 spec），
+    # 復現檔放 <項目>/fw/<頁面id>.json（同 firmware/ui_design/pages 同一種 spec），
     # 頁面 id 同 HTML 分頁 id 對應；唔對應嘅就喺 project.json 的 fw.bind 寫明。
     FW_PAGE_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
@@ -3145,7 +3145,7 @@ def create_app(sim_root: str | Path | None = None,
 
     @app.put("/api/lvgl/targets/{slug}/fw/{page}")
     def api_lvgl_fw_put(slug: str, page: str, body: dict = Body(...)):
-        """寫一頁復現 JSON（firmware ui_design/pages 同一種 spec）。"""
+        """寫一頁復現 JSON（同 firmware/ui_design/pages 同一種 spec）。"""
         doc = body.get("doc") if isinstance(body.get("doc"), dict) else body
         _fw_write_page(slug, page, doc)
         d = _target_dir(slug)
@@ -3188,7 +3188,7 @@ def create_app(sim_root: str | Path | None = None,
 
     @app.post("/api/lvgl/targets/{slug}/fw/import")
     def api_lvgl_fw_import(slug: str, body: dict | None = Body(default=None)):
-        """由韌體內建（ui_design/pages）或者另一個項目抄復現頁入嚟。"""
+        """由工具工作區 pages（web_tools/ui_design/pages）或者另一個項目抄復現頁入嚟。"""
         body = body or {}
         d = _target_dir(slug)
         _target_meta(d)
