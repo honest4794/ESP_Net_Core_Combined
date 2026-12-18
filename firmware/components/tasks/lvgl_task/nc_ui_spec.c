@@ -111,7 +111,7 @@ static bool cp_back(void);
 static void nc_cp_reset(void);
 static void cp_update_timer(void);
 
-// 計時卡（control_panel 底部）：步數 → 實際時間（步 × frame_interval_ms）。
+// 計時卡（pixel_controller 底部）：步數 → 實際時間（步 × frame_interval_ms）。
 static lv_obj_t *s_cp_timer_val, *s_cp_timer_chip, *s_cp_timer_bar;
 // 進度條軌道：滿寬同左邊界**由設計稿決定**（track 的 w／x），C 側唔再寫死 276／10
 // —— 設計改版面（例如卡片收窄）唔會令條靜靜爆界或者對唔齊。
@@ -209,7 +209,7 @@ static bool      s_from_fat;
 static bool      s_focus_color_set;
 static lv_color_t s_focus_color;
 static bool      s_use_list_frame;      // launcher：用一個移動 focus frame（同 control panel 手法）
-static bool      s_cp_page;             // control_panel：自己個綠色 frame，唔用 generic outline
+static bool      s_cp_page;             // pixel_controller：自己個綠色 frame，唔用 generic outline
 static lv_obj_t *s_list_frame;
 static bool      s_list_frame_shown;
 static int s_lf_from_x, s_lf_from_y, s_lf_from_w, s_lf_from_h;
@@ -1874,7 +1874,7 @@ static void list_frame_anim_cb(void *var, int32_t p)
 }
 
 // 一個半透明圓角框由上一行滑去新一行；比每行自己 outline 展開更似
-// control_panel 的 focus frame。frame 係 list box 的 child，所以跟住 scroll。
+// pixel_controller 的 focus frame。frame 係 list box 的 child，所以跟住 scroll。
 static void list_frame_place(lv_obj_t *row, bool animate)
 {
     lv_obj_t *parent = lv_obj_get_parent(row);
@@ -2048,7 +2048,7 @@ static bool build_page(const char *json, size_t len, const char *src, bool from_
     }
     page_reset();
     s_use_list_frame = (strcmp(pid, "launcher") == 0);
-    s_cp_page = (strcmp(pid, "control_panel") == 0);
+    s_cp_page = (strcmp(pid, "pixel_controller") == 0);
     const char *fc = jstr(page, "focus_color");
     if (fc != NULL) {
         s_focus_color = resolve_color(fc, "primary");
@@ -2196,14 +2196,14 @@ static void input_soak_step(void)
         (void)nc_ui_home();
         break;
     case 1:
-        nc_ui_adjust(1 + (s_input_soak_cycle % 9));   // launcher list 焦點
+        nc_ui_adjust(1 + (s_input_soak_cycle % 9));   // pixel_controller 主頁：旋鈕
         break;
     case 2:
-        nc_ui_confirm();                              // 入頁
+        nc_ui_confirm();                              // 模式／亮度操作
         break;
     default:
-        (void)nc_ui_exit();                           // 回 launcher
-        if (strcmp(nc_ui_page_current(), "launcher") != 0) {
+        (void)nc_ui_exit();                           // 退出 edit
+        if (strcmp(nc_ui_page_current(), "pixel_controller") != 0) {
             s_selftest_input_fails++;
         }
         break;
@@ -2232,9 +2232,9 @@ void nc_ui_slider_soak_start(int cycles)
     s_soak_active = true;
     snprintf(s_slider_restore, sizeof(s_slider_restore), "%s",
              s_page_id[0] ? s_page_id : nc_ui_start_page());
-    if (!load_page_any("control_panel")) {
+    if (!load_page_any("pixel_controller")) {
         s_selftest_slider_fails++;
-        ESP_LOGE(TAG, "slider soak：載入 control_panel 失敗");
+        ESP_LOGE(TAG, "slider soak：載入 pixel_controller 失敗");
         s_slider_soak_left = 0;
         s_soak_active = false;
         return;
@@ -2518,8 +2518,8 @@ int nc_ui_load(void)
     if (!read_start_file(id, sizeof(id))) {
         snprintf(id, sizeof(id), "%s", nc_ui_registry_start_page());
         if (nc_ui_registry_find(id) == NULL) {
-            ESP_LOGW(TAG, "start page %s 唔在 registry → fallback launcher", id);
-            snprintf(id, sizeof(id), "launcher");
+            ESP_LOGW(TAG, "start page %s 唔在 registry → fallback pixel_controller", id);
+            snprintf(id, sizeof(id), "pixel_controller");
         }
     }
     start_watch_snapshot();
@@ -2620,13 +2620,7 @@ bool nc_ui_page_back(void)
     if (s_cp_active) {
         if (cp_back()) return true;          // 先退出 edit
         if (s_history_n <= 0) {
-            // 開機直入 control_panel（冇 history）：back 要返 launcher，
-            // 唔可以卡死在控制面板。
-            const int n = nc_ui_load_page("launcher");
-            if (n > 0) {
-                ESP_LOGI(TAG, "CP back（無 history）→ launcher");
-                return true;
-            }
+            // 開機直入 pixel_controller 主頁（冇 history）：back 留喺主頁。
             return false;
         }
         // 唔係 edit、有 history：fall through 去正常 page.back
@@ -3170,7 +3164,7 @@ void nc_ui_confirm(void)
 }
 
 
-// ── control_panel 專用：兩層操作＋動畫（同 wasm 模擬器一致）────────────────
+// ── pixel_controller 專用：兩層操作＋動畫（同 wasm 模擬器一致）────────────────
 static lv_obj_t *s_cp_mode_card, *s_cp_bright_card;
 static lv_obj_t *s_cp_label[3], *s_cp_dot[3];
 static lv_obj_t *s_cp_count, *s_cp_bval, *s_cp_slider;
@@ -3543,7 +3537,7 @@ static void nc_cp_reset(void)
 static void nc_cp_on_page_loaded(const char *id)
 {
     nc_cp_reset();
-    if (id == NULL || strcmp(id, "control_panel") != 0) return;
+    if (id == NULL || strcmp(id, "pixel_controller") != 0) return;
     {
         const int8_t oe = nc_ui_registry_mode_on_end();
         ESP_LOGI(TAG, "CP 倒數圈尾：on_end=%s（ui.json）",
@@ -3575,7 +3569,7 @@ static void nc_cp_on_page_loaded(const char *id)
         s_cp_segs[i] = find_widget(id2);
     }
     if (s_cp_mode_card == NULL || s_cp_bright_card == NULL) {
-        ESP_LOGE(TAG, "control_panel：搵唔到 mode_card／bright_card，退回 flat nav");
+        ESP_LOGE(TAG, "pixel_controller：搵唔到 mode_card／bright_card，退回 flat nav");
         return;
     }
     s_cp_active = true;

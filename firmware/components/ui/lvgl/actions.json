@@ -95,7 +95,7 @@
       ]
     },
     "test.slider": {
-      "desc": "slider edit soak：control_panel→confirm 入 edit→轉±5→退出（volatile 亮度；status ui.selftest_slider*）",
+      "desc": "slider edit soak：pixel_controller→confirm 入 edit→轉±5→退出（volatile 亮度；status ui.selftest_slider*）",
       "args": [
         "cycles"
       ]

@@ -127,8 +127,8 @@ python3 tools/ui_spec.py check-baseline
 - 多頁 action：`page.enter`（`{"action":"page.enter","arg":"settings"}`）／`page.back`，
   history 最多 8 層；`nc_ui_exit()` = back。
 - `status display.ui`：`page/pages/history/widgets/bind/reloads/errors`。
-- 現有 11 頁：launcher＋settings＋control_panel＋pixel_controller＋pixel_lab_rgb/apa/pca＋
-  now_setting＋remote＋ports＋system；未接子系統頁用 `pixel.available` 等 key 老實標「未啟用（設計版）」。
+- 現有 9 頁（2026-12-18 收斂）：pixel_controller（原 control_panel）＋pixel_lab_rgb/apa/pca＋
+  now_setting＋remote＋ports＋settings＋system；`launcher`／`category` 已刪。未接子系統頁用 `pixel.available` 等 key 老實標「未啟用（設計版）」。
 
 ## 8. 旋鈕輸入（2026-12-06）
 

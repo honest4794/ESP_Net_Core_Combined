@@ -703,7 +703,7 @@ uint32_t nc_display_osd_generation(void)
 }
 
 // 起始頁（nc_ui_load）：刻意等 display_loop 跑起才做。
-// 原因見 display_start 的說明：重頁（control_panel ~24 KB）要等 loop task 全部
+// 原因見 display_start 的說明：重頁（pixel_controller ~24 KB）要等 loop task 全部
 // 建立之後才有人食得住；喺 on_start 建頁會令 lcd_encode／lvgl_loop 起唔到。
 static void ui_build_page(void)
 {
@@ -865,7 +865,7 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     //   ① nc_ui_init()：LVGL／字型／theme／registry 掃描 —— 留在 on_start。
     //      佢嘅臨時 buffer 喺 on_start 返回前已釋放，唔會同之後的 loop task 爭。
     //   ② nc_ui_load()：真正建起始頁 —— 延後到 loop 第一次 tick。
-    //      control_panel 這類重頁要 ~24 KB；如果喺 on_start 建，之後的 lcd_encode
+    //      pixel_controller 這類重頁要 ~24 KB；如果喺 on_start 建，之後的 lcd_encode
     //      （stack 4 KB）／lvgl_loop（stack 6 KB）就起唔到 → 開機黑屏。
     //      runtime 跳去同一頁冇事，正正因為嗰陣 loop task 已經存在。
     const bool ui_ready = nc_ui_init();
@@ -939,7 +939,7 @@ static void display_loop(void *arg)
         if (s_ui_pending) {
             // 第一個 tick 先讓 LVGL 用空畫面跑一次：draw buffer／scratch 這類
             // 「第一次 render 才配置」的記憶體就位，第二個 tick 才建起始頁。
-            // 否則建頁同 LVGL 首次配置撞在同一個 tick，重頁（control_panel）就會
+            // 否則建頁同 LVGL 首次配置撞在同一個 tick，重頁（pixel_controller）就會
             // 令 heap 見底（2026-12-10 實測 h_int 191 B、檔案操作全失敗）。
             if (++s_ui_delay >= 2) {
                 s_ui_pending = false;

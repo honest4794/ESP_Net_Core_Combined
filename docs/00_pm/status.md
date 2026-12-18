@@ -25223,3 +25223,17 @@ records CRC。原本 §7.781 嘅限制不變。
   `49d7e780287f7610159be1bc6fad7f20002d14516704079c4cf7fe4bace20110`、`PROJECT_VER=bb2353b5`；
   warnings 28、0 errors，無一條喺今次改動 files。WSL 的 `.testenv` 紀錄屬於 Windows 主機，
   `tenv stamp` 預設讀不到本機狀態（未覆蓋）；環境以本行手動記錄。仍未上板。
+
+### 7.802 2026-12-18（UI 頁面收斂：control_panel→pixel_controller、刪 launcher／category；12→9 頁；上板）
+
+> **用家定案**：`control_panel`（控制面板）同 `pixel_controller`（Pixel 控制）係歷史遺留嘅同一頁 → 合併，統一叫 **Pixel 控制／pixel_controller**；隱藏頁 `launcher`（控制台）、`category`（分類）完全唔需要 → 刪走。
+
+- **設計 snapshot（`firmware/components/ui/lvgl/`）**：
+  - `pages/pixel_controller.json` ← 原 `control_panel.json` 內容（46 widgets）；meta id/title/category → `pixel_controller`／`Pixel 控制`／`pixel`，頁內標題 label 同改。
+  - 刪 `pages/control_panel.json`、`pages/launcher.json`、`pages/category.json` → **12 → 9 頁**（pixel 4、network 3、system 2）。
+  - `ui.json.start` → `pixel_controller`；`categories` 去 `control`（剩 pixel／network／system）；`project.json.pages` 去 launcher／control_panel、start → `pages/pixel_controller.json`；`actions.json` 描述跟新；baseline 重寫（17 檔、3 字型）。
+- **firmware C（`nc_ui_spec.c`）**：`control_panel` 頁 id 特判 → `pixel_controller`（`s_cp_page`、`nc_cp_on_page_loaded`、slider soak、comment）；`nc_ui_load()` 無效 start fallback → `pixel_controller`；`nc_ui_page_back()` 唔再跳已刪嘅 launcher（留喺主頁）；`input_soak` 期望 `pixel_controller`。
+- **驗證**：`python3 tools/ui_spec.py check` → PASS **9 pages、0 error／warning**；`check-baseline` OK（17 檔／3 字型）；host `run_all.sh` **46/46**。macOS `idf=v6.1.1` ModeTest build → rc=0（85 s）、image **1,696,336 B（0x19e250）**、sha256 `9ef3753c9e5432fc5b75d52b40e23a3182f0072c533c0e705f8c2b425d7b8c96`、`fw=d30cb8d4-dirty`／`app=1e9a3222`；28 warnings（既有 deprecation／unused 類）。
+- **上板**：WebMaster `/api/firmware?apply=1&expect_chip=esp32s3` OTA 33.34 s applied；factory reset 後 `/data` 20 檔；再 upload 返 5 個 pixel 檔（effects／matrix map／color／white80／registry）→ modes n=2、mode 257 播放；`status display.ui`：**page=pixel_controller、pages=9、widgets=46、nav=0、errors=0**；display src=cache、fail=0；`enc_delta=+1` 有 `ENC delta=+1 pos=1` log（CP 計時卡／模式卡 log 正常）。
+- **備註（open）**：上一個 image 開機約 7.2h 後 UI 停（`lvgl_loop`／`swdraw` run 唔郁、draws 唔郁、lv_n 凍結、fps 0）；reboot 後回復。原因未明（疑同 §7.799 TLSF heap 有關，未證）。
+- **未做**：未重跑 mode matrix／長時間 soak；`web_tools/ui_design` 工具工作區（獨立 snapshot）未同步。

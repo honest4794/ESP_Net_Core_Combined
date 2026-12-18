@@ -5,6 +5,8 @@
 > 2026-12-17：`ui_design/` 已拆成 `firmware/components/ui/lvgl/`（firmware 正式版本；build 唯一來源）＋
 > `web_tools/ui_design/`（WebMaster 工具工作區；獨立、唔自動入 build）；本文指 firmware 正式版。
 
+> **2026-12-18 收斂**：Home／Category（`launcher`／`category` 頁）已按用家定案刪除；firmware snapshot 現時 **9 頁**、`ui.json.start=pixel_controller`；`control_panel` 併入 `pixel_controller`。下面 §3 係框架歷史描述（code 仍支援，只係 snapshot 冇用）；見 status §7.802。
+
 ## 1. 兩個 JSON
 
 | 檔案 | 角色 | 內容 |
