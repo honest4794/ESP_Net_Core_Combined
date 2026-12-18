@@ -115,7 +115,6 @@
 #include "nc_pwm_drv.h"
 #include "nc_drv_sd.h"        // SD 卡 handle 交 driver（bench 由 lab 經呢個取；audit §7）
 #include "nc_hw.h"
-#include "nc_hw_gpio.h"
 
 #include "nc_buf.h"
 #include "nc_ota_action.h"
@@ -4476,10 +4475,46 @@ static esp_err_t pwm_boot(void)
     return e;
 }
 
+// 舊 hardware.json PIN.list 的開機 GPIO 初始化。以前由 hw_gpio task 做；
+// 2026-12-18 之後 GPIO owner task 已退役，改由 B05 直接套用（唔使 task）。
+static esp_err_t gpio_boot(void)
+{
+    const nc_hardware_cfg_t *hw = nc_cfg_hardware();
+    if (hw == NULL || hw->n_pin == 0) {
+        return ESP_OK;
+    }
+    for (uint8_t i = 0; i < hw->n_pin; i++) {
+        const nc_pin_cfg_t *p = &hw->pin[i];
+        if (p->pin < 0 || p->pin > 48 || nc_hw_reserved(p->pin) ||
+            nc_hw_pin_claimed_by_other(p->pin, "gpio")) {
+            ESP_LOGW(TAG, "PIN %d（%s）→ 被拒（保留／已 claim）",
+                     (int)p->pin, p->label);
+            continue;
+        }
+        const gpio_config_t io = {
+            .pin_bit_mask = (1ULL << p->pin),
+            .mode = p->mode ? GPIO_MODE_INPUT : GPIO_MODE_OUTPUT,
+            .pull_up_en = (p->pull == 1) ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE,
+            .pull_down_en = (p->pull == 2) ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        esp_err_t e = gpio_config(&io);
+        if (e == ESP_OK && p->mode == 0) {
+            e = gpio_set_level((gpio_num_t)p->pin, p->initial ? 1 : 0);
+        }
+        if (e != ESP_OK) {
+            ESP_LOGW(TAG, "PIN %d（%s）→ %s", (int)p->pin, p->label,
+                     esp_err_to_name(e));
+        }
+    }
+    return ESP_OK;
+}
+
 // 開機階段：hardware
 static esp_err_t ph_hardware(void)
 {
     (void)pwm_boot();
+    (void)gpio_boot();
     // ── ③④ 硬體 / Driver：先確認「有沒有這個硬體」──
 #if NC_HAS_ETH
     esp_err_t nerr = net_eth_start();
@@ -5091,7 +5126,7 @@ static esp_err_t ph_account(void)
 }
 
 // ── boot-loop guard（2026-11-29）──
-// 連續 3 次「開機 20 秒內就死」→ 安全模式：只起 nc4／net／hw_gpio，
+// 連續 3 次「開機 20 秒內就死」→ 安全模式：只起 nc4／net／trigger_task，
 // pixel／render／ncm 全部跳過，保證 USB NC4 仲活住、可以 OTA 救返。
 // 開機 20 秒冇死就清 guard。
 #define BOOT_GUARD_MAGIC 0xB0070000u

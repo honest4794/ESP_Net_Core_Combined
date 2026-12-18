@@ -23,8 +23,8 @@
 }
 ```
 
-- `PIN`：舊專案 `{GPIO,label,mode,pull,initial}`；由 `hw_gpio` owner 在 `on_start` 套用，
-  不是 `main.c` 直接 `gpio_config`。
+- `PIN`：舊專案 `{GPIO,label,mode,pull,initial}`；2026-12-18 起由 `main` B05 的
+  `gpio_boot()` 直接套用（舊 `hw_gpio` owner task 已退役）。現時全部 project 都 `enable=0`。
 - `PWM`：舊專案只有 `GPIO`；新增可選 `freq`／`resolution`／`duty`／`label`。
   **預設 12-bit：duty 0–4095**（以前 MicroPython 的 10-bit 只是假解析度）。
   `dStay` = 停止／歸零時回到的中性值（舊專案 dStay；燈 0、motor 2048）。
@@ -40,10 +40,10 @@
 
 ### PIN
 
-- `components/tasks/hw_gpio` 在 `on_start` 讀 `nc_cfg_hardware()->pin[]`，
-  逐支 `gpio_config`，設 output initial 或 input pull。
-- 同一個 owner 發佈 snapshot；`0xF036 HW_SNAP` 看得到 levels。
-- 已被 SD／PWM／UART claim 的腳位會被 owner 拒絕（`nc_hw_pin_claimed_by_other`）。
+- `main.c` 的 `gpio_boot()` 在 B05 讀 `nc_cfg_hardware()->pin[]`，逐支 `gpio_config`，
+  設 output initial 或 input pull（B05 跑喺 main task，唔使另開 owner task）。
+- 舊 `hw_gpio` 嘅 snapshot／`0xF036 HW_SNAP` 已移除；`trigger_task` 第一版唔會讀 GPIO。
+- 已被 SD／PWM／UART claim 的腳位會拒絕（`nc_hw_pin_claimed_by_other`）。
 
 ### PWM（LEDC）
 

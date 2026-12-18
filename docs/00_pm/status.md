@@ -25175,3 +25175,43 @@ records CRC。原本 §7.781 嘅限制不變。
   `b2c3acbfa8b8389986b1d69a65d386c50e5667bf16d6db7875935278400dac79`；
   incremental build warnings 17 條、0 errors，無一條喺 `sys/cache`／`sys/task`／`sys/core`。
   純結構重構，**未上板**。
+
+### 7.801 2026-12-18（hw_gpio 退役 → trigger_task scaffold；hw_action 直接 GPIO）
+
+> **用家定案**：舊 `hw_gpio` 係 MicroPython 年代「一個 task 管所有硬件」嘅設計，已經過時。
+> 新 `trigger_task` 只負責「會引發行為嘅輸入事件＋規則 → 本機 NC4 指令」，
+> 唔擁有 general GPIO output。第一版可以簡陋，規則／GPIO source／延遲以後有需要才加。
+
+- **刪除**：`firmware/components/tasks/hw_gpio/`（`nc_hw_gpio.c`／`.h`／CMake）；
+  `firmware/CMakeLists.txt` EXTRA_COMPONENT_DIRS、`main/CMakeLists.txt`、`hw_action`
+  及 lab `test_action` 的 `hw_gpio` 依賴全部移除；`main.c` 的 unused include 移除。
+  舊 `hw_gpio` 嘅 `"gpio"` resource、CFG／SET command queue、10 ms polling、snapshot
+  一併退役。所有 project preset 的 `PIN.list` 原本都 `enable=0`／空。
+- **新 `firmware/components/tasks/trigger_task/`**：`nc_trigger_task.c` 係 SYSTEM task、
+  level 2、order 10、loop `trigger_task`、stack 3072、prio `NC_PRIO_OTHERS_MAX`、
+  core `NC_TASK_CORE_ANY`、layer 2。**目前只係 scaffold**：loop 每 100 ms `nc_task_beat()`，
+  未有 rule table、唔配置／讀寫 GPIO、未有 delay、未送 NC4。將來規則用
+  `nc4_bus_local_send(cmd,payload)` 經 `nctx` → decoder → action，唔會直接做 GPIO owner。
+- **`hw_action` 保留（NC4 action handler，喺 decoder task context 執行，唔使另開 task）**：
+  `0x1401 HW_CTL` type PIN 的非按鈕 label 改為 handler 直接 `gpio_config()` output＋
+  `gpio_set_level()`；保留 `nc_hw_reserved()`／`nc_hw_pin_claimed_by_other(pin, "gpio")` 檢查。
+  VBTN／`enc_delta` 仍直接注入 `drv_enc`（encoder 仍由 `lvgl_task` 安裝／消費，唔搬住）；
+  PWM 仍直接 `nc_pwm_drv_set()`。CMake 依賴 `hw_gpio` → `esp_driver_gpio`。
+- **`main.c` B05**：新增 `gpio_boot()`，直接讀 `hardware.json PIN.list` 做 `gpio_config()`
+  （output 寫 initial；輸入設 pull；同樣有保留／claim 檢查），填返舊 hw_gpio on_start 嘅
+  開機初始化責任，唔使 task。
+- **lab `test_action`**：移除舊 `0xF03E HW_GPIO`、`0xF036 HW_SNAP` handlers／table entries
+  （冇 owner／snapshot 唔再扮有）；保留 `0xF037 HW_INFO`（`nc_hw_json()` 的 claim 表）。
+  `test_action` 仍喺 tests build；host `hw_action_test` 保持。
+- **文件**：`AGENTS.md`、README、`component-layout.md`、`hw-ownership.md`（重寫為
+  2026-12-18 現況）、`hw-pwm-uart.md`、`commands.md`、`task-resources.md`、`execution-rules.md`、
+  `test-register.md`、project `tasks.json` 的 core 範例註解跟新；舊 status／evolution 歷史保留。
+  plan：`docs/superpowers/plans/2026-12-18-trigger-task-scaffold.md`。
+- **驗證**：host tests **46/46 OK**。Windows native ESP-IDF v6.1.1（`.testenv/idf.cmd`）：
+  release ModeTest（`NC_ENABLE_TESTS=OFF`、`NC_DISPLAY=ON`）rc=0、image
+  **1,701,040 B（0x19f4b0）**、sha256
+  `23e22ae46631db70ef96c1c9c4d7a055a19db2b6923e90b5519daca3b1caa8e9`，
+  warnings 17、0 errors；tests ModeTest（`NC_ENABLE_TESTS=ON`）rc=0、image
+  **1,829,968 B（0x1bec50）**、sha256
+  `49bd6d4f5b26f671e98c2d4f5a7de6da39c3c07794aadce889b118ba70c4e233`，
+  warnings 28、0 errors；新改動 files 0 warning。純結構 scaffold，**未上板、未 push**。

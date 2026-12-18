@@ -5,12 +5,12 @@
 // （舊 code 用 type=0xFE）。
 #include <string.h>
 
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include "nc4.h"
 #include "nc_action.h"
 #include "nc_enc_drv.h"
 #include "nc_hw.h"
-#include "nc_hw_gpio.h"
 #include "nc_hw_action.h"
 #include "nc_pwm_drv.h"
 
@@ -94,13 +94,24 @@ static void on_hw_ctl(nc4_ctx_t *ctx, const nc4_frame_t *f)
             ESP_LOGI(TAG, "HW_CTL encC=%u", (unsigned)c.value);
             return;
         }
-        // 其餘 label：當直接 GPIO 輸出（經 hw_gpio owner，唔會繞過 claim）。
-        nc_hw_cmd_t cmd = {
-            .op = NC_HW_GPIO_SET,
-            .pin = c.id,
-            .arg = (uint8_t)(c.value ? 1 : 0),
+        // 其餘 label：直接 GPIO 輸出（handler 已喺 decoder task context，唔使再經
+        // owner task／queue）。保留舊 GPIO owner 嘅保留腳位＋claim 檢查。
+        if (c.id > 48 || nc_hw_reserved(c.id) ||
+            nc_hw_pin_claimed_by_other(c.id, "gpio")) {
+            ESP_LOGW(TAG, "HW_CTL pin %u 被拒（保留／已 claim）", (unsigned)c.id);
+            return;
+        }
+        const gpio_config_t io = {
+            .pin_bit_mask = (1ULL << c.id),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
         };
-        const esp_err_t e = nc_hw_send(NC_HW_GPIO_NAME, &cmd);
+        esp_err_t e = gpio_config(&io);
+        if (e == ESP_OK) {
+            e = gpio_set_level((gpio_num_t)c.id, c.value ? 1 : 0);
+        }
         ESP_LOGI(TAG, "HW_CTL pin %u=%u → %s", (unsigned)c.id, (unsigned)c.value,
                  esp_err_to_name(e));
         return;

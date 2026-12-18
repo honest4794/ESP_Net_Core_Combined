@@ -227,7 +227,7 @@ firmware/components/
 │   ├── file_action/  ota_action/           產品指令表（*_action）
 │   └── test_action/                        0xF0xx 開發／量測指令（test_* = 測試）
 ├── tasks/
-│   └── hw_gpio/  pixel_task/  render_task/ 生產任務（*_tasks）
+│   └── trigger_task/  pixel_task/  render_task/ 生產任務（*_tasks）
 └── sys/ncm/                                 外部任務宿主（loader；NC_ENABLE_NCM；2026-11-29 由 host/ 搬入）
 ```
 

@@ -83,7 +83,8 @@ components/action/
 - **VBTN**：`id=0` → back（舊 `btn`）、`id=1` → confirm（舊 `encC`）；`value=0` = 按下（active-low），
   只喺 1→0 邊沿注入一次。例 confirm 按下／放開：`08 01 04 00 "vbtn" 00 00`／`... 01 00`。
 - **PIN**：`label="btn"/"back"` → back；`label="encC"/"confirm"` → confirm；
-  其他 label → 經 `hw_gpio` owner 做 GPIO 輸出（唔會繞過 claim）。
+  其他 label → `hw_action` 喺 decoder task 直接 `gpio_config`／`gpio_set_level`
+  （唔使 task queue；照樣檢查保留腳位／claim）。`hw_gpio` owner 已於 2026-12-18 退役。
 - **PWM**：`nc_pwm_drv_set(id, value)`（未 install 就 log）。
 - **I2C／SPEED_SET 0x1403–0x1408**：未遷移（I2C query 回 `i2c_not_migrated`；speed 由 config 決定）。
 

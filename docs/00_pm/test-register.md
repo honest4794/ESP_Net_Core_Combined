@@ -29,7 +29,7 @@
 | T-NCM-016 | L3：LCD/顯示（PPA/DMA2D→LCD_CAM） | 硬件加速 | L3 | 未做 | **未做** | 全屏刷新 CPU ~0、無 tearing | ⬜ M4/M5 |
 | T-NCM-017 | API 呼叫成本（`nc_now_us`／`nc_gpio_read`） | 性能 | L0 | [api_cost_lab.wat](../../modules/lab/api_cost_lab/api_cost_lab.wat) | 空迴圈 725 µs／2000；now 4805 µs；gpio 5440 µs；LCG 993 µs（N=2000，多次中位數） | **約 2.0–2.4 µs／call**（其餘係迴圈本身 0.36 µs/iter） | ✅ 2026-11-17 量測 |
 | T-NCM-018 | 任務模組獨立編譯工具 | 工具 | — | [tools/ncm_build.py](../../tools/ncm_build.py)＋每個模組的 `build.json` | `test_hello_tasks`（tasks）＋`bench_compare_lab`／`api_cost_lab`（lab）由工具建出；輸出 887／872／519 B | — | ✅ 2026-11-17 驗證 |
-| T-NCM-019 | 外掛 GPIO 經 owner＋claim（現時直寫 gpio_set_level） | 安全／架構 | L0→L2 | `nc_mod_engine.c`（host_gpio_*）／`hw_gpio` | **未做**：模組寫 GPIO 繞過 `hw_gpio` owner、唔入 snapshot、無 claim | — | ⬜ 下一步（能力＋claim＋狀態一致） |
+| T-NCM-019 | 外掛 GPIO 經 owner＋claim（現時直寫 gpio_set_level） | 安全／架構 | L0→L2 | `nc_mod_engine.c`（host_gpio_*）／原 `hw_gpio`（2026-12-18 退役） | **未做**：模組寫 GPIO 繞過中央 owner、無 claim；舊 owner task 已退役 | — | ⬜ 下一步（能力＋claim＋狀態一致） |
 | T-NCM-020 | `tasks.json` 的 `prio` 覆寫（租戶 loop 優先級） | 配置 | L2 | `nc_cfg_types.h`／`nc_cfg_load.c`／`nc_task.c` | 解析 **1–6**（7 以上視為無效，唔准搶核心保留區）；loop 用 override；runtime 再夾 ≤6 | 上板：`bench_a` `prio:3` → loop `prio:3`；`prio:10`（無效）→ 回落 `prio:2`；`prio:5` → `prio:5`；租戶 runtime 仍夾 ≤6 | ✅ 2026-11-18 驗證 |
 | T-NET-001 | 網絡／通道緩衝預設＝量測最優（CDC／UART／TCP／UDP／WS） | 配置 | L2 | `nc_cfg_defaults.c`／`nc4_line_net.c`／`nc4_ws.c`／`nc4_udp.c`／project `system.json` | 與 [net-results §6](../03_notes/net-results-2026-11-15.md) 對照；Matrix 過期 override 移除；legacy 對齊 | CDC 4,128×4×256；UART 1,024×4×256；TCP 2×8,205；UDP 1×8,205；WS 2×16,384 | ✅ 2026-11-18 審核 |
 | T-SD-001 | SD 卡吞吐＋sector 計數（真卡；0xF012–0xF019） | 性能 | L2 | [`modules/lab/components/test_action`](../../modules/lab/components/test_action)＋[`tools/sd_bench.py`](../../tools/sd_bench.py) | Control-Panel-F（S3 N16R8 module、microSD 4-bit 40 MHz、30,436 MB 卡）標準協議 `prepare --yes`→`run`：FAT 覆寫 2 MB 9,932 KB/s、建立 9,666、FAT 讀 15,597、raw 讀 15,976、raw 寫（erase 區）10,096；FATFS 81 calls／2 MB（基準 83）。對 §7.16：覆寫 −3～4.5%、建立 −4.6～6%、讀 −1.4%～0、raw 寫 −1.8%，4K/16K FAT 讀同 raw 讀反而 +2～17%；4 KB chunk 寫 −18.5%（卡 raw 4 KB 上限 2,131 < 基準 2,317，硬件）。見 [status §7.461](../00_pm/status.md) | 舊專案驗收 raw read ≥5 MB/s → **15.98 MB/s（3.2×）PASS**；量測 protocol 要 64 KB cluster＋4 KB data 對齊＋fresh format（TRIM） | ✅ 2026-11-29 修正後重測 |
@@ -49,7 +49,7 @@
 
 | 組件 | 位置 | 處置 |
 |---|---|---|
-| `hw_gpio` | `components/tasks/hw_gpio` | 正式（留固件） |
+| `trigger_task` | `components/tasks/trigger_task` | 第一版 scaffold（未有規則／GPIO source；舊 `hw_gpio` 2026-12-18 退役） |
 | ncm（前 `test_mod_tasks`：loader／WAMR engine） | `components/sys/ncm` | 外掛宿主；`NC_ENABLE_NCM` 開關（tests 自動開；release 預設冇、亦唔 fetch WAMR） |
 | `test_action`（0xF0xx 55 條＋0xF050） | `components/action/test_action` | 留測試固件（開發／量測工具，唔係任務） |
 | `test_bench_a/b/c` | **已刪（2026-11-19）** | 預設 `(0,0)` 從來唔跑；native 基準對照由 `0xF050 CPU_BURN`／`0xF0xx` 指令提供 |

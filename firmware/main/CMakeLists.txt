@@ -247,7 +247,7 @@ idf_component_register(
     PRIV_REQUIRES fatfs esp_timer esp_partition esp_driver_gpio esp_driver_uart esp_driver_sdmmc
               wear_levelling esp_eth esp_netif lwip esp_event esp_psram nvs_flash
               # driver/：匯流排驅動器（對照舊專案 slave/driver/*_drv.py）
-              drv_uart drv_pwm drv_sd bus_core bus_uart hw hw_gpio
+              drv_uart drv_pwm drv_sd bus_core bus_uart hw trigger_task
                    nc4 mem config ota_action task core bus_net store state nclog file_action
                    cache
                    # 定時排程（tasks/schedule）：/schedule.json → 虛擬線 sched

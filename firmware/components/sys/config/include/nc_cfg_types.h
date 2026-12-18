@@ -184,7 +184,8 @@ typedef struct {
     int8_t   d[4];         // D0..D3（-1 = 未用）
 } nc_sdio_cfg_t;
 
-// PIN：舊專案 {GPIO,label,mode,pull,initial}；由 hw_gpio owner 在 on_start 套用。
+// PIN：舊專案 {GPIO,label,mode,pull,initial}；由 main B05 gpio_boot() 直接套用
+//（舊 hw_gpio owner 已喺 2026-12-18 退役；而家全部 project 都係 enable=0）。
 typedef struct {
     int8_t   pin;
     uint8_t  mode;       // 0=OUT 1=IN

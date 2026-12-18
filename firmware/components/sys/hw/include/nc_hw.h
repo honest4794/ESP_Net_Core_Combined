@@ -1,5 +1,10 @@
 // nc_hw — 硬體門面（中央目錄＋命令入口＋唯讀 snapshot）
 //
+// ⚠ 2026-12-18 現況：`hw_gpio` owner 已退役；GPIO 已改由 main `gpio_boot()` 同
+//   hw_action 直接操作（保留 claim 檢查）。本 component 目前實際只用 claim 帳本／
+//   `nc_hw_json()`；下面 owner／queue／snapshot API 仍編譯但冇 producer，不要當
+//   現有 GPIO 控制路徑（見 docs/03_notes/hw-ownership.md）。
+//
 // 設計（2026-11-10 定案）：
 //   ① owner task = 唯一可以寫硬體的人；command queue 由 owner 消費。
 //   ② 其他 core／UI 只讀 snapshot，不直接碰 GPIO／bus。

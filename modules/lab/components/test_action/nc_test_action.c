@@ -48,7 +48,6 @@
 #include "ff.h"            // SD bench 繞過 VFS 的 FATFS 對照（f_open／f_mkfs）
 #include "nc4_link.h"
 #include "nc_hw.h"
-#include "nc_hw_gpio.h"
 #include "nc_pwm_drv.h"
 #if CONFIG_NETCORE_PIXEL
 #include "nc_render.h"
@@ -2706,66 +2705,9 @@ static void __attribute__((unused)) on_gpio_get(nc4_ctx_t *ctx, const nc4_frame_
     reply_json(ctx, NC4_CMD_HUB_RSP, json);
 }
 
-// ── 0xF035–0xF037：經 nc_hw owner 的 GPIO（不是直接 gpio_set_level）──
-//
-// 0xF035  [op][pin][mode][pull][level]  → 入 "gpio" command queue，回 queued
-// 0xF036  無                            → 讀 "gpio" snapshot
-// 0xF037  無                            → resource/claim 表
-#define NC4_CMD_HW_GPIO  0xF03E
-#define NC4_CMD_HW_SNAP  0xF036
+// ── 0xF037：nc_hw 的 resource/claim 表（hw_gpio owner 已喺 2026-12-18 退役；
+// 舊 0xF03E GPIO command／0xF036 snapshot 一併移除，唔再扮有 gpio owner）──
 #define NC4_CMD_HW_INFO  0xF037
-
-static void __attribute__((unused)) on_hw_gpio(nc4_ctx_t *ctx, const nc4_frame_t *f)
-{
-    if (f->len < 2) {
-        reply_json(ctx, NC4_CMD_HUB_RSP, "{\"err\":\"args\"}");
-        return;
-    }
-    nc_hw_cmd_t c;
-    memset(&c, 0, sizeof(c));
-    c.op = f->data[0];
-    c.pin = f->data[1];
-    if (c.op == NC_HW_GPIO_CFG) {
-        if (f->len < 5) {
-            reply_json(ctx, NC4_CMD_HUB_RSP, "{\"err\":\"args\"}");
-            return;
-        }
-        c.arg = f->data[2];
-        c.data[0] = f->data[3];
-        c.data[1] = f->data[4];
-    } else if (c.op == NC_HW_GPIO_SET) {
-        if (f->len < 3) {
-            reply_json(ctx, NC4_CMD_HUB_RSP, "{\"err\":\"args\"}");
-            return;
-        }
-        c.arg = f->data[2];
-    } else {
-        reply_json(ctx, NC4_CMD_HUB_RSP, "{\"err\":\"op\"}");
-        return;
-    }
-    const esp_err_t e = nc_hw_send(NC_HW_GPIO_NAME, &c);
-    char j[128];
-    snprintf(j, sizeof(j), "{\"op\":%u,\"pin\":%u,\"queued\":%d,\"err\":\"%s\"}",
-             c.op, c.pin, e == ESP_OK ? 1 : 0, esp_err_to_name(e));
-    reply_json(ctx, NC4_CMD_HUB_RSP, j);
-}
-
-static void __attribute__((unused)) on_hw_snap(nc4_ctx_t *ctx, const nc4_frame_t *f)
-{
-    (void)f;
-    nc_hw_gpio_snap_t s;
-    const size_t n = nc_hw_snapshot(NC_HW_GPIO_NAME, &s, sizeof(s));
-    char j[256];
-    if (n != sizeof(s)) {
-        reply_json(ctx, NC4_CMD_HUB_RSP, "{\"err\":\"no_snapshot\"}");
-        return;
-    }
-    snprintf(j, sizeof(j), "{\"levels\":%llu,\"low\":%lu,\"high\":%lu}",
-             (unsigned long long)s.levels,
-             (unsigned long)(s.levels & 0xFFFFFFFFu),
-             (unsigned long)(s.levels >> 32));
-    reply_json(ctx, NC4_CMD_HUB_RSP, j);
-}
 
 static void __attribute__((unused)) on_hw_info(nc4_ctx_t *ctx, const nc4_frame_t *f)
 {
@@ -5692,7 +5634,7 @@ static void on_sd_bench(nc4_ctx_t *ctx, const nc4_frame_t *f)
     s_sd_fresh = (f->len >= 1 && f->data[0] == 1);
     const bool want_psram = (f->len >= 2 && f->data[1] == 1);
     // payload[2] = bench task pin 去邊個 core（預設 0，同 production／基準一致）；
-    // =1 用來做「唔受 core0 任務（decode0／hw_gpio）影響」對照。
+    // =1 用來做「唔受 core0 任務（decode0／trigger_task）影響」對照。
     const int bench_core = (f->len >= 3 && f->data[2] == 1) ? 1 : 0;
     const esp_err_t berr = sd_bench_buf_get(want_psram);
     if (berr != ESP_OK) {
@@ -6387,8 +6329,6 @@ static const nc_action_t k_actions[] = {
     { NC4_CMD_GPIO_GET, on_gpio_get, "test" },
     { NC4_CMD_CPU_BURN, on_cpu_burn, "test" },
     { NC4_CMD_CPU_LOAD, on_cpu_load, "test" },
-    { NC4_CMD_HW_GPIO, on_hw_gpio, "test" },
-    { NC4_CMD_HW_SNAP, on_hw_snap, "test" },
     { NC4_CMD_HW_INFO, on_hw_info, "test" },
     { NC4_CMD_PWM_SET, on_pwm_set, "test" },
     { NC4_CMD_PWM_INFO, on_pwm_info, "test" },

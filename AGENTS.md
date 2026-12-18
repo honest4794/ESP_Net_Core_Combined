@@ -14,6 +14,7 @@
 > 根因未明；`fs_format` 後再跑 matrix 約 42 秒 panic 重現。WebMaster `STATUS_GET` 分頁已修
 > （`request_status`）；詳見 status §7.799、`artifacts/panic_2026-12-18/`。
 > **2026-12-18 component 收斂**：`sys/cache`＝`nc_cache`（NCRED 檔層）＋`nc_cache_tbl`（7-slot 狀態）＋`nc_cache_dict`（`keys.ncst` 字典）；`sys/task`＝`nc_task_loop.c`＋`nc_task.c`（型別／loop＋管理器）。`sys/core`（`nc_core.c`）保持獨立：main／nc_wifi／任務管理器共用，唔屬 task；task 的 manager-only `config`／`core`／`log` 依賴改 PRIVATE，避免 nc4 等 caller 經 task 拉入 core。只搬檔、更新 CMake／hosttest include paths；API、行為、cache 格式不變。`bus_core`／`bus_uart` 係 2026-11-10 起未接線 prototype（0 caller、0 host test），今次只記錄，未刪。Host 46/46；Windows native IDF v6.1.1 ModeTest build PASS（1,702,960 B、0x19fc30；見 status §7.800）。
+> **2026-12-18 trigger_task 第一版（scaffold）**：刪 `tasks/hw_gpio`（舊 GPIO owner task 退役，唔再 register `gpio` resource／snapshot／10 ms polling）；新增 `tasks/trigger_task`（SYSTEM、level 2、order 10；第一版只係 idle heartbeat，未有 rule table／GPIO source／delay／NC4 發射）。`hw_action` 收 `0x1401` 非按鈕 PIN label 時，喺 decoder task 直接 `gpio_config()`＋`gpio_set_level()`（保留 claim／reserved 檢查）；`main` B05 的 `gpio_boot()` 直接套 `PIN.list`。lab 的 `0xF03E HW_GPIO`／`0xF036 HW_SNAP` 移除，`0xF037 HW_INFO` 保留。Encoder 仍由 `lvgl_task` 擁有／安裝 `drv_enc`，唔關 trigger_task。見 status §7.801。
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 >
 > **2026-12-16 更新（模式生命週期 → render_task＋ring mode/step tag）**：
@@ -499,7 +500,7 @@ esp_Net-Core/
 │  ├─ components/action/     file／ota／test 指令表
 │  ├─ components/sw/pixel/   環、codec、layout、engine（純 C）
 │  ├─ components/sw/plugin/  插件工具：解碼 .nct／.nce ＋ 實例化 ＋ tick（唯一識 WAMR）
-│  ├─ components/tasks/      pixel_*_task、lvgl_task（LVGL／UI／頁面生產者）、
+│  ├─ components/tasks/      trigger_task（trigger rule scaffold）、pixel_*_task、lvgl_task（LVGL／UI／頁面生產者）、
 │  │                         render_task（公用輸出層：pixel backend＋display backend）
 │  ├─ components/effects/    內建效果
 │  ├─ components/driver/     drv_i80、drv_spi、drv_rmt、drv_uart、drv_usb、drv_sd、
@@ -841,7 +842,7 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
 - **核心唔係 C 寫死，係 `tasks.json` 決定**（2026-11-30 用家定案；之前圖中的
   core0／core1 只係測試階段的預設示例）。`tasks.json` 的 `affinity:[a,b]`＝
   「准唔准跑 core0／core1」，只可以一個 1；冇 entry＝`(0,0)`＝唔跑。
-  `hw_gpio` 等 SYSTEM 任務目前仍然係 C 宣告、未入 `tasks.json`（待辦，見
+  `trigger_task` 等 SYSTEM 任務目前仍然係 C 宣告、未入 `tasks.json`（待辦，見
   `docs/03_notes/architecture-audit-2026-11-29.md` D4）。
 - 四個任務全部要 `tasks.json` 有 entry 且 `level=4`；`render_task` 先 on_start
   （建立環／後端／節拍），其餘按 order 跟。少一條就唔點燈。
@@ -1643,3 +1644,4 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-17 | **LVGL timer 修正（用家指出 elapsed 自數步會早 0.4–0.6 s）**：mirror 加 `follow_observed`，sync 唔 auto-advance、step no-op；新 `nc_mode_mirror_reconcile_step()` 每 tick 跟 manager observed step；LVGL 移除 elapsed 累積。Host 46/46（modeState 78）；board 91/91；LVGL token lag [16,12,16] ms（max 16 ms）；image 1,691,392 B、app 4d413c60。status §7.797。 | lead（AI） |
 | 2026-12-17 | **merge origin 22 commits（TFT／UI）＋本地 6 commits（mode schedule）**：`0c1ba48f`；只 AGENTS／status 衝突，兩邊都保留、本地 status 7.786–7.789 → 7.794–7.797；Host 46/46、panel_check 11 PASS、ui_spec 12 pages、WebMaster pytest 405 passed／1 skipped；合併 build 1,701,952 B／app 011ee00d，上板 display src=cache／ui control_panel errors0；mode matrix 91/91（一次重啟後） 。status §7.798。 | lead（AI） |
 | 2026-12-18 | **Component 收斂（cache／task；唔改行為）**：`sys/nc_cache`＋`sys/cache_tbl` → `sys/cache`（NCRED 檔層＋`nc_cache_tbl` 7-slot 狀態＋`nc_cache_dict` `keys.ncst` 字典）；`sys/task`＋`sys/task_manager` → `sys/task`（型別／loop＋管理器）；**`sys/core` 保持獨立**（核數／指定核初始化；main／wifi／manager 共用，task 以 `PRIV_REQUIRES` 依賴，不外洩）；public API／內容檔名不變，CMake 依賴、hosttest include／source paths、現行 docs 跟新。盤點後保留 state／store／config（三個角色）、nc_clock（共用時間源）、pixel 四層任務、drv_*；`bus_core`／`bus_uart` 係 2026-11-10 起未接線 prototype（0 caller、0 host test），今次冇刪，只喺文件標明。Host **46/46**；Windows native IDF v6.1.1 `.testenv/idf.cmd` build `ESP32-S3-Control-Panel-F-ModeTest`（tests OFF／display ON）PASS、1,702,960 B／0x19fc30／sha256 `b2c3acbfa8b8389986b1d69a65d386c50e5667bf16d6db7875935278400dac79`、0 errors、warnings 17（0 條在 cache／task／core）；未上板。status §7.800、plan `docs/superpowers/plans/2026-12-18-firmware-component-consolidation.md` | lead（AI） |
+| 2026-12-18 | **hw_gpio 退役 → trigger_task scaffold**：刪 `tasks/hw_gpio`（舊統一 GPIO owner；gpio resource／CFG-SET queue／snapshot／polling 全退役）；新增 `tasks/trigger_task`（SYSTEM L2 order10、idle heartbeat；未有 rule table／GPIO source／delay／NC4 發射；encoder 仍由 lvgl_task＋drv_enc）。`hw_action` 保留：0x1401 非按鈕 PIN label 喺 decoder task 直接 gpio_config＋gpio_set_level（保留 claim／reserved 檢查）；main B05 `gpio_boot()` 直接套 PIN.list；lab `test_action` 移除 0xF03E／0xF036、保留 0xF037。docs 跟新。Host **46/46**；Windows native IDF v6.1.1 release ModeTest build 1,701,040 B／0x19f4b0／sha256 `23e22ae4…caa8e9`；tests ModeTest build 1,829,968 B／0x1bec50／sha256 `49bd6d4f…c4e233`；0 errors；未上板／未 push。status §7.801、plan `docs/superpowers/plans/2026-12-18-trigger-task-scaffold.md` | lead（AI） |

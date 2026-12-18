@@ -37,7 +37,7 @@ esp_Net-Core/
 │  ├─ components/               可重用元件（路徑＝層，名字後綴＝種類）
 │  │  ├─ sys/                   nc4（framing/解碼）、mem、task（型別+loop）、task_manager、transport
 │  │  ├─ action/                *_action：指令表（file／ota／test）
-│  │  ├─ tasks/                 *_tasks：任務（hw_gpio、pixel、render）
+│  │  ├─ tasks/                 *_tasks：任務（trigger_task 骨架、pixel、render）
 │  │  ├─ host/ncm/              外部任務宿主（loader＋WAMR 引擎；NC_ENABLE_NCM）
 │  │                            測試＝名字 test_*（同層，冇 dev/）；OFF 時唔編譯、唔存在
 │  ├─ components/ui/lvgl/       UI 設計正式版本 snapshot（data only；非 IDF component；build 唯一來源；冇 targets／variants；runtime 喺 tasks/lvgl_task）

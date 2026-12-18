@@ -90,7 +90,7 @@ esp_Net-Core/
 │  │  ├─ sw/                          # 🟡 pixel/（環＋編碼＋engine/）＋ plugin/（解碼＋運行插件）
 │  │  ├─ effects/                     # ✅ pixel_effects/（5 個效果實作＋登記表）
 │  │  ├─ action/                      # 🟡 ota_action/ file_action/ test_action/（dev）
-│  │  ├─ tasks/                       # 🟡 hw_gpio/、pixel_effect_task/、pixel_paint_task/、pixel_encode_task/、render_task/（公用輸出層）
+│  │  ├─ tasks/                       # 🟡 trigger_task/（第一版 scaffold）、pixel_effect_task/、pixel_paint_task/、pixel_encode_task/、render_task/（公用輸出層）
 │  │  ├─ host/                        # 🟡 ncm/（載入器政策；WAMR 引擎已搬 sw/plugin）
 │  │  ├─ ui/                          # ⬜ pages/
 │  │  └─ schema/                      # ⬜ （生成物）

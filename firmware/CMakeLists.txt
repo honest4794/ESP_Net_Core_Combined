@@ -112,7 +112,7 @@ set(_nc_extra_dirs
     # 規則見 docs/03_notes/behavior-taxonomy.md §2.0（引擎 vs 實作）／§3。
     "${CMAKE_CURRENT_LIST_DIR}/components/effects/pixel_effects"
     # ── 任務（生產任務，不是測試）──
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/hw_gpio"
+    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/trigger_task"
     # pixel 管線四層四任務（2026-11-25）：
     #   pixel_effect_task（效果值）→ pixel_paint_task（抖動＋配對）→
     #   pixel_encode_task（編碼）→ render_task（公用推送／渲染，唔屬 pixel 系列）。

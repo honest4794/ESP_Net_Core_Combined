@@ -149,7 +149,11 @@ B08  nc_res_check(name)    ← 逐條 requires 檢查：存在？provider 起咗
 
 ---
 
-## 6. GPIO 具體例子（唯一 writer 契約）
+## 6. GPIO 具體例子（歷史：舊 `hw_gpio` owner 模型，2026-12-18 已退役）
+
+> 下面只示範 task-resource 框架當時點接；`hw_gpio` task／`gpio` resource／snapshot
+> 已經喺 2026-12-18 移除。現時 GPIO 由 `main` 的 `gpio_boot()` 同 `hw_action`
+> 直接操作（見 [hw-ownership.md](hw-ownership.md)）；`trigger_task` 第一版未有規則。
 
 ```
 wiring.json ──開機──> nc_hw_claim(pin, owner, label, flags)   ← 一次過搶腳位
