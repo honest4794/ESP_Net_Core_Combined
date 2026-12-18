@@ -998,7 +998,6 @@ window.LvglStudio = (function () {
       if (LV.cm) setTimeout(() => LV.cm.refresh(), 0);
     } else {
       ensureHtmlEditor();
-      ensureTargets();
       const pvPane = $("#lvglPreviewPane"), edPane = $("#lvglEditPane");
       if (pvPane) pvPane.classList.toggle("hidden", LV.mode !== "preview");
       if (edPane) edPane.classList.toggle("hidden", LV.mode !== "edit");
@@ -1407,9 +1406,10 @@ window.LvglStudio = (function () {
     if (location.hash !== want) history.replaceState(null, "", want);
   }
 
-  // 開 view／reload 之後：跟網址（唔得就上次個項目）揀返項目同分頁
-  async function applyDeepLink() {
-    const q = lvglHash();
+  // 開 view／reload 之後：跟網址（唔得就上次個項目）揀返項目同分頁。
+  // q 可由 caller 傳入：onShow 喺 ensureTargets() 之前已 capture 低個 hash，
+  // 因為 selectTarget() 會 setLvglHash() 寫返 p=home，會蓋走初始深層連結嘅 p。
+  async function applyDeepLink(q = lvglHash()) {
     const want = resolveSlug(q.get("t"))
       || resolveSlug(localStorage.getItem(LVGL_TARGET_KEY));
     if (want && (!LV.target || LV.target.slug !== want)) {
@@ -1952,7 +1952,7 @@ window.LvglStudio = (function () {
 
   // 真 LVGL wasm build（2026-12-09：通用 interpreter——所有復現頁都有
   // focus／scroll／四操作；唔再係控制面板專用 harness）。
-  const WASM_SRC = "/static/wasm/lvgl/index_20261219a.html?w=320&h=240";
+  const WASM_SRC = "/static/wasm/lvgl/index_20261219b.html?w=320&h=240";
 
   // 左 pane 只有真 LVGL：第一次叫就載入 iframe，之後換頁只叫 sim_load_page。
   function showWasm() {
@@ -2248,13 +2248,14 @@ window.LvglStudio = (function () {
   }
 
   async function onShow() {
+    const deep = lvglHash();   // capture 先：ensureTargets→selectTarget 會改寫 hash
     await boot();
     // 入 view 時 layout 先有尺寸：再 fit 一次 + CodeMirror refresh
     fitCanvas();
     // 網址（#lvgl?t=…&p=…）任何右邊模式都要跟：URL 係「我們而家做邊個項目／
     // 邊頁」的唯一來源。之前 JSON 模式會跳過，貼 link 入去會去錯頁。
     await ensureTargets();
-    await applyDeepLink();
+    await applyDeepLink(deep);
     if (LV.mode === "json") {
       if (LV.cm) setTimeout(() => LV.cm.refresh(), 0);
     } else {

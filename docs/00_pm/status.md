@@ -25277,3 +25277,13 @@ records CRC。原本 §7.781 嘅限制不變。
 - 第一步（Pixel 控制）：target 的 `pages/control.html`＋`fw/control_panel.json` → **`pixel_controller.html`／`pixel_controller.json`**；meta／標題／頁頭 → **Pixel 控制**；`project.json` page id／file／title 跟新、移除舊 `control→control_panel` bind；`home` 的 on_press 同 `data-page` 改指 `pixel_controller`。版面內容不變：RenderDock 模式輪＋亮度 20/31＋計時卡（＝舊 project control_panel 功能／新 firmware pixel_controller）。
 - **驗**：`pytest test_lvgl_studio.py` 14 passed；headless：home Enter → `p=pixel_controller`，左右兩邊標題「Pixel 控制」無方框。
 - **未改**：其餘 8 個子頁內容／page id 對應（PixelLab 3 頁、remote、now_setting、settings、ports、system）仍待逐頁做。
+
+### 7.807 2026-12-19（RenderDock 頁集＝firmware 9 頁／10 頁；PixelLab 3＋ports＋now_setting／system；deep-link initial race）
+
+> **用家**：唔好急上板；燒錄／編譯慢，先改 HTML 模擬器（RenderDock），所有細節討論好才上板。
+
+- **頁集對齊**：target `project.json.pages` 改為 `home`＋firmware 同名 9 頁：**pixel_controller／pixel_lab_pca／pixel_lab_rgb／pixel_lab_apa／remote／now_setting／settings／ports／system**（舊 control-list／pixel／lab 刪；network→now_setting；status→system；settings 標題改系統設定）。`home` 9 行 on_press／data-page 逐個指返同一頁（唔再 lab×3 都入同一頁）。
+- **新頁（RenderDock 玻璃風格）**：PixelLab RGB／APA：照舊 `pixel_lab_*` SimplePage 功能 —— IO、選取 INDEX（0 / 16）、呼吸、選中（0% bars）、待機；PixelLab PWM：PCA9685 16 通道；`ports`：NC4 links（usb0/tcp1/ws0）＋路由表（nctx→decode0／CDC→decode0／UART→decode1／TCP→decode0·UART）＋「由 system.json 決定」。
+- **字型**：新頁多 7 個 zh_s 缺字（→取吸呼套決由）→ zh_hant_12 224→**231** cmap、15,756 B（原 224 glyph 逐一相同）；兩 snapshot＋baseline 更新；wasm data 180,443→**180,967**→`index_20261219b.*`（WASM_SRC／script ?v=20261219b 跟新）。
+- **Bugfix（deep link 初始 race）**：fresh load `#lvgl?t=…&p=<非home>` 會變返 `p=home`：`ensureTargets()→selectTarget()` 嘅 `setLvglHash()` 會先寫 `p=home`，之後 `applyDeepLink()` 才知道被覆蓋。修：`onShow()` 入面先 capture `deep=lvglHash()`，`applyDeepLink(q)` 接受傳入；亦刪 `setRightMode` 內 fire-and-forget 嘅 `ensureTargets()`；79-lvgl.js `?v=20261219c`。Playwright 每個 page 新 context 直入 9 個 p 全部 OK（之前間歇變 home）。
+- **驗證**：test_lvgl_studio **14 passed**；WebMaster **407 passed／1 skipped**；host **全部通過**；Playwright home list 逐行 Enter → 9 個對應 page 全部對；9 個新/改頁截圖無方框。**未改 firmware／未 build／未 OTA（跟用家：討論好先上板）**。

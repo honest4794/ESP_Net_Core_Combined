@@ -199,7 +199,7 @@
             "id": "row_pixel_lab_pca",
             "on_press": {
               "action": "page.enter",
-              "arg": "lab"
+              "arg": "pixel_lab_pca"
             },
             "children": [
               {
@@ -266,7 +266,7 @@
             "id": "row_pixel_lab_rgb",
             "on_press": {
               "action": "page.enter",
-              "arg": "lab"
+              "arg": "pixel_lab_rgb"
             },
             "children": [
               {
@@ -333,7 +333,7 @@
             "id": "row_pixel_lab_apa",
             "on_press": {
               "action": "page.enter",
-              "arg": "lab"
+              "arg": "pixel_lab_apa"
             },
             "children": [
               {
@@ -467,7 +467,7 @@
             "id": "row_now_setting",
             "on_press": {
               "action": "page.enter",
-              "arg": "network"
+              "arg": "now_setting"
             },
             "children": [
               {
@@ -601,7 +601,7 @@
             "id": "row_ports",
             "on_press": {
               "action": "page.enter",
-              "arg": "network"
+              "arg": "ports"
             },
             "children": [
               {
@@ -668,7 +668,7 @@
             "id": "row_system",
             "on_press": {
               "action": "page.enter",
-              "arg": "status"
+              "arg": "system"
             },
             "children": [
               {

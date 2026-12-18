@@ -38,7 +38,7 @@
 | `#lvgl?t=ashare-amoled` | 用 **slug（id）** |
 | `#lvgl?t=A股 AMOLED 看板` | 用 **項目名**（中文名都可以，會自動 URL-encode） |
 | `#lvgl?t=renderdock` | 用**部分名**（唯一命中就揀它） |
-| `#lvgl?t=renderdock-glass&p=control` | `p`＝**HTML 分頁 id**（唔同名綁定的復現頁會自動跟） |
+| `#lvgl?t=renderdock-glass&p=pixel_controller` | `p`＝**HTML 分頁 id**（唔同名綁定的復現頁會自動跟） |
 | `#lvgl?t=nonsense` | 認唔到 → 留在目前項目，網址寫返正確值（唔會亂跳） |
 
 - 寫返上網址的一律是 **slug**（穩定、改中文名都唔會斷 link）。
@@ -192,11 +192,11 @@ web_tools/ui_design/targets/<項目>/
 - **動畫（2026-12-09 補回）**：焦點框呼吸光環（border opacity 140↔255、700 ms
   來回）＋換焦點 260 ms ease-out-back 滑動（所有頁）；控制面板模式輪 190 ms
   roll（label＋綠點 translate_y ±7→0）＋中間綠點 scale 256→300 脈衝。
-- **renderdock-glass 現況（9 分頁全部有復現）**：
-  `home`／`control`（→`control_panel`）／`control-list`／`pixel`／`lab`／`network`／
-  `remote`／`status`／`settings`，每頁 `fw/<id>.json` 都係照 `pages/<id>.html` 的
-  320×240 版面重畫（hex 顏色＋真機字型）。`fw.start = home`。
-- **wasm build**：`static/wasm/lvgl/index_20261209e.*`（emsdk 7.0.4＋LVGL 9.6；
+- **renderdock-glass 現況（2026-12-19：10 分頁＝home＋firmware 9 頁）**：`home`／
+  `pixel_controller`／`pixel_lab_pca`／`pixel_lab_rgb`／`pixel_lab_apa`／`remote`／
+  `now_setting`／`settings`／`ports`／`system`，每頁 `fw/<id>.json` 照 `pages/<id>.html`
+  重畫（hex 顏色＋真機字型）。`fw.start = home`。
+- **wasm build**：`static/wasm/lvgl/index_20261219b.*`（emsdk 7.0.4＋LVGL 9.6；
   `LV_USE_FS_MEMFS` 必須開，否則 binfont 載入失敗→中文變方格）。
   重建步驟見 [`web_tools/wasm/README.md`](../../web_tools/wasm/README.md)；改
   `WASM_SRC`／script version 才可避免 cache 舊 js 配新 wasm。

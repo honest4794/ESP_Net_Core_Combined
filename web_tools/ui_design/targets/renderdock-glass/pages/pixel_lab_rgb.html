@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · PixelLab RGB</title>
+<style>
+  html,body{margin:0;width:320px;height:240px;overflow:hidden}
+  *{box-sizing:border-box}
+  body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+  .row{display:flex;align-items:center}
+  .grow{flex:1}
+  .glass{background:#121722cc;border:1px solid #ffffff14;border-radius:12px;box-shadow:0 10px 26px -16px #000}
+  .chip{font-size:7.5px;border-radius:999px;padding:1px 7px;border:1px solid transparent;white-space:nowrap}
+  .k{font-size:8px;color:#8b95a8}
+  .bar{height:6px;border-radius:99px;background:#1f242c;overflow:hidden;margin-top:3px}
+  .bar i{display:block;height:100%;width:0%;border-radius:99px;background:#3ddc97}
+</style></head><body>
+<div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
+  <div class="row" style="height:20px;gap:6px">
+    <div style="font-size:12.5px;font-weight:700">PixelLab RGB</div>
+    <div class="grow"></div>
+    <span class="chip" style="color:#3ddc97;background:#3ddc9718;border-color:#3ddc9740">待機</span>
+  </div>
+  <div class="mono" style="font-size:7.5px;color:#8b95a8">WS2812 · 16 × 600 · 3 路線</div>
+  <div class="glass" style="padding:6px 10px;display:flex;flex-direction:column;gap:4px">
+    <div class="row">
+      <div><div class="k">IO</div><div style="font-size:11px;font-weight:600">—</div></div>
+      <div class="grow"></div>
+      <div data-nav>
+        <div class="k">選取 INDEX</div>
+        <div><span class="mono" style="font-size:15px;color:#3ddc97">0</span>
+          <span class="mono" style="font-size:7px;color:#5f6b7f">/ 16</span></div>
+      </div>
+    </div>
+    <div data-nav>
+      <div class="row"><span class="k">呼吸</span><div class="grow"></div><span class="mono k">0%</span></div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div data-nav>
+      <div class="row"><span class="k">選中</span><div class="grow"></div><span class="mono k">0%</span></div>
+      <div class="bar"><i></i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:auto;padding:2px 2px 0">
+    <span style="font-size:7.5px;color:#5f6b7f">旋鈕選 INDEX · 確認套用</span>
+    <div class="grow"></div>
+    <span class="mono" style="font-size:7.5px;color:#5f6b7f">WS2812</span>
+  </div>
+</div>
+</body></html>

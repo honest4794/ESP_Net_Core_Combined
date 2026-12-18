@@ -3,11 +3,11 @@
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
-    "id": "status",
+    "id": "system",
     "title": "系統狀態",
     "icon": "activity",
     "desc": "管線 · 最近完成",
-    "order": 6,
+    "order": 9,
     "accent": "success"
   },
   "root": {

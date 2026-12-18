@@ -1,0 +1,267 @@
+{
+  "_comment": "PixelLab pwm（RenderDock）—參考舊 pixel_lab_pwm 功能：IO／INDEX／呼吸＋選中。",
+  "version": 1,
+  "focus_color": "0x3DDC97",
+  "meta": {
+    "id": "pixel_lab_pca",
+    "title": "PixelLab PWM",
+    "icon": "gauge",
+    "desc": "PCA9685 16 通道",
+    "order": 2,
+    "accent": "0xD97706"
+  },
+  "root": {
+    "type": "screen",
+    "style": {
+      "bg": "0x07080C"
+    },
+    "children": [
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x4B3A7D",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 55,
+          "border": 0
+        }
+      },
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x1F7A63",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 40,
+          "border": 0
+        }
+      },
+      {
+        "type": "label",
+        "text": "PixelLab PWM",
+        "x": 12,
+        "y": 5,
+        "font": "zh",
+        "color": "0xE9EEF7"
+      },
+      {
+        "type": "obj",
+        "x": 256,
+        "y": 5,
+        "w": 52,
+        "h": 20,
+        "style": {
+          "bg": "0xD97706",
+          "opa": 20,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xD97706",
+          "border_opa": 60
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "待機",
+            "font": "zh_s",
+            "color": "0xD97706",
+            "align": "center"
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "PCA9685 · 16 通道 · I2C",
+        "x": 12,
+        "y": 25,
+        "font": "zh_s",
+        "color": "0x8B95A8"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 44,
+        "w": 296,
+        "h": 132,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "IO",
+            "x": 10,
+            "y": 8,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "—",
+            "x": 10,
+            "y": 20,
+            "font": "zh",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "label",
+            "text": "選取 INDEX",
+            "x": 168,
+            "y": 8,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "0",
+            "x": 168,
+            "y": 20,
+            "font": "zh",
+            "color": "0xD97706"
+          },
+          {
+            "type": "label",
+            "text": "/ 16",
+            "x": 190,
+            "y": 24,
+            "font": "zh_s",
+            "color": "0x5F6B7F"
+          },
+          {
+            "type": "obj",
+            "x": 246,
+            "y": 10,
+            "w": 40,
+            "h": 20,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 18,
+              "radius": 10,
+              "border": 1,
+              "border_color": "0x3DDC97",
+              "border_opa": 60
+            },
+            "children": [
+              {
+                "type": "label",
+                "text": "呼吸",
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "align": "center"
+              }
+            ]
+          },
+          {
+            "type": "label",
+            "text": "呼吸",
+            "x": 10,
+            "y": 52,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "0%",
+            "x": 258,
+            "y": 52,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "id": "breath_bar",
+            "x": 10,
+            "y": 68,
+            "w": 276,
+            "h": 6,
+            "style": {
+              "bg": "0x1F242C",
+              "radius": 3,
+              "border": 0
+            }
+          },
+          {
+            "type": "label",
+            "text": "選中",
+            "x": 10,
+            "y": 80,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "0%",
+            "x": 258,
+            "y": 80,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "id": "sel_bar",
+            "x": 10,
+            "y": 96,
+            "w": 276,
+            "h": 6,
+            "style": {
+              "bg": "0x1F242C",
+              "radius": 3,
+              "border": 0
+            }
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "旋鈕選 INDEX · 確認套用",
+        "x": 12,
+        "y": 182,
+        "font": "zh_s",
+        "color": "0x5F6B7F"
+      },
+      {
+        "type": "obj",
+        "id": "idx_box",
+        "x": 160,
+        "y": 50,
+        "w": 80,
+        "h": 28,
+        "style": {
+          "bg": "0xFFFFFF",
+          "opa": 0,
+          "border": 0
+        }
+      }
+    ]
+  },
+  "nav": [
+    {
+      "id": "idx_box",
+      "kind": "row"
+    },
+    {
+      "id": "breath_bar",
+      "kind": "row"
+    },
+    {
+      "id": "sel_bar",
+      "kind": "row"
+    }
+  ]
+}

@@ -21,28 +21,22 @@
       "file": "pages/pixel_controller.html"
     },
     {
-      "id": "control-list",
-      "title": "控制面板（列表）",
+      "id": "pixel_lab_pca",
+      "title": "PixelLab PWM",
       "role": "page",
-      "file": "pages/control-list.html"
+      "file": "pages/pixel_lab_pca.html"
     },
     {
-      "id": "pixel",
-      "title": "Pixel 實驗",
+      "id": "pixel_lab_rgb",
+      "title": "PixelLab RGB",
       "role": "page",
-      "file": "pages/pixel.html"
+      "file": "pages/pixel_lab_rgb.html"
     },
     {
-      "id": "lab",
-      "title": "PixelLab",
+      "id": "pixel_lab_apa",
+      "title": "PixelLab APA",
       "role": "page",
-      "file": "pages/lab.html"
-    },
-    {
-      "id": "network",
-      "title": "網路",
-      "role": "page",
-      "file": "pages/network.html"
+      "file": "pages/pixel_lab_apa.html"
     },
     {
       "id": "remote",
@@ -51,16 +45,28 @@
       "file": "pages/remote.html"
     },
     {
-      "id": "status",
-      "title": "系統狀態",
+      "id": "now_setting",
+      "title": "ESP-NOW 設定",
       "role": "page",
-      "file": "pages/status.html"
+      "file": "pages/now_setting.html"
     },
     {
       "id": "settings",
-      "title": "設定",
+      "title": "系統設定",
       "role": "page",
       "file": "pages/settings.html"
+    },
+    {
+      "id": "ports",
+      "title": "線路／路由",
+      "role": "page",
+      "file": "pages/ports.html"
+    },
+    {
+      "id": "system",
+      "title": "系統狀態",
+      "role": "page",
+      "file": "pages/system.html"
     }
   ]
 }

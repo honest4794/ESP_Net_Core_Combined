@@ -4,9 +4,9 @@
   "focus_color": "0x3DDC97",
   "meta": {
     "id": "settings",
-    "title": "設定",
+    "title": "系統設定",
     "icon": "settings",
-    "desc": "亮度 · 主題 · OSD",
+    "desc": "網路 · 設定",
     "order": 7,
     "accent": "primary"
   },

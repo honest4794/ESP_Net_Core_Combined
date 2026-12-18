@@ -63,13 +63,13 @@
     },
     "zh_s": {
       "file": "zh_hant_12.bin",
-      "sha256": "f91c53ee47dfa15a2e307f6a0a3a2bd96f5631750136e5a77c2685fb9c8fc78c",
+      "sha256": "f92ba15e8d011d957d53bdbedda3e83719c45055a2893d3a20a722323b846cad",
       "size": 12,
       "line_height": 14,
       "ascent": 11,
       "descent": -3,
       "bpp": 4,
-      "codepoints": 224
+      "codepoints": 231
     }
   }
 }
