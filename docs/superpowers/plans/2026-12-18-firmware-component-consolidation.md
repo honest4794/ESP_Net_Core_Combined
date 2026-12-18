@@ -4,7 +4,7 @@
 
 **Goal:** 將 firmware 入面同一個功能被拆散嘅 component 收回同一個 component，唔改對外 API 同 runtime 行為。
 
-**Architecture:** Cache 子系統收成 `sys/cache`（NCRED 檔層＋7-slot 狀態表＋NCDICT key 字典）；task 子系統收成 `sys/task`（型別／loop＋管理器＋core affinity）。原本嘅 `.c`／`.h`／public API 名稱保持不變，只搬檔、改 CMake 同 include path；其他 component 只改依賴名稱。
+**Architecture:** Cache 子系統收成 `sys/cache`（NCRED 檔層＋7-slot 狀態表＋NCDICT key 字典）；`sys/task` 同 `sys/task_manager` 收成 `sys/task`（型別／loop＋管理器）。**`sys/core` 保持獨立**：核數／指定核初始化係 main、wifi、任務管理器共用嘅低階 primitive；task 只用 `PRIV_REQUIRES` 依賴 core，唔會傳給 nc4 等 caller。原本嘅 `.c`／`.h`／public API 名稱保持不變。
 
 **Tech Stack:** ESP-IDF 6.1.1 component CMake、C17、host tests（`tools/hosttest/*/run.sh`）。
 
@@ -14,7 +14,8 @@
 
 - 真正需要合併：
   - `sys/nc_cache`（10.7 KB、NCRED 檔層）＋`sys/cache_tbl`（65.5 KB、狀態表＋字典）→ `sys/cache`。
-  - `sys/task`（型別／loop 執行層）＋`sys/task_manager`（管理器）＋`sys/core`（核數／init 放在哪一核）→ `sys/task`。
+  - `sys/task`（型別／loop 執行層）＋`sys/task_manager`（管理器）→ `sys/task`。
+- **2026-12-18 修正**：首個 commit 曾將 `sys/core` 一齊併入 `sys/task`；用家提醒 core 係 nc4 等其他子系統都會用嘅共用低階 primitive（查核：nc4 直接呼叫嘅係 task 型別，冇直接 call `nc_core_*`；直接 caller 係 main／nc_wifi／task_manager）。已拆返獨立 `sys/core`，並將 task 中 manager-only 嘅 `config`／`core`／`log`／`esp_system` 依賴改 `PRIV_REQUIRES`，保持 nc4 只需要 task 公開介面。
 - 有意不變：`sys/state`、`sys/store`、`sys/config`（狀態、FAT 擁有權、config 係三個獨立角色）；`bus_net`、bus adapters 分開；`pixel` 四層任務分開；`drv_*` 每個 driver 獨立。
 - 額外發現：`bus/bus_core`＋`bus/bus_uart` 係 2026-11-10 起未接線嘅 prototype（無 caller、無 host test）。未經確認唔刪；今次只記錄喺文件。
 - 基準：`bash tools/hosttest/run_all.sh` 46/46 通過（2026-12-18）。
@@ -36,19 +37,20 @@
 
 **Files:**
 - Move: `firmware/components/sys/task_manager/nc_task.c` → `firmware/components/sys/task/nc_task.c`
-- Move: `firmware/components/sys/core/{nc_core.c,include/nc_core.h}` → `firmware/components/sys/task/`
-- Delete: `firmware/components/sys/task_manager/CMakeLists.txt`、`firmware/components/sys/core/CMakeLists.txt`
+- Delete: `firmware/components/sys/task_manager/CMakeLists.txt`
+- 保持：`firmware/components/sys/core/{CMakeLists.txt,nc_core.c,include/nc_core.h}` 原封不動（獨立 component）。
 - Modify: `firmware/components/sys/task/CMakeLists.txt`
-  - `SRCS "nc_task_loop.c" "nc_task.c" "nc_core.c"`
+  - `SRCS "nc_task_loop.c" "nc_task.c"`
   - `INCLUDE_DIRS "include" "."`
-  - `REQUIRES freertos mem esp_timer config esp_system log`（舊 task＋task_manager＋core 的聯集）。
+  - `REQUIRES freertos mem esp_timer`（維持舊 task 對外介面）
+  - `PRIV_REQUIRES config core log esp_system`（只係管理器實作需要，唔外洩）
 - Modify CMake 依賴：
-  - `firmware/main/CMakeLists.txt`：`task_manager core` → `task`
-  - `firmware/components/action/ota_action/CMakeLists.txt`：`task_manager` → `task`
-  - `firmware/components/sys/ncm/CMakeLists.txt`：`task_manager` → `task`
-  - `firmware/components/tasks/render_task/CMakeLists.txt`、`firmware/components/tasks/pixel_encode_task/CMakeLists.txt`：移除 `core`
+  - `firmware/main/CMakeLists.txt`：`task_manager` → `task`，保留 `core`
+  - `firmware/components/action/ota_action/CMakeLists.txt`：`task_manager` → `task`，補回原本經 task_manager 間接取得嘅 `log`／`esp_system`
+  - `firmware/components/sys/ncm/CMakeLists.txt`：`task_manager` → `task`，補 `log`
+  - `firmware/components/tasks/render_task/CMakeLists.txt`、`firmware/components/tasks/pixel_encode_task/CMakeLists.txt`：保留原本 `core` 依賴
   - `modules/lab/components/test_ncm_action/CMakeLists.txt`：`task_manager` → `task`
-- Modify `tools/hosttest/task_test/run.sh`、`run.bat`：移除 `task_manager`、`core` 的 include/source path（測試仍用自己的 `core_stub.c`，不直接編譯 `nc_core.c`）。
+- Modify `tools/hosttest/task_test/run.sh`、`run.bat`：只移除 `task_manager` include/source path；保留 `core/include`（測試仍用自己的 `core_stub.c`，不直接編譯 `nc_core.c`）。
 
 ## Task 3：文件同步
 
@@ -68,5 +70,6 @@
 ## 完成摘要
 
 - Cache：2 個 component → 1 個 `sys/cache`（3 個 `.c` 檔、3 個公開 header）。
-- Task：3 個 component → 1 個 `sys/task`（型別／loop＋管理器＋核數）。
+- Task：2 個 component → 1 個 `sys/task`（型別／loop＋管理器）；`sys/core` 保持獨立。
+- 總數：40 個 component → 38 個。
 - 冇改任何 C API 名、payload 格式或 runtime 行為。Bus prototype 維持原狀，只在文件標明未接線。

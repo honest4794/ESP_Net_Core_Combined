@@ -63,7 +63,7 @@ components/sw/pixel/engine/
 |---|---|---|---|
 | 協議 | NC4 | `nc4_` | `nc4.c` / `nc4_bus.c` |
 | 記憶體 | plan / hub / 原語 | `nc_plan_` / `nc_hub_` / `nc_mem_` | 同名 `.c` |
-| 任務 | 任務管理器 | `nc_task_` | `sys/task/nc_task_loop.c`（執行層）、`sys/task/nc_task.c`（管理器）、`sys/task/nc_core.c`（核數／派送）；型別在 `sys/task/include/nc_task.h` |
+| 任務 | 任務管理器 | `nc_task_` | `sys/task/nc_task_loop.c`（執行層）、`sys/task/nc_task.c`（管理器）、`sys/core/nc_core.c`（核數／派送，共用）；型別在 `sys/task/include/nc_task.h` |
 | FAT | store | `nc_store_` | `nc_store.c` |
 | 通道 | WS / UDP / HTTP | `nc4_ws_` / `nc4_udp_` / `nc4_http_` | `nc4_ws.c` … |
 | 動作 | 域 | `nc_<域>_action_` | `nc_ota_action.c` / `nc_file_action.c` |
@@ -302,5 +302,4 @@ modules/
   只做「存在性」，唔知語義）。
 - STATUS 未印 B-id（`nc_boot_results()` 已經帶 `id`，接上去就有一行開機帳）。
 - 上游（MicroPython）那邊未有對應的 ID 表；跨 repo 講嘢暫時仍然用名字。
-
 

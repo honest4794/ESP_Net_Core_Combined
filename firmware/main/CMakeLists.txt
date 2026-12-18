@@ -248,7 +248,7 @@ idf_component_register(
               wear_levelling esp_eth esp_netif lwip esp_event esp_psram nvs_flash
               # driver/：匯流排驅動器（對照舊專案 slave/driver/*_drv.py）
               drv_uart drv_pwm drv_sd bus_core bus_uart hw hw_gpio
-                   nc4 mem config ota_action task bus_net store state nclog file_action
+                   nc4 mem config ota_action task core bus_net store state nclog file_action
                    cache
                    # 定時排程（tasks/schedule）：/schedule.json → 虛擬線 sched
                    schedule

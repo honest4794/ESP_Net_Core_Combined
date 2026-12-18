@@ -238,7 +238,8 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
 - **NC4／網絡**：USB composite（MSC＋CDC）、解碼器／通道框架／OTA／記憶體原語、UI（LVGL
   Studio＋真 LVGL wasm）、TFT／pixel 管線已落地；詳細現況與量測見 status。
 - **Component 收斂（2026-12-18）**：cache 子系統收成 `sys/cache`（NCRED 檔層＋狀態表＋字典）；
-  task 子系統收成 `sys/task`（型別／loop＋管理器＋核數）；對外 API 名不變。
+  task 與 task_manager 收成 `sys/task`（型別／loop＋管理器）；`sys/core`（核數／指定核初始化）
+  保持獨立，係跨子系統共用嘅低階 primitive；對外 API 名不變。
   `bus_core`／`bus_uart` 係未接線舊原型，未有 caller。
 - **快取系統（Option A，2026-12-15）**：所有 cache 一律 `.ncst`；共用 key 字典
   `/data/cache/keys.ncst`（NCDICT v1）＋ID-addressed payload（fixed 8：cfg／state／store／

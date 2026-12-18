@@ -9,6 +9,7 @@ cc -std=c11 -Wall -Wextra -Werror \
    -I "$ROOT/firmware/components/sys/task/include" \
    -I "$ROOT/firmware/components/sys/task" \
    -I "$ROOT/firmware/components/sys/config/include" \
+   -I "$ROOT/firmware/components/sys/core/include" \
    -I "$ROOT/firmware/components/sys/nc4/include" \
    -I "$ROOT/firmware/components/sys/mem/include" \
    "$ROOT/firmware/components/sys/task/nc_task.c" \

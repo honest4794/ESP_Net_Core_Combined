@@ -25137,20 +25137,26 @@ records CRC。原本 §7.781 嘅限制不變。
 ### 7.800 2026-12-18（component 收斂：cache／task；唔改行為）
 
 > **結論**：用家指出同一個子系統唔好拆得太散。盤點後，cache 子系統由
-> `sys/nc_cache`＋`sys/cache_tbl` 收成 **`sys/cache`**；task 子系統由
-> `sys/task`＋`sys/task_manager`＋`sys/core` 收成 **`sys/task`**。只搬檔、
-> 更新 CMake／hosttest include path；C API 名、cache 格式、任務行為不變。
+> `sys/nc_cache`＋`sys/cache_tbl` 收成 **`sys/cache`**；`sys/task`＋`sys/task_manager`
+> 收成 **`sys/task`**。`sys/core` 保持獨立（核數／指定核初始化係 main、wifi、
+> 任務管理器共用嘅低階 primitive）。只搬檔、更新 CMake／hosttest include path；
+> C API 名、cache 格式、任務行為不變。
 
 - **`sys/cache`**：`nc_cache.c`（NCRED 檔層）、`nc_cache_tbl.c`（7-slot 狀態表）、
   `nc_cache_dict.c`（NCDICT key 字典）同一個 component；公開 header 仍叫
   `nc_cache.h`／`nc_cache_tbl.h`／`nc_cache_dict.h`。原本兩個 CMakeLists 收成一份；
   10 個 caller component 的 `cache_tbl`／`nc_cache` 依賴改名 `cache`；15 個 hosttest
   run script 路徑跟新。三個模組的職責仍然分檔（狀態表唔持有 payload，字典唔保管 bytes）。
-- **`sys/task`**：`nc_task_loop.c`（型別＋loop 執行層）＋`nc_task.c`（管理器）＋
-  `nc_core.c`（核數／指定核初始化）同一個 component；`nc_task.h`／`nc_prio.h`／
-  `nc_core.h` 不變。`task_manager`／`core` 兩個 component 消失；main、ota_action、ncm、
-  render_task、pixel_encode_task、lab `test_ncm_action` 的 CMake 依賴跟新。
-  host `task_test` 仍用自己的 `core_stub.c`，只更新 include／source path。
+- **`sys/task`**：`nc_task_loop.c`（型別＋loop 執行層）＋`nc_task.c`（管理器）同一個
+  component；`nc_task.h`／`nc_prio.h` 不變。`task_manager` component 消失；
+  main、ota_action、ncm、render_task、pixel_encode_task、lab `test_ncm_action`
+  的 CMake 依賴跟新（`task_manager` → `task`），原本用 core 的 caller 保留 core。
+  host `task_test` 仍用自己的 `core_stub.c`，只更新 source path。
+- **`sys/core` 保持獨立**：第一次 commit `e7382c8b` 曾把 `nc_core.c` 併入 `sys/task`；
+  用家提醒 core 係共用低階 primitive。查核後 `nc4` 冇直接 call `nc_core_*`（佢用 task
+  型別；直接 caller 係 main／nc_wifi／task_manager），但 core 確實跨子系統共用 →
+  follow-up 已把 `sys/core` 原封拆返獨立 component。`task` 的 manager-only
+  `config`／`core`／`log`／`esp_system` 依賴改 `PRIV_REQUIRES`，唔會經 task 傳畀 nc4。
 - **盤點後保留（唔係同一模組）**：`sys/state`（NCSTATE／schema／cred）、`sys/store`（FAT 擁有權／
   USB MSC 仲裁）、`sys/config`（JSON config layer）係三個獨立角色；`sys/nc_clock`
   同時俾 render 同 UI 用，已是一個 component；pixel 四層任務有各自排程／核心邊界；
@@ -25161,10 +25167,11 @@ records CRC。原本 §7.781 嘅限制不變。
   （`cache-files.md`／`cache-dictionary.md`）、task 相關 notes（task-model／task-lifecycle／
   naming／glossary／writing-a-task／rx-architecture）全部跟新；plan 見
   `docs/superpowers/plans/2026-12-18-firmware-component-consolidation.md`。
-- **驗證**：重構前後 `bash tools/hosttest/run_all.sh` 都係 **46/46 OK**。
+- **驗證**：重構前、初次合併後、拆返 core 後 `bash tools/hosttest/run_all.sh` 都係 **46/46 OK**。
   Windows native ESP-IDF **v6.1.1**：用 `.testenv/idf.cmd`（`idf.py`；因 WSL／make.py 的
   bash 在此機不可用）build `ESP32-S3-Control-Panel-F`／`ESP32-S3-Control-Panel-F-ModeTest`
   → rc=0；`NC_ENABLE_TESTS=OFF`、`NC_DISPLAY=ON`、target `esp32s3`；
   image **1,702,960 B（0x19fc30）**、sha256
-  `c6677c8ebdcdb5af8b24db2443bb5e1caf889575029bf38a177f9af861afeb01`；
-  warnings 28 條、0 errors，無一條喺 `sys/cache`／`sys/task`。純結構重構，**未上板**。
+  `b2c3acbfa8b8389986b1d69a65d386c50e5667bf16d6db7875935278400dac79`；
+  incremental build warnings 17 條、0 errors，無一條喺 `sys/cache`／`sys/task`／`sys/core`。
+  純結構重構，**未上板**。

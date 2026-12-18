@@ -30,14 +30,14 @@
 
 ## 2. 兩個角色：模型（model）與管理器（manager）
 
-> 2026-12-18：原本分開嘅 `sys/task`、`sys/task_manager`、`sys/core` 已收成同一個
-> `sys/task` component（型別／loop＋管理器＋核數），以下檔案只係內部職責分工。
+> 2026-12-18：`sys/task` 同 `sys/task_manager` 收成同一個 `sys/task` component
+> （型別／loop＋管理器）；`sys/core` 保持獨立（main、wifi、任務管理器共用）。
 
 | 目錄 | 對應上游 | 角色 | 裡面有什麼 |
 |---|---|---|---|
 | `sys/task/`（`nc_task.h`、`nc_task_loop.c`） | `lib/sys/task.py`（`class Task`） | **模型** | `nc_task_t` 型別、五個生命週期階段的契約、loop 執行層（`xTaskCreate` / 量測 / 停止） |
 | `sys/task/`（`nc_task.c`） | `lib/sys/task_manager.py` | **管理器** | 登記 → 宣告 → 啟動 → 開 loop → 停止 → 卸載，全部任務的次序與記憶體 |
-| `sys/task/`（`nc_core.c`、`nc_core.h`） | 自創 | **核數／派送** | 探測核數、`nc_core_clamp()`、開機 `nc_core_run_on()` 喺指定核初始化 |
+| `sys/core/`（`nc_core.c`、`nc_core.h`） | 自創 | **核數／派送（共用低階）** | 探測核數、`nc_core_clamp()`、開機 `nc_core_run_on()` 喺指定核初始化 |
 | `app/tasks/<name>/` | `slave/tasks/*.py` | **一個任務** | 只放宣告與 loop 本體，回傳 `const nc_task_t *` |
 
 **每個任務都是「模型的實例」**：不管它是核心、租戶、還是 `.nct` 載入的模組，
