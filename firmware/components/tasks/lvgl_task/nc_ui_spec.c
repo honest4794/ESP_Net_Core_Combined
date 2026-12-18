@@ -2196,14 +2196,14 @@ static void input_soak_step(void)
         (void)nc_ui_home();
         break;
     case 1:
-        nc_ui_adjust(1 + (s_input_soak_cycle % 9));   // pixel_controller 主頁：旋鈕
+        nc_ui_adjust(1 + (s_input_soak_cycle % 9));   // launcher list 焦點
         break;
     case 2:
-        nc_ui_confirm();                              // 模式／亮度操作
+        nc_ui_confirm();                              // 入頁
         break;
     default:
-        (void)nc_ui_exit();                           // 退出 edit
-        if (strcmp(nc_ui_page_current(), "pixel_controller") != 0) {
+        (void)nc_ui_exit();                           // 回 launcher
+        if (strcmp(nc_ui_page_current(), "launcher") != 0) {
             s_selftest_input_fails++;
         }
         break;
@@ -2518,8 +2518,8 @@ int nc_ui_load(void)
     if (!read_start_file(id, sizeof(id))) {
         snprintf(id, sizeof(id), "%s", nc_ui_registry_start_page());
         if (nc_ui_registry_find(id) == NULL) {
-            ESP_LOGW(TAG, "start page %s 唔在 registry → fallback pixel_controller", id);
-            snprintf(id, sizeof(id), "pixel_controller");
+            ESP_LOGW(TAG, "start page %s 唔在 registry → fallback launcher", id);
+            snprintf(id, sizeof(id), "launcher");
         }
     }
     start_watch_snapshot();
@@ -2620,7 +2620,13 @@ bool nc_ui_page_back(void)
     if (s_cp_active) {
         if (cp_back()) return true;          // 先退出 edit
         if (s_history_n <= 0) {
-            // 開機直入 pixel_controller 主頁（冇 history）：back 留喺主頁。
+            // 開機直入 pixel_controller 主頁（冇 history）：back 要返 launcher（主頁），
+            // 唔可以卡死在控制頁。
+            const int n = nc_ui_load_page("launcher");
+            if (n > 0) {
+                ESP_LOGI(TAG, "CP back（無 history）→ launcher");
+                return true;
+            }
             return false;
         }
         // 唔係 edit、有 history：fall through 去正常 page.back

@@ -25226,6 +25226,8 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.802 2026-12-18（UI 頁面收斂：control_panel→pixel_controller、刪 launcher／category；12→9 頁；上板）
 
+> **⚠ 2026-12-18 修正（§7.803）**：`launcher`（標題「控制台」）其實正是網頁設計叫的 **home 主頁**；按用家指出已復原，`category` 維持刪除，`control_panel`→`pixel_controller` 合併保留。現時 **10 頁**。
+
 > **用家定案**：`control_panel`（控制面板）同 `pixel_controller`（Pixel 控制）係歷史遺留嘅同一頁 → 合併，統一叫 **Pixel 控制／pixel_controller**；隱藏頁 `launcher`（控制台）、`category`（分類）完全唔需要 → 刪走。
 
 - **設計 snapshot（`firmware/components/ui/lvgl/`）**：
@@ -25237,3 +25239,16 @@ records CRC。原本 §7.781 嘅限制不變。
 - **上板**：WebMaster `/api/firmware?apply=1&expect_chip=esp32s3` OTA 33.34 s applied；factory reset 後 `/data` 20 檔；再 upload 返 5 個 pixel 檔（effects／matrix map／color／white80／registry）→ modes n=2、mode 257 播放；`status display.ui`：**page=pixel_controller、pages=9、widgets=46、nav=0、errors=0**；display src=cache、fail=0；`enc_delta=+1` 有 `ENC delta=+1 pos=1` log（CP 計時卡／模式卡 log 正常）。
 - **備註（open）**：上一個 image 開機約 7.2h 後 UI 停（`lvgl_loop`／`swdraw` run 唔郁、draws 唔郁、lv_n 凍結、fps 0）；reboot 後回復。原因未明（疑同 §7.799 TLSF heap 有關，未證）。
 - **未做**：未重跑 mode matrix／長時間 soak；`web_tools/ui_design` 工具工作區（獨立 snapshot）未同步。
+
+
+### 7.803 2026-12-18（更正：復原 launcher＝主頁；back 返主頁；10 頁；control_panel→pixel_controller 合併保留）
+
+> **用家指出**：上一節刪咗嘅 `launcher`（標題「控制台」）其實就係網頁設計叫嘅 **home（主頁）**；刪咗之後由 pixel_controller 出唔返主頁，架構應該係 主頁 → 面板，所有子頁都要有返回路徑。已復原 `launcher`，`category` 保持刪除，`control_panel`→`pixel_controller` 合併保留。
+
+- **復原**：`pages/launcher.json` 由上一 commit 原檔抄返；`ui.json.start` → `launcher`；`project.json.pages` 加返 `pages/launcher.json`、start → `pages/launcher.json`；`categories` 仍然 pixel／network／system；baseline 18 檔。
+- **C（`nc_ui_spec.c`）**：`nc_ui_page_back()` 的 `s_cp_active` 無 history 分支復原 → `nc_ui_load_page("launcher")`（pixel_controller 按 back 返主頁）；`nc_ui_load()` 無效 start fallback 返 `launcher`；input soak 返 launcher 期望。
+- **驗證**：`ui_spec check` PASS **10 pages／0 err／0 warn**；baseline OK（18 檔、3 字型）；host 46/46。macOS `idf=v6.1.1` build rc=0（32 s incremental）→ image **1,698,160 B（0x19e970）**、sha256 `89eb99c7b45316136cee69b6a059b1a30408c57b20cd2ca11dacd9657a0b8ac0`、`fw=bea8a4d1-dirty`／app **`bd8d42c7`**。WebMaster OTA **31.42 s**；boot `display.ui`: **page=launcher、pages=10、nav=9、widgets=1、errors=0**；5 個 pixel 檔還原 → modes n=2。
+- **返轉頭實測**（0x1401 HW_CTL vbtn）：launcher 按 confirm 入 pixel_controller（history 1）→ back（vbtn0）→ **launcher**（history 0）；再用 `/ui/action` `page.enter settings` → settings（history 1）→ back → launcher。`/ui/action` 已刪。
+- **過程**：OTA 後 upload 第 4 個 pixel 檔（white80）時 504，之後 status 見 **`rst=4`** 重開一次；重開後 fw 相同、資料齊、UI 正常。之前第一次 OTA 後亦見過 WebMaster 斷線、reconnect `rst=1`（板重開過，原因未明）——可能同 §7.799 未解 heap／其他 reset 有關，未根因。
+- **現時 10 頁**：`launcher`（主頁／控制台，hidden 唔計清單）＋ `pixel_controller`（Pixel 控制）＋ pixel_lab_pca／rgb／apa（3）＋ remote／now_setting／ports（3）＋ settings／system（2）。`ui.pages.count`=9（控制台有 9 行可選）。
+- 未做：長時間 soak／mode matrix 未重跑。

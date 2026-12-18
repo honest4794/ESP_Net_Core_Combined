@@ -28,6 +28,7 @@
   "icons": "icons.json",
   "actions": "actions.json",
   "pages": [
+    "pages/launcher.json",
     "pages/settings.json",
     "pages/pixel_controller.json",
     "pages/pixel_lab_rgb.json",
@@ -44,5 +45,5 @@
     "runtime": "JSON spec → LVGL（FAT 熱載入）",
     "note": "設計檔放 ui_design/；C 只寫 runtime 同具名 action。換 UI 唔使 rebuild。"
   },
-  "start": "pages/pixel_controller.json"
+  "start": "pages/launcher.json"
 }
