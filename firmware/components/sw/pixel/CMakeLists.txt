@@ -17,5 +17,5 @@ idf_component_register(
          "asset/nc_px_layout.c"
          "asset/nc_px_layer_scan.c"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES esp_timer log heap cache_tbl
+    PRIV_REQUIRES esp_timer log heap cache
 )

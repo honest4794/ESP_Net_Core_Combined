@@ -51,7 +51,7 @@ domain 擴展。唔好一次過搬 286 個 schema key 或者改 NCSTATE format�
 | **NCSTATE** | schema-driven RAM value store＋`state.ncst` 派生快取；286 個 schema key，其中 **26 個 `class=value`** 入 store，260 個 `struct` 由 cfg／driver 直接讀 | `sys/state/nc_state_api.[ch]`、`nc_state_boot.c`、`nc_state_store.[ch]`、`nc_state_schema*` |
 | **NCSTORE** | 權威用家 DB（WiFi 憑證、last mode 等） | `nc_state_db.[ch]`、`nc_cred.[ch]` |
 | `nc_cfg` | `/config/*.json` → typed cfg structs；最多 consumer 嘅實際讀取來源 | `sys/config/nc_cfg*` |
-| `cache_tbl`／`cache_dict` | 7 個 cache slot 狀態＋NCDICT cache key 索引 | `sys/cache_tbl/*` |
+| `cache_tbl`／`cache_dict` | 7 個 cache slot 狀態＋NCDICT cache key 索引 | `sys/cache/*` |
 
 ### 1.2 「所有成員可經 state manager 讀 status」今日未成立
 

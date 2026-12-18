@@ -185,7 +185,7 @@ static esp_err_t my_on_start(const nc_task_res_view_t *res, int n)
 |---|---|---|
 | **decoder + dispatch 表** | 位元組 → frame → 查表 → 呼叫 handler | `sys/nc4`（每條通道一個 parser，一張全域表） |
 | **action** | 一條指令做的事：驗參數、選機制、回結果 | `components/action/*`（`ota_action` / `file_action` …）與 `main.c` |
-| **task** | 把能力恆常化：收發迴圈、渲染迴圈、節拍 | `components/sys/task`（型別＋loop）／`sys/task_manager`（管理器）；每個任務一個 component，在 `components/tasks/<name>_tasks/`（**測試**任務一律 `test_<name>_tasks/`，受 `NC_ENABLE_TESTS` gate） |
+| **task** | 把能力恆常化：收發迴圈、渲染迴圈、節拍 | `components/sys/task`（型別＋loop＋管理器＋核數，同一個 component）；每個任務一個 component，在 `components/tasks/<name>_tasks/`（**測試**任務一律 `test_<name>_tasks/`，受 `NC_ENABLE_TESTS` gate） |
 
 **handler 跑在哪一核**：跟著**解碼任務**跑。`decode0`/`decode1` 各綁一核，
 哪個核收到這一幀，handler 就在那核執行。而且 `nc4.c` 呼叫 handler 時拿

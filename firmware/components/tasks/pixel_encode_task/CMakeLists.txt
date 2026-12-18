@@ -11,7 +11,7 @@
 # 「格索引」隊列，唔 copy 像素。
 idf_component_register(
     SRCS "nc_px_encode_task.c"
-    REQUIRES task core render_task
+    REQUIRES task render_task
     PRIV_REQUIRES freertos
     # 任務由 constructor 自己登記；冇 symbol 被 main 引用，必須 WHOLE_ARCHIVE。
     WHOLE_ARCHIVE

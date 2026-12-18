@@ -1,6 +1,6 @@
 """NCDICT：統一 cache key 字典（`/cache/keys.ncst`，v1）parser／validator。
 
-同 firmware `components/sys/cache_tbl/nc_cache_dict.c` 一對一（只讀；唔依賴裝置）：
+同 firmware `components/sys/cache/nc_cache_dict.c` 一對一（只讀；唔依賴裝置）：
 
     Header 32 B (LE)
       0  magic[8] = "NCDICT\\0\\0"

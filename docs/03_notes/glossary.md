@@ -13,7 +13,7 @@
 |---|---|---|
 | **任務** `nc_task_t` | 一個**登記單位**：身份 ＋ 要幾多記憶 ＋ 生命週期回呼 ＋ 0–2 條線程 | `sys/task/include/nc_task.h` |
 | **線程／迴圈** `nc_task_loop_t` | 真正被 FreeRTOS 調度的東西（有棧、優先級、綁核） | 同上 `loops[]` |
-| **管理器** | 登記 → 宣告 → 啟動 → 開線程 → 停止；任務只交宣告，不碰 `xTaskCreate` | `sys/task_manager/` |
+| **管理器** | 登記 → 宣告 → 啟動 → 開線程 → 停止；任務只交宣告，不碰 `xTaskCreate` | `sys/task/nc_task.c`（同 task 同一 component） |
 
 > ⚠️ **「任務」不是線程。** 一個任務可以 0 條線程（`level:-1` 或 `affinity:[0,0]`），
 > 也可以 2 條（`nc4` 的 `decode0`／`decode1`）。

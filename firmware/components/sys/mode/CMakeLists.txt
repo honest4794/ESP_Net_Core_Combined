@@ -3,6 +3,6 @@
 idf_component_register(
     SRCS "nc_mode_catalog.c" "nc_mode_action.c" "nc_mode_state.c"
     INCLUDE_DIRS "include"
-    REQUIRES nc4 config cache_tbl
+    REQUIRES nc4 config cache
     WHOLE_ARCHIVE      # 指令表靠 constructor 登記；唔加會被 linker 丟掉
 )

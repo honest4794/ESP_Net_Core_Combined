@@ -14,12 +14,12 @@ mkdir -p "$DATA"
 # stateFile_test 同樣處理；macOS 要埋 _DARWIN_C_SOURCE 才有 mkdtemp。
 cc -std=c17 -Wall -Wextra -Werror -O2 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE \
    -I"$ROOT/firmware/components/sys/mode/include" \
-   -I"$ROOT/firmware/components/sys/cache_tbl/include" \
+   -I"$ROOT/firmware/components/sys/cache/include" \
    -I"$T/include" \
    -I"$SHIM" \
    -DNC_MODE_PATH="\"$DATA/modes.ncst\"" \
    "$ROOT/firmware/components/sys/mode/nc_mode_catalog.c" \
    "$T/host_esp_timer.c" \
-   "$T/modecat_test.c" "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
-   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_dict.c" -o "$OUT/modecat_test"
+   "$T/modecat_test.c" "$ROOT/firmware/components/sys/cache/nc_cache_tbl.c" \
+   "$ROOT/firmware/components/sys/cache/nc_cache_dict.c" -o "$OUT/modecat_test"
 "$OUT/modecat_test"

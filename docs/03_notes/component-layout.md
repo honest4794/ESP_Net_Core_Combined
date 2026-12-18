@@ -2,6 +2,9 @@
 
 > 狀態：2026-11-19 更新（原 2026-10 定案）
 > 原則：**程式按角色分區、專案分 ports；箭頭只能向下。**
+> **2026-12-18 component 收斂**：`sys/nc_cache`＋`sys/cache_tbl` → `sys/cache`；
+> `sys/task`＋`sys/task_manager`＋`sys/core` → `sys/task`。職責仍分檔，但共用一個 component／CMake；
+> 對外 API 名稱不變。`bus_core`＋`bus_uart` 係 2026-11-10 起未接線嘅 prototype，未有 caller，未合併。
 > **角色 → 目錄 → 命名的權威表在 [behavior-taxonomy.md](behavior-taxonomy.md)**；本頁只講分區與依賴方向。
 > **CORE 只是三個平面之一**：CORE（`firmware/components/`）／USER（repo 根 `modules/`）／
 > DATA（裝置 `/data/`）。三平面規則見 behavior-taxonomy.md §2；本頁只講 CORE 內部。
@@ -40,7 +43,7 @@
 5. 同層唔互相 include；要共用就落 `sw/`。
    **測試／實驗唔屬 firmware**：一律住 `modules/lab/`（元件＋資產）；firmware 內
    唔准有 `components/**/test_*` 或 `components/bench/`。`tools/lab_gate.sh` 檢查。
-   例外：**sys 內部**（`nc4`、`task`、`task_manager`、`config`、`store`…）互相依賴係平台層
+   例外：**sys 內部**（`nc4`、`task`、`config`、`store`、`cache`…）互相依賴係平台層
    設計（解碼器要 buffer／task／config），唔當違反；審計時只在 sys → 上層（sw／action）
    才算問題。
 
@@ -80,8 +83,8 @@ esp_Net-Core/
 │  ├─ components/
 │  │  ├─ driver/                      # ✅ drv_uart/ drv_i80/ drv_spi/ drv_pwm/
 │  │  ├─ hw/                          # ⬜ 具體晶片（TFT／PCA9685／XL9555）；等第二顆晶片才建
-│  │  ├─ bus/                         # ✅ bus_core/ bus_net/ bus_uart/
-│  │  ├─ sys/                         # ✅ nc4/ mem/ config/ task/ store/ hw/ state/ nclog/ core/
+│  │  ├─ bus/                         # ✅ bus_net/（＋未接線舊原型 bus_core/ bus_uart）
+│  │  ├─ sys/                         # ✅ nc4/ mem/ config/ task/（型別＋loop＋管理器＋core）cache/（NCRED＋狀態表＋字典）store/ hw/ state/ nclog/ mode/ nc_clock/
 │  │  ├─ sw/                          # 🟡 pixel/（環＋編碼＋engine/）＋ plugin/（解碼＋運行插件）
 │  │  ├─ effects/                     # ✅ pixel_effects/（5 個效果實作＋登記表）
 │  │  ├─ action/                      # 🟡 ota_action/ file_action/ test_action/（dev）

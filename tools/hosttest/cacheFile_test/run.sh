@@ -6,8 +6,8 @@ OUT="${TMPDIR:-/tmp}/cacheFile_test"
 cc -std=c11 -O2 -Wall -Wextra -Werror \
    -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE \
    -I "$ROOT/tools/hosttest/hostshim" \
-   -I "$ROOT/firmware/components/sys/nc_cache/include" \
-   "$ROOT/firmware/components/sys/nc_cache/nc_cache.c" \
+   -I "$ROOT/firmware/components/sys/cache/include" \
+   "$ROOT/firmware/components/sys/cache/nc_cache.c" \
    "$ROOT/tools/hosttest/hostshim/mod_host.c" \
    "$ROOT/tools/hosttest/cacheFile_test/main.c" \
    -o "$OUT"

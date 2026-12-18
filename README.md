@@ -229,7 +229,7 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
 
 ## 5. 現況
 
-**最新狀態（2026-12-15）**：全部數字／已定案架構／未做事項以
+**最新狀態（2026-12-18）**：全部數字／已定案架構／未做事項以
 [docs/00_pm/status.md](docs/00_pm/status.md) 為準（快照）；快取系統以
 [docs/03_notes/cache-files.md](docs/03_notes/cache-files.md) 為最終權威。
 
@@ -237,13 +237,16 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
   ESP32-P4-ETH／C3 port。IDF **v6.1.1** 三環境統一；OTA＝factory reset（換版抹 `/data`）。
 - **NC4／網絡**：USB composite（MSC＋CDC）、解碼器／通道框架／OTA／記憶體原語、UI（LVGL
   Studio＋真 LVGL wasm）、TFT／pixel 管線已落地；詳細現況與量測見 status。
+- **Component 收斂（2026-12-18）**：cache 子系統收成 `sys/cache`（NCRED 檔層＋狀態表＋字典）；
+  task 子系統收成 `sys/task`（型別／loop＋管理器＋核數）；對外 API 名不變。
+  `bus_core`／`bus_uart` 係未接線舊原型，未有 caller。
 - **快取系統（Option A，2026-12-15）**：所有 cache 一律 `.ncst`；共用 key 字典
   `/data/cache/keys.ncst`（NCDICT v1）＋ID-addressed payload（fixed 8：cfg／state／store／
   ui_registry／schedule／modes／names／manifest；dynamic：MODE metadata＋`layout_<mode_id:04x>.ncst`
   （4 位 hex，例：`layout_0001.ncst`；舊未補零名 boot 清走）、
-  NCLAYOUT ver 5、same-mode_id 覆寫唔再累積）。`store.ncst` 權威 DB／pinned；`sys/cache_tbl`
-  registry／diagnostics（7 slots）；NCMANIF CRC／validate／reconcile；cache 檔自動入索引（SET／DEL）；
-  cfg snapshot ver 2、UI NCRED ver 2；host 45 支（權威＝`tools/hosttest/run_all.sh`）。
+  NCLAYOUT ver 5、same-mode_id 覆寫唔再累積）。`store.ncst` 權威 DB／pinned；`sys/cache` 的
+  `nc_cache_tbl` registry／diagnostics（7 slots）；NCMANIF CRC／validate／reconcile；cache 檔自動入索引（SET／DEL）；
+  cfg snapshot ver 2、UI NCRED ver 2；host 46 支（權威＝`tools/hosttest/run_all.sh`）。
   WebMaster 快取頁＋`/api/cache*` 配套工具；最終 build／上板數字見 status §7.780–§7.784
   （layout 檔名 4 位 hex 補正見 §7.781；機器檔檢視器見 §7.782；cache close-out 見 §7.783）；
   快取階段已收尾；下一階段 state producer／控制範圍方向見 `docs/00_pm/state-ownership-plan.md`（草案）。

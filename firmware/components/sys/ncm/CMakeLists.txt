@@ -6,5 +6,5 @@ idf_component_register(
     # 2026-11-29 由 components/host/ncm 搬入 components/sys/ncm（loader 屬系統層）。
     SRCS "nc_mod.c" "nc_res.c"
     INCLUDE_DIRS "include"
-    REQUIRES mem esp_rom freertos esp_timer task_manager config plugin
+    REQUIRES mem esp_rom freertos esp_timer task config plugin
 )

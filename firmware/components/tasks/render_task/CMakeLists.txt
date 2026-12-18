@@ -13,7 +13,7 @@ idf_component_register(
          "nc_i80_out.c" "nc_pixel_backend_spi.c" "nc_pixel_backend_rmt.c" "nc_render_clock.c"
          "nc_display_backend.c" "nc_px_content.c" "nc_px_content_action.c"
     INCLUDE_DIRS "include"
-    REQUIRES task mem hw core log config pixel state mode nc4
+    REQUIRES task mem hw log config pixel state mode nc4
     PRIV_REQUIRES freertos esp_timer esp_driver_gpio drv_i80 drv_spi drv_rmt nc_clock
     WHOLE_ARCHIVE
 )

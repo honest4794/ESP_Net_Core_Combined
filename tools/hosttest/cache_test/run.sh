@@ -3,8 +3,8 @@ set -e
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="${TMPDIR:-/tmp}/cache_test"
 cc -std=c11 -O2 -Wall -Wextra -Werror \
-   -I "$ROOT/firmware/components/sys/cache_tbl/include" \
-   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
+   -I "$ROOT/firmware/components/sys/cache/include" \
+   "$ROOT/firmware/components/sys/cache/nc_cache_tbl.c" \
    "$ROOT/tools/hosttest/cache_test/main.c" \
    -o "$OUT"
 "$OUT"

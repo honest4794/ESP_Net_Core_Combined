@@ -14,7 +14,7 @@ mkdir -p "$OUT"
 
 "$CC" -std=c17 -Wall -Wextra -Werror -O1 \
     -I"$PXF/include" -I"$T/include" \
-    -I"firmware/components/sys/cache_tbl/include" \
+    -I"firmware/components/sys/cache/include" \
     "$PXF/asset/nc_px_json.c" \
     "$PXF/asset/nc_px_layer.c" \
     "$PXF/asset/nc_px_asset.c" \
@@ -22,6 +22,6 @@ mkdir -p "$OUT"
     "$PXF/asset/nc_px_asset_scan.c" \
     "$PXF/asset/nc_px_layer_scan.c" \
     "$T/pxLayer_test.c" \
-    "firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
+    "firmware/components/sys/cache/nc_cache_tbl.c" \
     -o "$OUT/pxLayer_test"
 "$OUT/pxLayer_test"

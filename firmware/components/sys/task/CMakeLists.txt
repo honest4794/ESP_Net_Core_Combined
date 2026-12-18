@@ -1,7 +1,7 @@
-# 任務的「型別 + 執行層」：nc_task_t 的定義、loop 的建立/停止。
-# 對照舊專案 lib/sys/task.py（Task 基底），管理器的職責在 ../task_manager。
+# 任務子系統：nc_task_t 型別＋loop 執行層＋任務管理器＋core affinity。
+# 四個檔案以前散在 sys/task、sys/task_manager、sys/core；收成同一個 component。
 idf_component_register(
-    SRCS "nc_task_loop.c"
+    SRCS "nc_task_loop.c" "nc_task.c" "nc_core.c"
     INCLUDE_DIRS "include" "."
-    REQUIRES freertos mem esp_timer
+    REQUIRES freertos mem esp_timer config esp_system log
 )

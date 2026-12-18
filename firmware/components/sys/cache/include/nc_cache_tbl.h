@@ -18,8 +18,8 @@
 //   · **檔案索引**：owner 寫完／刪完 cache 檔叫 note_file／forget_file；file_action
 //     註冊 hook 接收（未註冊前暫存 ring，容量 NOTE_MAX）。
 //
-// ⚠ 命名：本檔以前叫 `nc_cache.h`，同既有 `sys/nc_cache`（NCRED representation
-//   cache：nc_cache_load／save／drop）撞名 → 本模組叫 `cache_tbl`／`nc_cache_tbl_*`。
+// ⚠ 命名：本檔以前叫 `nc_cache.h`，同同一個 component 入面嘅 NCRED representation
+//   cache（nc_cache_load／save／drop）撞名 → 本模組叫 `nc_cache_tbl_*`。
 //
 // 紀律：
 //   · 本模組唔會自己讀檔、唔會 parse、唔會代 owner build；build 永遠由 owner 做。

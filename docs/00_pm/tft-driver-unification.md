@@ -137,7 +137,7 @@ nc_tft_*（一個 loader／interpreter；無 class、無 embedded pack、無 fal
 - 核心（lead）：`firmware/components/sw/tft/{tft.c,tft_cache.c,tft_cache.h,tft_panel.c,nc_tft_panel.h,CMakeLists.txt}`、
   `firmware/components/sw/tft/include/nc_tft.h`、`firmware/main/{main.c,CMakeLists.txt}`、
   `firmware/components/sys/config/include/nc_cfg_types.h`（profile 24，已做）、
-  `firmware/components/sys/cache_tbl/{include/nc_cache_dict.h,include/nc_cache_tbl.h,nc_cache_dict.c,nc_cache_tbl.c}`
+  `firmware/components/sys/cache/{include/nc_cache_dict.h,include/nc_cache_tbl.h,nc_cache_dict.c,nc_cache_tbl.c}`
   （kind tft 11／owner tft 10／fixed 9／`/tft` path→dict STALE）。
 - 資料（lead）：`ports/TFT/*.json`（9 個，去 `id`）、`ports/project/S3/ESP32-S3-Control-Panel-F{,-ModeTest}/data/tft/ST7789.json`、
   刪 `ports/_panels/`、`ports/_panel_lib/`、`modules/lab/panel_port_lab/`、`modules/lab/panel_verify_lab/`。

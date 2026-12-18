@@ -16,5 +16,5 @@ idf_component_register(
     # 公開標頭 nc_tft_bus_spi.h 用 nc_spi_bus_* → drv_spi 要 public（transitive include）
     REQUIRES drv_spi
     PRIV_REQUIRES espressif__cjson esp_driver_gpio esp_driver_ledc esp_timer drv_i80 log
-                 cache_tbl
+                 cache
 )

@@ -4,5 +4,5 @@
 # nc_sched_task.c —— 讀檔／cache 重建／1 ms task／push 落 sched bus
 idf_component_register(SRCS "nc_sched_fmt.c" "nc_sched_task.c"
                        INCLUDE_DIRS "include"
-                       REQUIRES nc4 task esp_timer log espressif__cjson cache_tbl
+                       REQUIRES nc4 task esp_timer log espressif__cjson cache
                        WHOLE_ARCHIVE)

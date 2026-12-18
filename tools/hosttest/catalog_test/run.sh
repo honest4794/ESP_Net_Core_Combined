@@ -11,11 +11,11 @@ SHIM=tools/hosttest/pxLayer_test/include
 mkdir -p "$OUT"
 
 "$CC" -std=c17 -Wall -Wextra -Werror -O1 \
-    -I"firmware/components/sys/cache_tbl/include" \
+    -I"firmware/components/sys/cache/include" \
     -I"$PXF/include" -I"$SHIM" \
     "$PXF/asset/nc_px_json.c" \
     "$PXF/asset/nc_px_asset.c" \
     "$PXF/asset/nc_px_name_dict.c" \
     "$PXF/asset/nc_px_catalog.c" \
-    "$T/catalog_test.c" "firmware/components/sys/cache_tbl/nc_cache_tbl.c" -o "$OUT/catalog_test"
+    "$T/catalog_test.c" "firmware/components/sys/cache/nc_cache_tbl.c" -o "$OUT/catalog_test"
 "$OUT/catalog_test"

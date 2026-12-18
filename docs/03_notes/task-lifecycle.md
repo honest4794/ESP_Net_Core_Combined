@@ -1,7 +1,7 @@
 # 任務生命週期：建立 → 啟動 → 開 loop → 停止
 
 > **用途**：回答「一個任務要成立，需要具備什麼條件、要宣告什麼、管理器憑什麼決定要多少記憶體、
-> 結束時誰歸還什麼」。這份是**現況**（照 `sys/task` + `sys/task_manager` 的實作寫），不是提案。
+> 結束時誰歸還什麼」。這份是**現況**（照 `sys/task` component 的實作寫），不是提案。
 >
 > 相關：[task-model.md](task-model.md)（房東／租戶的分界）、[writing-a-task.md](writing-a-task.md)（怎麼寫）、
 > [buffers.md §9](buffers.md)（**任務 ↔ 緩衝區契約 C1–C11**）、[memory.md](memory.md)（heap class）

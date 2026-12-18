@@ -17,12 +17,10 @@ cl /nologo /utf-8 /std:c11 /W4 /DNC_BUF_HOST_TEST ^
   /I tools\hosttest\task_test\include ^
   /I firmware\components\sys\task\include ^
   /I firmware\components\sys\task ^
-  /I firmware\components\sys\task_manager ^
   /I firmware\components\sys\config\include ^
   /I firmware\components\sys\nc4\include ^
-  /I firmware\components\sys\core\include ^
   /I firmware\components\sys\mem\include ^
-  firmware\components\sys\task_manager\nc_task.c ^
+  firmware\components\sys\task\nc_task.c ^
   firmware\components\sys\mem\nc_buf.c ^
   tools\hosttest\task_test\cfg_stub.c ^
   tools\hosttest\task_test\core_stub.c ^

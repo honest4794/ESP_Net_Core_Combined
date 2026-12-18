@@ -33,7 +33,7 @@
 
 **一句**：`/data/cache` 係**派生快取**嘅家（唯一例外：`store.ncst` 係權威用家 DB）；
 所有 payload 都係 **ID-addressed `.ncst`**；`/data/cache/keys.ncst`（NCDICT v1）係共用 key 字典
-（`(kind, id)` → 屬性＋payload basename）；`sys/cache_tbl` 只係**狀態登記＋查詢 dispatch registry＋
+（`(kind, id)` → 屬性＋payload basename）；`sys/cache` 裡面嘅 `nc_cache_tbl` 只係**狀態登記＋查詢 dispatch registry＋
 診斷**，唔係 cache owner；真正寫檔／重建／清理／生命週期由各 owner 負責；cache 檔寫完／刪除經
 file hook 自動入 NCMANIF（SET／DEL；`keys.ncst` 自己除外），manifest 由 file_action 驗證／
 reconcile／重建。
@@ -89,9 +89,9 @@ reconcile／重建。
 
 ---
 
-## 1. Manager：`sys/cache_tbl`（狀態登記＋查詢 dispatch＋診斷）
+## 1. Manager：`sys/cache` 的 `nc_cache_tbl`（狀態登記＋查詢 dispatch＋診斷）
 
-實作：`firmware/components/sys/cache_tbl/nc_cache_tbl.{h,c}`。
+實作：`firmware/components/sys/cache/nc_cache_tbl.{h,c}`。
 **唔係 cache owner**：唔持有 data、唔讀寫檔、唔做 GC、唔代 owner 建表／重建、
 唔提供跨任務鎖（見 §0.2 第 2、9 條）。**字典 `nc_cache_dict` 係另一個模組**（見 §2、§2.10）。
 

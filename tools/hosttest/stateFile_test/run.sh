@@ -9,11 +9,11 @@ mkdir -p "$OUT"
 # macOS：淨係 -D_POSIX_C_SOURCE 會令 <stdlib.h> 唔出 mkdtemp，要埋 _DARWIN_C_SOURCE。
 cc -std=c17 -Wall -Wextra -Werror -O2 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE \
    -I"$ROOT/firmware/components/sys/state/include" \
-   -I"$ROOT/firmware/components/sys/cache_tbl/include" \
+   -I"$ROOT/firmware/components/sys/cache/include" \
    -I"$SHIM" \
    "$ROOT/firmware/components/sys/state/nc_state_blob.c" \
    "$ROOT/firmware/components/sys/state/nc_state_file.c" \
-   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_tbl.c" \
-   "$ROOT/firmware/components/sys/cache_tbl/nc_cache_dict.c" \
+   "$ROOT/firmware/components/sys/cache/nc_cache_tbl.c" \
+   "$ROOT/firmware/components/sys/cache/nc_cache_dict.c" \
    "$T/stateFile_test.c" -o "$OUT/stateFile_test"
 "$OUT/stateFile_test"

@@ -26,7 +26,7 @@
 **共用 key 字典** `/data/cache/keys.ncst`（NCDICT v1），用 `(kind, id)` 講「呢個 key 係咩類型、
 邊個 owner、payload 係邊個檔、有咩屬性」。字典只保管 **key metadata／locator**，唔保管 payload
 bytes；payload 格式、build、validate、atomic write 仍然由各 owner 負責。
-`sys/cache_tbl` 繼續係 runtime 狀態／查詢表，唔係字典，亦唔係 cache owner。
+`sys/cache` 裡面嘅 `nc_cache_tbl` 繼續係 runtime 狀態／查詢表，唔係字典，亦唔係 cache owner。
 
 ```text
 來源（config／pixel JSON／UI JSON／schedule JSON）
@@ -77,8 +77,8 @@ cache_tbl（7-slot 狀態／查詢 dispatch）＋ NCMANIF（檔案索引，keys.
 |---|---|---|---|
 | **來源** | `/data/config/*.json`、`/data/pixel/**/*.json`、`/data/ui/**/*.json`、`/data/schedule.json` | 真相 | 用家／上傳 |
 | **payload 檔** | `/data/cache/cfg.ncst`、`layout_<mode_id:04x>.ncst`… | 實際資料／編譯結果 | 各 owner（atomic；成功後 note_file） |
-| **字典** | `/data/cache/keys.ncst`（NCDICT v1） | `(kind, id)` → flags／owner／state／source_fp／payload basename／size／ver／CRC／attrs | `sys/cache_tbl/nc_cache_dict.c`；owner 經 touch／upsert／remove 更新 |
-| **狀態表** | `sys/cache_tbl`（7 slots） | runtime 狀態（EMPTY／VALID／STALE／DEFAULT）、key／gen／hit／miss／bytes／denied、lookup ops | 各 slot owner；**唔係 dictionary** |
+| **字典** | `/data/cache/keys.ncst`（NCDICT v1） | `(kind, id)` → flags／owner／state／source_fp／payload basename／size／ver／CRC／attrs | `sys/cache/nc_cache_dict.c`；owner 經 touch／upsert／remove 更新 |
+| **狀態表** | `sys/cache` 的 `nc_cache_tbl`（7 slots） | runtime 狀態（EMPTY／VALID／STALE／DEFAULT）、key／gen／hit／miss／bytes／denied、lookup ops | 各 slot owner；**唔係 dictionary** |
 | **檔案索引** | `/data/cache/manifest.ncst`（NCMANIF） | 檔案 path → size／SHA-256／flags | file_action；**keys.ncst 唔入索引** |
 
 **不變量**：
@@ -99,7 +99,7 @@ cache_tbl（7-slot 狀態／查詢 dispatch）＋ NCMANIF（檔案索引，keys.
 ## 3. NCDICT v1 wire format
 
 檔案：`<cache_dir>/keys.ncst`（firmware `/data/cache/keys.ncst`）；全部 little-endian。
-實作：`firmware/components/sys/cache_tbl/nc_cache_dict.c`；WebMaster parser：
+實作：`firmware/components/sys/cache/nc_cache_dict.c`；WebMaster parser：
 `web_tools/webmaster/nccachedict.py`。
 
 ### 3.1 Header（32 B）
@@ -258,7 +258,7 @@ state（`nc_cache_tbl_state_t`）：`empty`=0、`valid`=1、`stale`=2、`default
 
 ## 5. 字典 lifecycle／API
 
-實作：`firmware/components/sys/cache_tbl/nc_cache_dict.{h,c}`。字典獨立於 `cache_tbl`（唔佔 7 個
+實作：`firmware/components/sys/cache/nc_cache_dict.{h,c}`。字典獨立於 `cache_tbl`（唔佔 7 個
 slot）；`status cache` 唔會顯示字典，WebMaster 快取頁直接讀 `keys.ncst`。
 
 ### 5.1 Init（開機次序）
