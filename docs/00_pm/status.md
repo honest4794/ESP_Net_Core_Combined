@@ -25215,3 +25215,11 @@ records CRC。原本 §7.781 嘅限制不變。
   **1,829,968 B（0x1bec50）**、sha256
   `49bd6d4f5b26f671e98c2d4f5a7de6da39c3c07794aadce889b118ba70c4e233`，
   warnings 28、0 errors；新改動 files 0 warning。純結構 scaffold，**未上板、未 push**。
+- **WSL 補驗（2026-12-18，用家要求）**：WSL2 Ubuntu（Linux x86_64）、`IDF_PATH=/home/user/esp/esp-idf`、**IDF v6.1.1**。
+  `bash tools/hosttest/run_all.sh` → **46/46 OK**。
+  `python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor`
+  → rc=0（250 s）；image
+  **1,701,040 B（0x19f4b0）**、sha256
+  `49d7e780287f7610159be1bc6fad7f20002d14516704079c4cf7fe4bace20110`、`PROJECT_VER=bb2353b5`；
+  warnings 28、0 errors，無一條喺今次改動 files。WSL 的 `.testenv` 紀錄屬於 Windows 主機，
+  `tenv stamp` 預設讀不到本機狀態（未覆蓋）；環境以本行手動記錄。仍未上板。
