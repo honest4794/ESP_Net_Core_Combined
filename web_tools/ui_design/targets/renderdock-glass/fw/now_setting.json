@@ -1,5 +1,5 @@
 {
-  "_comment": "網路（renderdock-glass network）：Wi-Fi／IP／RSSI＋ESP-NOW 節點清單＋統計。",
+  "_comment": "ESP-NOW 設定（RenderDock）—舊 now_setting 功能：啟用／頻道／加密；可選 ↔ 已選（19）兩張表；掃描／加入／移除／套用／清除。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -8,7 +8,7 @@
     "icon": "sensors",
     "desc": "頻道 · 節點",
     "order": 6,
-    "accent": "success"
+    "accent": "0x3DDC97"
   },
   "root": {
     "type": "screen",
@@ -16,19 +16,6 @@
       "bg": "0x07080C"
     },
     "children": [
-      {
-        "type": "obj",
-        "id": "mode_card",
-        "x": -60,
-        "y": -60,
-        "w": 0,
-        "h": 0,
-        "style": {
-          "bg": "0x07080C",
-          "opa": 0,
-          "border": 0
-        }
-      },
       {
         "type": "obj",
         "x": 0,
@@ -60,135 +47,41 @@
       {
         "type": "label",
         "text": "ESP-NOW 設定",
-        "x": 148,
-        "y": 6,
-        "font": "zh_s",
+        "x": 12,
+        "y": 5,
+        "font": "zh",
         "color": "0xE9EEF7"
       },
       {
         "type": "obj",
-        "x": 249,
-        "y": 6,
-        "w": 63,
-        "h": 15,
+        "x": 218,
+        "y": 5,
+        "w": 90,
+        "h": 20,
         "style": {
           "bg": "0x3DDC97",
           "opa": 20,
-          "radius": 7,
+          "radius": 10,
           "border": 1,
           "border_color": "0x3DDC97",
           "border_opa": 60
-        }
-      },
-      {
-        "type": "label",
-        "text": "● 已連線",
-        "x": 255,
-        "y": 6,
-        "font": "zh_s",
-        "color": "0x3DDC97"
-      },
-      {
-        "type": "obj",
-        "x": 8,
-        "y": 30,
-        "w": 304,
-        "h": 56,
-        "style": {
-          "bg": "0x121722",
-          "opa": 204,
-          "radius": 12,
-          "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
         },
         "children": [
           {
             "type": "label",
-            "text": "Wi-Fi",
-            "x": 8,
-            "y": 4,
+            "text": "射頻 ON",
             "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "NCSD-9830",
-            "x": 233,
-            "y": 4,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "IP",
-            "x": 8,
-            "y": 22,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "192.168.1.83",
-            "x": 225,
-            "y": 22,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 20,
-            "w": 292,
-            "h": 1,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 10,
-              "radius": 0,
-              "border": 0
-            }
-          },
-          {
-            "type": "label",
-            "text": "RSSI",
-            "x": 8,
-            "y": 40,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "−52 dBm",
-            "x": 246,
-            "y": 40,
-            "font": "zh_s",
-            "color": "0x63D8A6"
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 38,
-            "w": 292,
-            "h": 1,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 10,
-              "radius": 0,
-              "border": 0
-            }
+            "color": "0x3DDC97",
+            "align": "center"
           }
         ]
       },
       {
         "type": "obj",
-        "x": 8,
-        "y": 92,
-        "w": 304,
-        "h": 84,
+        "x": 12,
+        "y": 29,
+        "w": 94,
+        "h": 30,
         "style": {
           "bg": "0x121722",
           "opa": 204,
@@ -204,195 +97,237 @@
         "children": [
           {
             "type": "label",
-            "text": "ESP-NOW",
-            "x": 6,
-            "y": 4,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "頻道 6 · 3/8",
-            "x": 229,
-            "y": 4,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
+            "text": "啟用",
             "x": 8,
-            "y": 27,
-            "w": 5,
-            "h": 5,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 99,
-              "border": 0
-            }
-          },
-          {
-            "type": "label",
-            "text": "node:0012",
-            "x": 20,
-            "y": 22,
+            "y": 2,
             "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "−48 dBm",
-            "x": 246,
-            "y": 22,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "x": 4,
-            "y": 19,
-            "w": 296,
-            "h": 17,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 0,
-              "radius": 6,
-              "border": 0
-            },
-            "id": "row_node_0012",
-            "on_press": {
-              "action": "now.node.select",
-              "arg": "node:0012"
-            }
-          },
-          {
-            "type": "obj",
+            "text": "ON",
             "x": 8,
-            "y": 45,
-            "w": 5,
-            "h": 5,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 99,
-              "border": 0
-            }
-          },
+            "y": 15,
+            "font": "zh",
+            "color": "0x3DDC97"
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "x": 110,
+        "y": 29,
+        "w": 98,
+        "h": 30,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
           {
             "type": "label",
-            "text": "node:1401",
-            "x": 20,
-            "y": 40,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "−61 dBm",
-            "x": 246,
-            "y": 40,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "x": 4,
-            "y": 37,
-            "w": 296,
-            "h": 17,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 0,
-              "radius": 6,
-              "border": 0
-            },
-            "id": "row_node_1401",
-            "on_press": {
-              "action": "now.node.select",
-              "arg": "node:1401"
-            }
-          },
-          {
-            "type": "obj",
+            "text": "頻道",
             "x": 8,
-            "y": 63,
-            "w": 5,
-            "h": 5,
-            "style": {
-              "bg": "0x4B515A",
-              "opa": 255,
-              "radius": 99,
-              "border": 0
-            }
+            "y": 2,
+            "font": "zh_s",
+            "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "node:5960",
-            "x": 20,
+            "text": "6",
+            "x": 8,
+            "y": 15,
+            "font": "zh",
+            "color": "0x3DDC97"
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "x": 212,
+        "y": 29,
+        "w": 96,
+        "h": 30,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "加密",
+            "x": 8,
+            "y": 2,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "OFF",
+            "x": 8,
+            "y": 15,
+            "font": "zh",
+            "color": "0x8B95A8"
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "可選 (3)",
+        "x": 12,
+        "y": 64,
+        "font": "zh_s",
+        "color": "0x8B95A8"
+      },
+      {
+        "type": "label",
+        "text": "已選 (1/19)",
+        "x": 166,
+        "y": 64,
+        "font": "zh_s",
+        "color": "0x8B95A8"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 80,
+        "w": 146,
+        "h": 102,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "node·0012",
+            "x": 10,
+            "y": 6,
+            "font": "zh_s",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "label",
+            "text": "-48 dBm",
+            "x": 88,
+            "y": 6,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "node·1401",
+            "x": 10,
+            "y": 32,
+            "font": "zh_s",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "label",
+            "text": "-61 dBm",
+            "x": 88,
+            "y": 32,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "node·5960",
+            "x": 10,
             "y": 58,
             "font": "zh_s",
-            "color": "0x8B95A8"
+            "color": "0xE9EEF7"
           },
           {
             "type": "label",
             "text": "未連",
-            "x": 272,
+            "x": 104,
             "y": 58,
             "font": "zh_s",
-            "color": "0x8B95A8"
-          },
+            "color": "0x5F6B7F"
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "x": 164,
+        "y": 80,
+        "w": 144,
+        "h": 102,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
           {
             "type": "obj",
-            "x": 4,
-            "y": 55,
-            "w": 296,
-            "h": 17,
+            "x": 6,
+            "y": 2,
+            "w": 132,
+            "h": 24,
             "style": {
-              "bg": "0xFFFFFF",
-              "opa": 0,
-              "radius": 6,
+              "bg": "0x3DDC97",
+              "opa": 16,
+              "radius": 8,
               "border": 0
             },
-            "id": "row_node_5960",
-            "on_press": {
-              "action": "now.node.select",
-              "arg": "node:5960"
-            }
-          }
-        ]
-      },
-      {
-        "type": "obj",
-        "x": 8,
-        "y": 196,
-        "w": 96,
-        "h": 32,
-        "style": {
-          "bg": "0x121722",
-          "opa": 204,
-          "radius": 10,
-          "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
-        },
-        "children": [
-          {
-            "type": "label",
-            "text": "RSSI",
-            "x": 8,
-            "y": 3,
-            "font": "zh_s",
-            "color": "0x8B95A8"
+            "id": "sel_ff",
+            "children": [
+              {
+                "type": "label",
+                "text": "FF  廣播",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97"
+              },
+              {
+                "type": "label",
+                "text": "預設",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97"
+              }
+            ]
           },
           {
             "type": "label",
-            "text": "−52 dBm",
-            "x": 8,
-            "y": 15,
+            "text": "node·0012",
+            "x": 10,
+            "y": 32,
             "font": "zh_s",
             "color": "0xE9EEF7"
           }
@@ -400,91 +335,150 @@
       },
       {
         "type": "obj",
-        "x": 112,
-        "y": 196,
-        "w": 96,
-        "h": 32,
+        "x": 20,
+        "y": 188,
+        "w": 58,
+        "h": 20,
         "style": {
-          "bg": "0x121722",
-          "opa": 204,
+          "bg": "0x3DDC97",
+          "opa": 14,
           "radius": 10,
           "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
+          "border_color": "0x3DDC97",
+          "border_opa": 40
         },
         "children": [
           {
             "type": "label",
-            "text": "節點",
-            "x": 8,
-            "y": 3,
+            "text": "掃描",
             "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "3 / 8",
-            "x": 8,
-            "y": 15,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0x3DDC97",
+            "align": "center"
           }
-        ]
+        ],
+        "id": "btn_0"
       },
       {
         "type": "obj",
-        "x": 216,
-        "y": 196,
-        "w": 96,
-        "h": 32,
+        "x": 82,
+        "y": 188,
+        "w": 42,
+        "h": 20,
         "style": {
-          "bg": "0x121722",
-          "opa": 204,
+          "bg": "0xE9EEF7",
+          "opa": 14,
           "radius": 10,
           "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
+          "border_color": "0xE9EEF7",
+          "border_opa": 40
         },
         "children": [
           {
             "type": "label",
-            "text": "ECHO",
-            "x": 8,
-            "y": 3,
+            "text": "加入",
             "font": "zh_s",
-            "color": "0x8B95A8"
-          },
+            "color": "0xE9EEF7",
+            "align": "center"
+          }
+        ],
+        "id": "btn_1"
+      },
+      {
+        "type": "obj",
+        "x": 128,
+        "y": 188,
+        "w": 42,
+        "h": 20,
+        "style": {
+          "bg": "0xE9EEF7",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE9EEF7",
+          "border_opa": 40
+        },
+        "children": [
           {
             "type": "label",
-            "text": "0",
-            "x": 8,
-            "y": 15,
+            "text": "移除",
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "align": "center"
           }
-        ]
+        ],
+        "id": "btn_2"
+      },
+      {
+        "type": "obj",
+        "x": 174,
+        "y": 188,
+        "w": 44,
+        "h": 20,
+        "style": {
+          "bg": "0x3DDC97",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0x3DDC97",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "套用",
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "align": "center"
+          }
+        ],
+        "id": "btn_3"
+      },
+      {
+        "type": "obj",
+        "x": 222,
+        "y": 188,
+        "w": 58,
+        "h": 20,
+        "style": {
+          "bg": "0xE07676",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE07676",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "清除",
+            "font": "zh_s",
+            "color": "0xE07676",
+            "align": "center"
+          }
+        ],
+        "id": "btn_4"
+      },
+      {
+        "type": "label",
+        "text": "套用 = 唯一改 peer 表",
+        "x": 12,
+        "y": 214,
+        "font": "zh_s",
+        "color": "0x5F6B7F"
       }
     ]
   },
   "nav": [
     {
-      "id": "row_node_0012",
+      "id": "sel_ff",
       "kind": "row"
     },
     {
-      "id": "row_node_1401",
+      "id": "btn_0",
       "kind": "row"
     },
     {
-      "id": "row_node_5960",
+      "id": "btn_3",
       "kind": "row"
     }
   ]

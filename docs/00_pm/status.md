@@ -25287,3 +25287,13 @@ records CRC。原本 §7.781 嘅限制不變。
 - **字型**：新頁多 7 個 zh_s 缺字（→取吸呼套決由）→ zh_hant_12 224→**231** cmap、15,756 B（原 224 glyph 逐一相同）；兩 snapshot＋baseline 更新；wasm data 180,443→**180,967**→`index_20261219b.*`（WASM_SRC／script ?v=20261219b 跟新）。
 - **Bugfix（deep link 初始 race）**：fresh load `#lvgl?t=…&p=<非home>` 會變返 `p=home`：`ensureTargets()→selectTarget()` 嘅 `setLvglHash()` 會先寫 `p=home`，之後 `applyDeepLink()` 才知道被覆蓋。修：`onShow()` 入面先 capture `deep=lvglHash()`，`applyDeepLink(q)` 接受傳入；亦刪 `setRightMode` 內 fire-and-forget 嘅 `ensureTargets()`；79-lvgl.js `?v=20261219c`。Playwright 每個 page 新 context 直入 9 個 p 全部 OK（之前間歇變 home）。
 - **驗證**：test_lvgl_studio **14 passed**；WebMaster **407 passed／1 skipped**；host **全部通過**；Playwright home list 逐行 Enter → 9 個對應 page 全部對；9 個新/改頁截圖無方框。**未改 firmware／未 build／未 OTA（跟用家：討論好先上板）**。
+
+### 7.808 2026-12-19（RenderDock 內容重建：now_setting／remote／settings／system；zh_s→267 字）
+
+- **now_setting**：照舊 `now_setting.py` 功能重建──標題「ESP-NOW 設定」＋射頻 ON；啟用／頻道 6／加密 OFF；「可選 (3)」↔「已選 (1/19)」兩張表（node·0012／1401／5960、FF 廣播）；掃描／加入／移除／套用／清除 5 顆；註明「套用＝唯一改 peer 表」。
+- **remote**：照舊 `remote.py` 重建──左節點清單（node·0012 已綁／1401／5960）；右「身份」（cID 0x9830／MAC／目標）＋「模式」表；掃描／綁定／解除／取清單／取細節；底部註明 0x100D／0x1016／0x3101／0x3107。
+- **settings**：照舊 `settings.py`──Wi-Fi 啟用 ON、主機名 NCSD-9830、Master IP:port、Wi-Fi、裝置 ID、MAC 唯讀欄；Wi-Fi 即時／其餘唯讀。
+- **system**：照 firmware `system.json`──free heap 49KB 柱狀圖（示意）、節拍 ms 20、開機秒 157、每 20 tick 更新。
+- **字型**：新頁缺 22 個 zh_s 字（—份作其名單操新更標目秒細綁置裝解讀象身餘＝）＋前面 7 個（→取吸呼套決由）→ zh_s **267** 字、**18,516 B**；wasm data **183,727 B** → **index_20261219d.***；script ?v=20261219e；兩邊 baseline 重生。
+- **溢出修正**：remote 底部 2 行、system footer 縮短、settings 裝置 ID 改 0x9830；再截圖無水平 scrollbar。
+- 驗證：test_lvgl_studio **14 passed**；ui_spec check 10／12 pages 0 err；Playwright 4 頁深層連結返啱；未 build／未 OTA。

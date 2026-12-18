@@ -5,61 +5,45 @@
   *{box-sizing:border-box}
   body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
-  .row{display:flex;align-items:center}
-  .grow{flex:1}
-  .muted{color:#8b95a8}
+  .row{display:flex;align-items:center}.grow{flex:1}
   .glass{background:#121722cc;border:1px solid #ffffff14;border-radius:12px;box-shadow:0 10px 26px -16px #000}
-  .chip{font-size:8px;border-radius:999px;padding:1px 6px;border:1px solid transparent;white-space:nowrap}
-  .hd{font-size:12.5px;font-weight:700}
-  .sub{font-size:7px;color:#8b95a8}
-  .val{font-size:9px;color:#8b95a8}
-  .back{font-size:10px;color:#8b95a8;cursor:pointer}
+  .chip{font-size:7.5px;border-radius:999px;padding:1px 7px;border:1px solid transparent;white-space:nowrap}
+  .k{font-size:7.5px;color:#8b95a8}
+  .btn{font-size:8px;text-align:center;padding:3px 0;border-radius:999px;border:1px solid transparent}
 </style></head><body>
-<div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:5px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
-  <div class="row" style="gap:6px;position:relative;height:24px">
-    <span style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:12.5px;font-weight:700">遠端遙控</span>
-    <div class="grow"></div>
-    <span class="chip" style="color:#42c2ff;background:#42c2ff18;border-color:#42c2ff40">同步</span>
-  </div>
-  <div class="glass" style="padding:5px 9px;display:flex;flex-direction:column;gap:2px">
-    <div class="mono sub" style="letter-spacing:.06em;margin-bottom:1px">連線</div>
-    <div class="row" style="padding:2px 0;border-bottom:1px solid #ffffff0d"><span style="font-size:10px">usb0</span>
-      <div class="grow"></div><span class="mono val">12.4k 幀</span></div>
-    <div class="row" style="padding:2px 0;border-bottom:1px solid #ffffff0d"><span style="font-size:10px">tcp1</span>
-      <div class="grow"></div><span class="mono val">3.1k 幀</span></div>
-    <div class="row" style="padding:2px 0"><span style="font-size:10px">ws0</span>
-      <div class="grow"></div><span class="mono val">0.8k 幀</span></div>
-  </div>
-
-  <div class="glass" style="padding:5px 9px;display:flex;flex-direction:column;gap:3px">
-    <div class="row"><span style="font-size:10px;font-weight:600">Sync Breath</span>
-      <div class="grow"></div><span class="chip" style="color:#3ddc97;background:#3ddc9718;border-color:#3ddc9740">執行中</span></div>
-    <div style="display:flex;gap:3px">
-      <span style="flex:1;height:3px;border-radius:99px;background:#3ddc97"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#3ddc97"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#3ddc97"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#3ddc97"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#3ddc97"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#3ddc97"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#ffffff12"></span>
-      <span style="flex:1;height:3px;border-radius:99px;background:#ffffff12"></span>
+<div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
+  <div class="row" style="height:20px"><div style="font-size:12.5px;font-weight:700">遠端遙控</div><div class="grow"></div><span class="chip" style="color:#42c2ff;background:#42c2ff18;border-color:#42c2ff40">3 節點</span></div>
+  <div class="row" style="gap:5px;flex:1;min-height:0;align-items:stretch">
+    <div class="glass" style="width:150px;padding:4px 8px;display:flex;flex-direction:column;gap:3px">
+      <div class="k">節點</div>
+      <div data-nav class="row" style="background:#42c2ff20;border:1px solid #42c2ff50;border-radius:8px;padding:2px 6px"><span style="font-size:8.5px;color:#9fdcff">● node·0012</span><div class="grow"></div><span class="k" style="color:#3ddc97">已綁</span></div>
+      <div style="font-size:8.5px;padding:2px 6px">● node·1401</div>
+      <div style="font-size:8.5px;padding:2px 6px">node·5960</div>
+      <div class="grow"></div>
+      <div class="k">選中 = 操作對象</div>
     </div>
-    <div class="row"><span class="mono sub">3 板同步 · 1 s 對齊</span><div class="grow"></div>
-      <span class="mono" style="font-size:9px;color:#63d8a6">−800 ppm</span></div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:auto">
-    <div class="glass" style="padding:2px 6px">
-      <div class="mono sub" style="font-size:6.5px;letter-spacing:.04em">連線</div>
-      <div class="mono" style="font-size:10.5px;font-weight:700;line-height:1.15">3</div>
-    </div>
-    <div class="glass" style="padding:2px 6px">
-      <div class="mono sub" style="font-size:6.5px;letter-spacing:.04em">同步</div>
-      <div class="mono" style="font-size:10.5px;font-weight:700;line-height:1.15">6<span class="muted" style="font-size:6.5px"> /8</span></div>
-    </div>
-    <div class="glass" style="padding:2px 6px">
-      <div class="mono sub" style="font-size:6.5px;letter-spacing:.04em">DROPS</div>
-      <div class="mono" style="font-size:10.5px;font-weight:700;line-height:1.15">0</div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+      <div class="glass" style="padding:4px 8px">
+        <div class="k">身份</div>
+        <div class="mono" style="font-size:8px;color:#9fdcff">cID 0x9830</div>
+        <div class="mono" style="font-size:8px">MAC 68:EE:8F:41:98:30</div>
+        <div class="k">目標 —</div>
+      </div>
+      <div class="glass" style="padding:4px 8px;flex:1">
+        <div class="k">模式</div>
+        <div style="font-size:8.5px">Sweet Rain  16×600</div>
+        <div style="font-size:8.5px;color:#8b95a8">Aurora  16×300</div>
+      </div>
     </div>
   </div>
+  <div class="row" style="gap:3px">
+    <div data-nav class="btn" style="flex:1.15;color:#3ddc97;background:#3ddc9720;border-color:#3ddc9740">掃描</div>
+    <div class="btn" style="flex:1;color:#e9eef7;background:#ffffff12;border-color:#ffffff20">綁定</div>
+    <div class="btn" style="flex:1;color:#e9eef7;background:#ffffff12;border-color:#ffffff20">解除</div>
+    <div class="btn" style="flex:1.15;color:#e9eef7;background:#ffffff12;border-color:#ffffff20">取清單</div>
+    <div class="btn" style="flex:1.15;color:#e9eef7;background:#ffffff12;border-color:#ffffff20">取細節</div>
+  </div>
+  <div class="mono" style="font-size:7px;color:#5f6b7f">掃描 0x100D · 綁定 0x1016</div>
+  <div class="mono" style="font-size:7px;color:#5f6b7f">清單 0x3101 · 細節 0x3107</div>
 </div>
 </body></html>

@@ -5,57 +5,45 @@
   *{box-sizing:border-box}
   body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
-  .row{display:flex;align-items:center}
-  .grow{flex:1}
-  .muted{color:#8b95a8}
+  .row{display:flex;align-items:center}.grow{flex:1}
   .glass{background:#121722cc;border:1px solid #ffffff14;border-radius:12px;box-shadow:0 10px 26px -16px #000}
-  .chip{font-size:8px;border-radius:999px;padding:1px 6px;border:1px solid transparent;white-space:nowrap}
-  .hd{font-size:12.5px;font-weight:700}
-  .sub{font-size:7px;color:#8b95a8}
-  .val{font-size:9px;color:#8b95a8}
-  .back{font-size:10px;color:#8b95a8;cursor:pointer}
+  .chip{font-size:7.5px;border-radius:999px;padding:1px 7px;border:1px solid transparent;white-space:nowrap}
+  .k{font-size:7.5px;color:#8b95a8}
+  .v{font-size:10px;font-weight:600}
+  .btn{font-size:8px;text-align:center;padding:3px 0;border-radius:999px;border:1px solid transparent}
 </style></head><body>
-<div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:5px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
-  <div class="row" style="gap:6px;position:relative;height:24px">
-    <span style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:12.5px;font-weight:700">ESP-NOW 設定</span>
+<div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
+  <div class="row" style="height:20px;gap:5px">
+    <div style="font-size:12.5px;font-weight:700">ESP-NOW 設定</div>
     <div class="grow"></div>
-    <span class="chip" style="color:#3ddc97;background:#3ddc9718;border-color:#3ddc9740">● 已連線</span>
+    <span class="chip" style="color:#3ddc97;background:#3ddc9714;border-color:#3ddc9740">● 射頻 ON</span>
   </div>
-  <div class="glass" style="padding:5px 9px;display:flex;flex-direction:column;gap:2px">
-    <div class="row" style="padding:1.5px 0"><span style="font-size:10px">Wi-Fi</span><div class="grow"></div>
-      <span class="mono val">NCSD-9830</span></div>
-    <div class="row" style="padding:1.5px 0;border-top:1px solid #ffffff0d"><span style="font-size:10px">IP</span>
-      <div class="grow"></div><span class="mono val">192.168.1.83</span></div>
-    <div class="row" style="padding:1.5px 0;border-top:1px solid #ffffff0d"><span style="font-size:10px">RSSI</span>
-      <div class="grow"></div><span class="mono" style="font-size:9px;color:#63d8a6">−52 dBm</span></div>
+  <div class="row" style="gap:4px;height:30px">
+    <div class="glass" style="flex:1;padding:2px 7px"><div class="k">啟用</div><div class="mono" style="font-size:10px;color:#3ddc97">ON</div></div>
+    <div class="glass" style="flex:1.1;padding:2px 7px"><div class="k">頻道</div><div class="mono" style="font-size:10px;color:#3ddc97">6</div></div>
+    <div class="glass" style="flex:1;padding:2px 7px"><div class="k">加密</div><div class="mono" style="font-size:10px;color:#8b95a8">OFF</div></div>
   </div>
-
-  <div class="glass" style="padding:5px 9px;display:flex;flex-direction:column;gap:2px">
-    <div class="row"><div class="mono sub" style="letter-spacing:.06em">ESP-NOW</div><div class="grow"></div>
-      <span class="mono sub">頻道 6 · 3/8</span></div>
-    <div class="row" style="padding:1.5px 0"><span style="width:5px;height:5px;border-radius:50%;background:#3ddc97"></span>
-      <span class="mono" style="font-size:9px;margin-left:6px">node:0012</span><div class="grow"></div>
-      <span class="mono sub">−48 dBm</span></div>
-    <div class="row" style="padding:1.5px 0"><span style="width:5px;height:5px;border-radius:50%;background:#3ddc97"></span>
-      <span class="mono" style="font-size:9px;margin-left:6px">node:1401</span><div class="grow"></div>
-      <span class="mono sub">−61 dBm</span></div>
-    <div class="row" style="padding:1.5px 0"><span style="width:5px;height:5px;border-radius:50%;background:#4b515a"></span>
-      <span class="mono" style="font-size:9px;margin-left:6px">node:5960</span><div class="grow"></div>
-      <span class="mono sub">未連</span></div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:auto">
-    <div class="glass" style="padding:2px 6px">
-      <div class="mono sub" style="font-size:6.5px;letter-spacing:.04em">RSSI</div>
-      <div class="mono" style="font-size:10.5px;font-weight:700;line-height:1.15">−52<span class="muted" style="font-size:6.5px"> dBm</span></div>
+  <div class="row" style="gap:4px"><span class="k" style="width:50%">可選 (3)</span><span class="k" style="width:50%">已選 (1/19)</span></div>
+  <div class="row" style="gap:4px;flex:1;min-height:0;align-items:stretch">
+    <div class="glass" style="flex:1;padding:5px 7px;display:flex;flex-direction:column;gap:4px">
+      <div class="row"><span style="font-size:8.5px">node·0012</span><div class="grow"></div><span class="mono k">-48 dBm</span></div>
+      <div class="row"><span style="font-size:8.5px">node·1401</span><div class="grow"></div><span class="mono k">-61 dBm</span></div>
+      <div class="row"><span style="font-size:8.5px">node·5960</span><div class="grow"></div><span class="k">未連</span></div>
     </div>
-    <div class="glass" style="padding:2px 6px">
-      <div class="mono sub" style="font-size:6.5px;letter-spacing:.04em">節點</div>
-      <div class="mono" style="font-size:10.5px;font-weight:700;line-height:1.15">3<span class="muted" style="font-size:6.5px"> /8</span></div>
-    </div>
-    <div class="glass" style="padding:2px 6px">
-      <div class="mono sub" style="font-size:6.5px;letter-spacing:.04em">ECHO</div>
-      <div class="mono" style="font-size:10.5px;font-weight:700;line-height:1.15">0</div>
+    <div class="glass" style="flex:1;padding:5px 7px;display:flex;flex-direction:column;gap:4px">
+      <div data-nav class="row" style="background:#3ddc9720;border-radius:7px;padding:2px 4px">
+        <span style="font-size:8.5px;color:#3ddc97">FF  廣播</span><div class="grow"></div><span class="k" style="color:#3ddc97">預設</span>
+      </div>
+      <div class="row"><span style="font-size:8.5px">node·0012</span></div>
     </div>
   </div>
+  <div class="row" style="gap:4px">
+    <div data-nav class="btn" style="flex:1.3;color:#3ddc97;background:#3ddc9720;border-color:#3ddc9740">掃描</div>
+    <div class="btn" style="flex:1;color:#e9eef7;background:#ffffff12;border-color:#ffffff20">加入</div>
+    <div class="btn" style="flex:1;color:#e9eef7;background:#ffffff12;border-color:#ffffff20">移除</div>
+    <div data-nav class="btn" style="flex:1;color:#3ddc97;background:#3ddc9720;border-color:#3ddc9740">套用</div>
+    <div class="btn" style="flex:1.3;color:#e07676;background:#e076761c;border-color:#e0767640">清除</div>
+  </div>
+  <div class="mono" style="font-size:7px;color:#5f6b7f">套用 = 唯一改 peer 表</div>
 </div>
 </body></html>
