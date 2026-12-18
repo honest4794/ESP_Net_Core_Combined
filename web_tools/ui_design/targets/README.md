@@ -54,7 +54,7 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
 1. **顏色只認 hex**：`"bg": "0x07080C"`（可 8 位帶 alpha `0xRRGGBBAA`）。`wasm` 唔會
    resolve theme token（`"bg"`／`"text"`），寫 token 會變成默認色。
 2. **字型只有兩級中文**：`zh`＝`zh_hant_16.bin`（cmap 1213）、`zh_s`＝`zh_hant_12.bin`
-   （**只有 221 個字**）；數字用 `numS/numM/numL/numXL`（montserrat）。`zh_s` 冇的字
+   （**只有 224 個字**）；數字用 `numS/numM/numL/numXL`（montserrat）。`zh_s` 冇的字
    （例如「連續競價」「時鐘」「手動順序」）要改用 `zh`，或者會畫空白。
 3. **真 LVGL wasm 只建 `obj`／`label`／`slider`／`bar`**（＋`scroll` 容器）：
    `list`／`switch`／`chart`／`icon` 唔會出現喺真 LVGL 模擬器（右邊 HTML 設計仍可

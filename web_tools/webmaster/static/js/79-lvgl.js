@@ -1952,7 +1952,7 @@ window.LvglStudio = (function () {
 
   // 真 LVGL wasm build（2026-12-09：通用 interpreter——所有復現頁都有
   // focus／scroll／四操作；唔再係控制面板專用 harness）。
-  const WASM_SRC = "/static/wasm/lvgl/index_20261209e.html?w=320&h=240";
+  const WASM_SRC = "/static/wasm/lvgl/index_20261219a.html?w=320&h=240";
 
   // 左 pane 只有真 LVGL：第一次叫就載入 iframe，之後換頁只叫 sim_load_page。
   function showWasm() {

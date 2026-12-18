@@ -25252,3 +25252,12 @@ records CRC。原本 §7.781 嘅限制不變。
 - **過程**：OTA 後 upload 第 4 個 pixel 檔（white80）時 504，之後 status 見 **`rst=4`** 重開一次；重開後 fw 相同、資料齊、UI 正常。之前第一次 OTA 後亦見過 WebMaster 斷線、reconnect `rst=1`（板重開過，原因未明）——可能同 §7.799 未解 heap／其他 reset 有關，未根因。
 - **現時 10 頁**：`launcher`（主頁／控制台，hidden 唔計清單）＋ `pixel_controller`（Pixel 控制）＋ pixel_lab_pca／rgb／apa（3）＋ remote／now_setting／ports（3）＋ settings／system（2）。`ui.pages.count`=9（控制台有 9 行可選）。
 - 未做：長時間 soak／mode matrix 未重跑。
+
+### 7.804 2026-12-18（網頁版 LVGL 模擬器 zh_s 缺字：補 個／功／能 三個字、wasm data 版本化、加 coverage 閘）
+
+- **現象**：LVGL Studio `renderdock-glass` home 左邊真 LVGL 副標「7 個功能頁 · 旋鈕選頁」有 **3 個方框**（zh_hant_12 子集只有 221 字，冇 個／功／能）；右邊 HTML 正常（系統字型）。LVGL 子集字型冇 fallback → 缺字必係方框。
+- **補字**：用返原生成來源 `firmware/managed_components/lvgl__lvgl/tests/src/test_files/fonts/noto/NotoSansSC-Regular.ttf`＋lv_font_conv（size 12／bpp 4／bin／no-compress／range 0x20-0x7E）＋現有 126 個非 ASCII 字＋ 個功能 → `zh_hant_12.bin` **15,232 B、cmap 224**、sha256 `f91c53ee…c78c`；原 221 個 glyph 的 metrics／bitmap 逐個相同（只加 3 個 glyph）。firmware snapshot 同 web_tools/ui_design 兩邊字型都換；兩邊 baseline 重生（18／20 檔）。
+- **wasm**：`.data` 內 zh12 block 由 14976→15232、總 size 180187→180443；`index_20261209e.*` → **`index_20261219a.*`**；.js 的 files start/end、remote_package_size 同 .html script src 跟新；`79-lvgl.js` WASM_SRC、`index.html` script `?v=20261219a` 跟新（避 cache）。
+- **閘**：`web_tools/webmaster/tests/test_lvgl_studio.py::test_renderdock_target_fw_glyph_coverage`（逐 label 對佢用嘅 zh／zh_s／icon 字型檢查）＋鎖 個功能 三個字。
+- **驗證**：`pytest tests/test_lvgl_studio.py` **14 passed**；WebMaster 全套 **407 passed／1 skipped**；host **46/46**；ui_spec check 10 pages（firmware）／12 pages（work area）0 err；baseline OK。headless Chrome（Playwright）載入 URL → iframe 係 index_20261219a、真 LVGL 顯示「7 個功能頁 · 旋鈕選頁」無方框。Chrome 用戶 window 要 refresh 一次。
+- **firmware build**：字型改動後 macOS `idf=v6.1.1` ModeTest build rc=0（34 s）→ **1,698,416 B（0x19ea70）**、sha256 `96d227a4…e16c26`、`fw=01a047ef-dirty`；比上一顆 +256 B（等於字型大咗）。未 OTA：板仍 `bea8a4d1-dirty`／`bd8d42c7`（現有頁冇用呢 3 個字）。

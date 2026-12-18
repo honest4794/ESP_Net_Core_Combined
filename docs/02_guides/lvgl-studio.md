@@ -159,7 +159,7 @@ web_tools/ui_design/targets/<項目>/
 **點編輯**：左邊揀好頁 → 右邊 `JSON` → 改 → `套用到模擬`＝寫入 `fw/<id>.json` ＋ 真 LVGL
 即刻重畫（同一個動作，唔會改動 firmware 正式設計 `firmware/components/ui/lvgl/` 或工具工作區 `pages/`）。
 
-寫復現 JSON 的四個硬限制（顏色只認 `0xRRGGBB`／中文字型只有 `zh`(16) 同 `zh_s`(12，221 字)
+寫復現 JSON 的四個硬限制（顏色只認 `0xRRGGBB`／中文字型只有 `zh`(16) 同 `zh_s`(12，224 字)
 ／真 LVGL 只建 `obj`/`label`/`slider`/`bar`／`list`/`switch`/`chart`/`icon` 唔會出現喺
 真 LVGL 模擬器）
 詳見 [`web_tools/ui_design/targets/README.md`](../../web_tools/ui_design/targets/README.md)。
@@ -289,7 +289,7 @@ web_tools/ui_design/targets/<項目>/
   不是真 firmware runtime（`0x310x` 等 action 只會交 WebMaster 的 JS 處理／toast）。
   控制面板頁例外，保留輪式模式＋亮度 harness。
 - 復現頁要落地去韌體，仍然係 agent 抄去 `firmware/components/ui/lvgl/pages/*.json`＋跑 `ui_spec`（預設讀 `firmware/components/ui/lvgl/`）＋build。
-- 真 LVGL 唔 resolve theme token、中文字型只有 `zh`(16)／`zh_s`(12，221 字)。
+- 真 LVGL 唔 resolve theme token、中文字型只有 `zh`(16)／`zh_s`(12，224 字)。
 - 左 pane 的 JS canvas 只係**內部 layout／元件樹計算**（DOM 留著但 `display:none`），
   唔會顯示；所以唔存在「兩邊 layout 差異」嘅用家可見問題。
 - 真機 HW_CTL 需要 firmware 已包含 `action/hw_action`（fw `0ed125c` 之後）。

@@ -39,7 +39,7 @@ def test_lvgl_fonts(lvgl_client):
     zh_s = lvgl_client.get("/api/lvgl/font?role=zh_s")
     assert zh.status_code == 200 and len(zh.content) > 1000
     assert icon.status_code == 200 and len(icon.content) > 1000
-    # zh_s＝12 px 細字（zh_hant_12，221 字）：JS canvas 同真 LVGL 都要用同一份
+    # zh_s＝12 px 細字（zh_hant_12，224 字）：JS canvas 同真 LVGL 都要用同一份
     assert zh_s.status_code == 200 and len(zh_s.content) > 1000
     assert len(zh_s.content) < len(zh.content)      # 細字集，唔可以覆蓋成 16 px 版
     assert lvgl_client.get("/api/lvgl/font?role=bad").status_code == 400
@@ -330,3 +330,49 @@ def test_renderdock_target_fw_covers_every_html_page():
         walk(doc["root"], seen)
         for spec in doc.get("nav") or []:
             assert spec.get("id") in seen, f"{fname}: nav 指向唔存在嘅 id {spec.get('id')}"
+
+
+def test_renderdock_target_fw_glyph_coverage():
+    """RenderDock 復現頁的 label 字，要喺佢用嘅字型（zh／zh_s／icon）入面。
+
+    2026-12-18：home 頁 zh_s 副標「7 個功能頁」缺 個／功／能 → 左邊真 LVGL 三個方框
+    （右邊 HTML 用系統字型正常）。真 LVGL 子集字型冇 fallback，缺字一定係方框；
+    呢個 test 擋住以後加字唔補 font 的回歸。
+    """
+    repo = Path(__file__).resolve().parents[3]
+    tools = str(repo / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from ui_fontbin import BinFont
+
+    fw_dir = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass" / "fw"
+    fonts = {
+        "zh": BinFont(repo / "web_tools" / "ui_design" / "fonts" / "zh_hant_16.bin"),
+        "zh_s": BinFont(repo / "web_tools" / "ui_design" / "fonts" / "zh_hant_12.bin"),
+        "icon": BinFont(repo / "web_tools" / "ui_design" / "fonts" / "icons_16.bin"),
+    }
+    missing: dict[str, set[str]] = {}
+
+    def walk(n):
+        if isinstance(n, dict):
+            if n.get("type") == "label":
+                font = n.get("font") or "zh"
+                bf = fonts.get(font, fonts["zh"])
+                for ch in n.get("text") or "":
+                    if ch in "\n\r\t":
+                        continue
+                    if not bf.has_char(ch):
+                        missing.setdefault(font, set()).add(ch)
+            for v in n.values():
+                walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+
+    for f in sorted(fw_dir.glob("*.json")):
+        walk(json.loads(f.read_text(encoding="utf-8")))
+    assert not missing, {k: "".join(sorted(v)) for k, v in missing.items()}
+
+    # 今日補嘅 12px 字要留低（唔可以靠日後再縮小字集回去）
+    for ch in "個功能":
+        assert fonts["zh_s"].has_char(ch)
