@@ -5,10 +5,7 @@
   "home": "home",
   "updated_at": 1796801471,
   "fw": {
-    "start": "home",
-    "bind": {
-      "control": "control_panel"
-    }
+    "start": "home"
   },
   "pages": [
     {
@@ -18,10 +15,10 @@
       "file": "pages/home.html"
     },
     {
-      "id": "control",
-      "title": "控制面板（輪式）",
+      "id": "pixel_controller",
+      "title": "Pixel 控制",
       "role": "page",
-      "file": "pages/control.html"
+      "file": "pages/pixel_controller.html"
     },
     {
       "id": "control-list",

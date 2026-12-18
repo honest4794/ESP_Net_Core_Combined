@@ -25270,3 +25270,10 @@ records CRC。原本 §7.781 嘅限制不變。
   - `fw/home.json` `nav` 同步 9 行（row id 跟 page id）；`on_press` 暫時映射去現有設計頁（control→control、pixel_lab_*→lab、now_setting／ports→network、system→status）；子頁內容／頁名未逐一改（留待 UI 慢慢調）。
 - **驗**：pytest test_lvgl_studio.py 14 passed；headless Chrome 左真 LVGL＋右 HTML 都見 **9 個功能頁**、9 行、無方框；字型 coverage test 過。
 - 未改 firmware、未 build／OTA。
+
+### 7.806 2026-12-19（UI 對齊第一步：control 設計頁改名 pixel_controller／Pixel 控制）
+
+- **用家**：要參考舊 mp_Net-Core 功能，按新 RenderDock 風格逐頁修改 UI。
+- 第一步（Pixel 控制）：target 的 `pages/control.html`＋`fw/control_panel.json` → **`pixel_controller.html`／`pixel_controller.json`**；meta／標題／頁頭 → **Pixel 控制**；`project.json` page id／file／title 跟新、移除舊 `control→control_panel` bind；`home` 的 on_press 同 `data-page` 改指 `pixel_controller`。版面內容不變：RenderDock 模式輪＋亮度 20/31＋計時卡（＝舊 project control_panel 功能／新 firmware pixel_controller）。
+- **驗**：`pytest test_lvgl_studio.py` 14 passed；headless：home Enter → `p=pixel_controller`，左右兩邊標題「Pixel 控制」無方框。
+- **未改**：其餘 8 個子頁內容／page id 對應（PixelLab 3 頁、remote、now_setting、settings、ports、system）仍待逐頁做。

@@ -132,7 +132,7 @@
             "id": "row_pixel_controller",
             "on_press": {
               "action": "page.enter",
-              "arg": "control"
+              "arg": "pixel_controller"
             },
             "children": [
               {

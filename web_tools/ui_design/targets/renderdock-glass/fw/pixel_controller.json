@@ -1,8 +1,8 @@
 {
   "version": 1,
   "meta": {
-    "id": "control_panel",
-    "title": "控制面板",
+    "id": "pixel_controller",
+    "title": "Pixel 控制",
     "icon": "sliders-horizontal",
     "desc": "模式·亮度·計時",
     "order": 1,
@@ -62,7 +62,7 @@
       },
       {
         "type": "label",
-        "text": "控制面板",
+        "text": "Pixel 控制",
         "x": 12,
         "y": 8,
         "font": "zh_s",
