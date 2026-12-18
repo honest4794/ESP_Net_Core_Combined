@@ -457,14 +457,6 @@
           }
         ],
         "id": "btn_4"
-      },
-      {
-        "type": "label",
-        "text": "套用 = 唯一改 peer 表",
-        "x": 12,
-        "y": 214,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
       }
     ]
   },

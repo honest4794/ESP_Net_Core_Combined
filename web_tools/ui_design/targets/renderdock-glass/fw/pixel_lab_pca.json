@@ -251,22 +251,6 @@
             }
           }
         ]
-      },
-      {
-        "type": "label",
-        "text": "16 通道 · 12-bit · 0-4095",
-        "x": 12,
-        "y": 182,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
-      },
-      {
-        "type": "label",
-        "text": "掃描 I2C → 目標清單 → 通道 / ALL → 套用",
-        "x": 12,
-        "y": 198,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
       }
     ]
   },

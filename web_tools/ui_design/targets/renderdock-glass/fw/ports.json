@@ -321,14 +321,6 @@
             "color": "0x8B95A8"
           }
         ]
-      },
-      {
-        "type": "label",
-        "text": "由 system.json 決定 · reboot 生效",
-        "x": 12,
-        "y": 214,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
       }
     ]
   },

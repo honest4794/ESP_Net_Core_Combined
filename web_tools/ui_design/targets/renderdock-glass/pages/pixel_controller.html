@@ -97,7 +97,6 @@
   </div>
 
   <div class="row" style="margin-top:auto;flex:0 0 auto">
-    <span class="mono" style="font-size:7px;color:#5f6b7f" id="hint">旋鈕選區塊 · 確認調整 · 返回</span>
     <div class="grow"></div>
     <span class="mono" style="font-size:7px;color:#5f6b7f">heap 98K</span>
   </div>
@@ -118,9 +117,6 @@
       $("#dotPrev").className = "dot" + (prevIdx === active ? " on" : "");
       $("#dotCur").className = "dot" + (cursor === active ? " on" : "");
       $("#dotNext").className = "dot" + (nextIdx === active ? " on" : "");
-      $("#hint").textContent = (cursor === active)
-        ? "旋鈕選區塊 · 確認調整 · 返回"
-        : "現在：" + MODES[active] + " · 確認切換";
     }
     // 兩個行大小各自量度「最長模式名」，固定每行寬度：點唔會因文字長短而跳，但大小差保留弧形
     function measureCells() {

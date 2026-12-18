@@ -298,14 +298,6 @@
             "color": "0xE9EEF7"
           }
         ]
-      },
-      {
-        "type": "label",
-        "text": "Wi-Fi 切換即時 · 其餘唯讀",
-        "x": 12,
-        "y": 190,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
       }
     ]
   },

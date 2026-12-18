@@ -25303,3 +25303,10 @@ records CRC。原本 §7.781 嘅限制不變。
 - 上次 pixel_lab_pca 同 RGB/APA 一樣只有 IO／INDEX／bars；今次按舊 `pixel_lab_pca.py` 改：左「目標」清單（0x40 選中／0x41／0x70 廣播）＋掃描；右 IO／通道 ALL／輸出 2048 / 4095＋bar；footer「16 通道 · 12-bit · 0-4095」「掃描 I2C → 目標清單 → 通道 / ALL → 套用」。
 - `0–4095` 個 en dash 唔在 zh_s→改 ASCII `-`；test_lvgl_studio **14 passed**；headless p=pixel_lab_pca 返啱、layout 無溢出。
 - 未做：pixel_controller 未搬舊 control_panel 嘅「拍攝（Bit7）／可動（Bit6）／模式上下鍵」等，留待同用家討論。
+
+### 7.810 2026-12-19（用家：清走全部底部多餘描述文字）
+
+- 用家：「『套用 = 唯一改 peer 表』全部底部呢啲額外描述文字我都不要，根本沒有意義」。
+- 清走（fw JSON＋HTML 兩邊）：now_setting「套用 = 唯一改 peer 表」；pixel_lab_rgb／apa「旋鈕選 INDEX · 確認套用」＋底部 WS2812 小字；pixel_lab_pca「16 通道 · 12-bit · 0-4095」／「掃描 I2C → … → 套用」；ports「由 system.json 決定 · reboot 生效」；remote「掃描 0x100D · 綁定 0x1016」／「清單 0x3101 · 細節 0x3107」；settings「Wi-Fi 切換即時 · 其餘唯讀」；system「sys.heap · sys.frame_ms · sys.uptime」。
+- pixel_controller HTML 亦刪咗底部 hint「旋鈕選區塊 · 確認調整 · 返回」＋對應 draw() 嘅 `#hint` 更新（免得 null）。heap 98K 係讀數，保留。
+- 驗：掃描 fw 所有 label 再無 y≥180 嘅文字；test_lvgl_studio 14 passed；now_setting／remote 截圖已無 footer。

@@ -385,22 +385,6 @@
           }
         ],
         "id": "btn_4"
-      },
-      {
-        "type": "label",
-        "text": "掃描 0x100D · 綁定 0x1016",
-        "x": 12,
-        "y": 198,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
-      },
-      {
-        "type": "label",
-        "text": "清單 0x3101 · 細節 0x3107",
-        "x": 12,
-        "y": 212,
-        "font": "zh_s",
-        "color": "0x5F6B7F"
       }
     ]
   },
