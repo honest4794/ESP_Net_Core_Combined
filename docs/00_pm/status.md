@@ -25261,3 +25261,12 @@ records CRC。原本 §7.781 嘅限制不變。
 - **閘**：`web_tools/webmaster/tests/test_lvgl_studio.py::test_renderdock_target_fw_glyph_coverage`（逐 label 對佢用嘅 zh／zh_s／icon 字型檢查）＋鎖 個功能 三個字。
 - **驗證**：`pytest tests/test_lvgl_studio.py` **14 passed**；WebMaster 全套 **407 passed／1 skipped**；host **46/46**；ui_spec check 10 pages（firmware）／12 pages（work area）0 err；baseline OK。headless Chrome（Playwright）載入 URL → iframe 係 index_20261219a、真 LVGL 顯示「7 個功能頁 · 旋鈕選頁」無方框。Chrome 用戶 window 要 refresh 一次。
 - **firmware build**：字型改動後 macOS `idf=v6.1.1` ModeTest build rc=0（34 s）→ **1,698,416 B（0x19ea70）**、sha256 `96d227a4…e16c26`、`fw=01a047ef-dirty`；比上一顆 +256 B（等於字型大咗）。未 OTA：板仍 `bea8a4d1-dirty`／`bd8d42c7`（現有頁冇用呢 3 個字）。
+
+### 7.805 2026-12-19（網頁版 LVGL 模擬器首頁列表對齊：7→9 頁，同 firmware 一致）
+
+- **用家指出**：RenderDock 模擬器首頁仍係 7 行舊列表（控制面板／Pixel 實驗／PixelLab／網路／遠端遙控／系統狀態／設定），同 firmware 10 頁（launcher＋9）對唔上；用家話「兩邊列表要一樣」。
+- **改**：`web_tools/ui_design/targets/renderdock-glass/fw/home.json`＋`pages/home.html` 兩邊：
+  - 頁數 7→**9**、副標「9 個功能頁 · 旋鈕選頁」；menu 9 行按 firmware launcher 次序＝**Pixel 控制 → PixelLab PWM → PixelLab RGB → PixelLab APA → 遠端遙控 → ESP-NOW 設定 → 系統設定 → 線路／路由 → 系統狀態**；title／desc 用 firmware meta；icon 用 icons_16 已有 glyph；舊 chips 移除。
+  - `fw/home.json` `nav` 同步 9 行（row id 跟 page id）；`on_press` 暫時映射去現有設計頁（control→control、pixel_lab_*→lab、now_setting／ports→network、system→status）；子頁內容／頁名未逐一改（留待 UI 慢慢調）。
+- **驗**：pytest test_lvgl_studio.py 14 passed；headless Chrome 左真 LVGL＋右 HTML 都見 **9 個功能頁**、9 行、無方框；字型 coverage test 過。
+- 未改 firmware、未 build／OTA。

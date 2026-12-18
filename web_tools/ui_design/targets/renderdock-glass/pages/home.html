@@ -25,10 +25,10 @@
 <div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:6px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
   <div class="row" style="gap:8px;flex:0 0 auto">
     <div class="mono" style="width:28px;height:28px;border-radius:50%;border:2px solid #3ddc97;
-      display:grid;place-items:center;font-size:12px;font-weight:700">7</div>
+      display:grid;place-items:center;font-size:12px;font-weight:700">9</div>
     <div style="line-height:1.15">
       <div style="font-size:14px;font-weight:700">控制台</div>
-      <div style="font-size:8px;color:#8b95a8">7 個功能頁 · 旋鈕選頁</div>
+      <div style="font-size:8px;color:#8b95a8">9 個功能頁 · 旋鈕選頁</div>
     </div>
   </div>
 
@@ -37,71 +37,82 @@
     <div class="item" data-page="control" data-nav>
       <div class="ico" style="background:#42c2ff26;border:1px solid #42c2ff40;color:#9fdcff">⚙</div>
       <div class="txt">
-        <div class="t">控制面板</div>
-        <div class="d">模式 · 計時 · 亮度</div>
+        <div class="t">Pixel 控制</div>
+        <div class="d">模式 · 亮度 · 計時</div>
       </div>
       <div class="grow"></div>
-
-      <span class="ch">›</span>
-    </div>
-    <div class="item" data-page="pixel" data-nav>
-      <div class="ico" style="background:#f5a83c26;border:1px solid #f5a83c40;color:#f5c98a">✦</div>
-      <div class="txt">
-        <div class="t">Pixel 實驗</div>
-        <div class="d">12 模式 · Sweet Rain</div>
-      </div>
-      <div class="grow"></div>
-      <span class="chip" style="color:#42c2ff;background:#42c2ff18;border-color:#42c2ff40">12</span>
       <span class="ch">›</span>
     </div>
     <div class="item" data-page="lab" data-nav>
-      <div class="ico" style="background:#6d5bd033;border:1px solid #6d5bd055;color:#d3c2ff">◉</div>
+      <div class="ico" style="background:#6d5bd026;border:1px solid #6d5bd040;color:#d3c2ff">◉</div>
       <div class="txt">
-        <div class="t">PixelLab</div>
-        <div class="d">RGB · APA · PWM</div>
+        <div class="t">PixelLab PWM</div>
+        <div class="d">PCA9685 16 通道</div>
       </div>
       <div class="grow"></div>
-
       <span class="ch">›</span>
     </div>
-    <div class="item" data-page="network" data-nav>
-      <div class="ico" style="background:#3ddc9726;border:1px solid #3ddc9740;color:#8ff0c6">⌁</div>
+    <div class="item" data-page="lab" data-nav>
+      <div class="ico" style="background:#6d5bd026;border:1px solid #6d5bd040;color:#d3c2ff">✦</div>
       <div class="txt">
-        <div class="t">網路</div>
-        <div class="d">Wi-Fi · ESP-NOW</div>
+        <div class="t">PixelLab RGB</div>
+        <div class="d">WS2812 實驗</div>
       </div>
       <div class="grow"></div>
-      <span class="chip" style="color:#3ddc97;background:#3ddc9718;border-color:#3ddc9740">已連</span>
+      <span class="ch">›</span>
+    </div>
+    <div class="item" data-page="lab" data-nav>
+      <div class="ico" style="background:#6d5bd026;border:1px solid #6d5bd040;color:#d3c2ff">◉</div>
+      <div class="txt">
+        <div class="t">PixelLab APA</div>
+        <div class="d">APA102 實驗</div>
+      </div>
+      <div class="grow"></div>
       <span class="ch">›</span>
     </div>
     <div class="item" data-page="remote" data-nav>
       <div class="ico" style="background:#42c2ff26;border:1px solid #42c2ff40;color:#9fdcff">⇄</div>
       <div class="txt">
         <div class="t">遠端遙控</div>
-        <div class="d">usb0 · Sync Breath</div>
+        <div class="d">link 狀態 · 配對</div>
       </div>
       <div class="grow"></div>
-      <span class="chip" style="color:#42c2ff;background:#42c2ff18;border-color:#42c2ff40">同步</span>
+      <span class="ch">›</span>
+    </div>
+    <div class="item" data-page="network" data-nav>
+      <div class="ico" style="background:#3ddc9726;border:1px solid #3ddc9740;color:#8ff0c6">⌁</div>
+      <div class="txt">
+        <div class="t">ESP-NOW 設定</div>
+        <div class="d">頻道 · 節點</div>
+      </div>
+      <div class="grow"></div>
+      <span class="ch">›</span>
+    </div>
+    <div class="item" data-page="settings" data-nav>
+      <div class="ico" style="background:#aeb6c426;border:1px solid #aeb6c440;color:#aeb6c4">☰</div>
+      <div class="txt">
+        <div class="t">系統設定</div>
+        <div class="d">網路 · 設定</div>
+      </div>
+      <div class="grow"></div>
+      <span class="ch">›</span>
+    </div>
+    <div class="item" data-page="network" data-nav>
+      <div class="ico" style="background:#3ddc9726;border:1px solid #3ddc9740;color:#8ff0c6">⌁</div>
+      <div class="txt">
+        <div class="t">線路／路由</div>
+        <div class="d">NC4 連線 · 通道</div>
+      </div>
+      <div class="grow"></div>
       <span class="ch">›</span>
     </div>
     <div class="item" data-page="status" data-nav>
       <div class="ico" style="background:#b18cff26;border:1px solid #b18cff40;color:#d3c2ff">▤</div>
       <div class="txt">
         <div class="t">系統狀態</div>
-        <div class="d">管線 · 記憶體</div>
+        <div class="d">heap · 節拍</div>
       </div>
       <div class="grow"></div>
-      <span class="chip" style="color:#3ddc97;background:#3ddc9718;border-color:#3ddc9740">正常</span>
-      <span class="ch">›</span>
-    </div>
-    <div class="item" data-page="settings" data-nav>
-      <div class="ico" style="background:#ffffff10;border:1px solid #ffffff18;color:#aeb6c4">☰</div>
-      <div class="txt">
-        <div class="t">設定</div>
-        <div class="d">亮度 · 主題 · OSD</div>
-      </div>
-      <div class="grow"></div>
-
       <span class="ch">›</span>
     </div>
     </div>

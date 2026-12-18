@@ -187,7 +187,7 @@ web_tools/ui_design/targets/<項目>/
   用品牌綠，同控制面板 wasm harness 一致）；唔寫就落 theme `primary`。編輯調整中
   仍然係琥珀色（warning）。真 LVGL 用 `lv_layer_top()` 上嘅圓角框。
 - **滾動容器**：`obj` 加 `"scroll": true` 就係 scroll viewport（子座標＝內容座標）：
-  wasm viewport clip、內建 content obj 捲動；focus 走出範圍自動捲。主頁 7 行選單
+  wasm viewport clip、內建 content obj 捲動；focus 走出範圍自動捲。主頁 9 行選單
   就係用呢個機制（一屏 4 行＋第 5 行露少少）。
 - **動畫（2026-12-09 補回）**：焦點框呼吸光環（border opacity 140↔255、700 ms
   來回）＋換焦點 260 ms ease-out-back 滑動（所有頁）；控制面板模式輪 190 ms
