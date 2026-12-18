@@ -1,5 +1,5 @@
 {
-  "_comment": "PixelLab pwm（RenderDock）—參考舊 pixel_lab_pwm 功能：IO／INDEX／呼吸＋選中。",
+  "_comment": "PixelLab PWM（RenderDock）—舊 pixel_lab_pca：目標清單（0x40／0x41／0x70 廣播）＋IO＋通道 ALL＋輸出 2048/4095＋掃描。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -8,7 +8,7 @@
     "icon": "gauge",
     "desc": "PCA9685 16 通道",
     "order": 2,
-    "accent": "0xD97706"
+    "accent": "0x6D5BD0"
   },
   "root": {
     "type": "screen",
@@ -88,8 +88,95 @@
         "type": "obj",
         "x": 12,
         "y": 44,
-        "w": 296,
-        "h": 132,
+        "w": 104,
+        "h": 128,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "目標",
+            "x": 8,
+            "y": 4,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "x": 4,
+            "y": 20,
+            "w": 96,
+            "h": 22,
+            "style": {
+              "bg": "0xD97706",
+              "opa": 18,
+              "radius": 8,
+              "border": 1,
+              "border_color": "0xD97706",
+              "border_opa": 45
+            },
+            "id": "tgt_0",
+            "children": [
+              {
+                "type": "label",
+                "text": "0x40",
+                "x": 8,
+                "y": 2,
+                "font": "zh_s",
+                "color": "0xF0B35A"
+              },
+              {
+                "type": "label",
+                "text": "",
+                "x": 0,
+                "y": 0,
+                "font": "zh_s",
+                "color": "0x8B95A8"
+              }
+            ]
+          },
+          {
+            "type": "label",
+            "text": "0x41",
+            "x": 12,
+            "y": 48,
+            "font": "zh_s",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "label",
+            "text": "0x70 廣播",
+            "x": 12,
+            "y": 72,
+            "font": "zh_s",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "label",
+            "text": "掃描",
+            "x": 8,
+            "y": 106,
+            "font": "zh_s",
+            "color": "0xD97706"
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "x": 124,
+        "y": 44,
+        "w": 184,
+        "h": 128,
         "style": {
           "bg": "0x121722",
           "opa": 204,
@@ -106,119 +193,57 @@
           {
             "type": "label",
             "text": "IO",
-            "x": 10,
-            "y": 8,
+            "x": 8,
+            "y": 4,
             "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
             "text": "—",
-            "x": 10,
-            "y": 20,
-            "font": "zh",
+            "x": 8,
+            "y": 18,
+            "font": "zh_s",
             "color": "0xE9EEF7"
           },
           {
             "type": "label",
-            "text": "選取 INDEX",
-            "x": 168,
-            "y": 8,
+            "text": "通道",
+            "x": 8,
+            "y": 44,
             "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "0",
-            "x": 168,
-            "y": 20,
+            "text": "ALL",
+            "x": 8,
+            "y": 58,
             "font": "zh",
-            "color": "0xD97706"
+            "color": "0xF0B35A"
           },
           {
             "type": "label",
-            "text": "/ 16",
-            "x": 190,
-            "y": 24,
-            "font": "zh_s",
-            "color": "0x5F6B7F"
-          },
-          {
-            "type": "obj",
-            "x": 246,
-            "y": 10,
-            "w": 40,
-            "h": 20,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 18,
-              "radius": 10,
-              "border": 1,
-              "border_color": "0x3DDC97",
-              "border_opa": 60
-            },
-            "children": [
-              {
-                "type": "label",
-                "text": "呼吸",
-                "font": "zh_s",
-                "color": "0x3DDC97",
-                "align": "center"
-              }
-            ]
-          },
-          {
-            "type": "label",
-            "text": "呼吸",
-            "x": 10,
-            "y": 52,
+            "text": "輸出",
+            "x": 8,
+            "y": 82,
             "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "0%",
-            "x": 258,
-            "y": 52,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "id": "breath_bar",
-            "x": 10,
-            "y": 68,
-            "w": 276,
-            "h": 6,
-            "style": {
-              "bg": "0x1F242C",
-              "radius": 3,
-              "border": 0
-            }
-          },
-          {
-            "type": "label",
-            "text": "選中",
-            "x": 10,
-            "y": 80,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "0%",
-            "x": 258,
-            "y": 80,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "id": "sel_bar",
-            "x": 10,
+            "text": "2048 / 4095",
+            "x": 8,
             "y": 96,
-            "w": 276,
-            "h": 6,
+            "font": "zh",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "obj",
+            "x": 8,
+            "y": 116,
+            "w": 168,
+            "h": 5,
             "style": {
               "bg": "0x1F242C",
               "radius": 3,
@@ -229,38 +254,25 @@
       },
       {
         "type": "label",
-        "text": "旋鈕選 INDEX · 確認套用",
+        "text": "16 通道 · 12-bit · 0-4095",
         "x": 12,
         "y": 182,
         "font": "zh_s",
         "color": "0x5F6B7F"
       },
       {
-        "type": "obj",
-        "id": "idx_box",
-        "x": 160,
-        "y": 50,
-        "w": 80,
-        "h": 28,
-        "style": {
-          "bg": "0xFFFFFF",
-          "opa": 0,
-          "border": 0
-        }
+        "type": "label",
+        "text": "掃描 I2C → 目標清單 → 通道 / ALL → 套用",
+        "x": 12,
+        "y": 198,
+        "font": "zh_s",
+        "color": "0x5F6B7F"
       }
     ]
   },
   "nav": [
     {
-      "id": "idx_box",
-      "kind": "row"
-    },
-    {
-      "id": "breath_bar",
-      "kind": "row"
-    },
-    {
-      "id": "sel_bar",
+      "id": "tgt_0",
       "kind": "row"
     }
   ]

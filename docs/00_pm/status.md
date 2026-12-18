@@ -25297,3 +25297,9 @@ records CRC。原本 §7.781 嘅限制不變。
 - **字型**：新頁缺 22 個 zh_s 字（—份作其名單操新更標目秒細綁置裝解讀象身餘＝）＋前面 7 個（→取吸呼套決由）→ zh_s **267** 字、**18,516 B**；wasm data **183,727 B** → **index_20261219d.***；script ?v=20261219e；兩邊 baseline 重生。
 - **溢出修正**：remote 底部 2 行、system footer 縮短、settings 裝置 ID 改 0x9830；再截圖無水平 scrollbar。
 - 驗證：test_lvgl_studio **14 passed**；ui_spec check 10／12 pages 0 err；Playwright 4 頁深層連結返啱；未 build／未 OTA。
+
+### 7.809 2026-12-19（PixelLab PWM 頁改為舊 PCA 功能：目標清單／通道 ALL／輸出 0-4095）
+
+- 上次 pixel_lab_pca 同 RGB/APA 一樣只有 IO／INDEX／bars；今次按舊 `pixel_lab_pca.py` 改：左「目標」清單（0x40 選中／0x41／0x70 廣播）＋掃描；右 IO／通道 ALL／輸出 2048 / 4095＋bar；footer「16 通道 · 12-bit · 0-4095」「掃描 I2C → 目標清單 → 通道 / ALL → 套用」。
+- `0–4095` 個 en dash 唔在 zh_s→改 ASCII `-`；test_lvgl_studio **14 passed**；headless p=pixel_lab_pca 返啱、layout 無溢出。
+- 未做：pixel_controller 未搬舊 control_panel 嘅「拍攝（Bit7）／可動（Bit6）／模式上下鍵」等，留待同用家討論。
