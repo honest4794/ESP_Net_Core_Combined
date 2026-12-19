@@ -508,7 +508,7 @@ def test_renderdock_simulator_flow_wiring():
 
 
 def test_renderdock_pwm_visual_details():
-    """PWM v6 設計：兩排 ×8 的 16 路亮度 bar（00–07／08–15），冇中央假 IC；
+    """PWM v7 設計：橫向 DIP-16 晶片（8 上／8 下腳位圍住本體、pin1 cyan dot），
     回原稿簡潔玻璃卡、target 次序／文字／HTML 鏡像要鎖住。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
@@ -523,29 +523,32 @@ def test_renderdock_pwm_visual_details():
         stack.extend(n.get("children") or [])
     labels = {n.get("text") for n in by_id.values() if n.get("type") == "label"}
 
-    # Focus 框包住成個 brightness 區（ALL/%、16 個號碼、16 支 bar）。
+    # Focus 框包住成個 DIP 晶片（ALL/%、16 個號碼、16 支腳位、本體）。
     fan = by_id["pca_channel_txt"]
-    assert (fan["w"], fan["h"]) == (176, 123)
+    assert (fan["w"], fan["h"]) == (152, 120)
     assert fan["type"] == "obj" and not (fan.get("children") or [])
-    assert "pca_die" not in by_id, "中間嘅假 IC die 已經拿走"
-    # 16 支腳位：2 排 ×8（上 00-07／下 08-15），fill 由底邊向上長。
+    body = by_id["pca_die"]
+    assert (body["w"], body["h"]) == (144, 40)
+    assert body["style"]["bg"] == "0x1A2333"
+    assert body["style"]["bg2"] == "0x0B111B"
+    # 16 支腳位：8 上（00-07）＋8 下（08-15），fill 由本體邊向外長。
     for i in range(16):
         top = i < 8
-        cx = 22 + 20 * (i % 8)
+        cx = 29 + 18 * (i % 8)
         t = by_id[f"pca_cell_t{i}"]
         f = by_id[f"pca_cell_f{i}"]
         lbl = by_id[f"pca_ch_lbl_{i}"]
         assert (t["w"], t["h"]) == (8, 20), (i, t)
-        assert t["x"] == cx - 4 and t["y"] == (72 if top else 116)
+        assert t["x"] == cx - 4 and t["y"] == (40 if top else 104)
         assert (f["w"], f["h"]) == (6, 9), (i, f)
-        assert f["x"] == cx - 3 and f["y"] == (82 if top else 126)
+        assert f["x"] == cx - 3 and f["y"] == (50 if top else 105)
         assert lbl["text"] == f"{i:02d}" and lbl["font"] == "zh_s"
-        assert lbl["y"] == (56 if top else 100)
+        assert lbl["x"] == cx - 7 and lbl["y"] == (24 if top else 126)
     assert by_id["pca_channel_val"]["font"] == "numL"
     assert by_id["pca_channel_val"]["text"] == "ALL"
     assert by_id["pca_pct_val"]["text"] == "50%"
-    assert (by_id["pca_channel_val"]["x"], by_id["pca_channel_val"]["y"]) == (10, 20)
-    assert (by_id["pca_pct_val"]["x"], by_id["pca_pct_val"]["y"]) == (144, 29)
+    assert (by_id["pca_channel_val"]["x"], by_id["pca_channel_val"]["y"]) == (14, 6)
+    assert (by_id["pca_pct_val"]["x"], by_id["pca_pct_val"]["y"]) == (100, 15)
     assert by_id["pca_output_val"]["text"] == "2048 / 4095"
     assert by_id["pca_io_txt"]["text"] == "I2C0"
     assert {"00", "07", "08", "15", "每路亮度"} <= labels
@@ -567,9 +570,8 @@ def test_renderdock_pwm_visual_details():
     # HTML 設計稿要鏡返同一結構（right preview 同 left wasm 對得上）。
     html = (root / "pages" / "pixel_lab_pca.html").read_text(encoding="utf-8")
     for token in ("每路亮度", "0x40", "0x41", "0x70 廣播", "I2C0",
-                  "readall", "readpct", "50%", "2048 / 4095"):
+                  "readall", "readpct", "chipbody", "50%", "2048 / 4095"):
         assert token in html, f"pixel_lab_pca.html 缺少 {token!r}"
-    assert 'class="die"' not in html and "die-channel" not in html
     assert html.count('class="pin-num"') == 16
     assert html.count('class="pin-t"') == 16
     assert html.count('class="pin-f"') == 16

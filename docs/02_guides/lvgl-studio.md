@@ -188,13 +188,14 @@ web_tools/ui_design/targets/<項目>/
   - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
     之後旋鈕即改（目標 0..2、channel ALL↔15 一圈、output 0..4095 每次 ±128）。
     版面回到原稿嘅簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
-    右卡係 **2×8 亮度矩陣**（冇中央假 IC）：header `每路亮度`＋`I2C0`；22px
-    `numL` `ALL`／channel 左、12px % 右；16 支 track 上排 00–07／下排 08–15（8×20），
-    fill 6px 闊由底向上長（內高 18；ALL 全亮、單 channel 只亮所選、號碼 amber／muted）；
-    bottom output `2048 / 4095`＋bar；amber badge 跟原稿。Focus wrapper
-    `pca_channel_txt` 176×123（y21）包住 ALL/%＋16 號碼＋16 支 bar（唔遮 caption）。
-    掃描中按鈕轉「掃描中...」、badge「掃描中」。
-    **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、2×8 直立格、中央 die。
+    右卡係 **橫向 DIP-16 晶片**：header `每路亮度`＋`I2C0`；8 支上腳 00–07／
+    8 支下腳 08–15（8×20 track）圍住 144×40 暗玻璃 body（x20,y62，pin1 cyan dot）；
+    body 內 22px `numL` `ALL`／channel 左＋12px % 右。fill 6px 闊由本體邊向外
+    （上 y=59-h／下 y=105；初始 50%＝9px）；ALL 全亮、單 channel 只亮所選、
+    號碼 amber／muted。Focus wrapper `pca_channel_txt` 152×120（x16,y22）
+    包住讀數＋16 號碼＋腳位＋body，唔遮 caption。bottom output 2048 / 4095＋bar；
+    amber badge 跟原稿。掃描中按鈕轉「掃描中...」、badge「掃描中」。
+    **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、2×8 直立格。
   - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
     confirm 係冪等確認（唔再加 index）。`settings` 嘅 Wi-Fi、`now_setting` 開關、
     各頁掣／掃描都係 confirm 即做（冇 editing）。

@@ -587,8 +587,8 @@ window.LvglStudio = (function () {
 
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
-  // 2026-12-20 v6：16 支腳位排成 2 排 ×8（上 00–07／下 08–15），無 die
-  // 裝飾；fill 由底邊向上長。channel 係 ALL → 00..15 → ALL 一圈。
+  // 2026-12-20 v7：橫向 DIP-16 封裝（8 上／8 下腳位包住晶片本體），fill
+  // 由本體邊向外長。channel 係 ALL → 00..15 → ALL 一圈。
   const PCA_BAR_W = 164;
   const PCA_PIN_CENTERS = [22, 42, 62, 82, 102, 122, 142, 162];
   let pcaScanTimer = 0;
@@ -662,7 +662,7 @@ window.LvglStudio = (function () {
       const fill = fwNodeById(doc, `pca_cell_f${i}`);
       if (fill) {
         fill.h = h;
-        fill.y = top ? (91 - h) : (135 - h);
+        fill.y = top ? (59 - h) : 105;
         fill.style.bg = active ? "0xD97706" : "0xE4B05C";
       }
       const track = fwNodeById(doc, `pca_cell_t${i}`);
