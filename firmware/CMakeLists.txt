@@ -63,6 +63,11 @@ endif()
 #     指令＋nc_net_raw（rawbench）；
 #   · 宿主能力（ncm loader／WAMR）→ components/sys/ncm（自己喺 CMakeLists gate tests）。
 option(NC_ENABLE_TESTS "測試元件（components/<層>/test_*）" OFF)
+# WAMR Kconfig 只喺 tests（sw/plugin＋sys/ncm）先存在；相關 defaults 亦只
+# 喺 tests 追加，release configure 唔會再出「unknown kconfig symbol」。
+if(NC_ENABLE_TESTS AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
+endif()
 # 測試 ID（分類；**只在 NC_ENABLE_TESTS=ON 時有意義**）：
 #   0 = 公共（所有 build 都收，永遠允許）
 #   1 = measure    2 = network    3 = pixel    4 = ncm    5..7 保留
@@ -207,7 +212,7 @@ project(esp_net_core)
 # 已補過唔會再改（唔會令 WAMR 每次 configure 都重新編譯）。
 # 詳情同四個補丁位見 tools/patch_wamr.py 頂部註解。
 set(_nc_wamr_dir "${CMAKE_CURRENT_LIST_DIR}/managed_components/espressif__wasm-micro-runtime")
-if(NOT CMAKE_SCRIPT_MODE_FILE AND EXISTS "${_nc_wamr_dir}")
+if(NOT CMAKE_SCRIPT_MODE_FILE AND NC_ENABLE_TESTS AND EXISTS "${_nc_wamr_dir}")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         execute_process(

@@ -46,7 +46,16 @@ artifacts/
 **`firmware/` 不再產生 `build/`、`build_p4/`、`build_p4c6/`、`sdkconfig`。**
 每塊板的 `sdkconfig` 在 `artifacts/build/<chip>_<board>/sdkconfig`，所以多塊板可以
 並存、不用每次切 target。`python3 make.py clean` 會清掉整個 `artifacts/build/`
-以及舊的 `firmware/build*`／`sdkconfig*`。
+以及舊的 `firmware/build*`／`firmware/sdkconfig*`，仲有更早期留喺 repo 根嘅
+`build/`／`build_*`／`sdkconfig*`／`managed_components/`／`dependencies.lock`
+（`artifacts/` 嘅 `.bin`、證據同 logs 唔會清）。`make.py doctor` 會逐項列出呢啲
+「舊建置殘留」。
+
+WAMR 只喺 `NC_ENABLE_TESTS=ON` 嘅建置先存在，佢嘅 Kconfig defaults 放喺
+`firmware/sdkconfig.tests.defaults`（只喺 tests 追加）；release 唔會再見到
+「unknown kconfig symbol WAMR_*」。如果 `firmware/managed_components/` 出現
+release 唔用嘅舊 `espressif__wasm-micro-runtime`，CMake 會報 unexpected files；
+刪咗佢就得，下次 `--tests` 建置會按 manifest 再 fetch。
 
 前提是第 2 節裝好了、第 3 節的地雷修過了。
 
@@ -333,6 +342,7 @@ python3 tools/nc4_log.py --port /dev/cu.usbmodem*
 | **WSL 建置 0 秒失敗、log 得一行** | 揀了 repo 內 `.idf/esp-idf`（CRLF，bash 讀唔到） | `IDF_PATH=/home/user/esp/esp-idf python3 make.py build <board>`（見 §5.4） |
 | **`ota.py`：`could not open port 'COM11': PermissionError`** | WebMaster server 佔住埠（single-owner） | 停 server／`POST /api/port/release`；或經 `POST /api/flash/esptool`（見 §5.4） |
 | **自己寫工具讀 log 之後板子「死咗」** | pyserial `open()` 寫 DTR／RTS = reset 序列 | 用 `nc4_demux.open_serial()`（見 §5.4） |
+| **CMake Warning：`1 unexpected files and directories were found in the "managed_components" directory: espressif__wasm-micro-runtime`** | tests-only 嘅 WAMR 係之前 `--tests` 或舊 build 留低；release 嘅 dependency graph 冇佢 | 刪 `firmware/managed_components/espressif__wasm-micro-runtime`；下次 `--tests` 建置會按 manifest 再 fetch（WAMR Kconfig 只放 tests defaults） |
 
 ---
 

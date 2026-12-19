@@ -244,8 +244,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--quick", action="store_true", help="跳過慢檢查（idf.py / esptool）")
     p.set_defaults(fn=cmd_doctor)
 
-    p = sub.add_parser("clean", help="清掉 artifacts/build/、舊 firmware/build* 與 sdkconfig")
-    p.add_argument("--all", action="store_true", help="連 managed_components / dependencies.lock 一起清")
+    p = sub.add_parser("clean", help="清掉 artifacts/build/ 與舊版 build*／sdkconfig 殘留")
+    p.add_argument("--all", action="store_true",
+                   help="連現用 firmware/managed_components / dependencies.lock 一起清（下次 build 重抓）")
     p.set_defaults(fn=cmd_clean)
 
     p = sub.add_parser("outputs", help="列出歷史產物")

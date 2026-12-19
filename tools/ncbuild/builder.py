@@ -315,12 +315,12 @@ def monitor(cfg: dict, board_query: str | None, port: str | None = None,
 
 def clean(cfg: dict, full: bool = False) -> int:
     targets = [env.build_root(cfg)]
-    # 舊版（或手動 idf.py -B build_p4）留在 firmware/ 的產物；一次清掉，
-    # 之後 make.py 只會在 artifacts/build/ 之下建立。
-    targets += sorted(env.FIRMWARE.glob("build*"))
-    targets += [env.FIRMWARE / "sdkconfig", env.FIRMWARE / "sdkconfig.old"]
+    # 舊版（或手動 idf.py -B build_p4）留在 firmware/ 同 repo 根的產物；
+    # 一次清掉，之後 make.py 只會在 artifacts/build/ 之下建立。
+    targets += env.legacy_build_residue()
     if full:
         targets += [env.FIRMWARE / "managed_components", env.FIRMWARE / "dependencies.lock"]
+    targets = list(dict.fromkeys(targets))
     for p in targets:
         if p.exists():
             if p.is_dir():
