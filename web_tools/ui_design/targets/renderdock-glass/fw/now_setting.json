@@ -72,9 +72,11 @@
             "text": "射頻 ON",
             "font": "zh_s",
             "color": "0x3DDC97",
-            "align": "center"
+            "align": "center",
+            "id": "now_badge_txt"
           }
-        ]
+        ],
+        "id": "now_badge"
       },
       {
         "type": "obj",
@@ -109,9 +111,12 @@
             "x": 8,
             "y": 15,
             "font": "zh",
-            "color": "0x3DDC97"
+            "color": "0x3DDC97",
+            "id": "now_enable_val"
           }
-        ]
+        ],
+        "id": "now_enable",
+        "on_press": "now.toggle_enable"
       },
       {
         "type": "obj",
@@ -146,9 +151,12 @@
             "x": 8,
             "y": 15,
             "font": "zh",
-            "color": "0x3DDC97"
+            "color": "0x3DDC97",
+            "id": "now_channel_val"
           }
-        ]
+        ],
+        "id": "now_channel",
+        "on_press": "now.channel_step"
       },
       {
         "type": "obj",
@@ -183,9 +191,12 @@
             "x": 8,
             "y": 15,
             "font": "zh",
-            "color": "0x8B95A8"
+            "color": "0x8B95A8",
+            "id": "now_encrypt_val"
           }
-        ]
+        ],
+        "id": "now_encrypt",
+        "on_press": "now.toggle_encrypt"
       },
       {
         "type": "label",
@@ -193,7 +204,8 @@
         "x": 12,
         "y": 64,
         "font": "zh_s",
-        "color": "0x8B95A8"
+        "color": "0x8B95A8",
+        "id": "now_opt_count"
       },
       {
         "type": "label",
@@ -201,7 +213,8 @@
         "x": 166,
         "y": 64,
         "font": "zh_s",
-        "color": "0x8B95A8"
+        "color": "0x8B95A8",
+        "id": "now_sel_count"
       },
       {
         "type": "obj",
@@ -228,7 +241,12 @@
             "x": 10,
             "y": 6,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "opt_lbl_0",
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "0"
+            }
           },
           {
             "type": "label",
@@ -244,7 +262,12 @@
             "x": 10,
             "y": 32,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "opt_lbl_1",
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "1"
+            }
           },
           {
             "type": "label",
@@ -260,7 +283,12 @@
             "x": 10,
             "y": 58,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "opt_lbl_2",
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "2"
+            }
           },
           {
             "type": "label",
@@ -270,7 +298,8 @@
             "font": "zh_s",
             "color": "0x5F6B7F"
           }
-        ]
+        ],
+        "id": "now_opt_panel"
       },
       {
         "type": "obj",
@@ -321,7 +350,8 @@
                 "font": "zh_s",
                 "color": "0x3DDC97"
               }
-            ]
+            ],
+            "on_press": "now.select_ff"
           },
           {
             "type": "label",
@@ -329,9 +359,11 @@
             "x": 10,
             "y": 32,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "sel_nodes_txt"
           }
-        ]
+        ],
+        "id": "now_sel_panel"
       },
       {
         "type": "obj",
@@ -356,7 +388,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_0"
+        "id": "btn_0",
+        "on_press": "now.scan"
       },
       {
         "type": "obj",
@@ -381,7 +414,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_1"
+        "id": "btn_1",
+        "on_press": "now.add"
       },
       {
         "type": "obj",
@@ -406,7 +440,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_2"
+        "id": "btn_2",
+        "on_press": "now.remove"
       },
       {
         "type": "obj",
@@ -431,7 +466,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_3"
+        "id": "btn_3",
+        "on_press": "now.apply"
       },
       {
         "type": "obj",
@@ -456,11 +492,36 @@
             "align": "center"
           }
         ],
-        "id": "btn_4"
+        "id": "btn_4",
+        "on_press": "now.clear"
       }
     ]
   },
   "nav": [
+    {
+      "id": "now_enable",
+      "kind": "row"
+    },
+    {
+      "id": "now_channel",
+      "kind": "row"
+    },
+    {
+      "id": "now_encrypt",
+      "kind": "row"
+    },
+    {
+      "id": "opt_lbl_0",
+      "kind": "row"
+    },
+    {
+      "id": "opt_lbl_1",
+      "kind": "row"
+    },
+    {
+      "id": "opt_lbl_2",
+      "kind": "row"
+    },
     {
       "id": "sel_ff",
       "kind": "row"
@@ -470,7 +531,19 @@
       "kind": "row"
     },
     {
+      "id": "btn_1",
+      "kind": "row"
+    },
+    {
+      "id": "btn_2",
+      "kind": "row"
+    },
+    {
       "id": "btn_3",
+      "kind": "row"
+    },
+    {
+      "id": "btn_4",
       "kind": "row"
     }
   ]

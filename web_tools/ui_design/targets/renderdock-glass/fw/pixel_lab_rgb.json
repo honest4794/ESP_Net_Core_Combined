@@ -72,9 +72,11 @@
             "text": "待機",
             "font": "zh_s",
             "color": "0x3DDC97",
-            "align": "center"
+            "align": "center",
+            "id": "lab_status_txt"
           }
-        ]
+        ],
+        "id": "lab_badge"
       },
       {
         "type": "label",
@@ -133,7 +135,8 @@
             "x": 168,
             "y": 20,
             "font": "zh",
-            "color": "0x3DDC97"
+            "color": "0x3DDC97",
+            "id": "lab_index_txt"
           },
           {
             "type": "label",
@@ -157,7 +160,8 @@
             "x": 258,
             "y": 52,
             "font": "zh_s",
-            "color": "0x8B95A8"
+            "color": "0x8B95A8",
+            "id": "lab_breath_pct"
           },
           {
             "type": "obj",
@@ -170,7 +174,22 @@
               "bg": "0x1F242C",
               "radius": 3,
               "border": 0
-            }
+            },
+            "children": [
+              {
+                "type": "obj",
+                "id": "lab_breath_fill",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 6,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "radius": 3,
+                  "border": 0
+                }
+              }
+            ]
           },
           {
             "type": "label",
@@ -186,7 +205,8 @@
             "x": 258,
             "y": 80,
             "font": "zh_s",
-            "color": "0x8B95A8"
+            "color": "0x8B95A8",
+            "id": "lab_sel_pct"
           },
           {
             "type": "obj",
@@ -199,9 +219,25 @@
               "bg": "0x1F242C",
               "radius": 3,
               "border": 0
-            }
+            },
+            "children": [
+              {
+                "type": "obj",
+                "id": "lab_sel_fill",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 6,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "radius": 3,
+                  "border": 0
+                }
+              }
+            ]
           }
-        ]
+        ],
+        "id": "lab_panel"
       },
       {
         "type": "obj",
@@ -214,6 +250,10 @@
           "bg": "0xFFFFFF",
           "opa": 0,
           "border": 0
+        },
+        "on_press": {
+          "action": "lab.index_step",
+          "arg": "1"
         }
       }
     ]
@@ -221,14 +261,6 @@
   "nav": [
     {
       "id": "idx_box",
-      "kind": "row"
-    },
-    {
-      "id": "breath_bar",
-      "kind": "row"
-    },
-    {
-      "id": "sel_bar",
       "kind": "row"
     }
   ]

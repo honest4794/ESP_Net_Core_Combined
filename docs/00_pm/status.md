@@ -25345,3 +25345,16 @@ records CRC。原本 §7.781 嘅限制不變。
 - **重構**：新增 `firmware/sdkconfig.display.defaults`（`NC_DISPLAY=ON` 才由 CMake append，non-display build 唔會見 LVGL symbol）。收入兩邊共用的 `LV_USE_CLIB_MALLOC`／`LV_DEF_REFR_PERIOD=16`／4 個 Montserrat 字級／`LV_USE_FS_MEMFS`／`LV_FS_MEMFS_LETTER=77`／`LV_OS_FREERTOS=y`／`LV_DRAW_SW_DRAW_UNIT_CNT=1`／`ESP_MAIN_TASK_STACK_SIZE=12288`。S3 display cache 三項（I-cache 32K／D-cache 32K／line 64B）搬去 `ports/hardware/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults`。刪 default CP-F 的 project `sdkconfig.defaults`；ModeTest 只剩 `NETCORE_PIXEL=y`／`NETCORE_PIXEL_LEDS=64`／`FORMAT=ws2812`／`NETCORE_CONTENT=y`／`FREERTOS_GENERATE_RUN_TIME_STATS=y`（量測用，唔係 UI 效果）。`.gitignore` negate 新檔；build 指南／driver-config 跟新。
 - **驗證（兩個 project 各自 `--fresh`）**：CP-F default rc=0、58 s、**1,587,472 B（0x183910，+1,120 B）**、sha256 `cb0ff335…177b8`；ModeTest rc=0、59 s、**1,701,712 B（0x19f750，+0 B）**、sha256 `52731817…c60b27958c`（build 時 `git=8e2890dc-dirty`）。sdkconfig diff 只剩 default 的 `NETCORE_PIXEL=n`／`FREERTOS_GENERATE_RUN_TIME_STATS=n` 對 ModeTest 的 pixel/content＋該量測；`LV_OS_FREERTOS=y`／`LV_DRAW_SW_DRAW_UNIT_CNT=1`／`ESP_MAIN_TASK_STACK_SIZE=12288` 兩邊相同。log unknown kconfig=0／unexpected=0；`board.py check` 0 error／33 warnings；host **46/46**。
 - **未 OTA**：裝置仍係 §7.813 的 `fw=ab2851bd`（ModeTest）＋pre-OTA ENC 備份還原；新公共設定 image 已 build 好，等用家指示再燒。
+
+### 7.815 2026-12-19（RenderDock 模擬器操作流程：Pixel 控制 harness 回歸修正＋設定頁 wiring）
+
+- **用家方向**：先行網頁版模擬器把操作流程／風格定好，之後才落板同功能；本輪只改 `web_tools/ui_design/targets/renderdock-glass/` 同 WebMaster，不改 firmware／未 build／未 OTA。
+- **Pixel 控制回歸修正**：`control_panel` 改名 `pixel_controller` 後，真 LVGL wasm 仍只認 `control_panel` 做輪式 harness，導致模式輪／亮度變純裝飾。加 `WASM_HARNESS_ALIAS = { pixel_controller: "control_panel" }`，`wasmInject()` 將 page doc 以同名別寫一份 `control_panel.json` 再 `sim_load_page`；**唔使重 build wasm**。Playwright：initial focus `mode_card`、確認入 edit、旋鈕轉模式、確認提交、旋鈕去 `bright_card`、亮度 20→21、返回取消／退出編輯。
+- **操作流程（只影響左邊真 LVGL 模擬器、唔寫 firmware；狀態只存在本頁 JS）**：
+  - **設定**：Wi-Fi 欄 `on_press=wifi.toggle`，切換後左邊 badge／欄位真正 ON↔OFF 並保留 focus。右邊 HTML 設計稿唔跟模擬狀態。
+  - **ESP-NOW 設定**：12 個 focus（啟用／頻道／加密 → 可選 3 節點 → FF → 掃描／加入／移除／套用／清除）；可選列、已選 count／node 文字、加密與頻道狀態更新，加入／移除用目前可選節點，套用／掃描有 toast。
+  - **遠端遙控**：3 節點列 + 5 個掣全部可 focus／操作；選節點更新「目標 node·XXXX」，綁定／解除改節點「已綁」同 highlight；掃描／取清單／取細節有 toast。
+  - **PixelLab PWM**：3 個 target row＋掃描＋channel＋output 全部可 focus；channel／output 係兩段式（確認入「調整中」→ 旋鈕改值 → 確認 commit／返回 cancel），channel ALL↔0..15、output 0..4095（旋鈕 ±128）、bar 闊度跟 output。
+  - **PixelLab RGB／APA**：`nav` 只留 `idx_box`，旋鈕直接改 index 0..15；操作後狀態「運行中」、呼吸／選中示範值 42%／100% + bar 填色（數值僅操作回饋，非硬件量測）。
+- **順手修正**：`pages/home.html` 九行 data-page 已對返 project page id（之前仍係 system／lab／network／status 舊值）；`remote.html` 初始目標欄同 fw 對齊為 `目標 node·0012`。
+- **驗證**：`test_renderdock_simulator_flow_wiring` 新增（harness alias、handler、nav／on_press、home data-page）；`test_lvgl_studio.py` 15 passed；WebMaster **408 passed／1 skipped**；`ui_spec check` firmware 10 頁 0 err、工具工作區 12 頁 0 err、baseline 18 檔 OK；host **46/46**；Playwright 由 home→pixel_controller→back、settings、now_setting、remote、PCA、RGB、APA 全流程通過。未 build／未 OTA，device 不變。

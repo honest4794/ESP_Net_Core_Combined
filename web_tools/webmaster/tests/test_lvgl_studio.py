@@ -1,5 +1,6 @@
 """LVGL Studio API：讀設計、字型、設計版本儲存、真機 HW_CTL 直送。"""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -374,5 +375,90 @@ def test_renderdock_target_fw_glyph_coverage():
     assert not missing, {k: "".join(sorted(v)) for k, v in missing.items()}
 
     # 今日補嘅 12px 字要留低（唔可以靠日後再縮小字集回去）
-    for ch in "個功能":
+    for ch in "個功能運行中調整中":
         assert fonts["zh_s"].has_char(ch)
+
+
+def test_renderdock_simulator_flow_wiring():
+    """RenderDock 模擬器操作流程：按鈕有 action、action 有 JS handler、nav 到得到。
+
+    呢啲流程只係工具側嘅快速原型（唔改 firmware）。有人加返 page JSON 但漏
+    on_press／nav，就會又變返「有掣但撳完冇反應」。
+    """
+    repo = Path(__file__).resolve().parents[3]
+    root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
+    proj = json.loads((root / "project.json").read_text(encoding="utf-8"))
+    js = (repo / "web_tools" / "webmaster" / "static" / "js" / "79-lvgl.js").read_text(
+        encoding="utf-8")
+
+    # wasm 仍然用 control_panel 揀 harness；pixel_controller 要寫別名才入得去。
+    assert re.search(r"WASM_HARNESS_ALIAS\s*=\s*\{\s*pixel_controller:\s*\"control_panel\"",
+                     js), "pixel_controller 冇映射去 control_panel harness"
+    for fn in ("refreshFwSim", "runNowSettingAction", "runRemoteAction",
+               "runPcaAction", "runLabAction", "simSpecialRotary",
+               "simPreConfirm", "simPreBack"):
+        assert f"function {fn}(" in js, f"79-lvgl.js 缺少 {fn}"
+
+    # 右邊 HTML 主頁九行要對返 project 頁 id（之前留咗舊 system／lab／network／status）。
+    home_html = (root / "pages" / "home.html").read_text(encoding="utf-8")
+    menu_pages = re.findall(r'<div class="item" data-page="([^"]+)" data-nav>', home_html)
+    assert menu_pages == [p["id"] for p in proj["pages"] if p["id"] != "home"]
+
+    def nodes(doc, page):
+        out = {}
+        stack = [doc["root"]]
+        while stack:
+            n = stack.pop()
+            if n.get("id"):
+                assert n["id"] not in out, f"{page}: id 重複 {n['id']}"
+                out[n["id"]] = n
+            stack.extend(n.get("children") or [])
+        return out
+
+    def load(page):
+        return json.loads((root / "fw" / f"{page}.json").read_text(encoding="utf-8"))
+
+    checks = {
+        "settings": {"wifi_sw": "wifi.toggle"},
+        "now_setting": {
+            "now_enable": "now.toggle_enable", "now_channel": "now.channel_step",
+            "now_encrypt": "now.toggle_encrypt", "btn_0": "now.scan", "btn_1": "now.add",
+            "btn_2": "now.remove", "btn_3": "now.apply", "btn_4": "now.clear",
+            "sel_ff": "now.select_ff",
+        },
+        "remote": {
+            "node_0": {"action": "remote.pick", "arg": "0012"},
+            "node_1": {"action": "remote.pick", "arg": "1401"},
+            "node_2": {"action": "remote.pick", "arg": "5960"},
+            "btn_0": "remote.scan", "btn_1": "remote.bind", "btn_2": "remote.unbind",
+            "btn_3": "remote.fetch_list", "btn_4": "remote.fetch_details",
+        },
+        "pixel_lab_pca": {
+            "tgt_0": {"action": "pca.pick", "arg": "0"},
+            "tgt_1": {"action": "pca.pick", "arg": "1"},
+            "tgt_2": {"action": "pca.pick", "arg": "2"},
+            "pca_scan": "pca.scan",
+        },
+        "pixel_lab_rgb": {"idx_box": {"action": "lab.index_step", "arg": "1"}},
+        "pixel_lab_apa": {"idx_box": {"action": "lab.index_step", "arg": "1"}},
+    }
+    for page, wanted in checks.items():
+        doc = load(page)
+        by_id = nodes(doc, page)
+        for nid, action in wanted.items():
+            assert by_id[nid].get("on_press") == action, f"{page}.{nid}: on_press 唔啱"
+        wanted_nav = {
+            "settings": ["wifi_sw"],
+            "now_setting": ["now_enable", "now_channel", "now_encrypt", "opt_lbl_0",
+                            "opt_lbl_1", "opt_lbl_2", "sel_ff", "btn_0", "btn_1", "btn_2",
+                            "btn_3", "btn_4"],
+            "remote": ["node_0", "node_1", "node_2", "btn_0", "btn_1", "btn_2", "btn_3",
+                       "btn_4"],
+            "pixel_lab_pca": ["tgt_0", "tgt_1", "tgt_2", "pca_channel_txt",
+                               "pca_output_txt", "pca_scan"],
+            "pixel_lab_rgb": ["idx_box"],
+            "pixel_lab_apa": ["idx_box"],
+        }[page]
+        assert [n["id"] for n in doc.get("nav") or []] == wanted_nav, f"{page}: nav 唔啱"
+        for nid in wanted_nav:
+            assert nid in by_id, f"{page}: nav 指向唔存在嘅 id {nid}"

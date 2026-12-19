@@ -30,6 +30,8 @@
       （history 上一頁）。
   - **control_panel 頁保留舊 harness**：輪式模式（上下行、綠點、1/4、roll 動畫）、
     亮度 slider＋31 格 segments、兩段式確認／返回（同 firmware 操作一致）。
+    `pixel_controller` 改名後由 `79-lvgl.js` 的 `WASM_HARNESS_ALIAS` 寫一份
+    `control_panel.json` 別名載入；未重 build wasm 前唔好拆走呢個映射。
   - 其他頁全部有真 LVGL 焦點／scroll／四操作，唔再係靜態畫面。
 - **動畫**：焦點框呼吸光環（border opacity 140↔255、700 ms 來回）＋換焦點
   260 ms ease-out-back 滑動；control_panel 模式輪 190 ms roll（前／中／後 label＋

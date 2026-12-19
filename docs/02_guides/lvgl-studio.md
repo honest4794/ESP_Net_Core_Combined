@@ -171,8 +171,9 @@ web_tools/ui_design/targets/<項目>/
     `bar`＋`scroll` 容器，按 `doc.nav` 次序建 focus；旋鈕＝移焦點（scroll 容器自動捲）、
     確認＝把 widget 的 `on_press` action `postMessage` 上報 WebMaster、返回＝離開調整／
     由 WebMaster 返回上一頁。
-  - `control_panel` 頁仍然係專用 harness：輪式模式（上下行／綠點／1/4／roll）＋亮度
-    31 格，兩段式操作同 firmware 一致。
+  - `pixel_controller`（wasm 舊名 `control_panel`）仍然係專用 harness：輪式模式
+    （上下行／綠點／1/4／roll）＋亮度 31 格，兩段式操作同 firmware 一致；
+    `79-lvgl.js` 以 `WASM_HARNESS_ALIAS` 寫同名別名載入。
 - **冇 JS canvas 切換掣**：JS 版對照就係右邊份 HTML 設計，左邊再畫一次只會混淆。
   JS canvas 仍留喺 DOM 做內部 layout／元件樹計算（`.lvgl-stage .lvgl-device` 一律
   `display:none`），唔會顯示、亦冇 localStorage 選擇。

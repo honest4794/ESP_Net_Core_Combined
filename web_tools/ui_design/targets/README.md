@@ -59,9 +59,11 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
 3. **真 LVGL wasm 只建 `obj`／`label`／`slider`／`bar`**（＋`scroll` 容器）：
    `list`／`switch`／`chart`／`icon` 唔會出現喺真 LVGL 模擬器（右邊 HTML 設計仍可
    見到）。復現稿想模擬器完整重現就要用呢四類砌（例如用 obj＋label 砌行）。
-4. `control_panel` 頁係**專用 harness**（輪式模式／亮度／焦點框）；其他頁係通用
-   interpreter（`doc.nav` focus、`on_press` action、scroll）。舊 ashare 稿用 0×0
-   離屏 `mode_card` 收細殘留焦點框嘅做法，喺新 interpreter 已冇需要，但留住無害。
+4. `pixel_controller`（wasm 內部舊名 `control_panel`）係**專用 harness**（輪式模式／
+   亮度／焦點框）；WebMaster 會寫一份 `control_panel.json` 別名再載入，唔使重 build
+   wasm。其他頁係通用 interpreter（`doc.nav` focus、`on_press` action、scroll）。
+   設定／ESP-NOW／remote／PixelLab 嘅操作流程 handler 住 `79-lvgl.js`，只影響左邊
+   模擬器、唔寫 firmware。
 
 ## 寫稿與版本
 

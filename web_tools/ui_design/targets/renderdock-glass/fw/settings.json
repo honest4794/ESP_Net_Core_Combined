@@ -72,9 +72,11 @@
             "text": "Wi-Fi ON",
             "font": "zh_s",
             "color": "0x3DDC97",
-            "align": "center"
+            "align": "center",
+            "id": "wifi_badge_txt"
           }
-        ]
+        ],
+        "id": "wifi_badge"
       },
       {
         "type": "obj",
@@ -110,9 +112,11 @@
             "x": 268,
             "y": 5,
             "font": "zh_s",
-            "color": "0x3DDC97"
+            "color": "0x3DDC97",
+            "id": "wifi_sw_txt"
           }
-        ]
+        ],
+        "on_press": "wifi.toggle"
       },
       {
         "type": "obj",

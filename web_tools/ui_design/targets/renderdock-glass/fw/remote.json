@@ -72,9 +72,11 @@
             "text": "3 節點",
             "font": "zh_s",
             "color": "0x42C2FF",
-            "align": "center"
+            "align": "center",
+            "id": "remote_count_txt"
           }
-        ]
+        ],
+        "id": "remote_count_badge"
       },
       {
         "type": "obj",
@@ -121,11 +123,12 @@
             "children": [
               {
                 "type": "label",
-                "text": "● node·0012",
+                "text": "node·0012",
                 "x": 8,
                 "y": 4,
                 "font": "zh_s",
-                "color": "0x9FDCFF"
+                "color": "0x9FDCFF",
+                "id": "remote_node_0_txt"
               },
               {
                 "type": "label",
@@ -133,25 +136,94 @@
                 "x": 100,
                 "y": 4,
                 "font": "zh_s",
-                "color": "0x3DDC97"
+                "color": "0x3DDC97",
+                "id": "remote_node_0_status"
               }
-            ]
+            ],
+            "on_press": {
+              "action": "remote.pick",
+              "arg": "0012"
+            }
           },
           {
-            "type": "label",
-            "text": "● node·1401",
-            "x": 14,
+            "type": "obj",
+            "x": 6,
             "y": 50,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
+            "w": 134,
+            "h": 24,
+            "style": {
+              "bg": "0x42C2FF",
+              "opa": 0,
+              "radius": 8,
+              "border": 0,
+              "border_color": "0x42C2FF",
+              "border_opa": 50
+            },
+            "id": "node_1",
+            "children": [
+              {
+                "type": "label",
+                "text": "node·1401",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0xE9EEF7",
+                "id": "remote_node_1_txt"
+              },
+              {
+                "type": "label",
+                "text": "",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "remote_node_1_status"
+              }
+            ],
+            "on_press": {
+              "action": "remote.pick",
+              "arg": "1401"
+            }
           },
           {
-            "type": "label",
-            "text": "node·5960",
-            "x": 14,
+            "type": "obj",
+            "x": 6,
             "y": 76,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
+            "w": 134,
+            "h": 24,
+            "style": {
+              "bg": "0x42C2FF",
+              "opa": 0,
+              "radius": 8,
+              "border": 0,
+              "border_color": "0x42C2FF",
+              "border_opa": 50
+            },
+            "id": "node_2",
+            "children": [
+              {
+                "type": "label",
+                "text": "node·5960",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0xE9EEF7",
+                "id": "remote_node_2_txt"
+              },
+              {
+                "type": "label",
+                "text": "",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "remote_node_2_status"
+              }
+            ],
+            "on_press": {
+              "action": "remote.pick",
+              "arg": "5960"
+            }
           },
           {
             "type": "label",
@@ -208,13 +280,15 @@
           },
           {
             "type": "label",
-            "text": "目標 —",
+            "text": "目標 node·0012",
             "x": 8,
             "y": 46,
             "font": "zh_s",
-            "color": "0x8B95A8"
+            "color": "0x8B95A8",
+            "id": "remote_target_txt"
           }
-        ]
+        ],
+        "id": "remote_identity_panel"
       },
       {
         "type": "obj",
@@ -249,7 +323,8 @@
             "x": 8,
             "y": 20,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "remote_mode_0"
           },
           {
             "type": "label",
@@ -257,9 +332,11 @@
             "x": 8,
             "y": 36,
             "font": "zh_s",
-            "color": "0x8B95A8"
+            "color": "0x8B95A8",
+            "id": "remote_mode_1"
           }
-        ]
+        ],
+        "id": "remote_modes_panel"
       },
       {
         "type": "obj",
@@ -284,7 +361,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_0"
+        "id": "btn_0",
+        "on_press": "remote.scan"
       },
       {
         "type": "obj",
@@ -309,7 +387,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_1"
+        "id": "btn_1",
+        "on_press": "remote.bind"
       },
       {
         "type": "obj",
@@ -334,7 +413,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_2"
+        "id": "btn_2",
+        "on_press": "remote.unbind"
       },
       {
         "type": "obj",
@@ -359,7 +439,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_3"
+        "id": "btn_3",
+        "on_press": "remote.fetch_list"
       },
       {
         "type": "obj",
@@ -384,7 +465,8 @@
             "align": "center"
           }
         ],
-        "id": "btn_4"
+        "id": "btn_4",
+        "on_press": "remote.fetch_details"
       }
     ]
   },
@@ -394,11 +476,31 @@
       "kind": "row"
     },
     {
+      "id": "node_1",
+      "kind": "row"
+    },
+    {
+      "id": "node_2",
+      "kind": "row"
+    },
+    {
       "id": "btn_0",
       "kind": "row"
     },
     {
+      "id": "btn_1",
+      "kind": "row"
+    },
+    {
+      "id": "btn_2",
+      "kind": "row"
+    },
+    {
       "id": "btn_3",
+      "kind": "row"
+    },
+    {
+      "id": "btn_4",
       "kind": "row"
     }
   ]
