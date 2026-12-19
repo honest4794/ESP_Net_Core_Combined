@@ -133,6 +133,9 @@ static const lv_font_t *font_of(const char *role)
     if (strcmp(role, "icon") == 0) return font_icon;
     /* 同 JS canvas 一致：numS 用 12 px 細字，其餘數字用 16 px（真機 .bin 有 ASCII）。 */
     if (strcmp(role, "numS") == 0) return font_zh_s ? font_zh_s : font_zh;
+#if defined(LV_FONT_MONTSERRAT_22) && LV_FONT_MONTSERRAT_22
+    if (strcmp(role, "numL") == 0) return &lv_font_montserrat_22;
+#endif
     return font_zh;
 }
 

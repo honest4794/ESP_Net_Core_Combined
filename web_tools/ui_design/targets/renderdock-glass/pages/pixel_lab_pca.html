@@ -3,33 +3,89 @@
 <style>
   html,body{margin:0;width:320px;height:240px;overflow:hidden}
   *{box-sizing:border-box}
-  body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#07080c;color:#e9eef7}
   .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
-  .row{display:flex;align-items:center}.grow{flex:1}
   .glass{background:#121722cc;border:1px solid #ffffff14;border-radius:12px;box-shadow:0 10px 26px -16px #000}
-  .chip{font-size:7.5px;border-radius:999px;padding:1px 7px;border:1px solid transparent;white-space:nowrap}
-  .k{font-size:7.5px;color:#8b95a8}
-  .bar{height:5px;border-radius:99px;background:#1f242c;overflow:hidden;margin-top:4px}
-  .bar i{display:block;width:50%;height:100%;border-radius:99px;background:#d97706}
+  .abs{position:absolute}
+  .bg{position:absolute;inset:0;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c}
+  .badge{position:absolute;left:256px;top:4px;width:52px;height:20px;border-radius:10px;display:grid;place-items:center;font-size:8.5px;color:#8b95a8;background:#8b95a81a;border:1px solid #8b95a859}
+  .target{height:26px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-size:14.5px;white-space:nowrap}
+  .target.on{background:#d9770633;border:1px solid #d9770699;color:#f0b35a}
+  .scan{position:absolute;left:12px;top:202px;width:104px;height:28px;border:1px solid #ffffff33;border-radius:14px;background:#ffffff14;color:#e9eef7;font-size:14px;display:grid;place-items:center}
+  .right{position:absolute;left:124px;top:38px;width:184px;height:196px}
+  .rail{position:absolute;left:0;top:2px;width:3px;height:192px;border-radius:2px;background:#d97706;opacity:.72}
+  .chip{position:absolute;left:40px;top:32px;width:104px;height:138px;background:#f5f7fb;border:1px solid #c6d0de;border-radius:10px;box-shadow:0 6px 16px #0009;overflow:hidden}
+  .notch{position:absolute;left:5px;top:4px;width:4px;height:4px;border-radius:2px;background:#94a3b8}
+  .cell{position:absolute;width:14px;height:14px;border:1px solid #d5dde7;border-radius:3px;background:#dde3eb}
+  .cell i{position:absolute;left:1px;bottom:1px;width:10px;border-radius:2px;background:#d97706}
+  .pin{position:absolute;width:4px;height:1px;background:#9aa8ba}
+  .chip-channel{position:absolute;left:0;right:0;top:39px;height:30px;line-height:30px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:22px;font-weight:700;color:#d97706}
+  .chip-pct{position:absolute;left:0;right:0;top:76px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:#5e6b7e}
+  .bar{height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:2px;background:#d97706}
 </style></head><body>
-<div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
-  <div class="row" style="height:20px"><div style="font-size:12.5px;font-weight:700">PixelLab PWM</div><div class="grow"></div><span class="chip" style="color:#d97706;background:#d9770618;border-color:#d9770640">待機</span></div>
-  <div class="mono" style="font-size:7.5px;color:#8b95a8">PCA9685 · 16 通道 · I2C</div>
-  <div class="row" style="gap:5px;flex:1;min-height:0;align-items:stretch">
-    <div class="glass" style="width:110px;padding:4px 8px;display:flex;flex-direction:column;gap:3px">
-      <div class="k">目標</div>
-      <div data-nav class="row" style="background:#d9770620;border:1px solid #d9770650;border-radius:8px;padding:2px 6px"><span class="mono" style="font-size:8.5px;color:#f0b35a">0x40</span></div>
-      <div class="mono" style="font-size:8.5px;padding:2px 6px">0x41</div>
-      <div style="font-size:8.5px;padding:2px 6px">0x70 廣播</div>
-      <div class="grow"></div>
-      <div class="k" style="color:#d97706">掃描</div>
-    </div>
-    <div class="glass" style="flex:1;padding:4px 9px;display:flex;flex-direction:column;gap:3px">
-      <div class="k">IO</div><div class="mono" style="font-size:9px">—</div>
-      <div class="k">通道</div><div class="mono" style="font-size:14px;font-weight:700;color:#f0b35a">ALL</div>
-      <div class="k">輸出</div><div class="mono" style="font-size:11px">2048 / 4095</div>
-      <div class="bar"><i></i></div>
-    </div>
+<div class="bg"></div>
+<div class="abs" style="left:12px;top:3px;font-size:14.5px;font-weight:700">PixelLab PWM</div>
+<div class="badge">待機</div>
+<div class="abs mono" style="left:12px;top:23px;font-size:8.5px;color:#8b95a8">PCA9685 · 16 通道 · I2C</div>
+
+<div class="glass abs" style="left:12px;top:38px;width:104px;height:124px">
+  <div class="abs" style="left:8px;top:4px;font-size:9px;color:#8b95a8">目標</div>
+  <div data-nav class="abs" style="left:4px;top:22px;width:96px;height:82px;display:flex;flex-direction:column;gap:2px">
+    <div data-nav class="target on mono" style="color:#f0b35a">0x70 廣播</div>
+    <div class="target mono" style="color:#3ddc97">● 0x40</div>
+    <div class="target mono" style="color:#8b95a8">○ 0x41</div>
+  </div>
+</div>
+<div class="abs" style="left:14px;top:166px;font-size:14px;line-height:19px;color:#3ddc97">同步 3 台</div>
+<div data-nav class="scan">掃描</div>
+
+<div class="glass right">
+  <div class="rail"></div>
+  <div class="abs" style="left:10px;top:3px;font-size:9px;color:#8b95a8">IO</div>
+  <div class="abs mono" style="left:34px;top:1px;font-size:14.5px;line-height:19px">I2C0</div>
+  <div class="abs mono" style="left:10px;top:18px;font-size:8.5px;color:#8b95a8">SDA 17 · SCL 18</div>
+  <i class="pin" style="left:36px;top:44px"></i>
+  <i class="pin" style="left:144px;top:44px"></i>
+  <i class="pin" style="left:36px;top:60px"></i>
+  <i class="pin" style="left:144px;top:60px"></i>
+  <i class="pin" style="left:36px;top:76px"></i>
+  <i class="pin" style="left:144px;top:76px"></i>
+  <i class="pin" style="left:36px;top:92px"></i>
+  <i class="pin" style="left:144px;top:92px"></i>
+  <i class="pin" style="left:36px;top:108px"></i>
+  <i class="pin" style="left:144px;top:108px"></i>
+  <i class="pin" style="left:36px;top:124px"></i>
+  <i class="pin" style="left:144px;top:124px"></i>
+  <i class="pin" style="left:36px;top:140px"></i>
+  <i class="pin" style="left:144px;top:140px"></i>
+  <i class="pin" style="left:36px;top:156px"></i>
+  <i class="pin" style="left:144px;top:156px"></i>
+  <div data-nav class="chip">
+    <div class="notch"></div>
+    <div class="cell" style="left:14px;top:5px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:21px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:37px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:53px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:69px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:85px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:101px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:14px;top:117px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:5px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:21px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:37px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:53px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:69px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:85px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:101px"><i style="height:6px"></i></div>
+    <div class="cell" style="left:76px;top:117px"><i style="height:6px"></i></div>
+    <div class="chip-channel">ALL</div>
+    <div class="chip-pct">50%</div>
+  </div>
+  <div data-nav class="abs" style="left:6px;top:174px;width:172px;height:20px">
+    <div class="abs" style="left:2px;top:1px;font-size:9px;color:#8b95a8">輸出</div>
+    <div class="abs mono" style="left:98px;top:0;font-size:8.5px">2048 / 4095</div>
+    <div class="bar" style="position:absolute;left:2px;top:15px;width:164px"><i style="width:50%"></i></div>
   </div>
 </div>
 </body></html>

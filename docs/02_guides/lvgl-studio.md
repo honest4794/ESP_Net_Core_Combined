@@ -187,6 +187,11 @@ web_tools/ui_design/targets/<項目>/
     confirm 入節點清單先用旋鈕改 `selected`（即場更新目標）。
   - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
     之後旋鈕即改（目標 0..2、channel ALL↔15 一圈、output 0..4095 每次 ±128）。
+    右側搬到舊 `pixel_lab_pca` 的晶片細節：104×138 白晶片、notch、兩側 8 支腳位、
+    2×8 的 14px 直條格（`ALL` 全部亮、單 channel 只亮選中格）、中央 22px channel
+    ＋百分比；左側 target 有 `●`／`○` online、`0x70 廣播`、同步狀態與 IO／pins
+    （`I2C0`／`SDA 17 · SCL 18`）；掃描有「掃描中...」→ 完成。target list
+    次序跟舊 `pixel_lab_pca._ctl()`：廣播排第一。
   - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
     confirm 係冪等確認（唔再加 index）。`settings` 嘅 Wi-Fi、`now_setting` 開關、
     各頁掣／掃描都係 confirm 即做（冇 editing）。
@@ -218,7 +223,7 @@ web_tools/ui_design/targets/<項目>/
   開機秒）兩個靜態 dashboard 冇 nav、亦唔在舊 project 七頁，已由 RenderDock 移除；
   firmware UI snapshot 仍保留佢哋（未 build／未 OTA）。每頁 `fw/<id>.json` 照
   `pages/<id>.html` 重畫（hex 顏色＋真機字型）。`fw.start = home`。
-- **wasm build**：`static/wasm/lvgl/index_20261220a.*`（emsdk 7.0.3 今回＋LVGL 9.6；
+- **wasm build**：`static/wasm/lvgl/index_20261220b.*`（emsdk 7.0.3 今回＋LVGL 9.6；
   `LV_USE_FS_MEMFS` 必須開，否則 binfont 載入失敗→中文變方格）。
   重建步驟見 [`web_tools/wasm/README.md`](../../web_tools/wasm/README.md)；改
   `WASM_SRC`／script version 才可避免 cache 舊 js 配新 wasm。

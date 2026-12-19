@@ -1,5 +1,5 @@
 {
-  "_comment": "PixelLab PWM（RenderDock）—舊 pixel_lab_pca：目標清單（0x40／0x41／0x70 廣播）＋IO＋通道 ALL＋輸出 2048/4095＋掃描。",
+  "_comment": "PixelLab PWM（RenderDock）— 對照舊 pixel_lab_pca：目標清單（●/○ online、0x70 廣播）＋同步狀態＋IO/pins＋2×8 直放晶片（腳位、notch、16 格、中央 channel/%）＋輸出＋掃描。第一層 4 區：pca_targets／pca_channel_txt（晶片）／pca_output_txt／pca_scan。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -48,50 +48,50 @@
         "type": "label",
         "text": "PixelLab PWM",
         "x": 12,
-        "y": 5,
+        "y": 4,
         "font": "zh",
         "color": "0xE9EEF7"
       },
       {
         "type": "obj",
         "x": 256,
-        "y": 5,
+        "y": 4,
         "w": 52,
         "h": 20,
         "style": {
-          "bg": "0xD97706",
-          "opa": 20,
+          "bg": "0x8B95A8",
+          "opa": 10,
           "radius": 10,
           "border": 1,
-          "border_color": "0xD97706",
-          "border_opa": 60
+          "border_color": "0x8B95A8",
+          "border_opa": 35
         },
+        "id": "pca_badge",
         "children": [
           {
             "type": "label",
             "text": "待機",
-            "font": "zh_s",
-            "color": "0xD97706",
+            "id": "pca_status_txt",
             "align": "center",
-            "id": "pca_status_txt"
+            "font": "zh_s",
+            "color": "0x8B95A8"
           }
-        ],
-        "id": "pca_badge"
+        ]
       },
       {
         "type": "label",
         "text": "PCA9685 · 16 通道 · I2C",
         "x": 12,
-        "y": 25,
+        "y": 23,
         "font": "zh_s",
         "color": "0x8B95A8"
       },
       {
         "type": "obj",
         "x": 12,
-        "y": 44,
+        "y": 38,
         "w": 104,
-        "h": 128,
+        "h": 124,
         "style": {
           "bg": "0x121722",
           "opa": 204,
@@ -115,153 +115,156 @@
           },
           {
             "type": "obj",
-            "id": "pca_targets",
             "x": 4,
-            "y": 24,
+            "y": 22,
             "w": 96,
-            "h": 78,
+            "h": 82,
             "style": {
               "bg": "0x000000",
               "opa": 0,
               "radius": 8,
               "border": 0
             },
+            "id": "pca_targets",
             "children": [
               {
                 "type": "obj",
                 "x": 0,
                 "y": 0,
                 "w": 96,
-                "h": 22,
+                "h": 26,
                 "style": {
                   "bg": "0xD97706",
-                  "opa": 18,
+                  "opa": 20,
                   "radius": 8,
                   "border": 1,
                   "border_color": "0xD97706",
-                  "border_opa": 45
+                  "border_opa": 60
                 },
                 "id": "tgt_0",
-                "children": [
-                  {
-                    "type": "label",
-                    "text": "0x40",
-                    "x": 8,
-                    "y": 2,
-                    "font": "zh_s",
-                    "color": "0xF0B35A",
-                    "id": "pca_tgt_0_txt"
-                  },
-                  {
-                    "type": "label",
-                    "text": "",
-                    "x": 0,
-                    "y": 0,
-                    "font": "zh_s",
-                    "color": "0x8B95A8"
-                  }
-                ],
                 "on_press": {
                   "action": "pca.pick",
                   "arg": "0"
-                }
-              },
-              {
-                "type": "obj",
-                "x": 0,
-                "y": 26,
-                "w": 96,
-                "h": 22,
-                "style": {
-                  "bg": "0xD97706",
-                  "opa": 0,
-                  "radius": 8,
-                  "border": 0,
-                  "border_color": "0xD97706",
-                  "border_opa": 45
                 },
-                "id": "tgt_1",
-                "children": [
-                  {
-                    "type": "label",
-                    "text": "0x41",
-                    "x": 8,
-                    "y": 2,
-                    "font": "zh_s",
-                    "color": "0xE9EEF7",
-                    "id": "pca_tgt_1_txt"
-                  }
-                ],
-                "on_press": {
-                  "action": "pca.pick",
-                  "arg": "1"
-                }
-              },
-              {
-                "type": "obj",
-                "x": 0,
-                "y": 52,
-                "w": 96,
-                "h": 22,
-                "style": {
-                  "bg": "0xD97706",
-                  "opa": 0,
-                  "radius": 8,
-                  "border": 0,
-                  "border_color": "0xD97706",
-                  "border_opa": 45
-                },
-                "id": "tgt_2",
                 "children": [
                   {
                     "type": "label",
                     "text": "0x70 廣播",
+                    "id": "pca_tgt_0_txt",
                     "x": 8,
-                    "y": 2,
-                    "font": "zh_s",
-                    "color": "0xE9EEF7",
-                    "id": "pca_tgt_2_txt"
+                    "y": 3,
+                    "font": "zh",
+                    "color": "0xF0B35A"
                   }
-                ],
+                ]
+              },
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 28,
+                "w": 96,
+                "h": 26,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 0,
+                  "radius": 8,
+                  "border": 0,
+                  "border_color": "0xD97706",
+                  "border_opa": 60
+                },
+                "id": "tgt_1",
+                "on_press": {
+                  "action": "pca.pick",
+                  "arg": "1"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "● 0x40",
+                    "id": "pca_tgt_1_txt",
+                    "x": 8,
+                    "y": 3,
+                    "font": "zh",
+                    "color": "0x3DDC97"
+                  }
+                ]
+              },
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 56,
+                "w": 96,
+                "h": 26,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 0,
+                  "radius": 8,
+                  "border": 0,
+                  "border_color": "0xD97706",
+                  "border_opa": 60
+                },
+                "id": "tgt_2",
                 "on_press": {
                   "action": "pca.pick",
                   "arg": "2"
-                }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "○ 0x41",
+                    "id": "pca_tgt_2_txt",
+                    "x": 8,
+                    "y": 3,
+                    "font": "zh",
+                    "color": "0x8B95A8"
+                  }
+                ]
               }
             ]
-          },
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "同步 3 台",
+        "id": "pca_sync_txt",
+        "x": 14,
+        "y": 166,
+        "font": "zh",
+        "color": "0x3DDC97"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 202,
+        "w": 104,
+        "h": 28,
+        "style": {
+          "bg": "0xFFFFFF",
+          "opa": 8,
+          "radius": 14,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20
+        },
+        "id": "pca_scan",
+        "on_press": "pca.scan",
+        "children": [
           {
             "type": "label",
             "text": "掃描",
-            "x": 8,
-            "y": 106,
-            "font": "zh_s",
-            "color": "0xD97706",
-            "id": "pca_scan_txt"
-          },
-          {
-            "type": "obj",
-            "id": "pca_scan",
-            "x": 4,
-            "y": 103,
-            "w": 96,
-            "h": 21,
-            "style": {
-              "bg": "0x000000",
-              "opa": 0,
-              "radius": 10,
-              "border": 0
-            },
-            "on_press": "pca.scan"
+            "align": "center",
+            "font": "zh",
+            "color": "0xE9EEF7"
           }
         ]
       },
       {
         "type": "obj",
         "x": 124,
-        "y": 44,
+        "y": 38,
         "w": 184,
-        "h": 128,
+        "h": 196,
         "style": {
           "bg": "0x121722",
           "opa": 204,
@@ -276,111 +279,847 @@
         },
         "children": [
           {
+            "type": "obj",
+            "x": 0,
+            "y": 2,
+            "w": 3,
+            "h": 192,
+            "style": {
+              "bg": "0xD97706",
+              "opa": 180,
+              "radius": 2,
+              "border": 0
+            }
+          },
+          {
             "type": "label",
             "text": "IO",
-            "x": 8,
-            "y": 4,
+            "x": 10,
+            "y": 3,
             "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "—",
-            "x": 8,
+            "text": "I2C0",
+            "id": "pca_io_txt",
+            "x": 34,
+            "y": 2,
+            "font": "zh",
+            "color": "0xE9EEF7"
+          },
+          {
+            "type": "label",
+            "text": "SDA 17 · SCL 18",
+            "id": "pca_pins_txt",
+            "x": 10,
             "y": 18,
             "font": "zh_s",
-            "color": "0xE9EEF7",
-            "id": "pca_io_txt"
-          },
-          {
-            "type": "label",
-            "text": "通道",
-            "x": 8,
-            "y": 44,
-            "font": "zh_s",
             "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "ALL",
-            "x": 8,
-            "y": 58,
-            "font": "zh",
-            "color": "0xF0B35A",
-            "id": "pca_channel_val"
-          },
-          {
-            "type": "label",
-            "text": "輸出",
-            "x": 8,
-            "y": 82,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "2048 / 4095",
-            "x": 8,
-            "y": 96,
-            "font": "zh",
-            "color": "0xE9EEF7",
-            "id": "pca_output_val"
           },
           {
             "type": "obj",
-            "x": 8,
-            "y": 116,
-            "w": 168,
-            "h": 5,
+            "x": 36,
+            "y": 44,
+            "w": 4,
+            "h": 1,
             "style": {
-              "bg": "0x1F242C",
-              "radius": 3,
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
               "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 44,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 60,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 60,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 76,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 76,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 92,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 92,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 108,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 108,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 124,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 124,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 140,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 140,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 36,
+            "y": 156,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 144,
+            "y": 156,
+            "w": 4,
+            "h": 1,
+            "style": {
+              "bg": "0x9AA8BA",
+              "opa": 255,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 40,
+            "y": 32,
+            "w": 104,
+            "h": 138,
+            "style": {
+              "bg": "0xF5F7FB",
+              "opa": 255,
+              "radius": 10,
+              "border": 1,
+              "border_color": "0xC6D0DE",
+              "border_opa": 255,
+              "shadow": 12,
+              "shadow_color": "0x000000",
+              "shadow_opa": 100,
+              "shadow_y": 4
             },
-            "id": "pca_bar",
+            "id": "pca_channel_txt",
             "children": [
               {
                 "type": "obj",
-                "id": "pca_bar_fill",
-                "x": 0,
-                "y": 0,
-                "w": 84,
-                "h": 5,
+                "x": 5,
+                "y": 4,
+                "w": 4,
+                "h": 4,
                 "style": {
-                  "bg": "0xD97706",
+                  "bg": "0x94A3B8",
+                  "opa": 255,
                   "radius": 2,
                   "border": 0
                 }
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 5,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t0"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 21,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t1"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 37,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t2"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 53,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t3"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 69,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t4"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 85,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t5"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 101,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t6"
+              },
+              {
+                "type": "obj",
+                "x": 14,
+                "y": 117,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t7"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 5,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t8"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 21,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t9"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 37,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t10"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 53,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t11"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 69,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t12"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 85,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t13"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 101,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t14"
+              },
+              {
+                "type": "obj",
+                "x": 76,
+                "y": 117,
+                "w": 14,
+                "h": 14,
+                "style": {
+                  "bg": "0xDDE3EB",
+                  "opa": 255,
+                  "radius": 3,
+                  "border": 1,
+                  "border_color": "0xD5DDE7",
+                  "border_opa": 255
+                },
+                "id": "pca_cell_t15"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 12,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f0"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 28,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f1"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 44,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f2"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 60,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f3"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 76,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f4"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 92,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f5"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 108,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f6"
+              },
+              {
+                "type": "obj",
+                "x": 15,
+                "y": 124,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f7"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 12,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f8"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 28,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f9"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 44,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f10"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 60,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f11"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 76,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f12"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 92,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f13"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 108,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f14"
+              },
+              {
+                "type": "obj",
+                "x": 77,
+                "y": 124,
+                "w": 12,
+                "h": 6,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_cell_f15"
+              },
+              {
+                "type": "label",
+                "text": "ALL",
+                "id": "pca_channel_val",
+                "align": "center",
+                "dy": -15,
+                "font": "numL",
+                "color": "0xD97706"
+              },
+              {
+                "type": "label",
+                "text": "50%",
+                "id": "pca_pct_val",
+                "align": "center",
+                "dy": 14,
+                "font": "numS",
+                "color": "0x5E6B7E"
               }
             ]
           },
           {
             "type": "obj",
-            "id": "pca_channel_txt",
-            "x": 4,
-            "y": 41,
-            "w": 176,
-            "h": 37,
+            "x": 6,
+            "y": 174,
+            "w": 172,
+            "h": 20,
             "style": {
               "bg": "0x000000",
               "opa": 0,
               "radius": 8,
               "border": 0
-            }
-          },
-          {
-            "type": "obj",
+            },
             "id": "pca_output_txt",
-            "x": 4,
-            "y": 80,
-            "w": 176,
-            "h": 44,
-            "style": {
-              "bg": "0x000000",
-              "opa": 0,
-              "radius": 8,
-              "border": 0
-            }
+            "children": [
+              {
+                "type": "label",
+                "text": "輸出",
+                "x": 2,
+                "y": 1,
+                "font": "zh_s",
+                "color": "0x8B95A8"
+              },
+              {
+                "type": "label",
+                "text": "2048 / 4095",
+                "id": "pca_output_val",
+                "x": 98,
+                "y": 0,
+                "font": "numS",
+                "color": "0xE9EEF7"
+              },
+              {
+                "type": "obj",
+                "x": 2,
+                "y": 15,
+                "w": 164,
+                "h": 4,
+                "style": {
+                  "bg": "0x1F242C",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "pca_bar",
+                "children": [
+                  {
+                    "type": "obj",
+                    "x": 0,
+                    "y": 0,
+                    "w": 82,
+                    "h": 4,
+                    "style": {
+                      "bg": "0xD97706",
+                      "opa": 255,
+                      "radius": 2,
+                      "border": 0
+                    },
+                    "id": "pca_bar_fill"
+                  }
+                ]
+              }
+            ]
           }
         ]
       }

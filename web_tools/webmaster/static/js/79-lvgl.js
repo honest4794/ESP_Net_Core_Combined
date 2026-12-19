@@ -22,7 +22,7 @@
 window.LvglStudio = (function () {
   // 版本印記：頁面貼 link 去錯頁／renderer 行為同 docs 唔一致時，先用
   // console 睇 `window.__lvglStudioRev` 對唔對得上（瀏覽器 cache 舊 js 會扮新）。
-  window.__lvglStudioRev = "2026-12-20a";
+  window.__lvglStudioRev = "2026-12-20b";
   const W = 320, H = 240, SCALE = 2;      // 模擬器邏輯尺寸；canvas backing = 2×
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -588,11 +588,18 @@ window.LvglStudio = (function () {
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
   // 保留舊頁「區內轉動即套用」；channel 係 ALL → 00..15 → ALL 一圈。
+  const PCA_TARGET_META = [
+    { text: "0x70 廣播", color: "0x9FDCFF", sync: "同步 3 台", syncColor: "0x3DDC97" },
+    { text: "● 0x40", color: "0x3DDC97", sync: "在線", syncColor: "0x3DDC97" },
+    { text: "○ 0x41", color: "0x8B95A8", sync: "離線", syncColor: "0xE07676" },
+  ];
+  const PCA_BAR_W = 164;
+  let pcaScanTimer = 0;
   function pcaFlow() {
     let s = LV.simFlows.pixel_lab_pca;
     if (!s) s = LV.simFlows.pixel_lab_pca = {
-      target: 0, channel: -1, output: 2048, scanned: false, status: "待機",
-      edit: null,
+      target: 0, channel: -1, output: 2048, scanned: false, scanning: false,
+      status: "待機", edit: null,
     };
     return s;
   }
@@ -616,29 +623,80 @@ window.LvglStudio = (function () {
     const doc = LV.fw.pages.get("pixel_lab_pca")?.doc;
     if (!doc) return;
     const s = pcaFlow();
+    const pct = Math.round(s.output / 4095 * 100);
     for (let i = 0; i < 3; i++) {
       const row = fwNodeById(doc, `tgt_${i}`);
       const sel = s.target === i;
+      const meta = PCA_TARGET_META[i] || PCA_TARGET_META[0];
       if (row?.style) {
         row.style.bg = "0xD97706";
-        row.style.opa = sel ? 18 : 0;
+        row.style.opa = sel ? 20 : 0;
         row.style.border = sel ? 1 : 0;
         row.style.border_color = "0xD97706";
-        row.style.border_opa = 45;
+        row.style.border_opa = 60;
       }
       const txt = fwNodeById(doc, `pca_tgt_${i}_txt`);
-      if (txt) txt.color = sel ? "0xF0B35A" : "0xE9EEF7";
+      if (txt) {
+        txt.text = meta.text;
+        txt.color = sel ? "0xF0B35A" : meta.color;
+      }
     }
-    let n = fwNodeById(doc, "pca_channel_val");
-    if (n) n.text = s.channel < 0 ? "ALL" : String(s.channel);
+    let n = fwNodeById(doc, "pca_sync_txt");
+    if (n) {
+      if (s.scanning) { n.text = "掃描中..."; n.color = "0xF0B35A"; }
+      else {
+        const meta = PCA_TARGET_META[s.target] || PCA_TARGET_META[0];
+        n.text = meta.sync;
+        n.color = meta.syncColor;
+      }
+    }
+    n = fwNodeById(doc, "pca_channel_val");
+    if (n) n.text = s.channel < 0 ? "ALL" : String(s.channel).padStart(2, "0");
+    n = fwNodeById(doc, "pca_pct_val");
+    if (n) n.text = `${pct}%`;
     n = fwNodeById(doc, "pca_output_val");
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
-    if (n) n.w = Math.round(168 * s.output / 4095);
+    if (n) n.w = Math.round(PCA_BAR_W * s.output / 4095);
     n = fwNodeById(doc, "pca_io_txt");
-    if (n && s.scanned) n.text = "I2C0";
+    if (n) n.text = "I2C0";
+    // 舊狀態色：待機灰／使用中（我哋叫運行中）綠／調整中琥珀。
+    const idle = s.status === "待機";
+    const badge = fwNodeById(doc, "pca_badge");
+    const badgeColor = idle ? "0x8B95A8" : (s.status === "調整中" ? "0xD97706" : "0x3DDC97");
+    if (badge?.style) {
+      badge.style.bg = badgeColor;
+      badge.style.border_color = badgeColor;
+      badge.style.opa = idle ? 10 : 20;
+      badge.style.border_opa = idle ? 35 : 60;
+    }
     n = fwNodeById(doc, "pca_status_txt");
-    if (n) n.text = s.status;
+    if (n) {
+      n.text = s.status;
+      n.color = idle ? "0x8B95A8" : (s.status === "調整中" ? "0xF0B35A" : "0x3DDC97");
+    }
+
+    // 2×8 晶片格：ALL 全部一齊亮；單 channel 只亮選中嗰格，其餘熄滅。
+    for (let i = 0; i < 16; i++) {
+      const row = i % 8, col = i < 8 ? 0 : 1;
+      const baseY = 5 + row * 16;
+      const active = s.channel < 0 || s.channel === i;
+      const p = active ? pct : 0;
+      const h = Math.max(1, Math.round(12 * p / 100));
+      const fill = fwNodeById(doc, `pca_cell_f${i}`);
+      if (fill) {
+        fill.h = h;
+        fill.y = baseY + 13 - h;
+        fill.style.bg = active ? "0xD97706" : "0xE4B05C";
+      }
+      const track = fwNodeById(doc, `pca_cell_t${i}`);
+      if (track?.style) {
+        const picked = s.channel === i;
+        track.style.border = picked ? 2 : 1;
+        track.style.border_color = picked ? "0xD97706" : "0xD5DDE7";
+        track.style.border_opa = 255;
+      }
+    }
   }
   function runPcaAction(action, arg) {
     if (!String(action || "").startsWith("pca.")) return false;
@@ -654,8 +712,21 @@ window.LvglStudio = (function () {
       return true;
     } else if (action === "pca.scan") {
       s.scanned = true;
+      s.scanning = true;
       s.status = "運行中";
-      toast("I2C 掃描完成：3 個目標", "ok", 2600);
+      syncPcaDoc();
+      refreshFwSim();
+      toast("掃描中...", "ok", 700);
+      clearTimeout(pcaScanTimer);
+      pcaScanTimer = setTimeout(() => {
+        s.scanning = false;
+        syncPcaDoc();                 // 即使已換頁，都保持 fw doc 唔好殘留「掃描中...」
+        if (LV.pageId === "pixel_lab_pca") {
+          refreshFwSim();
+          toast("I2C 掃描完成：3 個目標", "ok", 2600);
+        }
+      }, 700);
+      return true;
     } else return false;
     syncPcaDoc();
     refreshFwSim();
@@ -2518,7 +2589,7 @@ window.LvglStudio = (function () {
 
   // 真 LVGL wasm build（2026-12-09：通用 interpreter——所有復現頁都有
   // focus／scroll／四操作；唔再係控制面板專用 harness）。
-  const WASM_SRC = "/static/wasm/lvgl/index_20261220a.html?w=320&h=240";
+  const WASM_SRC = "/static/wasm/lvgl/index_20261220b.html?w=320&h=240";
 
   // 左 pane 只有真 LVGL：第一次叫就載入 iframe，之後換頁只叫 sim_load_page。
   function showWasm() {

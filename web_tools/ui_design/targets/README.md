@@ -60,6 +60,9 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
 2. **字型只有兩級中文**：`zh`＝`zh_hant_16.bin`（cmap 1213）、`zh_s`＝`zh_hant_12.bin`
    （**只有 224 個字**）；數字用 `numS/numM/numL/numXL`（montserrat）。`zh_s` 冇的字
    （例如「連續競價」「時鐘」「手動順序」）要改用 `zh`，或者會畫空白。
+   目前 wasm 的 `numS`＝12px；`numL`＝22px Montserrat（要 build 開
+   `LV_FONT_MONTSERRAT_22`，冇開 fallback `zh`；只限 ASCII）。PWM 晶片中央的
+   `ALL`／channel 就是用 `numL`。
 3. **真 LVGL wasm 只建 `obj`／`label`／`slider`／`bar`**（＋`scroll` 容器）：
    `list`／`switch`／`chart`／`icon` 唔會出現喺真 LVGL 模擬器（右邊 HTML 設計仍可
    見到）。復現稿想模擬器完整重現就要用呢四類砌（例如用 obj＋label 砌行）。

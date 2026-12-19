@@ -505,3 +505,56 @@ def test_renderdock_simulator_flow_wiring():
             for cid in children:
                 assert cid in nested, f"{page}: {gid} 包唔到 {cid}"
                 assert cid not in flat_nav, f"{page}: {cid} 仍然係平層 nav target"
+
+
+def test_renderdock_pwm_visual_details():
+    """PWM 頁要保留舊 pixel_lab_pca 的視覺細節：2×8 晶片、腳位、中央 channel/%、
+    target online 圓點／同步文案、IO/pins；唔好簡化返做兩行文字。"""
+    repo = Path(__file__).resolve().parents[3]
+    root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
+    doc = json.loads((root / "fw" / "pixel_lab_pca.json").read_text(encoding="utf-8"))
+    by_id = {}
+    stack = [doc["root"]]
+    while stack:
+        n = stack.pop()
+        if n.get("id"):
+            assert n["id"] not in by_id, f"pixel_lab_pca: id 重複 {n['id']}"
+            by_id[n["id"]] = n
+        stack.extend(n.get("children") or [])
+    labels = {n.get("text") for n in by_id.values() if n.get("type") == "label"}
+
+    # 晶片 + 16 格（2×8）＋腳位＋notch 都要喺真 LVGL 樹。
+    chip = by_id["pca_channel_txt"]
+    assert (chip["w"], chip["h"]) == (104, 138)
+    assert chip["style"]["bg"] == "0xF5F7FB"
+    for i in range(16):
+        t = by_id[f"pca_cell_t{i}"]
+        f = by_id[f"pca_cell_f{i}"]
+        assert (t["w"], t["h"]) == (14, 14), (i, t)
+        assert t["x"] in (14, 76) and 5 <= t["y"] <= 117
+        assert f["w"] == 12 and f["h"] == 6, (i, f)
+    assert by_id["pca_channel_val"]["font"] == "numL"
+    assert by_id["pca_channel_val"]["text"] == "ALL"
+    assert by_id["pca_pct_val"]["text"] == "50%"
+    assert by_id["pca_output_val"]["text"] == "2048 / 4095"
+    assert by_id["pca_io_txt"]["text"] == "I2C0"
+    assert by_id["pca_pins_txt"]["text"] == "SDA 17 · SCL 18"
+    assert by_id["pca_sync_txt"]["text"] == "同步 3 台"
+    assert {"● 0x40", "○ 0x41", "0x70 廣播"} <= labels
+
+    def first_label(n):
+        return next((c["text"] for c in n.get("children") or []
+                     if c.get("type") == "label"), None)
+
+    assert [first_label(n) for n in by_id["pca_targets"]["children"]] == [
+        "0x70 廣播", "● 0x40", "○ 0x41",
+    ]
+    assert by_id["pca_scan"]["on_press"] == "pca.scan"
+
+    # HTML 設計稿要鏡返同一結構（right preview 同 left wasm 對得上）。
+    html = (root / "pages" / "pixel_lab_pca.html").read_text(encoding="utf-8")
+    for token in ("0x70 廣播", "● 0x40", "○ 0x41", "同步 3 台",
+                  "SDA 17 · SCL 18", "chip-channel", "50%", "2048 / 4095"):
+        assert token in html, f"pixel_lab_pca.html 缺少 {token!r}"
+    assert html.count('class="cell"') == 16
+    assert html.count('class="pin"') == 16
