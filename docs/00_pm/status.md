@@ -25427,3 +25427,13 @@ records CRC。原本 §7.781 嘅限制不變。
   - 初始資料：`fw/pixel_lab_pca.json` 大字 16、dx 0、total ""、16 點 amber；`pages/pixel_lab_pca.html` 同步（h-num 16、h-total hidden、16 點 on）。
   - `79-lvgl.js` `?v=20261220f→g`；無改 wasm。
 - **測試**：`test_renderdock_pwm_visual_details` 更新（初始 16／dx0／total 空／16 點亮；HTML 16 點 on；JS lock channel 16、`>16` 越界、seq 尾 16，仍冇文字 ALL）；`test_lvgl_studio.py` **16 passed**；WebMaster **409 passed／1 skipped**；host **46/46**；未 build／未 OTA。
+
+### 7.822 2026-12-20（RenderDock PixelLab RGB／APA：套用 PWM H 版型）
+
+- **用家要求**：「把現在的設計做到另外 LED 當中」→ PWM H 版拿去 `pixel_lab_rgb`／`pixel_lab_apa`，跟返兩頁原本 `SimplePage`（旋鈕即改 index、confirm 冪等）功能。
+- **改（兩個 page 一齊）**：
+  - `lab_panel` 改 full-width 296×188（x12,y42）＋ 3×184 accent rail；top caption `選取 INDEX`／`IO —`；48px `numXL` `lab_index_txt`（初始 **16**＝全部，dx=0；單選 dx=-10）＋`/ 16`（16 時隱藏）；y96 分隔線；16 點 `lab_dot_i` x=86+8i、y=114、4×4（16 時全亮 accent；其餘只亮所選；RGB accent `0x3DDC97`、APA `0xB18CFF`）。
+  - `idx_box` 改 x28,y66,w264,h98（focus 包住大字＋分隔線＋16 點）；下面保留 `呼吸`／`選中` 兩條 264×5 bar（y149／178）做操作回饋（42%／100% 示範）；**拎走 % 文字**（`lab_breath_pct`／`lab_sel_pct` 唔要）。
+  - `79-lvgl.js`：`labFlow.index` 預設 16、合法 0..16（越界回 16）；`labStepIndex` 一圈 16→00..15→16；`syncLabDoc` 加 `isAll`（大字 dx、total 隱藏、16 點全亮）、bar 寬 264、移除 pct code；`?v=20261220g→h`。無改 wasm（仍 `index_20261220c`／`numXL`）。
+  - `fw/pixel_lab_rgb.json`／`pixel_lab_apa.json`＋HTML 同步；RGB／APA 保留原 accent（綠／紫）。
+- **測試**：新 `test_renderdock_led_pages_h_style`（panel 296×188、numXL 16、dx/dy、16 點位置／全部 accent、idx_box、兩 bar、無 pct、HTML hidden total／16 點、JS isAll／index 16）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB＋APA initial 16、ArrowRight→00、16→00 循環、dots、bars、focus、無 pageerror；截圖 `.devtmp/pixel_lab_rgb-h16-full.png`／`.devtmp/pixel_lab_apa-h16-full.png`。未 build firmware／未 OTA。

@@ -582,3 +582,56 @@ def test_renderdock_pwm_visual_details():
     assert "s.channel > 16" in pwm_js
     assert "i), 16]" in pwm_js
     assert "Array.from({ length: 16 }" in pwm_js
+
+
+def test_renderdock_led_pages_h_style():
+    """RGB／APA 跟 PWM H 版同一套語言：大字 index 16（16＝全部）＋16 點索引＋
+    底部呼吸／選中 bar，冇百分比讀數；各有自己 accent（RGB 綠／APA 紫）。"""
+    repo = Path(__file__).resolve().parents[3]
+    root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
+    for page, accent in (("pixel_lab_rgb", "0x3DDC97"), ("pixel_lab_apa", "0xB18CFF")):
+        doc = json.loads((root / "fw" / f"{page}.json").read_text(encoding="utf-8"))
+        by_id = {}
+        stack = [doc["root"]]
+        while stack:
+            n = stack.pop()
+            if n.get("id"):
+                assert n["id"] not in by_id, f"{page}: id 重複 {n['id']}"
+                by_id[n["id"]] = n
+            stack.extend(n.get("children") or [])
+        assert (by_id["lab_panel"]["x"], by_id["lab_panel"]["y"],
+                by_id["lab_panel"]["w"], by_id["lab_panel"]["h"]) == (12, 42, 296, 188)
+        idx = by_id["lab_index_txt"]
+        assert idx["font"] == "numXL" and idx["text"] == "16"
+        assert idx["align"] == "center" and (idx["dx"], idx["dy"]) == (0, -40)
+        assert by_id["lab_index_total_txt"]["text"] == ""
+        assert (by_id["idx_box"]["x"], by_id["idx_box"]["y"],
+                by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (28, 66, 264, 98)
+        for i in range(16):
+            dot = by_id[f"lab_dot_{i}"]
+            assert (dot["x"], dot["y"], dot["w"], dot["h"]) == (86 + 8 * i, 114, 4, 4)
+            assert dot["style"]["bg"] == accent
+        assert by_id["lab_badge"]["style"]["bg"] == accent
+        assert by_id["lab_breath_fill"]["style"]["bg"] == accent
+        assert by_id["lab_sel_fill"]["style"]["bg"] == accent
+        assert by_id["lab_breath_fill"]["w"] == 0 and by_id["lab_sel_fill"]["w"] == 0
+        assert "lab_breath_pct" not in by_id and "lab_sel_pct" not in by_id
+        assert by_id["breath_bar"]["w"] == 264 and by_id["sel_bar"]["w"] == 264
+
+        html = (root / "pages" / f"{page}.html").read_text(encoding="utf-8")
+        for token in ("選取 INDEX", "呼吸", "選中", "num mono", "class=\"dots\"",
+                      "class=\"track\"", "data-nav", "/ 16"):
+            assert token in html, f"{page}.html 缺少 {token!r}"
+        assert html.count('class="track"') == 2
+        assert '<span class="num mono">16</span>' in html
+        assert 'class="total mono" hidden' in html
+        assert html.count('<b class="on"></b>') == 16
+        assert html.count('<b></b>') == 0
+
+    js = (repo / "web_tools" / "webmaster" / "static" / "js" /
+          "79-lvgl.js").read_text(encoding="utf-8")
+    lab_js = js[js.index("const LAB_PAGES"):js.index("function runLabAction")]
+    assert "index: 16" in lab_js
+    assert "isAll" in lab_js
+    assert 'lab_index_total_txt' in lab_js
+    assert "lab_breath_pct" not in lab_js

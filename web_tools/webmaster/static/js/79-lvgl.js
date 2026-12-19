@@ -697,14 +697,17 @@ window.LvglStudio = (function () {
     return true;
   }
 
-  // PixelLab RGB／APA 模擬：旋鈕即改 selected index（0..15），一有操作
-  // 就轉「運行中」並顯示示範呼吸／選中值（舊頁資料由 PixelLabTask 餵）。
+  // PixelLab RGB／APA 模擬：旋鈕即改 selected index（00..15＋16＝全部，初始 16），
+  // 一有操作就轉「運行中」並顯示示範呼吸／選中值（舊頁資料由 PixelLabTask 餵）。
   const LAB_PAGES = ["pixel_lab_rgb", "pixel_lab_apa"];
+  const LAB_ACCENTS = { pixel_lab_rgb: "0x3DDC97", pixel_lab_apa: "0xB18CFF" };
+  const LAB_BAR_W = 264;
   function labFlow(pageId) {
     let s = LV.simFlows[pageId];
     if (!s) s = LV.simFlows[pageId] = {
-      index: 0, status: "待機", base: 0, sel: 0,
+      index: 16, status: "待機", base: 0, sel: 0,
     };
+    if (!Number.isInteger(s.index) || s.index < 0 || s.index > 16) s.index = 16;
     return s;
   }
   function syncLabDoc(pageId) {
@@ -713,20 +716,29 @@ window.LvglStudio = (function () {
     const s = labFlow(pageId);
     let n = fwNodeById(doc, "lab_status_txt");
     if (n) n.text = s.status;
+    const isAll = s.index === 16;
     n = fwNodeById(doc, "lab_index_txt");
-    if (n) n.text = String(s.index);
-    n = fwNodeById(doc, "lab_breath_pct");
-    if (n) n.text = `${s.base}%`;
-    n = fwNodeById(doc, "lab_sel_pct");
-    if (n) n.text = `${s.sel}%`;
+    if (n) {
+      n.text = String(s.index).padStart(2, "0");
+      n.dx = isAll ? 0 : -10;
+    }
+    n = fwNodeById(doc, "lab_index_total_txt");
+    if (n) n.text = isAll ? "" : "/ 16";
     n = fwNodeById(doc, "lab_breath_fill");
-    if (n) n.w = Math.round(276 * s.base / 100);
+    if (n) n.w = Math.round(LAB_BAR_W * s.base / 100);
     n = fwNodeById(doc, "lab_sel_fill");
-    if (n) n.w = Math.round(276 * s.sel / 100);
+    if (n) n.w = Math.round(LAB_BAR_W * s.sel / 100);
+    const accent = LAB_ACCENTS[pageId] || "0x3DDC97";
+    for (let i = 0; i < 16; i++) {
+      const dot = fwNodeById(doc, `lab_dot_${i}`);
+      if (dot?.style) dot.style.bg = (isAll || i === s.index) ? accent : "0x3D4858";
+    }
   }
   function labStepIndex(pageId, delta) {
     const s = labFlow(pageId);
-    s.index = (s.index + delta + 16) % 16;
+    const seq = [...Array.from({ length: 16 }, (_, i) => i), 16];
+    const pos = Math.max(0, seq.indexOf(s.index));
+    s.index = seq[wrapIndex(pos + delta, seq.length)];
     s.status = "運行中";
     s.base = 42;
     s.sel = 100;
