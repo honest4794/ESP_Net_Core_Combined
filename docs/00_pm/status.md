@@ -25380,3 +25380,12 @@ records CRC。原本 §7.781 嘅限制不變。
 - **文件**：`docs/02_guides/lvgl-studio.md` §3.2／§3.3／§5／§8、`web_tools/ui_design/targets/README.md`、`web_tools/wasm/README.md`、`docs/03_notes/lvgl-wasm-simulator.md`。舊 `data-*`／`window.sim*` 標明 legacy；`focus_color` 未讀註明。
 - **驗證**：`test_lvgl_studio.py` **15 passed**（加 layered nav 結構／分組／`lab.commit`／`sim_set_edit` export 檢查）；WebMaster **408 passed／1 skipped**；`bash tools/hosttest/run_all.sh` **46/46**；Playwright（headless Chrome，真 server 8011）：home→pixel_controller 兩段式、now_setting 頻道 edit、opt/sel 清單 edit、加 1401→已選游標移除、remote 清單 edit 選 1401、pca 4 區 edit（target 0→1→wrap 2、ch ALL→0→…→15→ALL、output 2048→2176／4095／0、scan）、RGB/APA index 1 後 confirm 仍 1、back 返 home focus 保留、換頁清 edit；無 pageerror。
 - **未做**：未 build firmware／未 OTA（只工具／模擬器）；`sim_set_edit` 只服務通用頁，control harness 照舊自己管 `s_edit`。
+
+### 7.818 2026-12-20（RenderDock 暫時移除 ports／system：8 分頁＝home＋7 功能頁）
+
+- **用家指出**：`#lvgl?t=renderdock-glass&p=ports`（線路／路由）同 `p=system`（系統狀態）唔知做咩，暫時唔需要。兩頁係 2026-12-19 跟 firmware 10 頁新增嘅**靜態 dashboard**（`nav:[]`、冇可操作項）；舊 `mp_Net-Core` 嘅 7 個現役 page 冇佢哋。
+- **移除（只改 RenderDock target；firmware snapshot 未動）**：
+  - `project.json` pages 10→8：home＋`pixel_controller`／`pixel_lab_pca`／`pixel_lab_rgb`／`pixel_lab_apa`／`remote`／`now_setting`／`settings`；刪 `pages/ports.html`、`pages/system.html`、`fw/ports.json`、`fw/system.json`。
+  - `fw/home.json` nav 9→7，刪 `row_ports`／`row_system`；頁數 label 9→7、副標「7 個功能頁 · 旋鈕選頁」；`pages/home.html` 同步（badge 7、副標、刪兩行）。
+  - `docs/02_guides/lvgl-studio.md` 現況頁集／`docs/03_notes/lvgl-wasm-simulator.md` 更新（8 個復現頁）。firmware snapshot `firmware/components/ui/lvgl/pages/ports.json`／`system.json` 照留，未 build／未 OTA。
+- **測試**：`test_lvgl_studio.py` 加 assertion（project 正好 8 頁；ports／system 唔在 pages、home HTML、home nav；舊 html／fw 檔已冇；「7 個功能頁」label）；15 passed；WebMaster 408 passed／1 skipped；host 46/46；Playwright fresh load `p=ports`／`p=system` → `p=home`、主頁 focus 1/7→7/7（row_settings）、page select 只列 home＋7 頁、無 pageerror；截圖 `.devtmp/removed-home-7.png`。

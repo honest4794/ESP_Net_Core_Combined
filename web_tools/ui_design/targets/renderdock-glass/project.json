@@ -3,7 +3,7 @@
   "id": "renderdock-glass",
   "name": "RenderDock 玻璃膠囊",
   "home": "home",
-  "updated_at": 1796801471,
+  "updated_at": 1797700983,
   "fw": {
     "start": "home"
   },
@@ -55,18 +55,6 @@
       "title": "系統設定",
       "role": "page",
       "file": "pages/settings.html"
-    },
-    {
-      "id": "ports",
-      "title": "線路／路由",
-      "role": "page",
-      "file": "pages/ports.html"
-    },
-    {
-      "id": "system",
-      "title": "系統狀態",
-      "role": "page",
-      "file": "pages/system.html"
     }
   ]
 }

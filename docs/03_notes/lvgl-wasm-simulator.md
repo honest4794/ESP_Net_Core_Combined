@@ -28,7 +28,8 @@
   - `control_panel` 頁保留輪式模式＋亮度 harness（兩段式操作）。
   - 焦點框喺 `lv_layer_top()`，品牌綠／編輯中琥珀；`sim_debug()` 有 edit bit。
 - 結果：`index_20261220a.html` ~0.9K、`.js` ~185K、`.wasm` ~1.1M、`.data` ~179K；
-  9 個 renderdock 復現頁全部可以用真 LVGL 操作（focus／scroll／確認／返回）。
+  8 個 renderdock 復現頁（home＋7 功能頁；ports／system 已移除）全部可以用真 LVGL
+  操作（focus／scroll／確認／返回）。
 
 ## 重現
 見 `web_tools/wasm/README.md`（emsdk → lv_web_emscripten＋LVGL 9.6 → 本目錄的

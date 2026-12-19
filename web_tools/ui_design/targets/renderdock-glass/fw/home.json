@@ -1,5 +1,5 @@
 {
-  "_comment": "主頁（renderdock-glass home）：28px 圓形頁數＋16px 標題；玻璃卡內 9 行 42px 選單（scroll 容器，一屏 4 行＋第 5 行露出少少）；行有 icon／標題／描述／chip，確認＝page.enter。",
+  "_comment": "主頁（renderdock-glass home）：28px 圓形頁數＋16px 標題；玻璃卡內 7 行 42px 選單（scroll 容器，一屏 4 行＋第 5 行露出少少）；行有 icon／標題／描述／chip，確認＝page.enter。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -74,7 +74,7 @@
       },
       {
         "type": "label",
-        "text": "9",
+        "text": "7",
         "x": 17,
         "y": 10,
         "font": "zh",
@@ -90,7 +90,7 @@
       },
       {
         "type": "label",
-        "text": "9 個功能頁 · 旋鈕選頁",
+        "text": "7 個功能頁 · 旋鈕選頁",
         "x": 44,
         "y": 25,
         "font": "zh_s",
@@ -585,140 +585,6 @@
                 "color": "0x5F6B7F"
               }
             ]
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 314,
-            "w": 292,
-            "h": 42,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 8,
-              "radius": 10,
-              "border": 0
-            },
-            "id": "row_ports",
-            "on_press": {
-              "action": "page.enter",
-              "arg": "ports"
-            },
-            "children": [
-              {
-                "type": "obj",
-                "x": 6,
-                "y": 6,
-                "w": 30,
-                "h": 30,
-                "style": {
-                  "bg": "0x3DDC97",
-                  "opa": 24,
-                  "radius": 9,
-                  "border": 1,
-                  "border_color": "0x3DDC97",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "",
-                "x": 13,
-                "y": 13,
-                "font": "icon",
-                "color": "0x3DDC97"
-              },
-              {
-                "type": "label",
-                "text": "線路／路由",
-                "x": 46,
-                "y": 6,
-                "font": "zh",
-                "color": "0xE9EEF7"
-              },
-              {
-                "type": "label",
-                "text": "NC4 連線 · 通道",
-                "x": 46,
-                "y": 25,
-                "font": "zh_s",
-                "color": "0x8B95A8"
-              },
-              {
-                "type": "label",
-                "text": "›",
-                "x": 280,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x5F6B7F"
-              }
-            ]
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 358,
-            "w": 292,
-            "h": 42,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 8,
-              "radius": 10,
-              "border": 0
-            },
-            "id": "row_system",
-            "on_press": {
-              "action": "page.enter",
-              "arg": "system"
-            },
-            "children": [
-              {
-                "type": "obj",
-                "x": 6,
-                "y": 6,
-                "w": 30,
-                "h": 30,
-                "style": {
-                  "bg": "0xB18CFF",
-                  "opa": 24,
-                  "radius": 9,
-                  "border": 1,
-                  "border_color": "0xB18CFF",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "",
-                "x": 13,
-                "y": 13,
-                "font": "icon",
-                "color": "0xB18CFF"
-              },
-              {
-                "type": "label",
-                "text": "系統狀態",
-                "x": 46,
-                "y": 6,
-                "font": "zh",
-                "color": "0xE9EEF7"
-              },
-              {
-                "type": "label",
-                "text": "heap · 節拍",
-                "x": 46,
-                "y": 25,
-                "font": "zh_s",
-                "color": "0x8B95A8"
-              },
-              {
-                "type": "label",
-                "text": "›",
-                "x": 280,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x5F6B7F"
-              }
-            ]
           }
         ]
       }
@@ -751,14 +617,6 @@
     },
     {
       "id": "row_settings",
-      "kind": "row"
-    },
-    {
-      "id": "row_ports",
-      "kind": "row"
-    },
-    {
-      "id": "row_system",
       "kind": "row"
     }
   ]

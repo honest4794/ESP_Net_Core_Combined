@@ -56,7 +56,7 @@
 | 區 | 做什麼 |
 |---|---|
 | 頂：設計項目 | **下拉選單**：每個風格／完整設計一個項目；揀一個＝**左右兩邊同時切**。右邊有 `復現 n 頁 · 覆蓋 x/y` chip、`＋ 復現`、`匯入`、`刪復現` |
-| 左：LVGL 模擬器 | **該項目自己的復現**（`fw/<頁>.json`），**永遠係真 LVGL（WebAssembly）**——通用 interpreter，9 頁全部有 focus／scroll／四操作；**冇 JS canvas 切換**（JS 版對照＝右邊 HTML 設計）。header 有復現頁 select（只列本項目的頁，`◦`＝未掛 HTML 分頁）；footer 顯示頁名／焦點／history（焦點由 wasm 上報） |
+| 左：LVGL 模擬器 | **該項目自己的復現**（`fw/<頁>.json`），**永遠係真 LVGL（WebAssembly）**——通用 interpreter，各復現頁有 focus／scroll／四操作；**冇 JS canvas 切換**（JS 版對照＝右邊 HTML 設計）。header 有復現頁 select（只列本項目的頁，`◦`＝未掛 HTML 分頁）；footer 顯示頁名／焦點／history（焦點由 wasm 上報） |
 | 右：HTML 設計 | HTML 設計稿：**預覽固定在這個位置**（唔浮動）；header 有項目／分頁下拉；`編輯` 切去寫 HTML、`JSON` 睇／改**該項目的復現 JSON**／元件樹／設計版本；footer `★ 設為主控` |
 | 下左：模擬 UI 操作 | 旋鈕 ◀／旋鈕 ▶／確認／返回 → **只影響左邊模擬器**；鍵盤 ← →／Enter／Esc 一樣；**四個操作，畫面唔接受滑鼠點擊**（同舊項目 encoder 理念） |
 | 下右：真機硬件操作 | 同一組操作，但會送 `0x1401 HW_CTL` 去已連接實板；**唔會**影響左邊模擬 |
@@ -212,10 +212,12 @@ web_tools/ui_design/targets/<項目>/
 - **動畫（2026-12-09 補回）**：焦點框呼吸光環（border opacity 140↔255、700 ms
   來回）＋換焦點 260 ms ease-out-back 滑動（所有頁）；控制面板模式輪 190 ms
   roll（label＋綠點 translate_y ±7→0）＋中間綠點 scale 256→300 脈衝。
-- **renderdock-glass 現況（2026-12-19：10 分頁＝home＋firmware 9 頁）**：`home`／
+- **renderdock-glass 現況（2026-12-20：8 分頁＝home＋7 個功能頁）**：`home`／
   `pixel_controller`／`pixel_lab_pca`／`pixel_lab_rgb`／`pixel_lab_apa`／`remote`／
-  `now_setting`／`settings`／`ports`／`system`，每頁 `fw/<id>.json` 照 `pages/<id>.html`
-  重畫（hex 顏色＋真機字型）。`fw.start = home`。
+  `now_setting`／`settings`。`ports`（NC4 links／路由表）同 `system`（heap／節拍／
+  開機秒）兩個靜態 dashboard 冇 nav、亦唔在舊 project 七頁，已由 RenderDock 移除；
+  firmware UI snapshot 仍保留佢哋（未 build／未 OTA）。每頁 `fw/<id>.json` 照
+  `pages/<id>.html` 重畫（hex 顏色＋真機字型）。`fw.start = home`。
 - **wasm build**：`static/wasm/lvgl/index_20261220a.*`（emsdk 7.0.3 今回＋LVGL 9.6；
   `LV_USE_FS_MEMFS` 必須開，否則 binfont 載入失敗→中文變方格）。
   重建步驟見 [`web_tools/wasm/README.md`](../../web_tools/wasm/README.md)；改

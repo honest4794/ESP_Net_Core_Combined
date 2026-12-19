@@ -407,10 +407,27 @@ def test_renderdock_simulator_flow_wiring():
                "currentEditKind", "clearSimPageEdits", "wasmSetEdit"):
         assert f"function {fn}(" in js, f"79-lvgl.js 缺少 {fn}"
 
-    # 右邊 HTML 主頁九行要對返 project 頁 id（之前留咗舊 system／lab／network／status）。
+    # 右邊 HTML 主頁七行要對返 project 頁 id（之前留咗舊 system／lab／network／status）。
     home_html = (root / "pages" / "home.html").read_text(encoding="utf-8")
     menu_pages = re.findall(r'<div class="item" data-page="([^"]+)" data-nav>', home_html)
     assert menu_pages == [p["id"] for p in proj["pages"] if p["id"] != "home"]
+
+    # 2026-12-20：舊 project 只有 7 個功能頁；RenderDock 的 ports／system 靜態
+    # dashboard 冇 nav、亦唔在舊 UI，暫時移除（project、HTML、fw 三處都要冇）。
+    assert [p["id"] for p in proj["pages"]] == [
+        "home", "pixel_controller", "pixel_lab_pca", "pixel_lab_rgb",
+        "pixel_lab_apa", "remote", "now_setting", "settings",
+    ]
+    for gone in ("ports", "system"):
+        assert gone not in menu_pages
+        assert not (root / "pages" / f"{gone}.html").exists(), f"{gone}.html 仲喺度"
+        assert not (root / "fw" / f"{gone}.json").exists(), f"{gone}.json 仲喺度"
+    home_doc = json.loads((root / "fw" / "home.json").read_text(encoding="utf-8"))
+    assert [n["id"] for n in home_doc.get("nav") or []] == [
+        "row_pixel_controller", "row_pixel_lab_pca", "row_pixel_lab_rgb",
+        "row_pixel_lab_apa", "row_remote", "row_now_setting", "row_settings",
+    ]
+    assert "7 個功能頁 · 旋鈕選頁" in json.dumps(home_doc, ensure_ascii=False)
 
     def nodes(doc, page):
         out = {}
