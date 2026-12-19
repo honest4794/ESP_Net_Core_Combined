@@ -35,6 +35,8 @@ window.LvglStudio = (function () {
     pages: new Map(),
     pageId: null,
     history: [],
+    historyFocus: [],         // 同 history 對齊：每層返回時要還原嘅焦點 index
+    restoreFocus: null,       // {id,index}：等 wasm 載入完先 rotate 返去
     focus: 0,
     edit: false,
     themeMode: "light",
@@ -309,7 +311,8 @@ window.LvglStudio = (function () {
     if (LV.edit) { LV.edit = false; render(); return; }
     if (!LV.history.length) return;
     const prev = LV.history.pop();
-    showSimPage(prev, { syncRight: true, resetHistory: false });
+    const prevFocus = LV.historyFocus.length ? LV.historyFocus.pop() : 0;
+    showSimPage(prev, { syncRight: true, resetHistory: false, restoreFocus: prevFocus });
   }
   function goHome() {
     const homeFw = fwIdOf(LV.target?.home) || LV.fw.start;
@@ -318,6 +321,7 @@ window.LvglStudio = (function () {
       return;
     }
     LV.history = [];
+    LV.historyFocus = [];
     LV.focus = 0;
     LV.pageId = LV.design.start || LV.design.pages[0]?.id;
     const sel = $("#lvglPageSel");
@@ -901,6 +905,7 @@ window.LvglStudio = (function () {
       LV.themeMode = design.themeMode || "light";
       $("#lvglThemeSel").value = LV.themeMode;
       LV.history = [];
+      LV.historyFocus = [];
       LV.focus = 0;
       LV.edit = false;
       LV.pageId = LV.design.start;
@@ -1281,7 +1286,8 @@ window.LvglStudio = (function () {
   // 左邊模擬器換去某一頁復現（JS canvas 同真 LVGL wasm 跟同一份 JSON）。
   // opts.pushHistory＝由模擬器內部導覽入頁（保留返回歷史）；預設換頁／換項目
   // 係 resetHistory。opts.syncRight＝右邊 HTML 設計目標跟去同一頁。
-  function showSimPage(fwId, { pushHistory = false, syncRight = false, resetHistory = true } = {}) {
+  function showSimPage(fwId, { pushHistory = false, syncRight = false, resetHistory = true,
+                               restoreFocus = null } = {}) {
     const box = $("#lvglNoFw");
     if (!fwId || !LV.fw.pages.has(fwId)) {
       LV.pageId = null;
@@ -1325,15 +1331,21 @@ window.LvglStudio = (function () {
     // 導覽歷史：入新頁時把「而家嗰頁」推入去；普通換頁就清空。
     const prev = LV.pageId;
     if (pushHistory) {
-      if (prev && prev !== fwId) LV.history.push(prev);
+      if (prev && prev !== fwId) {
+        LV.history.push(prev);
+        // 記低離開時嘅焦點：返回呢頁時要還原去同一項，唔好次次跳返第一項
+        LV.historyFocus.push(LV.wasmFocus ? (Number(LV.wasmFocus.index) || 0) : 0);
+      }
     } else if (resetHistory) {
       LV.history = [];
+      LV.historyFocus = [];
     }
     LV.simPageMissing = false;
     LV.pageId = fwId;
     LV.scrollY = new Map();               // 換頁＝新 content，捲動位置重設
     LV.wasmFocus = null;                  // 新頁等 wasm 報焦點
     LV.focus = 0;
+    LV.restoreFocus = restoreFocus != null ? { id: fwId, index: Number(restoreFocus) || 0 } : null;
     LV.edit = false;
     refreshPageSelect();                  // 下拉永遠反映「呢個項目」的復現頁
     const sel = $("#lvglPageSel");
@@ -1946,7 +1958,14 @@ window.LvglStudio = (function () {
     }
     const realId = map.get(fwId);
     if (!realId) return;                   // 該頁寫唔入（已警告過一次）
-    if (wasmCall("sim_load_page", [realId], ["string"])) return;
+    if (wasmCall("sim_load_page", [realId], ["string"])) {
+      const rf = LV.restoreFocus;
+      if (rf && rf.id === fwId) {
+        LV.restoreFocus = null;
+        if (rf.index > 0) wasmCall("sim_rotary", [rf.index], ["number"]);
+      }
+      return;
+    }
     if ((tries || 0) < 24) setTimeout(() => fwLoadIntoSim(fwId, (tries || 0) + 1), 250);
   }
 
@@ -2181,6 +2200,7 @@ window.LvglStudio = (function () {
     if (!LV.fw.pages.has(LV.pageId)) LV.pageId = j.start || j.pages[0]?.id;
     LV.themeMode = "light";
     LV.history = [];
+    LV.historyFocus = [];
     LV.focus = 0;
     LV.edit = false;
     LV.rowOverrides.clear();

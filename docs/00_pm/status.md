@@ -25310,3 +25310,10 @@ records CRC。原本 §7.781 嘅限制不變。
 - 清走（fw JSON＋HTML 兩邊）：now_setting「套用 = 唯一改 peer 表」；pixel_lab_rgb／apa「旋鈕選 INDEX · 確認套用」＋底部 WS2812 小字；pixel_lab_pca「16 通道 · 12-bit · 0-4095」／「掃描 I2C → … → 套用」；ports「由 system.json 決定 · reboot 生效」；remote「掃描 0x100D · 綁定 0x1016」／「清單 0x3101 · 細節 0x3107」；settings「Wi-Fi 切換即時 · 其餘唯讀」；system「sys.heap · sys.frame_ms · sys.uptime」。
 - pixel_controller HTML 亦刪咗底部 hint「旋鈕選區塊 · 確認調整 · 返回」＋對應 draw() 嘅 `#hint` 更新（免得 null）。heap 98K 係讀數，保留。
 - 驗：掃描 fw 所有 label 再無 y≥180 嘅文字；test_lvgl_studio 14 passed；now_setting／remote 截圖已無 footer。
+
+### 7.811 2026-12-19（返回保留上一焦點：唔再每次跳返第一項）
+
+- 用家：「返回的時候不要每次回到第一個，上一個是什麼就回到那一個」。
+- `79-lvgl.js`：`LV.historyFocus` 同 `LV.history` 對齊；`showSimPage(pushHistory)` 記低離開時 `LV.wasmFocus.index`；`goBack()` pop 返 prevFocus 傳 `restoreFocus`；`fwLoadIntoSim()` 成功 `sim_load_page` 之後，如果係還原同一頁就 `sim_rotary(prevFocus)` 一次（由 index 0 移到上一項，唔使改 wasm build）。所有 `LV.history=[]` reset 位置同時清 `historyFocus`。script `79-lvgl.js?v=20261220a`。
+- 驗證（Playwright）：home 按 ↓4 次 → 焦點 5/9 `row_remote` → Enter 入 remote → Esc 返 home → **焦點 5/9 `row_remote`** → ↓ → 6/9 `row_now_setting`（之前會變 1/9）。test_lvgl_studio 14 passed。
+- 未 build、未 OTA。
