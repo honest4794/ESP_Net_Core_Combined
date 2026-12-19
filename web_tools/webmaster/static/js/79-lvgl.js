@@ -587,10 +587,9 @@ window.LvglStudio = (function () {
 
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
-  // 2026-12-20 v7：橫向 DIP-16 封裝（8 上／8 下腳位包住晶片本體），fill
-  // 由本體邊向外長。channel 係 ALL → 00..15 → ALL 一圈。
+  // 2026-12-20 v8：打直嘅 DIP-16 封裝（左 00–07／右 08–15，每側 8 支橫向
+  // 腳位包住晶片本體），fill 由本體邊向外長。channel 係 ALL → 00..15 → ALL。
   const PCA_BAR_W = 164;
-  const PCA_PIN_CENTERS = [22, 42, 62, 82, 102, 122, 142, 162];
   let pcaScanTimer = 0;
   function pcaFlow() {
     let s = LV.simFlows.pixel_lab_pca;
@@ -652,17 +651,18 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_scan_lbl");
     if (n) n.text = s.scanning ? "掃描中..." : "掃描";
 
-    // 16 支腳位：8 上＋8 下，fill 由 die 邊向外長；ALL 全亮、單 channel 只亮所選。
+    // 16 支腳位：左 00–07／右 08–15，橫向 fill 由 body 邊向外長；
+    // ALL 全亮、單 channel 只亮所選。
     for (let i = 0; i < 16; i++) {
-      const top = i < 8, col = i % 8;
-      const cx = PCA_PIN_CENTERS[col];
+      const left = i < 8, row = i % 8;
       const active = s.channel < 0 || s.channel === i;
       const p = active ? pct : 0;
-      const h = Math.max(1, Math.round(18 * p / 100));
+      const w = Math.max(1, Math.round(16 * p / 100));
       const fill = fwNodeById(doc, `pca_cell_f${i}`);
       if (fill) {
-        fill.h = h;
-        fill.y = top ? (59 - h) : 105;
+        fill.w = w;
+        fill.x = left ? (57 - w) : 127;
+        fill.h = 6;
         fill.style.bg = active ? "0xD97706" : "0xE4B05C";
       }
       const track = fwNodeById(doc, `pca_cell_t${i}`);

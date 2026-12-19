@@ -508,7 +508,7 @@ def test_renderdock_simulator_flow_wiring():
 
 
 def test_renderdock_pwm_visual_details():
-    """PWM v7 設計：橫向 DIP-16 晶片（8 上／8 下腳位圍住本體、pin1 cyan dot），
+    """PWM v8 設計：打直 DIP-16 晶片（左 00–07／右 08–15 腳位圍住本體、pin1 cyan dot），
     回原稿簡潔玻璃卡、target 次序／文字／HTML 鏡像要鎖住。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
@@ -528,27 +528,27 @@ def test_renderdock_pwm_visual_details():
     assert (fan["w"], fan["h"]) == (152, 120)
     assert fan["type"] == "obj" and not (fan.get("children") or [])
     body = by_id["pca_die"]
-    assert (body["w"], body["h"]) == (144, 40)
+    assert (body["x"], body["y"], body["w"], body["h"]) == (60, 30, 64, 108)
     assert body["style"]["bg"] == "0x1A2333"
     assert body["style"]["bg2"] == "0x0B111B"
-    # 16 支腳位：8 上（00-07）＋8 下（08-15），fill 由本體邊向外長。
+    # 16 支腳位：左 00–07／右 08–15 嘅橫向 track，fill 由本體邊向外長。
     for i in range(16):
-        top = i < 8
-        cx = 29 + 18 * (i % 8)
+        left = i < 8
+        row = i % 8
         t = by_id[f"pca_cell_t{i}"]
         f = by_id[f"pca_cell_f{i}"]
         lbl = by_id[f"pca_ch_lbl_{i}"]
-        assert (t["w"], t["h"]) == (8, 20), (i, t)
-        assert t["x"] == cx - 4 and t["y"] == (40 if top else 104)
-        assert (f["w"], f["h"]) == (6, 9), (i, f)
-        assert f["x"] == cx - 3 and f["y"] == (50 if top else 105)
+        assert (t["w"], t["h"]) == (18, 8), (i, t)
+        assert t["x"] == (40 if left else 126) and t["y"] == 36 + 12 * row
+        assert (f["w"], f["h"]) == (8, 6), (i, f)
+        assert f["x"] == (49 if left else 127) and f["y"] == 37 + 12 * row
         assert lbl["text"] == f"{i:02d}" and lbl["font"] == "zh_s"
-        assert lbl["x"] == cx - 7 and lbl["y"] == (24 if top else 126)
+        assert lbl["x"] == (18 if left else 151) and lbl["y"] == 33 + 12 * row
     assert by_id["pca_channel_val"]["font"] == "numL"
     assert by_id["pca_channel_val"]["text"] == "ALL"
     assert by_id["pca_pct_val"]["text"] == "50%"
-    assert (by_id["pca_channel_val"]["x"], by_id["pca_channel_val"]["y"]) == (14, 6)
-    assert (by_id["pca_pct_val"]["x"], by_id["pca_pct_val"]["y"]) == (100, 15)
+    assert by_id["pca_channel_val"]["align"] == "center" and by_id["pca_channel_val"]["dy"] == -8
+    assert by_id["pca_pct_val"]["align"] == "center" and by_id["pca_pct_val"]["dy"] == 14
     assert by_id["pca_output_val"]["text"] == "2048 / 4095"
     assert by_id["pca_io_txt"]["text"] == "I2C0"
     assert {"00", "07", "08", "15", "每路亮度"} <= labels
