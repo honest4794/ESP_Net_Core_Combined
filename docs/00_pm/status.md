@@ -25326,3 +25326,14 @@ records CRC。原本 §7.781 嘅限制不變。
 - **WAMR 舊 Kconfig**：`firmware/sdkconfig.defaults` 12 個 WAMR symbol 令 release 出 72 行 `unknown kconfig symbol` → 搬去新 `firmware/sdkconfig.tests.defaults`，CMake 只喺 `NC_ENABLE_TESTS` append；WAMR patch guard 亦加 `NC_ENABLE_TESTS`；`.gitignore` negate 新檔。`--tests` build 正常 fetch WAMR（5 deps）、`CONFIG_WAMR_*` 入 sdkconfig、build OK（0x1a0500、1,705,216 B）；之後刪 WAMR dir 再 release build，lock 同 managed_components 都返 3 個 dep。
 - **IDF 本體**：`~/esp/esp-idf` 仍有 12-05 的 `components/esp_wifi/remote/Kconfig.remote` 舊改動（`ESP_WIFI_REMOTE_IN_IDF default y→n`），`idf.py --version` 係 v6.1.1-dirty；已還原成官方 v6.1.1 clean。fresh build size 0x1834c0→**0x1834b0**（−16 B）＝舊改動真係影響咗 image。
 - **驗證**：host **46/46**；doctor：IDF v6.1.1、無舊建置殘留；`--fresh` CP-F release build rc=0（57 s、**1,586,352 B／0x1834b0**、sha256 `3488c03c…2d95e`、`fw=74ab9bfd-dirty`（build 時未 commit）、`idf=v6.1.1`）；log unknown kconfig=0／unexpected managed=0；餘 23 條 warning 都係既有（5 條 IDF wpa_supplicant validation＋18 條 code／LVGL deprecated 等）。tests build rc=0（1,705,216 B）。未上板、未 OTA、未 push。
+
+> **7.813 更正**：上面的 CP-F build 用咗 default `ESP32-S3-Control-Panel-F`（display-only）——**project 揀錯**；近期實際 build／上板一直係 `ESP32-S3-Control-Panel-F-ModeTest`。見下。
+
+### 7.813 2026-12-19（更正 project：重 build CP-F ModeTest＋OTA 上板）
+
+- **用家問**：「有冇重新燒錄？會唔會 build 錯 project？」核對：7.800–7.804 最後幾次 build／OTA 全部用 `--project ESP32-S3-Control-Panel-F-ModeTest`（pixel＋content＋display，5 個 loop，~1.70 MB）；§7.812 用 default CP-F（display-only，~1.59 MB）係錯選。兩個 project 硬件都係 `S3/ESP32-S3-Control-Panel-F`。
+- 板上（OTA 前）：`fw=74ab9bfd`、`app=b9196212`、`idf=v6.1.1-dirty`、`cid=0x11D8`；`rt` 冇 paint／effect／encode／push，`px=0` → 係 default CP-F image。`/api/manifest` 20 檔（已備份去 `.devtmp/pre_modeTest_ota/`）。
+- Build：`python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor` → rc=0、58 s、**1,701,712 B（0x19f750）**、sha256 `20831bde…eac0ea`、`fw=ab2851bd`、`idf=v6.1.1`、`git_dirty=false`；sdkconfig 見 `CONFIG_NETCORE_PIXEL=y`／`CONTENT=y`／LEDS 64／WS2812。
+- OTA：WebMaster `POST /api/firmware?apply=1&expect_chip=esp32s3` → **applied=true、31.02 s**。Boot 後 `sys fw=ab2851bd／app=78b343d7／idf=v6.1.1／rst=3`，`storage.boot.fw_new=1、fmt=0`（factory reset 正常）；0x1005 見 `lvgl_task`／`render_task`／`pixel_encode_task`／`pixel_paint_task`／`pixel_effect_task` 全部 level=4、started=1（pixel 4 loop 各 1、render loops 3）；`display.ui page=launcher、pages=10、errors=0`、`fail/flush_fail=0`。
+- 還原測試資產：OTA 後 `modes n=0` → upload Matrix-Show 5 檔（`effects.json`／`matrix.json`／`color.json`／`white80.json`／`registry.json`）→ `modes n=2`、`0x3103` mode id 257；`0xF06F` reload 後 `display.mode` 由 steps 18 行到 256/256（20 ms、total 5120 ms）。**未觀察到 loop 續行**（hold 256/256）；未改 code，留待跟進。
+- 未 push（docs commit 後 working tree clean）；OTA 後 `/data` 係 ModeTest seed＋上述 5 檔。
