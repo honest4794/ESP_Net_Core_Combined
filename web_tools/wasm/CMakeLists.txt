@@ -14,8 +14,8 @@ add_subdirectory(lvgl)
 file(GLOB MY_SOURCES "${PROJECT_SOURCE_DIR}/*.c")
 add_executable(index ${MY_SOURCES})
 set(CMAKE_EXECUTABLE_SUFFIX ".html")
-# 版本化檔名（同舊 build 一樣）：index_20261220b.html/.js/.wasm/.data，避瀏覽器 cache。
-set_target_properties(index PROPERTIES OUTPUT_NAME "index_20261220b")
+# 版本化檔名（同舊 build 一樣）：index_20261220c.html/.js/.wasm/.data，避瀏覽器 cache。
+set_target_properties(index PROPERTIES OUTPUT_NAME "index_20261220c")
 
 target_compile_options(index PRIVATE "-sUSE_SDL=2")
 target_link_libraries(index lvgl SDL2)

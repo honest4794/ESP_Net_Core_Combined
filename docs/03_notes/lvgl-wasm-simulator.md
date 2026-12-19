@@ -15,7 +15,7 @@
     `LV_USE_SDL 1`；LOTTIE／VECTOR／THORVG 保持 0。
   - CMake：只 link `lvgl`＋`SDL2`、project-wide `-sUSE_SDL=2`；
     `CONFIG_LV_BUILD_DEMOS/EXAMPLES/THORVG=OFF`；**唔用** `-sSINGLE_FILE`。
-  - 輸出用版本化基名（`index_20261220b.html/js/wasm/data`）。
+  - 輸出用版本化基名（`index_20261220c.html/js/wasm/data`）。
 - `sim_main.c`（通用 interpreter）：
   - 讀 `/data/pages/<id>.json`，建 `obj`／`label`／`slider`／`bar`＋`scroll` 容器。
   - `doc.nav` 做 focus；旋鈕移焦點／捲動；確認＝`postMessage` 上報 `on_press`
@@ -25,13 +25,13 @@
     `pixel_lab_pca`（目標／通道／輸出區）都係「第一層區塊 focus → confirm 入
     第二層 → 旋鈕改 → confirm/back 收返第一層」；RGB／APA 保留舊 SimplePage
     的「轉動即套用」。詳細頁面流程見 `docs/02_guides/lvgl-studio.md` §3.2。
-  - 2026-12-20 PWM：重建 wasm 時開 `LV_FONT_MONTSERRAT_22 1`；`font:"numL"`
-    用 22px 等寬數字（沒有 build 該字型就 fallback `zh`），用嚟畫 PWM 頁讀數
-    `ALL`／`00`；PWM 頁用打直 DIP-16（左／右各 8 支 18×8 腳位、64×108 本體，
-    fill 由本體邊向外），唔再用舊頁裝飾，見 PWM 頁 JSON 同 status §7.819。
+  - 2026-12-20 PWM H 版：開 `LV_FONT_MONTSERRAT_48 1`；`font:"numXL"` → 48px
+    Montserrat（無開 fallback `zh`），畫選中 channel 大字 `00`／`ALL`；
+    `numL` 22px 仍留。PWM 頁只有大字讀數＋16 點索引＋底部 output，冇 pct／
+    腳位圖／die，見 PWM 頁 JSON 同 status §7.819。
   - `control_panel` 頁保留輪式模式＋亮度 harness（兩段式操作）。
   - 焦點框喺 `lv_layer_top()`，品牌綠／編輯中琥珀；`sim_debug()` 有 edit bit。
-- 結果：`index_20261220b.html` ~0.9K、`.js` ~185K、`.wasm` ~1.1M、`.data` ~179K；
+- 結果：`index_20261220c.html` ~0.9K、`.js` ~185K、`.wasm` ~1.2M、`.data` ~179K；
   8 個 renderdock 復現頁（home＋7 功能頁；ports／system 已移除）全部可以用真 LVGL
   操作（focus／scroll／確認／返回）。
 

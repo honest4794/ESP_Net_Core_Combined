@@ -1,107 +1,51 @@
-<!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · PixelLab PWM</title>
-<style>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · PixelLab PWM</title><style>
   html,body{margin:0;width:320px;height:240px;overflow:hidden}
   *{box-sizing:border-box}
   body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#07080c;color:#e9eef7}
+  .abs{position:absolute}
   .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
   .glass{background:#121722cc;border:1px solid #ffffff14;border-radius:12px;box-shadow:0 10px 26px -16px #000}
-  .abs{position:absolute}
   .bg{position:absolute;inset:0;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c}
+  .title{position:absolute;left:12px;top:3px;font-size:14.5px;font-weight:700}
   .badge{position:absolute;left:256px;top:4px;width:52px;height:20px;border-radius:10px;display:grid;place-items:center;font-size:8.5px;color:#d97706;background:#d9770629;border:1px solid #d9770640}
+  .subtitle{position:absolute;left:12px;top:23px;font-size:8.5px;color:#8b95a8}
   .left{position:absolute;left:12px;top:42px;width:104px;height:168px}
   .right{position:absolute;left:124px;top:42px;width:184px;height:168px}
   .rail{position:absolute;left:0;top:2px;width:3px;height:164px;border-radius:2px;background:#d97706;opacity:.67}
+  .cap{position:absolute;left:8px;top:5px;font-size:9px;color:#8b95a8}
+  .cap2{position:absolute;left:10px;top:5px;font-size:9px;color:#8b95a8}
+  .io{position:absolute;right:10px;top:5px;font-size:9px;color:#8b95a8}
+  .targets{position:absolute;left:4px;top:24px;width:96px;display:flex;flex-direction:column;gap:4px}
   .target{height:28px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-size:10.5px;white-space:nowrap;color:#e9eef7}
   .target.on{background:#d9770633;border:1px solid #d9770699;color:#f0b35a}
   .scan{position:absolute;left:6px;top:132px;width:92px;height:28px;border:1px solid #d9770666;border-radius:10px;background:#d977061a;color:#f0b35a;font-size:14px;display:grid;place-items:center}
-  .chipbody{position:absolute;left:60px;top:30px;width:64px;height:108px;background:linear-gradient(180deg,#1a2333,#0b111b);border:1px solid #ffffff2e;border-radius:10px;box-shadow:0 6px 14px #000b}
-  .notch{position:absolute;left:6px;top:6px;width:4px;height:4px;border-radius:2px;background:#42c2ff}
-  .readall{position:absolute;left:0;right:0;top:32px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:22px;line-height:28px;font-weight:700;color:#f0b35a}
-  .readpct{position:absolute;left:0;right:0;top:61px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11px;color:#8b95a8}
-  .pin-num{position:absolute;width:14px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10.5px;line-height:14px;color:#e9eef7}
-  .pin-t{position:absolute;width:18px;height:8px;border:1px solid #2c394c;border-radius:4px;background:#182130}
-  .pin-f{position:absolute;width:8px;height:6px;border-radius:3px;background:#d97706}
-  .bar{height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
-  .bar i{display:block;height:100%;border-radius:2px;background:#d97706}
-</style></head><body>
-<div class="bg"></div>
-<div class="abs" style="left:12px;top:3px;font-size:14.5px;font-weight:700">PixelLab PWM</div>
-<div class="badge">待機</div>
-<div class="abs mono" style="left:12px;top:23px;font-size:8.5px;color:#8b95a8">PCA9685 · 16 通道 · I2C</div>
+  .output{position:absolute;left:6px;top:147px;width:172px;height:18px}
+  .outlbl{position:absolute;left:2px;top:1px;font-size:9px;color:#8b95a8}
+  .outval{position:absolute;left:98px;top:0;font-size:8.5px}
+  .bar{position:absolute;left:2px;top:13px;width:164px;height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
+  .bar i{display:block;width:50%;height:100%;border-radius:2px;background:#d97706}
 
-<div class="glass left">
-  <div class="abs" style="left:8px;top:5px;font-size:9px;color:#8b95a8">目標</div>
-  <div data-nav class="abs" style="left:4px;top:24px;width:96px;height:92px;display:flex;flex-direction:column;gap:4px">
-    <div class="target on mono">0x40</div>
-    <div class="target mono">0x41</div>
-    <div class="target" style="font-size:10.5px">0x70 廣播</div>
-  </div>
+  .h-read{position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center;align-items:baseline;gap:8px}
+  .h-num{font-size:48px;line-height:56px;font-weight:700;color:#f0b35a;letter-spacing:-2px}
+  .h-total{font-size:12px;color:#8b95a8}
+  .h-rule{position:absolute;left:16px;top:100px;width:152px;height:1px;background:#ffffff12}
+  .h-rail{position:absolute;left:30px;top:118px;width:124px;display:flex;justify-content:space-between;align-items:center}
+  .h-rail b{display:block;width:4px;height:4px;border-radius:2px;background:#3d4858}
+  .h-rail b.on{background:#f0b35a;box-shadow:0 0 6px #d9770688}
+</style></head><body><div class="bg"></div>
+<div class="title">PixelLab PWM</div>
+<div class="badge">待機</div>
+<div class="subtitle mono">PCA9685 · 16 通道 · I2C</div><div class="glass left">
+  <div class="cap">目標</div>
+  <div data-nav class="targets"><div class="target on mono">0x40</div><div class="target mono">0x41</div><div class="target">0x70 廣播</div></div>
   <div data-nav class="scan">掃描</div>
 </div>
-
 <div class="glass right">
   <div class="rail"></div>
-  <div class="abs" style="left:10px;top:5px;font-size:9px;color:#8b95a8">每路亮度</div>
-  <div class="abs mono" style="left:150px;top:5px;font-size:9px;color:#8b95a8">I2C0</div>
-  <div class="pin-num" style="left:18px;top:33px">00</div>
-  <div class="pin-num" style="left:18px;top:45px">01</div>
-  <div class="pin-num" style="left:18px;top:57px">02</div>
-  <div class="pin-num" style="left:18px;top:69px">03</div>
-  <div class="pin-num" style="left:18px;top:81px">04</div>
-  <div class="pin-num" style="left:18px;top:93px">05</div>
-  <div class="pin-num" style="left:18px;top:105px">06</div>
-  <div class="pin-num" style="left:18px;top:117px">07</div>
-  <div class="pin-num" style="left:151px;top:33px">08</div>
-  <div class="pin-num" style="left:151px;top:45px">09</div>
-  <div class="pin-num" style="left:151px;top:57px">10</div>
-  <div class="pin-num" style="left:151px;top:69px">11</div>
-  <div class="pin-num" style="left:151px;top:81px">12</div>
-  <div class="pin-num" style="left:151px;top:93px">13</div>
-  <div class="pin-num" style="left:151px;top:105px">14</div>
-  <div class="pin-num" style="left:151px;top:117px">15</div>
-  <div class="pin-t" style="left:40px;top:36px"></div>
-  <div class="pin-t" style="left:40px;top:48px"></div>
-  <div class="pin-t" style="left:40px;top:60px"></div>
-  <div class="pin-t" style="left:40px;top:72px"></div>
-  <div class="pin-t" style="left:40px;top:84px"></div>
-  <div class="pin-t" style="left:40px;top:96px"></div>
-  <div class="pin-t" style="left:40px;top:108px"></div>
-  <div class="pin-t" style="left:40px;top:120px"></div>
-  <div class="pin-t" style="left:126px;top:36px"></div>
-  <div class="pin-t" style="left:126px;top:48px"></div>
-  <div class="pin-t" style="left:126px;top:60px"></div>
-  <div class="pin-t" style="left:126px;top:72px"></div>
-  <div class="pin-t" style="left:126px;top:84px"></div>
-  <div class="pin-t" style="left:126px;top:96px"></div>
-  <div class="pin-t" style="left:126px;top:108px"></div>
-  <div class="pin-t" style="left:126px;top:120px"></div>
-  <div class="pin-f" style="left:49px;top:37px"></div>
-  <div class="pin-f" style="left:49px;top:49px"></div>
-  <div class="pin-f" style="left:49px;top:61px"></div>
-  <div class="pin-f" style="left:49px;top:73px"></div>
-  <div class="pin-f" style="left:49px;top:85px"></div>
-  <div class="pin-f" style="left:49px;top:97px"></div>
-  <div class="pin-f" style="left:49px;top:109px"></div>
-  <div class="pin-f" style="left:49px;top:121px"></div>
-  <div class="pin-f" style="left:127px;top:37px"></div>
-  <div class="pin-f" style="left:127px;top:49px"></div>
-  <div class="pin-f" style="left:127px;top:61px"></div>
-  <div class="pin-f" style="left:127px;top:73px"></div>
-  <div class="pin-f" style="left:127px;top:85px"></div>
-  <div class="pin-f" style="left:127px;top:97px"></div>
-  <div class="pin-f" style="left:127px;top:109px"></div>
-  <div class="pin-f" style="left:127px;top:121px"></div>
-  <div class="chipbody">
-    <div class="notch"></div>
-    <div class="readall">ALL</div>
-    <div class="readpct">50%</div>
-  </div>
-  <div data-nav class="abs" style="left:16px;top:22px;width:152px;height:120px"></div>
-  <div data-nav class="abs" style="left:6px;top:147px;width:172px;height:18px">
-    <div class="abs" style="left:2px;top:1px;font-size:9px;color:#8b95a8">輸出</div>
-    <div class="abs mono" style="left:98px;top:0;font-size:8.5px">2048 / 4095</div>
-    <div class="bar" style="position:absolute;left:2px;top:13px;width:164px"><i style="width:50%"></i></div>
-  </div>
-</div>
-</body></html>
+  <div class="cap2">選中通道</div><div class="io">I2C0</div>
+  <div class="h-read"><span class="h-num mono">00</span><span class="h-total mono">/ 16</span></div>
+  <div class="h-rule"></div>
+  <div class="h-rail"><b class="on"></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+  <div data-nav class="abs" style="left:4px;top:22px;width:176px;height:124px"></div>
+  <div data-nav class="output"><div class="outlbl">輸出</div><div class="outval mono">2048 / 4095</div><div class="bar"><i></i></div></div>
+</div></body></html>

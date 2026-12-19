@@ -1,6 +1,6 @@
 # 真 LVGL WebAssembly 模擬器（左 pane）
 
-`web_tools/webmaster/static/wasm/lvgl/` 係 build 產物（`index_20261220b.{html,js,wasm,data}`），
+`web_tools/webmaster/static/wasm/lvgl/` 係 build 產物（`index_20261220c.{html,js,wasm,data}`），
 由 **LVGL v9.6.0** ＋ 官方 `lvgl/lv_web_emscripten` 的 CMake 結構 ＋ 本目錄的
 `sim_main.c`／`CMakeLists.txt`／`shell.html` 編成（2026-12-20 用本機 emsdk **7.0.3** 的
 `emcc` 重建；之前記錄用 7.0.4；LVGL 9.6）。
@@ -85,7 +85,8 @@ cp <repo>/web_tools/wasm/cJSON.c <repo>/web_tools/wasm/cJSON.h .
 #    LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888
 #    LV_USE_SDL 1
 #    LV_USE_FS_MEMFS 1 ＋ LV_FS_MEMFS_LETTER 65（'A'）← 必須！
-#    LV_FONT_MONTSERRAT_22 1 ← PWM 晶片中央 ALL／channel 22px（`font:"numL"`；冇開就 fallback zh）
+#    LV_FONT_MONTSERRAT_22 1 ← 22px 數字（`font:"numL"`；冇開就 fallback zh）
+#    LV_FONT_MONTSERRAT_48 1 ← PWM H 版選中 channel 大字（`font:"numXL"`；冇開就 fallback zh）
 #    （LV_USE_LOG／LOTTIE／VECTOR_GRAPHIC／THORVG 保持 0；不用 thorvg target）
 #    ⚠️ 少了 MEMFS，lv_binfont_create_ex(buffer) 會直接 return NULL，
 #       中文會全部變方格（LVGL fallback font 冇 CJK）；見下面「已知陷阱」。
@@ -102,14 +103,14 @@ emcmake cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release \
   -DLV_FETCH_DEPENDENCIES=OFF
 cmake --build build -j4
 
-# 6) 版本化輸出（CMake OUTPUT_NAME 已經係 index_20261220b）→ 複製去 WebMaster
-cp build/index_20261220b.{html,js,wasm,data} <repo>/web_tools/webmaster/static/wasm/lvgl/
+# 6) 版本化輸出（CMake OUTPUT_NAME 已經係 index_20261220c）→ 複製去 WebMaster
+cp build/index_20261220c.{html,js,wasm,data} <repo>/web_tools/webmaster/static/wasm/lvgl/
 ```
 
 - 2026-12-20 實際 build：`emcmake cmake -S . -B build -G Ninja`（macOS）；
   如 link 時 emscripten cache 唔可寫，先 `export EM_CACHE=<repo>/.devtmp/emcache`。
-  2026-12-20 PWM rebuild 後 `.data` 183,141 B／`.js` 185,024 B／`.wasm` 1,153,992 B
-  （開 M22 後 +24,475 B；wasm sha256 `402fd567…`）。
+  2026-12-20 PWM H rebuild 後 `.data` 183,141 B／`.js` 185,024 B／`.wasm` 1,239,759 B
+  （再開 M48 後 +85,767 B；wasm sha256 `99124d7…`）。
 - **檔名一定要版本化**（`index_<date><rev>.*`）＋同步改
   `static/js/79-lvgl.js` 的 `WASM_SRC`、`static/index.html` 的 script version；
   瀏覽器 cache 舊 js 配新 wasm 會 abort（症狀：左 pane 空白）。

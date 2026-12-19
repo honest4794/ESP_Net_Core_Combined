@@ -22,7 +22,7 @@
 window.LvglStudio = (function () {
   // 版本印記：頁面貼 link 去錯頁／renderer 行為同 docs 唔一致時，先用
   // console 睇 `window.__lvglStudioRev` 對唔對得上（瀏覽器 cache 舊 js 會扮新）。
-  window.__lvglStudioRev = "2026-12-20b";
+  window.__lvglStudioRev = "2026-12-20c";
   const W = 320, H = 240, SCALE = 2;      // 模擬器邏輯尺寸；canvas backing = 2×
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -587,14 +587,14 @@ window.LvglStudio = (function () {
 
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
-  // 2026-12-20 v8：打直嘅 DIP-16 封裝（左 00–07／右 08–15，每側 8 支橫向
-  // 腳位包住晶片本體），fill 由本體邊向外長。channel 係 ALL → 00..15 → ALL。
+  // 2026-12-20 v9（方案 H）：選中 channel 大字＋16 點索引；唔再顯示中央
+  // 亮度圖／百分比，底部 output bar 照舊。channel 係 ALL → 00..15 → ALL。
   const PCA_BAR_W = 164;
   let pcaScanTimer = 0;
   function pcaFlow() {
     let s = LV.simFlows.pixel_lab_pca;
     if (!s) s = LV.simFlows.pixel_lab_pca = {
-      target: 0, channel: -1, output: 2048, scanned: false, scanning: false,
+      target: 0, channel: 0, output: 2048, scanned: false, scanning: false,
       status: "待機", edit: null,
     };
     return s;
@@ -619,7 +619,6 @@ window.LvglStudio = (function () {
     const doc = LV.fw.pages.get("pixel_lab_pca")?.doc;
     if (!doc) return;
     const s = pcaFlow();
-    const pct = Math.round(s.output / 4095 * 100);
     for (let i = 0; i < 3; i++) {
       const row = fwNodeById(doc, `tgt_${i}`);
       const sel = s.target === i;
@@ -636,9 +635,12 @@ window.LvglStudio = (function () {
     let n = fwNodeById(doc, "pca_io_txt");
     if (n) n.text = "I2C0";
     n = fwNodeById(doc, "pca_channel_val");
-    if (n) n.text = s.channel < 0 ? "ALL" : String(s.channel).padStart(2, "0");
-    n = fwNodeById(doc, "pca_pct_val");
-    if (n) n.text = `${pct}%`;
+    if (n) {
+      n.text = s.channel < 0 ? "ALL" : String(s.channel).padStart(2, "0");
+      n.dx = s.channel < 0 ? 0 : -10;      // ALL wider，單選左移少少平衡 / 16
+    }
+    n = fwNodeById(doc, "pca_channel_total_txt");
+    if (n) n.text = s.channel < 0 ? "" : "/ 16";
     n = fwNodeById(doc, "pca_output_val");
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
@@ -651,31 +653,11 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_scan_lbl");
     if (n) n.text = s.scanning ? "掃描中..." : "掃描";
 
-    // 16 支腳位：左 00–07／右 08–15，橫向 fill 由 body 邊向外長；
-    // ALL 全亮、單 channel 只亮所選。
+    // 16 點 channel 索引：ALL 全部亮；單 channel 只亮所選點。
     for (let i = 0; i < 16; i++) {
-      const left = i < 8, row = i % 8;
       const active = s.channel < 0 || s.channel === i;
-      const p = active ? pct : 0;
-      const w = Math.max(1, Math.round(16 * p / 100));
-      const fill = fwNodeById(doc, `pca_cell_f${i}`);
-      if (fill) {
-        fill.w = w;
-        fill.x = left ? (57 - w) : 127;
-        fill.h = 6;
-        fill.style.bg = active ? "0xD97706" : "0xE4B05C";
-      }
-      const track = fwNodeById(doc, `pca_cell_t${i}`);
-      if (track?.style) {
-        const picked = s.channel === i;
-        track.style.border = picked ? 2 : 1;
-        track.style.border_color = picked ? "0xD97706" : "0x2C394C";
-        track.style.border_opa = 255;
-      }
-      const lbl = fwNodeById(doc, `pca_ch_lbl_${i}`);
-      if (lbl) {
-        lbl.color = s.channel === i ? "0xF0B35A" : (s.channel < 0 ? "0xE9EEF7" : "0x5F6B7F");
-      }
+      const dot = fwNodeById(doc, `pca_dot_${i}`);
+      if (dot?.style) dot.style.bg = active ? "0xF0B35A" : "0x3D4858";
     }
   }
   function runPcaAction(action, arg) {
@@ -2569,7 +2551,7 @@ window.LvglStudio = (function () {
 
   // 真 LVGL wasm build（2026-12-09：通用 interpreter——所有復現頁都有
   // focus／scroll／四操作；唔再係控制面板專用 harness）。
-  const WASM_SRC = "/static/wasm/lvgl/index_20261220b.html?w=320&h=240";
+  const WASM_SRC = "/static/wasm/lvgl/index_20261220c.html?w=320&h=240";
 
   // 左 pane 只有真 LVGL：第一次叫就載入 iframe，之後換頁只叫 sim_load_page。
   function showWasm() {

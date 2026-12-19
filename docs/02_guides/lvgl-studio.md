@@ -188,15 +188,13 @@ web_tools/ui_design/targets/<項目>/
   - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
     之後旋鈕即改（目標 0..2、channel ALL↔15 一圈、output 0..4095 每次 ±128）。
     版面回到原稿嘅簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
-    右卡係 **打直 DIP-16 晶片**：header `每路亮度`＋`I2C0`；body 64×108
-    （x60,y30，暗玻璃＋cyan pin1 dot）；左邊 00–07、右邊 08–15（每側 8 支
-    18×8 橫向 track、label y=33+12·row）；fill 6px 高（`w=round(16*p/100)`，
-    初始 50%＝8px 闊）由本體邊向外長（左 x=57-w／右 x=127）。body 內中央 22px
-    `numL` `ALL`／channel（dy=-8）＋12px %（dy=14）。ALL 全亮、單 channel
-    只亮所選、號碼 amber／muted。Focus wrapper `pca_channel_txt` 152×120
-    （x16,y22）包住 16 號碼＋腳位＋body，唔遮 caption；bottom output
-    2048 / 4095＋bar；amber badge 跟原稿。掃描中按鈕轉「掃描中...」、badge「掃描中」。
-    **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、2×8 直立格。
+    右卡係 **方案 H：選中 channel 大字**：header `選中通道`＋`I2C0`；48px
+    `numXL` `00`（center dx=-10,dy=-26）＋12px `/ 16`（dx=32,dy=-13）；y=100
+    細分隔線；16 點索引 x=30+8i、y=118（選中 amber／其餘灰）；focus wrapper
+    `pca_channel_txt` x4,y22,w176,h124；底 output 2048 / 4095＋bar；amber badge。
+    **冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始改做 0，ALL 時大字
+    `ALL` 置中、`/ 16` 隱藏、16 點全亮。掃描中按鈕轉「掃描中...」、badge「掃描中」。
+    **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、DIP／die 全部。
   - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
     confirm 係冪等確認（唔再加 index）。`settings` 嘅 Wi-Fi、`now_setting` 開關、
     各頁掣／掃描都係 confirm 即做（冇 editing）。
@@ -228,7 +226,7 @@ web_tools/ui_design/targets/<項目>/
   開機秒）兩個靜態 dashboard 冇 nav、亦唔在舊 project 七頁，已由 RenderDock 移除；
   firmware UI snapshot 仍保留佢哋（未 build／未 OTA）。每頁 `fw/<id>.json` 照
   `pages/<id>.html` 重畫（hex 顏色＋真機字型）。`fw.start = home`。
-- **wasm build**：`static/wasm/lvgl/index_20261220b.*`（emsdk 7.0.3 今回＋LVGL 9.6；
+- **wasm build**：`static/wasm/lvgl/index_20261220c.*`（emsdk 7.0.3 今回＋LVGL 9.6；
   `LV_USE_FS_MEMFS` 必須開，否則 binfont 載入失敗→中文變方格）。
   重建步驟見 [`web_tools/wasm/README.md`](../../web_tools/wasm/README.md)；改
   `WASM_SRC`／script version 才可避免 cache 舊 js 配新 wasm。

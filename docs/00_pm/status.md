@@ -25395,13 +25395,14 @@ records CRC。原本 §7.781 嘅限制不變。
 
 
 
-### 7.819 2026-12-20（RenderDock PWM：打直 DIP-16 晶片腳位亮度）
 
-- **用家校正（六輪）**：先睇舊 `pixel_lab_pca` 小細節 → 唔好直接搬舊頁、只換色 → 真正要嘅係每腳當前亮度 → 拿走中間假 IC → 再要求晶片腳位顯示 → 最後「能不能打直」。最終採用 **豎向 DIP-16**。
-- **最終設計**：
-  - 原稿版面：title／amber badge／subtitle；左卡 104×168（`0x40`→`0x41`→`0x70 廣播`＋底部掃描）；右卡 184×168（y42）。
-  - 右卡 header `每路亮度`＋右對齊 `I2C0`；打直 DIP body：x60,y30,64×108，暗玻璃 `0x1A2333→0x0B111B`＋cyan pin1 dot；左邊 00–07、右邊 08–15；每側 8 支 18×8 橫向 track（x40／126，y=36+12·row；labels x18／151,y=33+12·row）。fill 6px 高、由本體邊向外（w=round(16·pct/100)，初始 50%＝8px；左 x=57-w、右 x=127）。ALL 全亮、單 channel 只亮所選、號碼 amber／muted。
-  - body 內中央 22px `numL` `ALL`／channel（align center，dy=-8）＋12px %（dy=14）；focus wrapper `pca_channel_txt` 152×120（x16,y22）包住 16 號碼＋腳位＋body，唔遮 caption。底部 `輸出 2048 / 4095`＋bar；掃描 pending「掃描中...」＋badge「掃描中」。
-  - `79-lvgl.js` `syncPcaDoc` 改 vertical 幾何（fill.w/x）；HTML 鏡像同步；wasm 仍 `index_20261220b`（Montserrat 22 `numL`）。
-- **已移除**：舊白晶片、2×8 直立格、online ●○、同步文案、IO/pins 全行、full-height 卡。保留 4 區操作流＋raw output。
-- **驗證**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖直向 body 64×108、左／右 track 18×8、fill 初始 8×6、x=49／127、label x18／151、wrapper 152×120、讀數 align center、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output→2176、掃描 pending→完成、focus 框唔遮 caption、無 pageerror；截圖 `.devtmp/pwm-final-v8.png`。未 build firmware／未 OTA。
+### 7.819 2026-12-20（RenderDock PWM：方案 H「選中 channel 大字」定案）
+
+- **設計過程**：用家先後要求睇舊細節 → 唔好直接遷移／只換色 → 拿走中央亮度圖 → 再要求打直 DIP → 最後叫停，改為提交多個設計圖；先後畫過 A–J，最後揀 **H（大字 channel、冇中央亮度圖、冇 %）**。
+- **最終 H 版**：
+  - 雙卡；左卡 target `0x40`→`0x41`→`0x70 廣播`＋底部掃描；右卡 header `選中通道`＋`I2C0`。
+  - 48px `numXL` 大字 `00`（center dx=-10,dy=-26）＋12px `/ 16`（dx=32,dy=-13）；y=100 細分隔線；16 個索引點 x=30+8i、y=118（選中 amber `0xF0B35A`、其餘 `0x3D4858`）；focus wrapper `pca_channel_txt` x4,y22,w176,h124；底 output `2048 / 4095`＋bar；amber badge。
+  - **冇中央亮度圖、冇 %、冇腳位／die**。`channel` 初始改做 **0**；ALL 時大字 `ALL` 置中、`/ 16` 隱藏、16 點全亮。掃描中按鈕轉「掃描中...」、badge「掃描中」。
+  - `79-lvgl.js` `syncPcaDoc`：channel 文字＋`dx`、total 隱藏／重出、16 點 active、target 狀態、output 值＋bar；移除 pct／腳位 loop。`pcaFlow.channel` 預設 0。
+  - HTML 設計稿同步 H（`h-read/h-num/h-total/h-rail`）；wasm 開 `LV_FONT_MONTSERRAT_48 1`、`font_of("numXL")→Montserrat48`，重建 **`index_20261220c`**（.wasm 1,239,759 B、sha256 `99124d7…`；.js 185,024 B；.data 183,141 B），`WASM_SRC` c、script `?v=20261220e`、rev c。舊 `index_20261220b` 移除。
+- **測試**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 H：wrapper 176×124、numXL `00`、`/ 16`、16 點位置／色、冇 pct／die、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright H 初始 00、channel 01、ALL（ALL 置中、`/16` 隱藏、16 點全亮）、output 2048→2176、掃描 pending→完成、無 pageerror。未 build firmware／未 OTA。最終截圖 `.devtmp/pwm-v9-h-html.png`。

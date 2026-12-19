@@ -136,6 +136,9 @@ static const lv_font_t *font_of(const char *role)
 #if defined(LV_FONT_MONTSERRAT_22) && LV_FONT_MONTSERRAT_22
     if (strcmp(role, "numL") == 0) return &lv_font_montserrat_22;
 #endif
+#if defined(LV_FONT_MONTSERRAT_48) && LV_FONT_MONTSERRAT_48
+    if (strcmp(role, "numXL") == 0) return &lv_font_montserrat_48;
+#endif
     return font_zh;
 }
 
