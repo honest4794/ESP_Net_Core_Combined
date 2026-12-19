@@ -25391,13 +25391,14 @@ records CRC。原本 §7.781 嘅限制不變。
 - **測試**：`test_lvgl_studio.py` 加 assertion（project 正好 8 頁；ports／system 唔在 pages、home HTML、home nav；舊 html／fw 檔已冇；「7 個功能頁」label）；15 passed；WebMaster 408 passed／1 skipped；host 46/46；Playwright fresh load `p=ports`／`p=system` → `p=home`、主頁 focus 1/7→7/7（row_settings）、page select 只列 home＋7 頁、無 pageerror；截圖 `.devtmp/removed-home-7.png`。
 
 
-### 7.819 2026-12-20（RenderDock PWM 頁：保留舊 PixelLab PWM 資訊細節，用 RenderDock glass 風格重畫）
 
-- **用家要求（兩輪）**：① 先睇舊 `pixel_lab_pca` 有咩令頁面好睇嘅小細節；② 第一版照搬舊白晶片後用家指正：唔好直接遷移，要用現在 RenderDock 方法／風格處理。最終保留「資訊設計」但重畫成玻璃暗色版。
-- **保留嘅舊頁細節**：目標清單（`0x70 廣播` 第一、`●` online／`○` offline、選中 amber）；`同步 3 台`／`在線`／`離線`；IO＋pins（`I2C0`／`SDA 17 · SCL 18`）；2×8 晶片（每邊 8 支腳位、notch、16 格 14×14、ALL 全亮／單 CH 只亮一格、中央 22px channel＋12px %）；中性掃描掣＋「掃描中...」；狀態待機灰／運行綠／調整琥珀。
-- **RenderDock glass 重畫（唔係白色舊卡）**：
-  - 左右兩張 full-height 玻璃卡（x12／124、y40、高194）；左卡：目標清單 → 分隔線 → sync → 底部整合中性 scan（28px、radius10）；右卡：amber rail、IO/pins、暗玻璃 die（104×138、`0x1A2333→0x0B111B`、cyan notch `0x42C2FF`、pins `0x5B687B`、track `0x182130`／`0x2C394C`、amber fill）、底部 output（raw 2048/4095＋bar）。target label 用 `zh` 16（`zh_s` 冇 `○`）；其他 label 跟 RenderDock 字級。
-  - `79-lvgl.js` `syncPcaDoc`：target 狀態色、sync、16 格 fill（ALL 全亮／單 CH 選中格）、`pca_channel_val` 02d＋%、pct、bar、badge 狀態色；`pca.scan` 700ms「掃描中...」再完成（跨頁 timer 也更新 doc）；`target` 預設 0＝0x70 廣播。`pages/pixel_lab_pca.html` 同步鏡像（背景／卡片／die／pins／cells／output 全部同一幾何）。
-  - wasm：`sim_main.c` `font_of("numL")` → `lv_font_montserrat_22`（`LV_FONT_MONTSERRAT_22 1`；冇開 fallback `zh`）；重建 **`index_20261220b`**（.wasm 1,153,992 B、sha256 `402fd567…`；.js 185,024 B；.data 183,141 B），`WASM_SRC` b、script `?v=20261220d`、rev b。
-- **保留差異**：RenderDock 焦點框仍品牌綠（舊藍）；新頁仍係 4 區（目標／通道／輸出／掃描）同 output 2048/4095 控制（上一輪新增，舊頁只有 %、3 區）；firmware snapshot 未動。
-- **驗證**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 16 格、每邊 8 pin、target 文案、sync、IO/pins、numL、暗玻璃 chip 色、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output → 2176、掃描 pending→完成、target label `○` 正常（無豆腐）、無 pageerror；最終截圖 `.devtmp/pwm-final.png`。未 build firmware／未 OTA。
+### 7.819 2026-12-20（RenderDock PWM：回到原稿簡潔版面，原創 16-pin 亮度 fan）
+
+- **用家要求（三次校正）**：先睇舊 `pixel_lab_pca` 小細節；再兩次指正：唔好直接搬舊頁、只換色，要跟返原本 RenderDock 這一版嘅風格；真正要嘅只係「晶片顯示不同腳位當前亮度」，晶片擺位、文字、審美要重新設計。
+- **設計結果**：
+  - 回到原稿結構：title／amber badge／subtitle、左 target 卡（`0x40`→`0x41`→`0x70 廣播`，原本次序）＋底部掃描、右 16 路亮度卡、底部 `輸出 2048 / 4095`＋bar。
+  - **原創 pin fan**：8 上排（00–07）＋8 下排（08–15）圍住中央 104×52 暗玻璃 die（x40,y56，`0x1A2333→0x0B111B`、cyan dot）；每支 8×18 track（`0x182130`／`0x2C394C`）、6px 闊 amber fill，fill 由 die 邊向外長（上排 y=53-h／下排 y=111；50%＝8px）。ALL 全部亮、單 channel 只亮所選、號碼隨之 amber／muted。caption `每路亮度`＋`I2C0`；中央 `numL` 22px `ALL`／channel＋12px %。
+  - 左卡 104×168、右卡 184×168（y42）；`pca_channel_txt` 係 176×130 focus wrapper，包住 16 個號碼＋16 支腳＋die，focus 框唔再切開晶片。掃描中按鈕字「掃描中...」、badge「掃描中」。
+  - `79-lvgl.js` `syncPcaDoc`：target 2 狀態、16 支腳 fill 上下方向、號碼 active/muted、中央 channel＋%、bar；`pca.scan` timer 同步 doc；舊 online／sync／pins 邏輯已移除。HTML 設計稿鏡像同步。wasm 仍係 `index_20261220b`（Montserrat 22 / `numL`）。
+- **已丟低（用家話唔要直接遷移）**：舊白晶片、2×8 直立格、兩側 8 支腳位、notch／online ●○／同步／IO-pins 全行、full-height 玻璃卡。保留 4 區操作流＋raw output。
+- **驗證**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 16 支腳位 8 上／8 下、track 8×18／fill 6×8、dy 方向、die 104×52、`pca_channel_txt` 176×130、無 old sync/pins id、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output→2176、掃描 pending→完成、無 pageerror；截圖 `.devtmp/pwm-pin-fan.png`。未 build firmware／未 OTA。

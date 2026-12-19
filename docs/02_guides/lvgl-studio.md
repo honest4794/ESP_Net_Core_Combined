@@ -187,14 +187,14 @@ web_tools/ui_design/targets/<項目>/
     confirm 入節點清單先用旋鈕改 `selected`（即場更新目標）。
   - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
     之後旋鈕即改（目標 0..2、channel ALL↔15 一圈、output 0..4095 每次 ±128）。
-    右側用 **RenderDock glass 版晶片**（保留舊頁資訊，唔係照抄舊白卡）：104×138 暗
-    玻璃 die（`0x1A2333→0x0B111B`）、cyan notch、兩側各 8 支 4×1 腳位、2×8 的
-    14px 格（track `0x182130`／`0x2C394C`、amber fill；ALL 全部亮、單 channel
-    只亮選中格）、中央 22px `numL` channel＋12px %。左側 full-height 玻璃卡：
-    target 有 `●`／`○` online、`0x70 廣播`（跟舊 `_ctl()` 廣播第一）、同步文案、
-    IO／pins（`I2C0`／`SDA 17 · SCL 18`）；中性掃描按鈕整合喺卡底；狀態 badge
-    灰／綠／琥珀、掃描有「掃描中...」→ 完成。output raw `2048 / 4095`＋bar 保留
-    （上一輪新增嘅第四區）。
+    版面回到原稿嘅簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
+    右卡係 **原創 16-pin 亮度 fan**：8 支腳位上排（00–07）、8 支下排（08–15）圍住
+    中央 104×52 暗玻璃 die；每支 8×18 track、6px amber fill 由 die 邊向外長；
+    ALL 全亮、單 channel 只亮所選；號碼／track 喺 focus 外框內（nav wrapper
+    `pca_channel_txt` 176×130）。中央 `numL` 22px `ALL`／channel＋12px %；top
+    caption `每路亮度`＋`I2C0`；底部 output `2048 / 4095`＋bar；狀態 badge 跟原稿
+    amber。**唔再搬**舊頁 online `●○`、同步文案、IO/pins 全行、2×8 直立格／白晶片。
+    掃描中按鈕字變「掃描中...」、badge 上「掃描中」。
   - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
     confirm 係冪等確認（唔再加 index）。`settings` 嘅 Wi-Fi、`now_setting` 開關、
     各頁掣／掃描都係 confirm 即做（冇 editing）。

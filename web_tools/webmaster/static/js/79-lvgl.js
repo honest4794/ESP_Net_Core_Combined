@@ -587,13 +587,10 @@ window.LvglStudio = (function () {
 
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
-  // 保留舊頁「區內轉動即套用」；channel 係 ALL → 00..15 → ALL 一圈。
-  const PCA_TARGET_META = [
-    { text: "0x70 廣播", color: "0x9FDCFF", sync: "同步 3 台", syncColor: "0x3DDC97" },
-    { text: "● 0x40", color: "0x3DDC97", sync: "在線", syncColor: "0x3DDC97" },
-    { text: "○ 0x41", color: "0x8B95A8", sync: "離線", syncColor: "0xE07676" },
-  ];
+  // 2026-12-20 v5：16 支腳位排成 8 上＋8 下，圍住中央 die；fill 由 die 邊
+  // 向外長。channel 係 ALL → 00..15 → ALL 一圈（區內轉動即套用）。
   const PCA_BAR_W = 164;
+  const PCA_PIN_CENTERS = [22, 42, 62, 82, 102, 122, 142, 162];
   let pcaScanTimer = 0;
   function pcaFlow() {
     let s = LV.simFlows.pixel_lab_pca;
@@ -627,7 +624,6 @@ window.LvglStudio = (function () {
     for (let i = 0; i < 3; i++) {
       const row = fwNodeById(doc, `tgt_${i}`);
       const sel = s.target === i;
-      const meta = PCA_TARGET_META[i] || PCA_TARGET_META[0];
       if (row?.style) {
         row.style.bg = "0xD97706";
         row.style.opa = sel ? 20 : 0;
@@ -636,20 +632,10 @@ window.LvglStudio = (function () {
         row.style.border_opa = 60;
       }
       const txt = fwNodeById(doc, `pca_tgt_${i}_txt`);
-      if (txt) {
-        txt.text = meta.text;
-        txt.color = sel ? "0xF0B35A" : meta.color;
-      }
+      if (txt) txt.color = sel ? "0xF0B35A" : "0xE9EEF7";
     }
-    let n = fwNodeById(doc, "pca_sync_txt");
-    if (n) {
-      if (s.scanning) { n.text = "掃描中..."; n.color = "0xF0B35A"; }
-      else {
-        const meta = PCA_TARGET_META[s.target] || PCA_TARGET_META[0];
-        n.text = meta.sync;
-        n.color = meta.syncColor;
-      }
-    }
+    let n = fwNodeById(doc, "pca_io_txt");
+    if (n) n.text = "I2C0";
     n = fwNodeById(doc, "pca_channel_val");
     if (n) n.text = s.channel < 0 ? "ALL" : String(s.channel).padStart(2, "0");
     n = fwNodeById(doc, "pca_pct_val");
@@ -658,35 +644,25 @@ window.LvglStudio = (function () {
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
     if (n) n.w = Math.round(PCA_BAR_W * s.output / 4095);
-    n = fwNodeById(doc, "pca_io_txt");
-    if (n) n.text = "I2C0";
-    // 舊狀態色：待機灰／使用中（我哋叫運行中）綠／調整中琥珀。
-    const idle = s.status === "待機";
-    const badge = fwNodeById(doc, "pca_badge");
-    const badgeColor = idle ? "0x8B95A8" : (s.status === "調整中" ? "0xD97706" : "0x3DDC97");
-    if (badge?.style) {
-      badge.style.bg = badgeColor;
-      badge.style.border_color = badgeColor;
-      badge.style.opa = idle ? 10 : 20;
-      badge.style.border_opa = idle ? 35 : 60;
-    }
+    // 狀態 badge 跟原稿：amber pill；只換字（待機／調整中／運行中／掃描中）。
     n = fwNodeById(doc, "pca_status_txt");
     if (n) {
-      n.text = s.status;
-      n.color = idle ? "0x8B95A8" : (s.status === "調整中" ? "0xF0B35A" : "0x3DDC97");
+      n.text = s.scanning ? "掃描中" : s.status;
     }
+    n = fwNodeById(doc, "pca_scan_lbl");
+    if (n) n.text = s.scanning ? "掃描中..." : "掃描";
 
-    // 2×8 晶片格：ALL 全部一齊亮；單 channel 只亮選中嗰格，其餘熄滅。
+    // 16 支腳位：8 上＋8 下，fill 由 die 邊向外長；ALL 全亮、單 channel 只亮所選。
     for (let i = 0; i < 16; i++) {
-      const row = i % 8, col = i < 8 ? 0 : 1;
-      const baseY = 5 + row * 16;
+      const top = i < 8, col = i % 8;
+      const cx = PCA_PIN_CENTERS[col];
       const active = s.channel < 0 || s.channel === i;
       const p = active ? pct : 0;
-      const h = Math.max(1, Math.round(12 * p / 100));
+      const h = Math.max(1, Math.round(16 * p / 100));
       const fill = fwNodeById(doc, `pca_cell_f${i}`);
       if (fill) {
         fill.h = h;
-        fill.y = baseY + 13 - h;
+        fill.y = top ? (53 - h) : 111;
         fill.style.bg = active ? "0xD97706" : "0xE4B05C";
       }
       const track = fwNodeById(doc, `pca_cell_t${i}`);
@@ -695,6 +671,10 @@ window.LvglStudio = (function () {
         track.style.border = picked ? 2 : 1;
         track.style.border_color = picked ? "0xD97706" : "0x2C394C";
         track.style.border_opa = 255;
+      }
+      const lbl = fwNodeById(doc, `pca_ch_lbl_${i}`);
+      if (lbl) {
+        lbl.color = s.channel === i ? "0xF0B35A" : (s.channel < 0 ? "0xE9EEF7" : "0x5F6B7F");
       }
     }
   }

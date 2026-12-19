@@ -27,7 +27,8 @@
     的「轉動即套用」。詳細頁面流程見 `docs/02_guides/lvgl-studio.md` §3.2。
   - 2026-12-20 PWM：重建 wasm 時開 `LV_FONT_MONTSERRAT_22 1`；`font:"numL"`
     用 22px 等寬數字（沒有 build 該字型就 fallback `zh`），用嚟畫晶片中央
-    `ALL`／`00`；晶片、腳位、2×8 格、online/sync 細節見 PWM 頁 JSON。
+    `ALL`／`00`；PWM 頁用原創 16-pin 亮度 fan（8 上／8 下 8×18 track 圍住
+    104×52 暗玻璃 die），見 PWM 頁 JSON 同 status §7.819。
   - `control_panel` 頁保留輪式模式＋亮度 harness（兩段式操作）。
   - 焦點框喺 `lv_layer_top()`，品牌綠／編輯中琥珀；`sim_debug()` 有 edit bit。
 - 結果：`index_20261220b.html` ~0.9K、`.js` ~185K、`.wasm` ~1.1M、`.data` ~179K；

@@ -508,8 +508,8 @@ def test_renderdock_simulator_flow_wiring():
 
 
 def test_renderdock_pwm_visual_details():
-    """PWM 頁要保留舊 pixel_lab_pca 的視覺細節：2×8 晶片、腳位、中央 channel/%、
-    target online 圓點／同步文案、IO/pins；唔好簡化返做兩行文字。"""
+    """PWM v5 設計：原創 16-pin 亮度 fan（8 上去 8 落下，圍住暗玻璃 die），
+    唔再搬舊頁 online／sync／白晶片 chrome；target 次序／文字／HTML 鏡像要鎖住。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
     doc = json.loads((root / "fw" / "pixel_lab_pca.json").read_text(encoding="utf-8"))
@@ -523,42 +523,54 @@ def test_renderdock_pwm_visual_details():
         stack.extend(n.get("children") or [])
     labels = {n.get("text") for n in by_id.values() if n.get("type") == "label"}
 
-    # 晶片 + 16 格（2×8）＋腳位＋notch 都要喺真 LVGL 樹。
-    chip = by_id["pca_channel_txt"]
-    assert (chip["w"], chip["h"]) == (104, 138)
-    # 用 RenderDock glass 暗色晶片（唔係照抄舊白卡）
-    assert chip["style"]["bg"] == "0x1A2333"
-    assert chip["style"]["bg2"] == "0x0B111B"
+    # Focus 框包住成個 pin fan（標籤＋16 支腳＋die），唔係只框中央 die。
+    fan = by_id["pca_channel_txt"]
+    assert (fan["w"], fan["h"]) == (176, 130)
+    assert fan["type"] == "obj" and not (fan.get("children") or [])
+    die = by_id["pca_die"]
+    assert (die["w"], die["h"]) == (104, 52)
+    assert die["style"]["bg"] == "0x1A2333"
+    assert die["style"]["bg2"] == "0x0B111B"
+    # 16 支腳位：8 上（00-07）＋8 下（08-15），fill 由 die 邊向外長。
     for i in range(16):
+        top = i < 8
+        cx = 22 + 20 * (i % 8)
         t = by_id[f"pca_cell_t{i}"]
         f = by_id[f"pca_cell_f{i}"]
-        assert (t["w"], t["h"]) == (14, 14), (i, t)
-        assert t["x"] in (14, 76) and 5 <= t["y"] <= 117
-        assert f["w"] == 12 and f["h"] == 6, (i, f)
+        lbl = by_id[f"pca_ch_lbl_{i}"]
+        assert (t["w"], t["h"]) == (8, 18), (i, t)
+        assert t["x"] == cx - 4 and t["y"] == (36 if top else 110)
+        assert (f["w"], f["h"]) == (6, 8), (i, f)
+        assert f["x"] == cx - 3 and f["y"] == (45 if top else 111)
+        assert lbl["text"] == f"{i:02d}" and lbl["font"] == "zh_s"
+        assert lbl["y"] == (20 if top else 130)
+    assert by_id["pca_channel_txt"] is not die
     assert by_id["pca_channel_val"]["font"] == "numL"
     assert by_id["pca_channel_val"]["text"] == "ALL"
     assert by_id["pca_pct_val"]["text"] == "50%"
     assert by_id["pca_output_val"]["text"] == "2048 / 4095"
     assert by_id["pca_io_txt"]["text"] == "I2C0"
-    assert by_id["pca_pins_txt"]["text"] == "SDA 17 · SCL 18"
-    assert by_id["pca_sync_txt"]["text"] == "同步 3 台"
-    assert {"● 0x40", "○ 0x41", "0x70 廣播"} <= labels
-    assert all(by_id[f"pca_tgt_{i}_txt"]["font"] == "zh" for i in range(3)), \
-        "target label 要用 zh：zh_s 冇 ○，會變豆腐"
+    assert {"00", "07", "08", "15", "每路亮度"} <= labels
+    assert "pca_sync_txt" not in by_id and "pca_pins_txt" not in by_id
+    assert by_id["pca_scan_lbl"]["text"] == "掃描"
+    assert all(by_id[f"pca_tgt_{i}_txt"]["font"] == "zh_s" for i in range(3))
 
     def first_label(n):
         return next((c["text"] for c in n.get("children") or []
                      if c.get("type") == "label"), None)
 
     assert [first_label(n) for n in by_id["pca_targets"]["children"]] == [
-        "0x70 廣播", "● 0x40", "○ 0x41",
+        "0x40", "0x41", "0x70 廣播",
     ]
     assert by_id["pca_scan"]["on_press"] == "pca.scan"
+    # 狀態 badge 回到原稿 amber；唔再係舊頁 online/sync 設計。
+    assert by_id["pca_badge"]["style"]["bg"] == "0xD97706"
 
     # HTML 設計稿要鏡返同一結構（right preview 同 left wasm 對得上）。
     html = (root / "pages" / "pixel_lab_pca.html").read_text(encoding="utf-8")
-    for token in ("0x70 廣播", "● 0x40", "○ 0x41", "同步 3 台",
-                  "SDA 17 · SCL 18", "chip-channel", "50%", "2048 / 4095"):
+    for token in ("每路亮度", "0x40", "0x41", "0x70 廣播", "I2C0",
+                  "die-channel", "50%", "2048 / 4095"):
         assert token in html, f"pixel_lab_pca.html 缺少 {token!r}"
-    assert html.count('class="cell"') == 16
-    assert html.count('class="pin"') == 16
+    assert html.count('class="pin-num"') == 16
+    assert html.count('class="pin-t"') == 16
+    assert html.count('class="pin-f"') == 16
