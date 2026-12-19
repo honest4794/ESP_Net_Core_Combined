@@ -25392,13 +25392,14 @@ records CRC。原本 §7.781 嘅限制不變。
 
 
 
-### 7.819 2026-12-20（RenderDock PWM：回到原稿簡潔版面，原創 16-pin 亮度 fan）
 
-- **用家要求（三次校正）**：先睇舊 `pixel_lab_pca` 小細節；再兩次指正：唔好直接搬舊頁、只換色，要跟返原本 RenderDock 這一版嘅風格；真正要嘅只係「晶片顯示不同腳位當前亮度」，晶片擺位、文字、審美要重新設計。
-- **設計結果**：
-  - 回到原稿結構：title／amber badge／subtitle、左 target 卡（`0x40`→`0x41`→`0x70 廣播`，原本次序）＋底部掃描、右 16 路亮度卡、底部 `輸出 2048 / 4095`＋bar。
-  - **原創 pin fan**：8 上排（00–07）＋8 下排（08–15）圍住中央 104×52 暗玻璃 die（x40,y56，`0x1A2333→0x0B111B`、cyan dot）；每支 8×18 track（`0x182130`／`0x2C394C`）、6px 闊 amber fill，fill 由 die 邊向外長（上排 y=53-h／下排 y=111；50%＝8px）。ALL 全部亮、單 channel 只亮所選、號碼隨之 amber／muted。caption `每路亮度`＋`I2C0`；中央 `numL` 22px `ALL`／channel＋12px %。
-  - 左卡 104×168、右卡 184×168（y42）；`pca_channel_txt` 係 176×130 focus wrapper，包住 16 個號碼＋16 支腳＋die，focus 框唔再切開晶片。掃描中按鈕字「掃描中...」、badge「掃描中」。
-  - `79-lvgl.js` `syncPcaDoc`：target 2 狀態、16 支腳 fill 上下方向、號碼 active/muted、中央 channel＋%、bar；`pca.scan` timer 同步 doc；舊 online／sync／pins 邏輯已移除。HTML 設計稿鏡像同步。wasm 仍係 `index_20261220b`（Montserrat 22 / `numL`）。
-- **已丟低（用家話唔要直接遷移）**：舊白晶片、2×8 直立格、兩側 8 支腳位、notch／online ●○／同步／IO-pins 全行、full-height 玻璃卡。保留 4 區操作流＋raw output。
-- **驗證**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 16 支腳位 8 上／8 下、track 8×18／fill 6×8、dy 方向、die 104×52、`pca_channel_txt` 176×130、無 old sync/pins id、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output→2176、掃描 pending→完成、無 pageerror；截圖 `.devtmp/pwm-pin-fan.png`。未 build firmware／未 OTA。
+### 7.819 2026-12-20（RenderDock PWM：原稿簡潔版＋2×8 亮度矩陣，無假 IC die）
+
+- **用家校正（四輪）**：先睇舊 `pixel_lab_pca` 小細節 → 唔好直接搬舊頁、只換色 → 真正要嘅只係每腳當前亮度 → 既然改咗呢個方向，中間模仿 IC 嘅嘢都唔需要，再調。最後以原稿 RenderDock 簡潔風格重畫。
+- **最終設計**：
+  - 原稿版面：header title／amber badge／subtitle；左卡 104×168（`0x40`→`0x41`→`0x70 廣播`＋底部掃描）；右卡 184×168（y42）無中央 die、無白晶片。
+  - 右卡 header：`每路亮度`＋右對齊 `I2C0`；下一行左 `ALL`（`numL` 22px amber）／channel、右 `50%`（12px muted）；下方 2×8 track：上排 00–07、下排 08–15，每支 8×20、fill 6px 闊由底向上（內高 18；初始 50%＝9px；`y=91-h`／`135-h`）。ALL 全亮；單 channel 只亮所選、border 2px amber、號碼 amber／其餘 muted。
+  - Focus wrapper `pca_channel_txt` 176×123（y21）包住 ALL/%＋16 個號碼＋16 支 bar；captions 唔再俾 focus 框切到。底部 `輸出 2048 / 4095`＋bar；scan pending「掃描中...」＋badge「掃描中」。
+  - `79-lvgl.js` `syncPcaDoc`：移除 die/舊 sync/pins 邏輯，改 fill 新幾何（18px 內高）、label active/muted、target 狀態、channel／%、bar、scan 字；HTML 設計稿鏡像同步。wasm 仍 `index_20261220b`（Montserrat 22 `numL`）。
+- **已移除（用家要求）**：中央模仿 IC 嘅 die box／notch、白晶片、2×8 直立格、兩側腳位、online ●○、同步文案、IO／pins 全行、full-height 玻璃卡。保留 4 區操作流＋raw output。
+- **驗證**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 `pca_die` 不存在、2×8 track 8×20、fill 初始 6×9、y 方向、wrapper 176×123、全部號碼、HTML pin-num/t/f 數量）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output→2176、掃描 pending→完成、focus 框唔遮 caption、無 pageerror；截圖 `.devtmp/pwm-final-v6.png`。未 build firmware／未 OTA。
