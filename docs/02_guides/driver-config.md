@@ -444,7 +444,9 @@ python3 tools/panel_use.py --port <PORT> --profile ST7789_slow
 ### build gate：`project.json "display": true`
 
 只有 `display:true` 的 project 會 fetch／編 LVGL（`-DNC_DISPLAY=ON`）；其他 project 完全唔見。
-project `sdkconfig.defaults` 有 LVGL pool／refresh 兩個選項（見 project 檔註解）。
+Display build 的公共 LVGL 設定（pool／refresh／font／memfs／LV_OS／draw unit／
+main task stack）在 `firmware/sdkconfig.display.defaults`，`NC_DISPLAY=ON` 時
+自動追加；project `sdkconfig.defaults` 只留 pixel／content 等能力覆寫。
 
 ### 驗證
 

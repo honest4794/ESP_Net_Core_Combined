@@ -57,6 +57,12 @@ WAMR 只喺 `NC_ENABLE_TESTS=ON` 嘅建置先存在，佢嘅 Kconfig defaults �
 release 唔用嘅舊 `espressif__wasm-micro-runtime`，CMake 會報 unexpected files；
 刪咗佢就得，下次 `--tests` 建置會按 manifest 再 fetch。
 
+Display／LVGL 的公共 build 設定（LVGL OS、font、malloc、refresh、memfs、
+main task stack）放喺 **`firmware/sdkconfig.display.defaults`**；`project.json`
+`display:true` → `NC_DISPLAY=ON` 時自動追加，唔使、亦唔應該逐個 project 抄一份。
+CP-F 的 S3 cache 設定屬硬件效能，放 `ports/hardware/S3/ESP32-S3-Control-Panel-F/`。
+project 的 `sdkconfig.defaults` 只留 pixel／content 等能力覆寫（例如 ModeTest）。
+
 前提是第 2 節裝好了、第 3 節的地雷修過了。
 
 ---

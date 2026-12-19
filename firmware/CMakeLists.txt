@@ -177,6 +177,11 @@ endif()
 #   之前就決定「呢個 build 要唔要 lvgl_task」。project.json 有 "display": true →
 #   tools/ncbuild 每次明確傳 -DNC_DISPLAY=ON（同 NC_ENABLE_TESTS 一樣要傳，cache 會記舊值）。
 option(NC_DISPLAY "顯示（TFT 面板＋LVGL；project.json display=true）" OFF)
+# Display／LVGL 公共 build 設定：只喺 display build 追加（LVGL Kconfig 先存在），
+# project 唔再各自抄一份；LV_OS／font／cache policy 全部 project 共用。
+if(NC_DISPLAY AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.display.defaults")
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.display.defaults")
+endif()
 if(NC_DISPLAY)
     # LCD 面板層（panel init／rotation／亮度／rect submit）係軟件 → components/sw；
     # 純硬體（SPI／I80 匯流排）住 components/driver，唔含面板邏輯。
