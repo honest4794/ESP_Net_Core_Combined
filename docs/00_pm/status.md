@@ -25390,15 +25390,14 @@ records CRC。原本 §7.781 嘅限制不變。
   - `docs/02_guides/lvgl-studio.md` 現況頁集／`docs/03_notes/lvgl-wasm-simulator.md` 更新（8 個復現頁）。firmware snapshot `firmware/components/ui/lvgl/pages/ports.json`／`system.json` 照留，未 build／未 OTA。
 - **測試**：`test_lvgl_studio.py` 加 assertion（project 正好 8 頁；ports／system 唔在 pages、home HTML、home nav；舊 html／fw 檔已冇；「7 個功能頁」label）；15 passed；WebMaster 408 passed／1 skipped；host 46/46；Playwright fresh load `p=ports`／`p=system` → `p=home`、主頁 focus 1/7→7/7（row_settings）、page select 只列 home＋7 頁、無 pageerror；截圖 `.devtmp/removed-home-7.png`。
 
-### 7.819 2026-12-20（RenderDock PWM 頁搬舊 PixelLab PWM 視覺細節：2×8 晶片／腳位／online／同步／22px 中央）
 
-- **用家要求**：處理 PWM 頁；舊項目有好多令用戶睇落更好看嘅小細節，希望轉移過來。先讀舊 `pixel_lab_pca.py`／`pixel_lab_common.py`／`ui_common.py` 同 checklist。
-- **舊頁盤點**：左卡 104×128：目標清單（廣播第一、`●` online／`○` offline、cursor）＋同步文字＋獨立掃描鈕；右卡：橙 rail、IO＋pins、白 104×138 晶片（2×8 14px 格、每邊 8 支伸出腳位、notch、ALL 全亮／單 CH 只亮一格、中央 22px channel＋12px %）；狀態 `待機` 灰／`使用中` 綠／`被接手` 琥珀；掃描 pending「掃描中…」黃。
-- **改（只改 RenderDock target）**：
-  - `fw/pixel_lab_pca.json` 重畫：目標改 `0x70 廣播` → `● 0x40` → `○ 0x41`（舊 `_ctl()` 排序）；加 `pca_sync_txt`（`同步 3 台`／`在線`／`離線`／`掃描中...`）、`pca_pins_txt`（`SDA 17 · SCL 18`）；掃描改獨立中性 pill（x12,y202,104×28）。
-  - 右卡搬到舊晶片：`pca_channel_txt`＝104×138 `0xF5F7FB` chip，notch 4×4、兩側各 8 支 4×1 pins、16 格 14×14（2 欄×8 排、pitch16）、16 個 fill 兄弟節點；中央 `pca_channel_val` 用 `numL` 22px、`pca_pct_val` 12px；狀態 badge 改灰／綠／琥珀，scan 改中性。
-  - `79-lvgl.js`：`syncPcaDoc` 跟 target 狀態、sync、16 格 fill（ALL＝全部、單 CH＝選中格只亮）、central channel 02d＋%、bar、badge 色；`pca.scan` 加 700ms「掃描中...」再完成（跨頁 timer 也更新 doc）；舊 target 0 變廣播、CH ALL 預設；output 2048/4095＋bar 保留（係上一輪新增嘅第四區，同舊頁純 % 有差異）。
-  - `pages/pixel_lab_pca.html` 同步鏡像：chip／pins／notches／16 格／online dots／sync／IO-pins／status badge／中性 scan；維持 320×240。
-  - wasm：`sim_main.c` `font_of("numL")` → `lv_font_montserrat_22`（`LV_FONT_MONTSERRAT_22 1`，無開就 fallback zh）；重建 **`index_20261220b`**（.wasm 1,153,992 B、sha256 `402fd567…`；.js 185,024 B；.data 183,141 B），`WASM_SRC` b、script `?v=20261220d`、rev b。
-- **保留差異**：RenderDock 焦點框仍品牌綠（舊藍）；新頁保留之前嘅 4 區（目標／通道／輸出／掃描）同 raw output 2048/4095 控制（舊頁只有 %、3 區）；firmware snapshot 未動。
-- **驗證**：`test_lvgl_studio.py` **16 passed**（新 `test_renderdock_pwm_visual_details` 鎖 16 格、8 腳位/側、target 文案、sync、IO/pins、numL、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output → 2176、掃描 pending→完成、無 pageerror；截圖 `.devtmp/pwm-v3-initial.png`。未 build firmware／未 OTA。
+### 7.819 2026-12-20（RenderDock PWM 頁：保留舊 PixelLab PWM 資訊細節，用 RenderDock glass 風格重畫）
+
+- **用家要求（兩輪）**：① 先睇舊 `pixel_lab_pca` 有咩令頁面好睇嘅小細節；② 第一版照搬舊白晶片後用家指正：唔好直接遷移，要用現在 RenderDock 方法／風格處理。最終保留「資訊設計」但重畫成玻璃暗色版。
+- **保留嘅舊頁細節**：目標清單（`0x70 廣播` 第一、`●` online／`○` offline、選中 amber）；`同步 3 台`／`在線`／`離線`；IO＋pins（`I2C0`／`SDA 17 · SCL 18`）；2×8 晶片（每邊 8 支腳位、notch、16 格 14×14、ALL 全亮／單 CH 只亮一格、中央 22px channel＋12px %）；中性掃描掣＋「掃描中...」；狀態待機灰／運行綠／調整琥珀。
+- **RenderDock glass 重畫（唔係白色舊卡）**：
+  - 左右兩張 full-height 玻璃卡（x12／124、y40、高194）；左卡：目標清單 → 分隔線 → sync → 底部整合中性 scan（28px、radius10）；右卡：amber rail、IO/pins、暗玻璃 die（104×138、`0x1A2333→0x0B111B`、cyan notch `0x42C2FF`、pins `0x5B687B`、track `0x182130`／`0x2C394C`、amber fill）、底部 output（raw 2048/4095＋bar）。target label 用 `zh` 16（`zh_s` 冇 `○`）；其他 label 跟 RenderDock 字級。
+  - `79-lvgl.js` `syncPcaDoc`：target 狀態色、sync、16 格 fill（ALL 全亮／單 CH 選中格）、`pca_channel_val` 02d＋%、pct、bar、badge 狀態色；`pca.scan` 700ms「掃描中...」再完成（跨頁 timer 也更新 doc）；`target` 預設 0＝0x70 廣播。`pages/pixel_lab_pca.html` 同步鏡像（背景／卡片／die／pins／cells／output 全部同一幾何）。
+  - wasm：`sim_main.c` `font_of("numL")` → `lv_font_montserrat_22`（`LV_FONT_MONTSERRAT_22 1`；冇開 fallback `zh`）；重建 **`index_20261220b`**（.wasm 1,153,992 B、sha256 `402fd567…`；.js 185,024 B；.data 183,141 B），`WASM_SRC` b、script `?v=20261220d`、rev b。
+- **保留差異**：RenderDock 焦點框仍品牌綠（舊藍）；新頁仍係 4 區（目標／通道／輸出／掃描）同 output 2048/4095 控制（上一輪新增，舊頁只有 %、3 區）；firmware snapshot 未動。
+- **驗證**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 16 格、每邊 8 pin、target 文案、sync、IO/pins、numL、暗玻璃 chip 色、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright 4 區 edit、target 0→1→2、ALL→00→01→ALL、output → 2176、掃描 pending→完成、target label `○` 正常（無豆腐）、無 pageerror；最終截圖 `.devtmp/pwm-final.png`。未 build firmware／未 OTA。

@@ -526,7 +526,9 @@ def test_renderdock_pwm_visual_details():
     # 晶片 + 16 格（2×8）＋腳位＋notch 都要喺真 LVGL 樹。
     chip = by_id["pca_channel_txt"]
     assert (chip["w"], chip["h"]) == (104, 138)
-    assert chip["style"]["bg"] == "0xF5F7FB"
+    # 用 RenderDock glass 暗色晶片（唔係照抄舊白卡）
+    assert chip["style"]["bg"] == "0x1A2333"
+    assert chip["style"]["bg2"] == "0x0B111B"
     for i in range(16):
         t = by_id[f"pca_cell_t{i}"]
         f = by_id[f"pca_cell_f{i}"]
@@ -541,6 +543,8 @@ def test_renderdock_pwm_visual_details():
     assert by_id["pca_pins_txt"]["text"] == "SDA 17 · SCL 18"
     assert by_id["pca_sync_txt"]["text"] == "同步 3 台"
     assert {"● 0x40", "○ 0x41", "0x70 廣播"} <= labels
+    assert all(by_id[f"pca_tgt_{i}_txt"]["font"] == "zh" for i in range(3)), \
+        "target label 要用 zh：zh_s 冇 ○，會變豆腐"
 
     def first_label(n):
         return next((c["text"] for c in n.get("children") or []

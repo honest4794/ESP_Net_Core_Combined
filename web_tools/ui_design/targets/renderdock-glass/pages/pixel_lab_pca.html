@@ -9,18 +9,20 @@
   .abs{position:absolute}
   .bg{position:absolute;inset:0;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c}
   .badge{position:absolute;left:256px;top:4px;width:52px;height:20px;border-radius:10px;display:grid;place-items:center;font-size:8.5px;color:#8b95a8;background:#8b95a81a;border:1px solid #8b95a859}
+  .left{position:absolute;left:12px;top:40px;width:104px;height:194px}
   .target{height:26px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-size:14.5px;white-space:nowrap}
   .target.on{background:#d9770633;border:1px solid #d9770699;color:#f0b35a}
-  .scan{position:absolute;left:12px;top:202px;width:104px;height:28px;border:1px solid #ffffff33;border-radius:14px;background:#ffffff14;color:#e9eef7;font-size:14px;display:grid;place-items:center}
-  .right{position:absolute;left:124px;top:38px;width:184px;height:196px}
-  .rail{position:absolute;left:0;top:2px;width:3px;height:192px;border-radius:2px;background:#d97706;opacity:.72}
-  .chip{position:absolute;left:40px;top:32px;width:104px;height:138px;background:#f5f7fb;border:1px solid #c6d0de;border-radius:10px;box-shadow:0 6px 16px #0009;overflow:hidden}
-  .notch{position:absolute;left:5px;top:4px;width:4px;height:4px;border-radius:2px;background:#94a3b8}
-  .cell{position:absolute;width:14px;height:14px;border:1px solid #d5dde7;border-radius:3px;background:#dde3eb}
-  .cell i{position:absolute;left:1px;bottom:1px;width:10px;border-radius:2px;background:#d97706}
-  .pin{position:absolute;width:4px;height:1px;background:#9aa8ba}
-  .chip-channel{position:absolute;left:0;right:0;top:39px;height:30px;line-height:30px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:22px;font-weight:700;color:#d97706}
-  .chip-pct{position:absolute;left:0;right:0;top:76px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:#5e6b7e}
+  .divider{position:absolute;left:8px;top:112px;width:88px;height:1px;background:#ffffff12}
+  .scan{position:absolute;left:6px;top:158px;width:92px;height:28px;border:1px solid #ffffff2e;border-radius:10px;background:#ffffff0a;color:#e9eef7;font-size:14px;display:grid;place-items:center}
+  .right{position:absolute;left:124px;top:40px;width:184px;height:194px}
+  .rail{position:absolute;left:0;top:2px;width:3px;height:190px;border-radius:2px;background:#d97706;opacity:.67}
+  .chip{position:absolute;left:40px;top:32px;width:104px;height:138px;background:linear-gradient(180deg,#1a2333,#0b111b);border:1px solid #ffffff2e;border-radius:12px;box-shadow:0 8px 18px #000a;overflow:hidden}
+  .notch{position:absolute;left:5px;top:4px;width:4px;height:4px;border-radius:2px;background:#42c2ff}
+  .cell{position:absolute;width:14px;height:14px;border:1px solid #2c394c;border-radius:4px;background:#182130}
+  .cell i{position:absolute;left:0;bottom:0;width:100%;border-radius:2px;background:#d97706}
+  .pin{position:absolute;width:4px;height:1px;background:#5b687b}
+  .chip-channel{position:absolute;left:0;right:0;top:39px;height:30px;line-height:30px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:22px;font-weight:700;color:#f0b35a}
+  .chip-pct{position:absolute;left:0;right:0;top:76px;text-align:center;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:#8b95a8}
   .bar{height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
   .bar i{display:block;height:100%;border-radius:2px;background:#d97706}
 </style></head><body>
@@ -29,22 +31,23 @@
 <div class="badge">待機</div>
 <div class="abs mono" style="left:12px;top:23px;font-size:8.5px;color:#8b95a8">PCA9685 · 16 通道 · I2C</div>
 
-<div class="glass abs" style="left:12px;top:38px;width:104px;height:124px">
-  <div class="abs" style="left:8px;top:4px;font-size:9px;color:#8b95a8">目標</div>
-  <div data-nav class="abs" style="left:4px;top:22px;width:96px;height:82px;display:flex;flex-direction:column;gap:2px">
-    <div data-nav class="target on mono" style="color:#f0b35a">0x70 廣播</div>
+<div class="glass left">
+  <div class="abs" style="left:8px;top:5px;font-size:9px;color:#8b95a8">目標</div>
+  <div data-nav class="abs" style="left:4px;top:24px;width:96px;height:82px;display:flex;flex-direction:column;gap:2px">
+    <div class="target on mono">0x70 廣播</div>
     <div class="target mono" style="color:#3ddc97">● 0x40</div>
     <div class="target mono" style="color:#8b95a8">○ 0x41</div>
   </div>
+  <div class="divider"></div>
+  <div class="abs" style="left:8px;top:118px;font-size:14.5px;line-height:19px;color:#3ddc97">同步 3 台</div>
+  <div data-nav class="scan">掃描</div>
 </div>
-<div class="abs" style="left:14px;top:166px;font-size:14px;line-height:19px;color:#3ddc97">同步 3 台</div>
-<div data-nav class="scan">掃描</div>
 
 <div class="glass right">
   <div class="rail"></div>
-  <div class="abs" style="left:10px;top:3px;font-size:9px;color:#8b95a8">IO</div>
-  <div class="abs mono" style="left:34px;top:1px;font-size:14.5px;line-height:19px">I2C0</div>
-  <div class="abs mono" style="left:10px;top:18px;font-size:8.5px;color:#8b95a8">SDA 17 · SCL 18</div>
+  <div class="abs" style="left:10px;top:4px;font-size:9px;color:#8b95a8">IO</div>
+  <div class="abs mono" style="left:32px;top:1px;font-size:14.5px;line-height:19px">I2C0</div>
+  <div class="abs mono" style="left:10px;top:19px;font-size:8.5px;color:#8b95a8">SDA 17 · SCL 18</div>
   <i class="pin" style="left:36px;top:44px"></i>
   <i class="pin" style="left:144px;top:44px"></i>
   <i class="pin" style="left:36px;top:60px"></i>
@@ -82,10 +85,10 @@
     <div class="chip-channel">ALL</div>
     <div class="chip-pct">50%</div>
   </div>
-  <div data-nav class="abs" style="left:6px;top:174px;width:172px;height:20px">
+  <div data-nav class="abs" style="left:6px;top:173px;width:172px;height:19px">
     <div class="abs" style="left:2px;top:1px;font-size:9px;color:#8b95a8">輸出</div>
     <div class="abs mono" style="left:98px;top:0;font-size:8.5px">2048 / 4095</div>
-    <div class="bar" style="position:absolute;left:2px;top:15px;width:164px"><i style="width:50%"></i></div>
+    <div class="bar" style="position:absolute;left:2px;top:14px;width:164px"><i style="width:50%"></i></div>
   </div>
 </div>
 </body></html>

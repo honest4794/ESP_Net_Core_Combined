@@ -693,7 +693,7 @@ window.LvglStudio = (function () {
       if (track?.style) {
         const picked = s.channel === i;
         track.style.border = picked ? 2 : 1;
-        track.style.border_color = picked ? "0xD97706" : "0xD5DDE7";
+        track.style.border_color = picked ? "0xD97706" : "0x2C394C";
         track.style.border_opa = 255;
       }
     }
