@@ -413,6 +413,11 @@ window.LvglStudio = (function () {
         n.text = NOW_OPTS[i].text;
         n.color = s.optSel === i ? onColor : "0xE9EEF7";
       }
+      n = fwNodeById(doc, `opt_row_${i}`);
+      if (n?.style) {
+        n.style.bg = onColor;
+        n.style.opa = s.optSel === i ? 14 : 0;
+      }
     }
     n = fwNodeById(doc, "now_sel_count");
     if (n) n.text = `已選 (${s.peers.length}/19)`;
@@ -559,9 +564,9 @@ window.LvglStudio = (function () {
       const txt = fwNodeById(doc, `pca_tgt_${i}_txt`);
       if (txt) txt.color = sel ? "0xF0B35A" : "0xE9EEF7";
     }
-    let n = fwNodeById(doc, "pca_channel_txt");
+    let n = fwNodeById(doc, "pca_channel_val");
     if (n) n.text = s.channel < 0 ? "ALL" : String(s.channel);
-    n = fwNodeById(doc, "pca_output_txt");
+    n = fwNodeById(doc, "pca_output_val");
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
     if (n) n.w = Math.round(168 * s.output / 4095);

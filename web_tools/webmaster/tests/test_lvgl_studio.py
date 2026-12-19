@@ -424,7 +424,9 @@ def test_renderdock_simulator_flow_wiring():
             "now_enable": "now.toggle_enable", "now_channel": "now.channel_step",
             "now_encrypt": "now.toggle_encrypt", "btn_0": "now.scan", "btn_1": "now.add",
             "btn_2": "now.remove", "btn_3": "now.apply", "btn_4": "now.clear",
-            "sel_ff": "now.select_ff",
+            "sel_ff": "now.select_ff", "opt_row_0": {"action": "now.pick_opt", "arg": "0"},
+            "opt_row_1": {"action": "now.pick_opt", "arg": "1"},
+            "opt_row_2": {"action": "now.pick_opt", "arg": "2"},
         },
         "remote": {
             "node_0": {"action": "remote.pick", "arg": "0012"},
@@ -449,8 +451,8 @@ def test_renderdock_simulator_flow_wiring():
             assert by_id[nid].get("on_press") == action, f"{page}.{nid}: on_press 唔啱"
         wanted_nav = {
             "settings": ["wifi_sw"],
-            "now_setting": ["now_enable", "now_channel", "now_encrypt", "opt_lbl_0",
-                            "opt_lbl_1", "opt_lbl_2", "sel_ff", "btn_0", "btn_1", "btn_2",
+            "now_setting": ["now_enable", "now_channel", "now_encrypt", "opt_row_0",
+                            "opt_row_1", "opt_row_2", "sel_ff", "btn_0", "btn_1", "btn_2",
                             "btn_3", "btn_4"],
             "remote": ["node_0", "node_1", "node_2", "btn_0", "btn_1", "btn_2", "btn_3",
                        "btn_4"],
@@ -462,3 +464,6 @@ def test_renderdock_simulator_flow_wiring():
         assert [n["id"] for n in doc.get("nav") or []] == wanted_nav, f"{page}: nav 唔啱"
         for nid in wanted_nav:
             assert nid in by_id, f"{page}: nav 指向唔存在嘅 id {nid}"
+            # 焦點框係 widget 外 2px：nav 唔可以指住 raw label（會貼住／蓋住字）。
+            # 一律用有 padding 嘅 obj 包住（channel／output／optional rows 都係咁）。
+            assert by_id[nid]["type"] == "obj", f"{page}.{nid}: 焦點目標要用有 padding 嘅 obj"

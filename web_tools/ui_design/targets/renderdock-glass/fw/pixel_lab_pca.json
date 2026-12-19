@@ -116,7 +116,7 @@
           {
             "type": "obj",
             "x": 4,
-            "y": 20,
+            "y": 24,
             "w": 96,
             "h": 22,
             "style": {
@@ -155,7 +155,7 @@
           {
             "type": "obj",
             "x": 4,
-            "y": 46,
+            "y": 50,
             "w": 96,
             "h": 22,
             "style": {
@@ -186,7 +186,7 @@
           {
             "type": "obj",
             "x": 4,
-            "y": 72,
+            "y": 76,
             "w": 96,
             "h": 22,
             "style": {
@@ -221,7 +221,21 @@
             "y": 106,
             "font": "zh_s",
             "color": "0xD97706",
+            "id": "pca_scan_txt"
+          },
+          {
+            "type": "obj",
             "id": "pca_scan",
+            "x": 4,
+            "y": 103,
+            "w": 96,
+            "h": 21,
+            "style": {
+              "bg": "0x000000",
+              "opa": 0,
+              "radius": 10,
+              "border": 0
+            },
             "on_press": "pca.scan"
           }
         ]
@@ -277,11 +291,7 @@
             "y": 58,
             "font": "zh",
             "color": "0xF0B35A",
-            "id": "pca_channel_txt",
-            "on_press": {
-              "action": "pca.channel_step",
-              "arg": "1"
-            }
+            "id": "pca_channel_val"
           },
           {
             "type": "label",
@@ -298,11 +308,7 @@
             "y": 96,
             "font": "zh",
             "color": "0xE9EEF7",
-            "id": "pca_output_txt",
-            "on_press": {
-              "action": "pca.output_step",
-              "arg": "256"
-            }
+            "id": "pca_output_val"
           },
           {
             "type": "obj",
@@ -331,6 +337,34 @@
                 }
               }
             ]
+          },
+          {
+            "type": "obj",
+            "id": "pca_channel_txt",
+            "x": 4,
+            "y": 41,
+            "w": 176,
+            "h": 37,
+            "style": {
+              "bg": "0x000000",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "id": "pca_output_txt",
+            "x": 4,
+            "y": 80,
+            "w": 176,
+            "h": 44,
+            "style": {
+              "bg": "0x000000",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            }
           }
         ]
       }

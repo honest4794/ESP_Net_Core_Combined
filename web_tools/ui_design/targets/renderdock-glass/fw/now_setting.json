@@ -110,7 +110,7 @@
             "text": "ON",
             "x": 8,
             "y": 15,
-            "font": "zh",
+            "font": "zh_s",
             "color": "0x3DDC97",
             "id": "now_enable_val"
           }
@@ -150,7 +150,7 @@
             "text": "6",
             "x": 8,
             "y": 15,
-            "font": "zh",
+            "font": "zh_s",
             "color": "0x3DDC97",
             "id": "now_channel_val"
           }
@@ -190,7 +190,7 @@
             "text": "OFF",
             "x": 8,
             "y": 15,
-            "font": "zh",
+            "font": "zh_s",
             "color": "0x8B95A8",
             "id": "now_encrypt_val"
           }
@@ -236,17 +236,67 @@
         },
         "children": [
           {
+            "type": "obj",
+            "id": "opt_row_0",
+            "x": 4,
+            "y": 4,
+            "w": 136,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "0"
+            }
+          },
+          {
+            "type": "obj",
+            "id": "opt_row_1",
+            "x": 4,
+            "y": 30,
+            "w": 136,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "1"
+            }
+          },
+          {
+            "type": "obj",
+            "id": "opt_row_2",
+            "x": 4,
+            "y": 56,
+            "w": 136,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "2"
+            }
+          },
+          {
             "type": "label",
             "text": "node·0012",
             "x": 10,
             "y": 6,
             "font": "zh_s",
             "color": "0xE9EEF7",
-            "id": "opt_lbl_0",
-            "on_press": {
-              "action": "now.pick_opt",
-              "arg": "0"
-            }
+            "id": "opt_lbl_0"
           },
           {
             "type": "label",
@@ -263,11 +313,7 @@
             "y": 32,
             "font": "zh_s",
             "color": "0xE9EEF7",
-            "id": "opt_lbl_1",
-            "on_press": {
-              "action": "now.pick_opt",
-              "arg": "1"
-            }
+            "id": "opt_lbl_1"
           },
           {
             "type": "label",
@@ -284,11 +330,7 @@
             "y": 58,
             "font": "zh_s",
             "color": "0xE9EEF7",
-            "id": "opt_lbl_2",
-            "on_press": {
-              "action": "now.pick_opt",
-              "arg": "2"
-            }
+            "id": "opt_lbl_2"
           },
           {
             "type": "label",
@@ -511,15 +553,15 @@
       "kind": "row"
     },
     {
-      "id": "opt_lbl_0",
+      "id": "opt_row_0",
       "kind": "row"
     },
     {
-      "id": "opt_lbl_1",
+      "id": "opt_row_1",
       "kind": "row"
     },
     {
-      "id": "opt_lbl_2",
+      "id": "opt_row_2",
       "kind": "row"
     },
     {

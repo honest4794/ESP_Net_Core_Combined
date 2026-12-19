@@ -25358,3 +25358,10 @@ records CRC。原本 §7.781 嘅限制不變。
   - **PixelLab RGB／APA**：`nav` 只留 `idx_box`，旋鈕直接改 index 0..15；操作後狀態「運行中」、呼吸／選中示範值 42%／100% + bar 填色（數值僅操作回饋，非硬件量測）。
 - **順手修正**：`pages/home.html` 九行 data-page 已對返 project page id（之前仍係 system／lab／network／status 舊值）；`remote.html` 初始目標欄同 fw 對齊為 `目標 node·0012`。
 - **驗證**：`test_renderdock_simulator_flow_wiring` 新增（harness alias、handler、nav／on_press、home data-page）；`test_lvgl_studio.py` 15 passed；WebMaster **408 passed／1 skipped**；`ui_spec check` firmware 10 頁 0 err、工具工作區 12 頁 0 err、baseline 18 檔 OK；host **46/46**；Playwright 由 home→pixel_controller→back、settings、now_setting、remote、PCA、RGB、APA 全流程通過。未 build／未 OTA，device 不變。
+
+### 7.816 2026-12-19（焦點框唔再蓋字：nav 改用有 padding 嘅容器；ESP-NOW 頂卡字級修正）
+
+- **用家指出**：有些文字被焦點框覆蓋／位置唔準；先修幾何，再處理操作流程。
+- **根因**：wasm `place_frame_around()` 的框只係 widget 邊界外 2px；之前直接把 `nav` 指去 raw `label`（pca channel／output／scan、now_setting 可選列、RGB／APA `idx_box` 太細），label 本身貼住字，框自然畫到字上面。ESP-NOW 三張頂卡的值用 `zh` 16px（lineH 19）放喺 30px 卡入面（y=15），本身已溢出，focus 框再切到底部。
+- **修**：RGB／APA `idx_box` `80×28 @ (160,50)` → `80×40 @ (174,47)`，完整包住「選取 INDEX」＋index＋`/ 16`。PCA target rows 下移 4px；新增透明焦點容器 `pca_scan`（96×21）、`pca_channel_txt`（176×37，包 `通道` label）+ value、`pca_output_txt`（176×44，包 `輸出` label + value + bar）；value label 改 id `pca_channel_val`／`pca_output_val`（handler 已跟）。ESP-NOW 三張頂卡值字級改 `zh_s`；三列可選節點加 `opt_row_0..2`（136×24）容器，`nav` 改指容器、選中時加淡綠底（舊 `opt_lbl_*` 只做文字／顏色）。
+- **測試**：`test_renderdock_simulator_flow_wiring` 加 assertion：所有新增 flow 頁的 nav 目標都必須是 `obj`，唔可以再指 raw label；`test_lvgl_studio.py` 15 passed；WebMaster **408 passed／1 skipped**；host **46/46**；ui_spec firmware 10／工具區 12 頁 0 err、baseline 18 檔 OK。逐個 focus state 用 headless Playwright 重新截 iframe 檢查，無文字被框覆蓋。未 build／未 OTA。
