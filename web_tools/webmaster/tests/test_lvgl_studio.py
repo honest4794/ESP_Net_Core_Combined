@@ -265,6 +265,7 @@ def test_wasm_sim_build_present():
     WebMaster 會用嘅 symbols。版本以 79-lvgl.js 的 WASM_SRC 為準，唔硬編。"""
     import re
 
+    repo = Path(__file__).resolve().parents[3]
     static = Path(__file__).resolve().parents[1] / "static"
     studio = (static / "js" / "79-lvgl.js").read_text(encoding="utf-8")
     m = re.search(r'WASM_SRC\s*=\s*"([^"]+?\.html)', studio)
@@ -276,9 +277,15 @@ def test_wasm_sim_build_present():
         assert p.is_file() and p.stat().st_size > min_size, p
     js = (d / f"{name}.js").read_text(encoding="utf-8", errors="replace")
     for sym in ("_sim_load_page", "_sim_rotary", "_sim_confirm", "_sim_back",
-                "_sim_debug", "_sim_font_info", "FS_createDataFile", "FS_createPath",
+                "_sim_set_edit", "_sim_debug", "_sim_font_info",
+                "FS_createDataFile", "FS_createPath",
                 "FS_unlink", "ccall", "UTF8ToString"):
         assert sym in js, f"wasm js 缺少 {sym}"
+    # 區塊 editing 的琥珀框靠 sim_set_edit；C 源碼／CMake export 兩邊都要有。
+    sim_c = (repo / "web_tools" / "wasm" / "sim_main.c").read_text(encoding="utf-8")
+    cmake = (repo / "web_tools" / "wasm" / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert "SIM_API void sim_set_edit(int on)" in sim_c
+    assert "_sim_set_edit" in cmake
     # 左 pane 只有真 LVGL：唔可以再有「真 LVGL ⇄ JS canvas」toggle／記住選擇。
     assert "lvglWasmToggle" not in studio
     assert "espwm_lvgl_renderer" not in studio
@@ -396,7 +403,8 @@ def test_renderdock_simulator_flow_wiring():
                      js), "pixel_controller 冇映射去 control_panel harness"
     for fn in ("refreshFwSim", "runNowSettingAction", "runRemoteAction",
                "runPcaAction", "runLabAction", "simSpecialRotary",
-               "simPreConfirm", "simPreBack"):
+               "simPreConfirm", "simPreBack", "wrapIndex", "currentSimFocusId",
+               "currentEditKind", "clearSimPageEdits", "wasmSetEdit"):
         assert f"function {fn}(" in js, f"79-lvgl.js 缺少 {fn}"
 
     # 右邊 HTML 主頁九行要對返 project 頁 id（之前留咗舊 system／lab／network／status）。
@@ -424,46 +432,59 @@ def test_renderdock_simulator_flow_wiring():
             "now_enable": "now.toggle_enable", "now_channel": "now.channel_step",
             "now_encrypt": "now.toggle_encrypt", "btn_0": "now.scan", "btn_1": "now.add",
             "btn_2": "now.remove", "btn_3": "now.apply", "btn_4": "now.clear",
-            "sel_ff": "now.select_ff", "opt_row_0": {"action": "now.pick_opt", "arg": "0"},
-            "opt_row_1": {"action": "now.pick_opt", "arg": "1"},
-            "opt_row_2": {"action": "now.pick_opt", "arg": "2"},
         },
         "remote": {
-            "node_0": {"action": "remote.pick", "arg": "0012"},
-            "node_1": {"action": "remote.pick", "arg": "1401"},
-            "node_2": {"action": "remote.pick", "arg": "5960"},
             "btn_0": "remote.scan", "btn_1": "remote.bind", "btn_2": "remote.unbind",
             "btn_3": "remote.fetch_list", "btn_4": "remote.fetch_details",
         },
-        "pixel_lab_pca": {
-            "tgt_0": {"action": "pca.pick", "arg": "0"},
-            "tgt_1": {"action": "pca.pick", "arg": "1"},
-            "tgt_2": {"action": "pca.pick", "arg": "2"},
-            "pca_scan": "pca.scan",
-        },
-        "pixel_lab_rgb": {"idx_box": {"action": "lab.index_step", "arg": "1"}},
-        "pixel_lab_apa": {"idx_box": {"action": "lab.index_step", "arg": "1"}},
+        "pixel_lab_pca": {"pca_scan": "pca.scan"},
+        # 舊 SimplePage：轉動已套用；confirm 只係確認同一個 index（唔可以再 +1）。
+        "pixel_lab_rgb": {"idx_box": "lab.commit"},
+        "pixel_lab_apa": {"idx_box": "lab.commit"},
+    }
+    wanted_nav_all = {
+        "settings": ["wifi_sw"],
+        # 第一層＝區塊（2 張表係 block，唔係逐 row focus）；逐 row focus 係舊平層 bug。
+        "now_setting": ["now_enable", "now_channel", "now_encrypt", "now_opt_panel",
+                        "now_sel_panel", "btn_0", "btn_1", "btn_2", "btn_3", "btn_4"],
+        "remote": ["remote_node_list", "btn_0", "btn_1", "btn_2", "btn_3", "btn_4"],
+        "pixel_lab_pca": ["pca_targets", "pca_channel_txt", "pca_output_txt",
+                          "pca_scan"],
+        "pixel_lab_rgb": ["idx_box"],
+        "pixel_lab_apa": ["idx_box"],
     }
     for page, wanted in checks.items():
         doc = load(page)
         by_id = nodes(doc, page)
         for nid, action in wanted.items():
             assert by_id[nid].get("on_press") == action, f"{page}.{nid}: on_press 唔啱"
-        wanted_nav = {
-            "settings": ["wifi_sw"],
-            "now_setting": ["now_enable", "now_channel", "now_encrypt", "opt_row_0",
-                            "opt_row_1", "opt_row_2", "sel_ff", "btn_0", "btn_1", "btn_2",
-                            "btn_3", "btn_4"],
-            "remote": ["node_0", "node_1", "node_2", "btn_0", "btn_1", "btn_2", "btn_3",
-                       "btn_4"],
-            "pixel_lab_pca": ["tgt_0", "tgt_1", "tgt_2", "pca_channel_txt",
-                               "pca_output_txt", "pca_scan"],
-            "pixel_lab_rgb": ["idx_box"],
-            "pixel_lab_apa": ["idx_box"],
-        }[page]
+        wanted_nav = wanted_nav_all[page]
         assert [n["id"] for n in doc.get("nav") or []] == wanted_nav, f"{page}: nav 唔啱"
         for nid in wanted_nav:
             assert nid in by_id, f"{page}: nav 指向唔存在嘅 id {nid}"
             # 焦點框係 widget 外 2px：nav 唔可以指住 raw label（會貼住／蓋住字）。
             # 一律用有 padding 嘅 obj 包住（channel／output／optional rows 都係咁）。
             assert by_id[nid]["type"] == "obj", f"{page}.{nid}: 焦點目標要用有 padding 嘅 obj"
+
+    # 區塊入面嘅 row 仍然要存在，只係唔再逐個做第一層 nav target。
+    grouped = {
+        "now_setting": {"now_opt_panel": ["opt_row_0", "opt_row_1", "opt_row_2"],
+                        "now_sel_panel": ["sel_ff"]},
+        "remote": {"remote_node_list": ["node_0", "node_1", "node_2"]},
+        "pixel_lab_pca": {"pca_targets": ["tgt_0", "tgt_1", "tgt_2"]},
+    }
+    for page, groups in grouped.items():
+        doc = load(page)
+        by_id = nodes(doc, page)
+        flat_nav = {n["id"] for n in doc.get("nav") or []}
+        for gid, children in groups.items():
+            assert gid in flat_nav, f"{page}: 區塊 {gid} 唔係 nav target"
+            nested = set()
+            stack = [by_id[gid]]
+            while stack:
+                n = stack.pop()
+                nested.add(n.get("id"))
+                stack.extend(n.get("children") or [])
+            for cid in children:
+                assert cid in nested, f"{page}: {gid} 包唔到 {cid}"
+                assert cid not in flat_nav, f"{page}: {cid} 仍然係平層 nav target"

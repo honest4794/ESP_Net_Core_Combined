@@ -233,7 +233,8 @@
             "font": "zh_s",
             "color": "0x5F6B7F"
           }
-        ]
+        ],
+        "id": "remote_node_list"
       },
       {
         "type": "obj",
@@ -472,15 +473,7 @@
   },
   "nav": [
     {
-      "id": "node_0",
-      "kind": "row"
-    },
-    {
-      "id": "node_1",
-      "kind": "row"
-    },
-    {
-      "id": "node_2",
+      "id": "remote_node_list",
       "kind": "row"
     },
     {

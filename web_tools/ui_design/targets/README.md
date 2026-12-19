@@ -45,9 +45,13 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
   `fw.nav` 列定 focus 次序；`on_press` 的 action 會 `postMessage` 返 WebMaster
   （`page.enter`＝換頁／左右一齊切＋寫 URL；其他 action＝JS toast／狀態）。
   復現頁仍只可以寫 wasm 畫得到的類型（`obj`／`label`／`slider`／`bar`）。
-- **scroll 容器＋focus 色**：`obj` 加 `"scroll": true`＝可捲 viewport（子座標係內容
-  座標；wasm 會 clip＋跟 focus 自動捲）。doc 頂層 `"focus_color": "0x3DDC97"` 指定
-  選定框顏色（唔寫＝theme primary）。
+- **scroll 容器**：`obj` 加 `"scroll": true`＝可捲 viewport（子座標係內容
+  座標；wasm 會 clip＋跟 focus 自動捲）。
+- **分層操作**：`nav` 只列第一層「區塊」（清單容器、數值區、掣）。可編輯區塊
+  confirm 入第二層（wasm `sim_set_edit` 將焦點框轉琥珀），旋鈕改值／搬清單游標，
+  再 confirm 或 back 收返第一層；第一層 back 才返上一頁。`79-lvgl.js` 有
+  `now_setting`／`remote`／`pixel_lab_pca` 三組 flow；RGB／APA 跟舊 `SimplePage`
+  係轉動即套用。詳見 `docs/02_guides/lvgl-studio.md` §3.2。
 
 ## 寫復現 JSON 的四個硬限制（用真 LVGL wasm 就要知）
 

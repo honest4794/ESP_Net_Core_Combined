@@ -251,10 +251,7 @@
           "opa": 0,
           "border": 0
         },
-        "on_press": {
-          "action": "lab.index_step",
-          "arg": "1"
-        }
+        "on_press": "lab.commit"
       }
     ]
   },

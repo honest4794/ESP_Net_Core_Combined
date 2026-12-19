@@ -14,8 +14,8 @@ add_subdirectory(lvgl)
 file(GLOB MY_SOURCES "${PROJECT_SOURCE_DIR}/*.c")
 add_executable(index ${MY_SOURCES})
 set(CMAKE_EXECUTABLE_SUFFIX ".html")
-# 版本化檔名（同舊 build 一樣）：index_20261209e.html/.js/.wasm/.data，避瀏覽器 cache。
-set_target_properties(index PROPERTIES OUTPUT_NAME "index_20261209e")
+# 版本化檔名（同舊 build 一樣）：index_20261220a.html/.js/.wasm/.data，避瀏覽器 cache。
+set_target_properties(index PROPERTIES OUTPUT_NAME "index_20261220a")
 
 target_compile_options(index PRIVATE "-sUSE_SDL=2")
 target_link_libraries(index lvgl SDL2)
@@ -27,7 +27,7 @@ target_link_options(index PRIVATE
   "-sALLOW_MEMORY_GROWTH=1"
   "-sINITIAL_MEMORY=33554432"
   "-sSTACK_SIZE=1048576"
-  "-sEXPORTED_FUNCTIONS=['_main','_sim_load_page','_sim_rotary','_sim_confirm','_sim_back','_sim_debug','_sim_frame_info','_sim_font_info']"
+  "-sEXPORTED_FUNCTIONS=['_main','_sim_load_page','_sim_rotary','_sim_confirm','_sim_back','_sim_set_edit','_sim_debug','_sim_frame_info','_sim_font_info']"
   "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','FS_createDataFile','FS_createPath','FS_unlink']"
   "--preload-file=${PROJECT_SOURCE_DIR}/data@/data"
   "--shell-file=${PROJECT_SOURCE_DIR}/shell.html"

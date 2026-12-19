@@ -174,6 +174,25 @@ web_tools/ui_design/targets/<項目>/
   - `pixel_controller`（wasm 舊名 `control_panel`）仍然係專用 harness：輪式模式
     （上下行／綠點／1/4／roll）＋亮度 31 格，兩段式操作同 firmware 一致；
     `79-lvgl.js` 以 `WASM_HARNESS_ALIAS` 寫同名別名載入。
+- **分層操作（2026-12-20，對齊舊 mp_Net-Core LVGL `nav.py`）**：第一層 `doc.nav`
+  只放「區塊」（可以係一張清單／一個數值區／一粒掣）。旋鈕喺第一層＝移 focus；
+  confirm 喺可編輯區塊＝入第二層（focus 框由綠轉**琥珀**），嗰陣旋鈕只調值或
+  搬清單游標，唔會移 focus；再 confirm 或 back ＝收返第一層（唔 rollback，
+  同舊 `nav.exit()` 一樣）。第一層 back 才返 history 上一頁。
+  - `now_setting` 第一層 10 項：啟用、頻道、加密、**可選清單**、**已選清單**、
+    掃描／加入／移除／套用／清除。頻道、可選清單（3 行）、已選清單（FF＋peers）
+    要 confirm 入去先用旋鈕揀；加入用可選游標，移除用已選游標（FF 不可移除），
+    套用仍然係唯一 commit（只係模擬器入面嘅 toast）。
+  - `remote` 第一層 6 項：**節點清單**＋掃描／綁定／解除／取清單／取細節；
+    confirm 入節點清單先用旋鈕改 `selected`（即場更新目標）。
+  - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
+    之後旋鈕即改（目標 0..2、channel ALL↔15 一圈、output 0..4095 每次 ±128）。
+  - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
+    confirm 係冪等確認（唔再加 index）。`settings` 嘅 Wi-Fi、`now_setting` 開關、
+    各頁掣／掃描都係 confirm 即做（冇 editing）。
+  - 實作：`79-lvgl.js` 的 `simSpecialRotary`／`simPreConfirm`／`simPreBack` 管 page
+    flow；wasm 新增 `sim_set_edit(1/0)` export 令非 slider 都有真琥珀框；換頁
+    會清頁面 editing 狀態，返回會還原上一頁 focus index。
 - **冇 JS canvas 切換掣**：JS 版對照就係右邊份 HTML 設計，左邊再畫一次只會混淆。
   JS canvas 仍留喺 DOM 做內部 layout／元件樹計算（`.lvgl-stage .lvgl-device` 一律
   `display:none`），唔會顯示、亦冇 localStorage 選擇。
@@ -184,9 +203,9 @@ web_tools/ui_design/targets/<項目>/
   畫面上四粒掣行為一致。焦點 footer 由 wasm `postMessage` 上報（`（真 LVGL）`）。
 - **左右一齊切**：wasm 的 `page.enter` action 交 WebMaster `enterPage()`——會同步右邊
   HTML 分頁、寫返網址 `p=`、push history；右邊分頁 dropdown 亦會叫返左邊去對應 `fw` 頁。
-- **選定框顏色**：doc 頂層可以寫 `"focus_color": "0x3DDC97"`（renderdock 9 頁全部
-  用品牌綠，同控制面板 wasm harness 一致）；唔寫就落 theme `primary`。編輯調整中
-  仍然係琥珀色（warning）。真 LVGL 用 `lv_layer_top()` 上嘅圓角框。
+- **選定框顏色**：wasm 目前固定用品牌綠（`0x3DDC97`），第二層 editing 用琥珀
+  （`0xF5A83C`）。（舊稿講 `doc.focus_color` 會用，但 `sim_main.c` 未讀呢個欄位；
+  以實作為準。）真 LVGL 用 `lv_layer_top()` 上嘅圓角框。
 - **滾動容器**：`obj` 加 `"scroll": true` 就係 scroll viewport（子座標＝內容座標）：
   wasm viewport clip、內建 content obj 捲動；focus 走出範圍自動捲。主頁 9 行選單
   就係用呢個機制（一屏 4 行＋第 5 行露少少）。
@@ -197,7 +216,7 @@ web_tools/ui_design/targets/<項目>/
   `pixel_controller`／`pixel_lab_pca`／`pixel_lab_rgb`／`pixel_lab_apa`／`remote`／
   `now_setting`／`settings`／`ports`／`system`，每頁 `fw/<id>.json` 照 `pages/<id>.html`
   重畫（hex 顏色＋真機字型）。`fw.start = home`。
-- **wasm build**：`static/wasm/lvgl/index_20261219b.*`（emsdk 7.0.4＋LVGL 9.6；
+- **wasm build**：`static/wasm/lvgl/index_20261220a.*`（emsdk 7.0.3 今回＋LVGL 9.6；
   `LV_USE_FS_MEMFS` 必須開，否則 binfont 載入失敗→中文變方格）。
   重建步驟見 [`web_tools/wasm/README.md`](../../web_tools/wasm/README.md)；改
   `WASM_SRC`／script version 才可避免 cache 舊 js 配新 wasm。
@@ -205,7 +224,11 @@ web_tools/ui_design/targets/<項目>/
   會擋「某分頁冇復現／nav 指去唔存在 id／非 hex 顏色」；
   `test_wasm_sim_build_present` 驗 build 產物同 export 齊。
 
-### 3.3 設計稿約定（給模擬器；唔使寫 JS）
+### 3.3 舊 HTML 設計稿 `data-*` 約定（歷史；現時真 LVGL 路徑唔讀）
+
+> 2026-12-09 之後左 pane 係真 LVGL wasm，操作由 **`fw/<id>.json` 的 `nav`＋
+> `79-lvgl.js` flow**決定，下面 `data-*`／`window.sim*` 係更早 JS canvas 原型
+> 約定，右邊 HTML 設計稿保留做設計參考，**唔會**再驅動左邊模擬器。
 
 | 屬性 | 模擬器行為 |
 |---|---|
@@ -246,7 +269,9 @@ web_tools/ui_design/targets/<項目>/
 | 確認／入去／完成 | 確認（Enter） | 同左 |
 | 返回／離開調整 | 返回（Esc） | 同左 |
 
-- **兩段式**：先選區塊（模式輪／亮度），確認進入調整，再旋鈕改值，確認完成。
+- **分層**：先選區塊（模式輪／亮度／ESP-NOW 兩張表／remote 節點清單／PCA 四區），
+  確認進入調整（琥珀框），再旋鈕改值或搬游標；確認／返回收返第一層，第一層
+  返回才走上一頁。RGB／APA 例外：跟舊 `SimplePage`，轉動即套用、confirm 冪等。
 - **只有四個操作**；模擬畫面 **唔接受滑鼠點擊**（唔會因為誤觸而改頁面）。
 - 真機操作要外殼連到實板才啟用；模擬裝置時 disable 並講原因。
 
@@ -286,8 +311,10 @@ web_tools/ui_design/targets/<項目>/
   （＋`scroll` 容器）。`list`／`switch`／`chart`／`icon` 唔會出現喺真 LVGL 模擬器——
   左 pane 只反映真 LVGL 畫到嘅嘢；右邊 HTML 設計仍可見到呢啲元素，復現稿想一致
   就要遷就（例如用 obj＋label 砌行）。
-- **wasm 的互動是通用 interpreter**：focus 跟 `doc.nav`、確認＝發 `on_press` action；
-  不是真 firmware runtime（`0x310x` 等 action 只會交 WebMaster 的 JS 處理／toast）。
+- **wasm 的互動是通用 interpreter ＋ JS flow**：第一層 focus 跟 `doc.nav`；
+  confirm／旋鈕喺非 slider 區塊的 editing 由 `79-lvgl.js` 的 page flow 處理，
+  wasm 只係用 `sim_set_edit` 畫琥珀框；`on_press` action 交 WebMaster JS 處理／toast。
+  不是真 firmware runtime（`0x310x` 等 action 只係模擬器 JS 狀態）。
   控制面板頁例外，保留輪式模式＋亮度 harness。
 - 復現頁要落地去韌體，仍然係 agent 抄去 `firmware/components/ui/lvgl/pages/*.json`＋跑 `ui_spec`（預設讀 `firmware/components/ui/lvgl/`）＋build。
 - 真 LVGL 唔 resolve theme token、中文字型只有 `zh`(16)／`zh_s`(12，224 字)。

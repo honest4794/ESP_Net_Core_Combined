@@ -382,7 +382,8 @@
                 "x": 8,
                 "y": 4,
                 "font": "zh_s",
-                "color": "0x3DDC97"
+                "color": "0x3DDC97",
+                "id": "sel_ff_txt"
               },
               {
                 "type": "label",
@@ -390,7 +391,8 @@
                 "x": 100,
                 "y": 4,
                 "font": "zh_s",
-                "color": "0x3DDC97"
+                "color": "0x3DDC97",
+                "id": "sel_ff_tag"
               }
             ],
             "on_press": "now.select_ff"
@@ -553,19 +555,11 @@
       "kind": "row"
     },
     {
-      "id": "opt_row_0",
+      "id": "now_opt_panel",
       "kind": "row"
     },
     {
-      "id": "opt_row_1",
-      "kind": "row"
-    },
-    {
-      "id": "opt_row_2",
-      "kind": "row"
-    },
-    {
-      "id": "sel_ff",
+      "id": "now_sel_panel",
       "kind": "row"
     },
     {
