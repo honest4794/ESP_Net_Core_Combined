@@ -588,21 +588,21 @@ window.LvglStudio = (function () {
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
   // 2026-12-20 v9（方案 H）：選中 channel 大字＋16 點索引；唔再顯示中央
-  // 亮度圖／百分比，底部 output bar 照舊。channel 只有 16 路 00..15（冇 ALL）。
+  // 亮度圖／百分比，底部 output bar 照舊。channel 00..15＋16＝全部（初始 16）。
   const PCA_BAR_W = 164;
   let pcaScanTimer = 0;
   function pcaFlow() {
     let s = LV.simFlows.pixel_lab_pca;
     if (!s) s = LV.simFlows.pixel_lab_pca = {
-      target: 0, channel: 0, output: 2048, scanned: false, scanning: false,
+      target: 0, channel: 16, output: 2048, scanned: false, scanning: false,
       status: "待機", edit: null,
     };
-    if (!Number.isInteger(s.channel) || s.channel < 0 || s.channel > 15) s.channel = 0;
+    if (!Number.isInteger(s.channel) || s.channel < 0 || s.channel > 16) s.channel = 16;
     return s;
   }
   function pcaStepChannel(dir) {
     const s = pcaFlow();
-    const seq = Array.from({ length: 16 }, (_, i) => i);
+    const seq = [...Array.from({ length: 16 }, (_, i) => i), 16];
     const pos = Math.max(0, seq.indexOf(s.channel));
     s.channel = seq[wrapIndex(pos + dir, seq.length)];
     s.status = s.edit ? "調整中" : "運行中";
@@ -620,6 +620,7 @@ window.LvglStudio = (function () {
     const doc = LV.fw.pages.get("pixel_lab_pca")?.doc;
     if (!doc) return;
     const s = pcaFlow();
+    const isAll = s.channel === 16;            // 16＝全部：大字置中、/16 隱藏、16 點全亮
     for (let i = 0; i < 3; i++) {
       const row = fwNodeById(doc, `tgt_${i}`);
       const sel = s.target === i;
@@ -638,10 +639,10 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_channel_val");
     if (n) {
       n.text = String(s.channel).padStart(2, "0");
-      n.dx = -10;                          // 16 路單選：大字左移少少平衡 / 16
+      n.dx = isAll ? 0 : -10;
     }
     n = fwNodeById(doc, "pca_channel_total_txt");
-    if (n) n.text = "/ 16";
+    if (n) n.text = isAll ? "" : "/ 16";
     n = fwNodeById(doc, "pca_output_val");
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
@@ -654,9 +655,9 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_scan_lbl");
     if (n) n.text = s.scanning ? "掃描中..." : "掃描";
 
-    // 16 點 channel 索引：只亮所選 channel。
+    // 16 點 channel 索引：16＝全部時全亮，否則只亮所選 channel。
     for (let i = 0; i < 16; i++) {
-      const active = s.channel === i;
+      const active = isAll || s.channel === i;
       const dot = fwNodeById(doc, `pca_dot_${i}`);
       if (dot?.style) dot.style.bg = active ? "0xF0B35A" : "0x3D4858";
     }

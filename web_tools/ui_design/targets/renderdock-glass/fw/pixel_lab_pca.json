@@ -1,5 +1,5 @@
 {
-  "_comment": "PixelLab PWM（RenderDock glass H 版）— 大字 selected channel 00 / 16、16 點索引、底部 output；無 50% 讀數、無中央亮度圖。第一層 4 區：pca_targets／pca_channel_txt（大字+索引）／pca_output_txt／pca_scan。",
+  "_comment": "PixelLab PWM（RenderDock glass H 版）— 大字 selected channel 00..16（16＝全部，初始 16）、16 點索引、底部 output；無 50% 讀數、無中央亮度圖。第一層 4 區：pca_targets／pca_channel_txt（大字+索引）／pca_output_txt／pca_scan。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -303,17 +303,17 @@
           },
           {
             "type": "label",
-            "text": "00",
+            "text": "16",
             "id": "pca_channel_val",
             "align": "center",
-            "dx": -10,
+            "dx": 0,
             "dy": -26,
             "font": "numXL",
             "color": "0xF0B35A"
           },
           {
             "type": "label",
-            "text": "/ 16",
+            "text": "",
             "id": "pca_channel_total_txt",
             "align": "center",
             "dx": 32,
@@ -355,7 +355,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -369,7 +369,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -383,7 +383,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -397,7 +397,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -411,7 +411,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -425,7 +425,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -439,7 +439,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -453,7 +453,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -467,7 +467,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -481,7 +481,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -495,7 +495,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -509,7 +509,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -523,7 +523,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -537,7 +537,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0
@@ -551,7 +551,7 @@
             "w": 4,
             "h": 4,
             "style": {
-              "bg": "0x3D4858",
+              "bg": "0xF0B35A",
               "opa": 255,
               "radius": 2,
               "border": 0

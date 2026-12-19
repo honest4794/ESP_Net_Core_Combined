@@ -25416,3 +25416,14 @@ records CRC。原本 §7.781 嘅限制不變。
   - `syncPcaDoc()`：大字永遠兩位數 00..15（`dx=-10`）、`/ 16` 長駐、16 點只亮所選；移除 `channel < 0` 的 ALL 分支。
   - `79-lvgl.js` script `?v=20261220e→20261220f`；冇改 wasm／JSON。
 - **測試**：`test_renderdock_pwm_visual_details` 加 JS 鎖（PWM flow span 冇 "ALL"、冇 `[-1,…]`、seq 16 路）；`test_lvgl_studio.py` **16 passed**；WebMaster **409 passed／1 skipped**；host **46/46**；未 build／未 OTA。
+
+### 7.821 2026-12-20（RenderDock PWM：16＝全部，初始 16）
+
+- **用家校正**：「十六代表全部，還有一開始就十六」→ 撤回 §7.820 嘅「只 00..15」；channel 用 **16 代表全部**（唔再寫文字 ALL），初始 **16**。
+- **改**：
+  - `pcaFlow()`：channel 預設 16；合法範圍 0..16（舊 −1／越界回 16）。
+  - `pcaStepChannel()`：seq = 00..15＋16（16→00→…→15→16），照樣 wrap。
+  - `syncPcaDoc()`：`isAll = channel === 16`；16 時大字 16、dx=0、`/ 16` 隱藏、16 點全亮；單選 dx=-10、總數 `/ 16`、只亮所選。
+  - 初始資料：`fw/pixel_lab_pca.json` 大字 16、dx 0、total ""、16 點 amber；`pages/pixel_lab_pca.html` 同步（h-num 16、h-total hidden、16 點 on）。
+  - `79-lvgl.js` `?v=20261220f→g`；無改 wasm。
+- **測試**：`test_renderdock_pwm_visual_details` 更新（初始 16／dx0／total 空／16 點亮；HTML 16 點 on；JS lock channel 16、`>16` 越界、seq 尾 16，仍冇文字 ALL）；`test_lvgl_studio.py` **16 passed**；WebMaster **409 passed／1 skipped**；host **46/46**；未 build／未 OTA。

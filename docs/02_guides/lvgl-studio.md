@@ -186,14 +186,15 @@ web_tools/ui_design/targets/<項目>/
   - `remote` 第一層 6 項：**節點清單**＋掃描／綁定／解除／取清單／取細節；
     confirm 入節點清單先用旋鈕改 `selected`（即場更新目標）。
   - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
-    之後旋鈕即改（目標 0..2、channel 00..15 一圈 16 路冇 ALL、output 0..4095 每次 ±128）。
+    之後旋鈕即改（目標 0..2、channel 00..15＋16＝全部一圈、初始 16；output 0..4095 每次 ±128）。
     版面回到原稿嘅簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
     右卡係 **方案 H：選中 channel 大字**：header `選中通道`＋`I2C0`；48px
-    `numXL` `00`（center dx=-10,dy=-26）＋12px `/ 16`（dx=32,dy=-13）；y=100
+    `numXL` `00`..`16`（16＝全部，初始 16；單選 dx=-10、全部 dx=0，dy=-26）＋12px `/ 16`（dx=32,dy=-13，單選先顯示）；y=100
     細分隔線；16 點索引 x=30+8i、y=118（選中 amber／其餘灰）；focus wrapper
     `pca_channel_txt` x4,y22,w176,h124；底 output 2048 / 4095＋bar；amber badge。
-    **冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始 0，只循環 00..15
-    （16 路，冇 ALL），`/ 16` 長駐、16 點只亮所選。掃描中按鈕轉「掃描中...」、badge「掃描中」。
+    **冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始 **16＝全部**（16 點全亮、
+    `/ 16` 隱藏、大字置中），旋轉一圈 16→00..15→16；單選只亮所選點。
+    掃描中按鈕轉「掃描中...」、badge「掃描中」。
     **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、DIP／die 全部。
   - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
     confirm 係冪等確認（唔再加 index）。`settings` 嘅 Wi-Fi、`now_setting` 開關、

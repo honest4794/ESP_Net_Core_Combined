@@ -508,7 +508,7 @@ def test_renderdock_simulator_flow_wiring():
 
 
 def test_renderdock_pwm_visual_details():
-    """PWM H 設計：選中 channel 大字（00 / 16）＋16 點索引；已拿走中央亮度圖、
+    """PWM H 設計：channel 大字 00..16（16＝全部，初始 16）＋16 點索引；已拿走中央亮度圖、
     百分比同腳位／die；底部 output bar／target 次序／HTML 鏡像要鎖住。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
@@ -531,20 +531,20 @@ def test_renderdock_pwm_visual_details():
     assert "pca_pct_val" not in by_id
     assert "pca_cell_t0" not in by_id and "pca_ch_lbl_0" not in by_id
     assert by_id["pca_channel_val"]["font"] == "numXL"
-    assert by_id["pca_channel_val"]["text"] == "00"
+    assert by_id["pca_channel_val"]["text"] == "16"
     assert by_id["pca_channel_val"]["align"] == "center"
-    assert (by_id["pca_channel_val"]["dx"], by_id["pca_channel_val"]["dy"]) == (-10, -26)
+    assert (by_id["pca_channel_val"]["dx"], by_id["pca_channel_val"]["dy"]) == (0, -26)
     total = by_id["pca_channel_total_txt"]
-    assert total["text"] == "/ 16" and total["font"] == "zh_s"
+    assert total["text"] == "" and total["font"] == "zh_s"
     assert (total["dx"], total["dy"]) == (32, -13)
-    # 16 點索引：x=30+8i、y=118；00 點 amber，其餘灰。
+    # 16 點索引：x=30+8i、y=118；初始 16＝全部，16 點全亮。
     for i in range(16):
         dot = by_id[f"pca_dot_{i}"]
         assert (dot["x"], dot["y"], dot["w"], dot["h"]) == (30 + 8 * i, 118, 4, 4)
-        assert dot["style"]["bg"] == ("0xF0B35A" if i == 0 else "0x3D4858")
+        assert dot["style"]["bg"] == "0xF0B35A"
     assert by_id["pca_output_val"]["text"] == "2048 / 4095"
     assert by_id["pca_io_txt"]["text"] == "I2C0"
-    assert {"選中通道", "/ 16"} <= labels
+    assert "選中通道" in labels
     assert not any("%" in t for t in labels), "H 設計唔可以有百分比讀數"
     assert "每路亮度" not in labels
     assert "pca_sync_txt" not in by_id and "pca_pins_txt" not in by_id
@@ -568,13 +568,17 @@ def test_renderdock_pwm_visual_details():
                   "h-read", "h-num", "h-total", "h-rail", "/ 16", "2048 / 4095"):
         assert token in html, f"pixel_lab_pca.html 缺少 {token!r}"
     assert ">50%<" not in html
-    assert html.count('<b class="on"></b>') == 1
-    assert html.count('<b></b>') == 15
+    assert html.count('<b class="on"></b>') == 16
+    assert html.count('<b></b>') == 0
+    assert '<span class="h-num mono">16</span>' in html
+    assert 'class="h-total mono" hidden' in html
 
-    # 用家 2026-12-20：channel 只有 16 路（00..15），唔要 ALL。
+    # 用家 2026-12-20：16 代表全部（初始 16），唔用文字 ALL。
     js = (repo / "web_tools" / "webmaster" / "static" / "js" /
           "79-lvgl.js").read_text(encoding="utf-8")
     pwm_js = js[js.index("function pcaFlow()"):js.index("function runPcaAction(")]
     assert "ALL" not in pwm_js
-    assert "const seq = [-1," not in pwm_js
+    assert "channel: 16" in pwm_js
+    assert "s.channel > 16" in pwm_js
+    assert "i), 16]" in pwm_js
     assert "Array.from({ length: 16 }" in pwm_js
