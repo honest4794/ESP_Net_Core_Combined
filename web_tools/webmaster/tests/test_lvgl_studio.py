@@ -570,3 +570,11 @@ def test_renderdock_pwm_visual_details():
     assert ">50%<" not in html
     assert html.count('<b class="on"></b>') == 1
     assert html.count('<b></b>') == 15
+
+    # 用家 2026-12-20：channel 只有 16 路（00..15），唔要 ALL。
+    js = (repo / "web_tools" / "webmaster" / "static" / "js" /
+          "79-lvgl.js").read_text(encoding="utf-8")
+    pwm_js = js[js.index("function pcaFlow()"):js.index("function runPcaAction(")]
+    assert "ALL" not in pwm_js
+    assert "const seq = [-1," not in pwm_js
+    assert "Array.from({ length: 16 }" in pwm_js

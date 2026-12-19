@@ -25406,3 +25406,13 @@ records CRC。原本 §7.781 嘅限制不變。
   - `79-lvgl.js` `syncPcaDoc`：channel 文字＋`dx`、total 隱藏／重出、16 點 active、target 狀態、output 值＋bar；移除 pct／腳位 loop。`pcaFlow.channel` 預設 0。
   - HTML 設計稿同步 H（`h-read/h-num/h-total/h-rail`）；wasm 開 `LV_FONT_MONTSERRAT_48 1`、`font_of("numXL")→Montserrat48`，重建 **`index_20261220c`**（.wasm 1,239,759 B、sha256 `99124d7…`；.js 185,024 B；.data 183,141 B），`WASM_SRC` c、script `?v=20261220e`、rev c。舊 `index_20261220b` 移除。
 - **測試**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 H：wrapper 176×124、numXL `00`、`/ 16`、16 點位置／色、冇 pct／die、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright H 初始 00、channel 01、ALL（ALL 置中、`/16` 隱藏、16 點全亮）、output 2048→2176、掃描 pending→完成、無 pageerror。未 build firmware／未 OTA。最終截圖 `.devtmp/pwm-v9-h-html.png`。
+
+### 7.820 2026-12-20（RenderDock PWM：channel 移除 ALL，只餘 16 路 00..15）
+
+- **用家校正**：「如果是這樣一開始就應該是十六，我不需要 all」→ 唔要 ALL pseudo-channel，channel 只係 16 路（00..15）一圈；預設維持 00。
+- **改（只改模擬器 JS；JSON 版面唔動）**：
+  - `pcaFlow()`：channel 正規化 0..15（舊狀態 −1 回 0）。
+  - `pcaStepChannel()`：`seq = Array.from({ length: 16 }, (_, i) => i)`（移除 `-1`／ALL），照樣 wrap。
+  - `syncPcaDoc()`：大字永遠兩位數 00..15（`dx=-10`）、`/ 16` 長駐、16 點只亮所選；移除 `channel < 0` 的 ALL 分支。
+  - `79-lvgl.js` script `?v=20261220e→20261220f`；冇改 wasm／JSON。
+- **測試**：`test_renderdock_pwm_visual_details` 加 JS 鎖（PWM flow span 冇 "ALL"、冇 `[-1,…]`、seq 16 路）；`test_lvgl_studio.py` **16 passed**；WebMaster **409 passed／1 skipped**；host **46/46**；未 build／未 OTA。

@@ -26,7 +26,7 @@
     第二層 → 旋鈕改 → confirm/back 收返第一層」；RGB／APA 保留舊 SimplePage
     的「轉動即套用」。詳細頁面流程見 `docs/02_guides/lvgl-studio.md` §3.2。
   - 2026-12-20 PWM H 版：開 `LV_FONT_MONTSERRAT_48 1`；`font:"numXL"` → 48px
-    Montserrat（無開 fallback `zh`），畫選中 channel 大字 `00`／`ALL`；
+    Montserrat（無開 fallback `zh`），畫選中 channel 大字 `00`..`15`（冇 ALL）；
     `numL` 22px 仍留。PWM 頁只有大字讀數＋16 點索引＋底部 output，冇 pct／
     腳位圖／die，見 PWM 頁 JSON 同 status §7.819。
   - `control_panel` 頁保留輪式模式＋亮度 harness（兩段式操作）。

@@ -588,7 +588,7 @@ window.LvglStudio = (function () {
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
   // 2026-12-20 v9（方案 H）：選中 channel 大字＋16 點索引；唔再顯示中央
-  // 亮度圖／百分比，底部 output bar 照舊。channel 係 ALL → 00..15 → ALL。
+  // 亮度圖／百分比，底部 output bar 照舊。channel 只有 16 路 00..15（冇 ALL）。
   const PCA_BAR_W = 164;
   let pcaScanTimer = 0;
   function pcaFlow() {
@@ -597,11 +597,12 @@ window.LvglStudio = (function () {
       target: 0, channel: 0, output: 2048, scanned: false, scanning: false,
       status: "待機", edit: null,
     };
+    if (!Number.isInteger(s.channel) || s.channel < 0 || s.channel > 15) s.channel = 0;
     return s;
   }
   function pcaStepChannel(dir) {
     const s = pcaFlow();
-    const seq = [-1, ...Array.from({ length: 16 }, (_, i) => i)];
+    const seq = Array.from({ length: 16 }, (_, i) => i);
     const pos = Math.max(0, seq.indexOf(s.channel));
     s.channel = seq[wrapIndex(pos + dir, seq.length)];
     s.status = s.edit ? "調整中" : "運行中";
@@ -636,11 +637,11 @@ window.LvglStudio = (function () {
     if (n) n.text = "I2C0";
     n = fwNodeById(doc, "pca_channel_val");
     if (n) {
-      n.text = s.channel < 0 ? "ALL" : String(s.channel).padStart(2, "0");
-      n.dx = s.channel < 0 ? 0 : -10;      // ALL wider，單選左移少少平衡 / 16
+      n.text = String(s.channel).padStart(2, "0");
+      n.dx = -10;                          // 16 路單選：大字左移少少平衡 / 16
     }
     n = fwNodeById(doc, "pca_channel_total_txt");
-    if (n) n.text = s.channel < 0 ? "" : "/ 16";
+    if (n) n.text = "/ 16";
     n = fwNodeById(doc, "pca_output_val");
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
@@ -653,9 +654,9 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_scan_lbl");
     if (n) n.text = s.scanning ? "掃描中..." : "掃描";
 
-    // 16 點 channel 索引：ALL 全部亮；單 channel 只亮所選點。
+    // 16 點 channel 索引：只亮所選 channel。
     for (let i = 0; i < 16; i++) {
-      const active = s.channel < 0 || s.channel === i;
+      const active = s.channel === i;
       const dot = fwNodeById(doc, `pca_dot_${i}`);
       if (dot?.style) dot.style.bg = active ? "0xF0B35A" : "0x3D4858";
     }
