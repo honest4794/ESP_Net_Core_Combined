@@ -559,6 +559,29 @@ def test_renderdock_simulator_flow_wiring():
     assert "flow_data_available(\"now.available\")" in csrc
     assert "flow_data_available(\"remote.available\")" in csrc
 
+    # 2026-12-20 操作：page.back 還原上次 focus；CP 第一格 focus frame 要 invalidate；
+    # PixelLab PCA／RGB／APA 有第二層 edit，唔再係 flat nav。
+    assert "s_history_focus" in csrc
+    assert "lv_obj_invalidate(s_cp_frame);" in csrc
+    assert "FLOW_EDIT_PCA_TARGETS" in csrc and "FLOW_EDIT_LAB_TARGETS" in csrc
+    for page, prefix, count in (("pixel_lab_pca", "tgt_", 3), ("pixel_lab_rgb", "lab_tgt_", 3),
+                                 ("pixel_lab_apa", "lab_tgt_", 2)):
+        doc = json.loads((fw_pages / f"{page}.json").read_text(encoding="utf-8"))
+        ids = {}
+        stack = [doc["root"]]
+        while stack:
+            n = stack.pop()
+            if n.get("id"):
+                ids[n["id"]] = n
+            stack.extend(n.get("children") or [])
+        for i in range(count):
+            st = ids[f"{prefix}{i}"].get("style", {})
+            assert st.get("opa") == 0 and st.get("border") == 0, f"{page} target {i} 初始仍被選中"
+    disp_c = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+              "nc_lvgl_task.c").read_text(encoding="utf-8")
+    for token in (r'\"focus\":%d', r'\"editing\":%d', r'\"focus_id\":\"%s\"'):
+        assert token in disp_c
+
 
 def test_renderdock_pwm_visual_details():
     """PWM：channel 大字 00..16（16＝全部，初始 16）；已拿走中央亮度圖、百分比、

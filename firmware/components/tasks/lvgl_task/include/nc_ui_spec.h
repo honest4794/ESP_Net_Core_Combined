@@ -47,6 +47,9 @@ typedef struct {
     int      nav;
     int      pages;         // 內嵌 pack 有幾多頁
     int      history;       // page 返回棧深度
+    int      focus;         // 當前 nav focus index（CP：section 0/1）
+    bool     editing;       // 而家喺第二層 edit
+    const char *focus_id;   // 當前 focus widget id（方便 WebMaster 驗證）
     uint32_t reloads;
     uint32_t errors;
     uint32_t loads;

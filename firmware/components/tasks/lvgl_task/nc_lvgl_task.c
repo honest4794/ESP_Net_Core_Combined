@@ -1312,7 +1312,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         "\"job\":{\"seq\":%u,\"x\":%u,\"y\":%u,\"w\":%u,\"h\":%u,\"bytes\":%u,\"ready\":%u}},"
         "\"ui\":{\"spec\":%d,\"src\":\"%s\",\"page\":\"%s\",\"theme\":\"%s\","
         "\"theme_mode\":\"%s\",\"font\":\"%s/%s\",\"pages\":%d,\"nav\":%d,"
-        "\"history\":%d,\"widgets\":%d,"
+        "\"history\":%d,\"focus\":%d,\"editing\":%d,\"focus_id\":\"%s\",\"widgets\":%d,"
         "\"bind\":%d,\"reloads\":%u,\"errors\":%u,\"events\":%u,"
         "\"selftest_pages\":%u,\"selftest_fails\":%u,\"selftest_left\":%u,"
         "\"selftest_themes\":%u,\"selftest_fonts\":%u,"
@@ -1357,6 +1357,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         s_ui_spec ? ust.theme_mode : "-",
         s_ui_spec ? ust.font_zh : "-", s_ui_spec ? ust.font_icon : "-",
         ust.pages, ust.nav, ust.history,
+        ust.focus, ust.editing ? 1 : 0, ust.focus_id,
         ust.widgets, ust.bindings, (unsigned)ust.reloads, (unsigned)ust.errors,
         (unsigned)nc_ui_data_events(), (unsigned)ust.selftest_pages,
         (unsigned)ust.selftest_fails, (unsigned)ust.selftest_left,

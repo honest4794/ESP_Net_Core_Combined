@@ -286,6 +286,7 @@ static long      s_start_size;
 static uint32_t  s_action_mtime;
 static long      s_action_size;
 static char      s_history[8][24];               // page 返回棧
+static int       s_history_focus[8];             // 對應 s_history：離開時嘅 nav focus index
 static int       s_history_n;
 
 // 具名 action 綁定（可以有 arg，例如 page.enter "settings"）
@@ -2559,6 +2560,7 @@ bool nc_ui_page_enter(const char *id)
     }
     char prev[UI_PAGE_ID_MAX];
     snprintf(prev, sizeof(prev), "%s", s_page_id);
+    const int prev_focus = s_nav_focus;
     const int n = nc_ui_load_page(id);
     if (n <= 0) {
         ESP_LOGE(TAG, "page.enter %s 失敗（保留目前頁）", id);
@@ -2566,6 +2568,7 @@ bool nc_ui_page_enter(const char *id)
     }
     if (prev[0] != '\0' && s_history_n < (int)(sizeof(s_history) / sizeof(s_history[0]))) {
         snprintf(s_history[s_history_n], sizeof(s_history[0]), "%s", prev);
+        s_history_focus[s_history_n] = prev_focus;
         s_history_n++;
     }
     ESP_LOGI(TAG, "page：%s → %s（history %d）", prev, id, s_history_n);
@@ -2650,13 +2653,20 @@ bool nc_ui_page_back(void)
         return false;
     }
     char id[UI_PAGE_ID_MAX];
-    snprintf(id, sizeof(id), "%s", s_history[--s_history_n]);
+    const int back_n = s_history_n - 1;
+    const int restore_focus = s_history_focus[back_n];
+    snprintf(id, sizeof(id), "%s", s_history[back_n]);
+    s_history_n = back_n;
     const int n = nc_ui_load_page(id);
     if (n <= 0) {
         ESP_LOGE(TAG, "page.back %s 失敗", id);
         return false;
     }
-    ESP_LOGI(TAG, "page.back → %s（history %d）", id, s_history_n);
+    if (restore_focus >= 0 && restore_focus < s_nnav) {
+        s_nav_focus = restore_focus;
+        focus_apply();
+    }
+    ESP_LOGI(TAG, "page.back → %s（history %d, focus %d）", id, s_history_n, s_nav_focus);
     return true;
 }
 
@@ -3160,7 +3170,9 @@ static const char *find_widget_id(const lv_obj_t *o)
 //   → 旋鈕改 → confirm 或 back 出。動作字串由 nc_ui_data.c 的 act_* 轉入。
 //   狀態留在 C 記憶體（同模擬器一樣跨頁保留）；真正 radio／NC4 backend 仍未連。
 enum { FLOW_EDIT_NONE = 0, FLOW_EDIT_NOW_CHANNEL = 1, FLOW_EDIT_NOW_OPT = 2,
-       FLOW_EDIT_NOW_SEL = 3, FLOW_EDIT_REMOTE_NODES = 4 };
+       FLOW_EDIT_NOW_SEL = 3, FLOW_EDIT_REMOTE_NODES = 4,
+       FLOW_EDIT_PCA_TARGETS = 5, FLOW_EDIT_PCA_CHANNEL = 6,
+       FLOW_EDIT_LAB_TARGETS = 7, FLOW_EDIT_LAB_INDEX = 8 };
 static const char *const FLOW_NOW_IDS[3] = { "0012", "1401", "5960" };
 static const char *const FLOW_REMOTE_IDS[3] = { "0012", "1401", "5960" };
 static struct {
@@ -3206,6 +3218,28 @@ static void flow_border(const char *id, uint32_t rgb, int width, int opa)
     lv_obj_set_style_border_color(o, lv_color_hex(rgb), 0);
     lv_obj_set_style_border_width(o, (lv_coord_t)width, 0);
     lv_obj_set_style_border_opa(o, (lv_opa_t)opa, 0);
+}
+
+static int s_pca_target_sel;
+static int s_lab_target_sel;
+
+static void flow_lab_target_highlight(void)
+{
+    const bool pca = (strcmp(s_page_id, "pixel_lab_pca") == 0);
+    const bool apa = (strcmp(s_page_id, "pixel_lab_apa") == 0);
+    const int count = pca ? 3 : (apa ? 2 : 3);
+    const uint32_t accent = pca ? 0xD97706u : (apa ? 0xB18CFFu : 0x3DDC97u);
+    const int sel = pca ? s_pca_target_sel : s_lab_target_sel;
+    for (int i = 0; i < count; i++) {
+        char row[20], txt[32];
+        if (pca) snprintf(row, sizeof row, "tgt_%d", i);
+        else snprintf(row, sizeof row, "lab_tgt_%d", i);
+        flow_bg(row, accent, i == sel ? 20 : 0);
+        flow_border(row, accent, i == sel ? 1 : 0, i == sel ? 60 : 0);
+        if (pca) snprintf(txt, sizeof txt, "pca_tgt_%d_txt", i);
+        else snprintf(txt, sizeof txt, "lab_tgt_%d_txt", i);
+        flow_text_color(txt, i == sel ? accent : 0xE9EEF7u);
+    }
 }
 
 static bool flow_data_available(const char *key)
@@ -3401,6 +3435,22 @@ static bool flow_confirm(void)
         focus_apply();
         return true;
     }
+    if (strcmp(s_page_id, "pixel_lab_pca") == 0) {
+        if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
+        if (strcmp(id, "pca_targets") == 0) s_flow_edit_code = FLOW_EDIT_PCA_TARGETS;
+        else if (strcmp(id, "pca_channel_txt") == 0) s_flow_edit_code = FLOW_EDIT_PCA_CHANNEL;
+        else return false;                      // scan 等 on_press 交返 action
+        focus_apply();
+        return true;
+    }
+    if (strcmp(s_page_id, "pixel_lab_rgb") == 0 || strcmp(s_page_id, "pixel_lab_apa") == 0) {
+        if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
+        if (strcmp(id, "lab_targets") == 0) s_flow_edit_code = FLOW_EDIT_LAB_TARGETS;
+        else if (strcmp(id, "idx_box") == 0) s_flow_edit_code = FLOW_EDIT_LAB_INDEX;
+        else return false;                      // apply 交返 lab.commit action
+        focus_apply();
+        return true;
+    }
     return false;
 }
 
@@ -3423,6 +3473,17 @@ static bool flow_adjust(int delta)
     } else if (s_flow_edit_code == FLOW_EDIT_REMOTE_NODES) {
         s_remote_sel = (s_remote_sel + delta) % 3;
         if (s_remote_sel < 0) s_remote_sel += 3;
+    } else if (s_flow_edit_code == FLOW_EDIT_PCA_TARGETS) {
+        s_pca_target_sel = (s_pca_target_sel + delta) % 3;
+        if (s_pca_target_sel < 0) s_pca_target_sel += 3;
+        flow_lab_target_highlight();
+    } else if (s_flow_edit_code == FLOW_EDIT_LAB_TARGETS) {
+        const int n = (strcmp(s_page_id, "pixel_lab_apa") == 0) ? 2 : 3;
+        s_lab_target_sel = (s_lab_target_sel + delta) % n;
+        if (s_lab_target_sel < 0) s_lab_target_sel += n;
+        flow_lab_target_highlight();
+    } else if (s_flow_edit_code == FLOW_EDIT_PCA_CHANNEL || s_flow_edit_code == FLOW_EDIT_LAB_INDEX) {
+        // 未有真實 channel／index 資料：保留選取層，唔憑空改變顯示值。
     } else {
         return false;
     }
@@ -3707,6 +3768,7 @@ static void cp_place_frame(lv_obj_t *card, bool animate, bool edit)
         if (!s_cp_frame_shown) {
             s_cp_frame_shown = true;
             lv_obj_invalidate(lv_screen_active());
+            lv_obj_invalidate(s_cp_frame);   // 第一次出框：top layer 要自己 invalidate，否則要等下次重畫
         }
         return;
     }
@@ -4165,6 +4227,16 @@ void nc_ui_stat(nc_ui_stat_t *out)
     out->selftest_slider_left = (uint32_t)((s_slider_soak_left > 0) ? s_slider_soak_left : 0);
     out->pages = nc_ui_page_count();
     out->history = s_history_n;
+    if (s_cp_active) {
+        out->focus = s_cp_section;
+        out->editing = (s_cp_edit != 0);
+        out->focus_id = (s_cp_section == 0) ? "mode_card" : "bright_card";
+    } else {
+        out->focus = s_nav_focus;
+        out->editing = (s_edit_obj != NULL || s_flow_edit_code != 0);
+        out->focus_id = (s_nav_focus >= 0 && s_nav_focus < s_nnav)
+                        ? find_widget_id(s_nav[s_nav_focus]) : "";
+    }
     out->reloads = s_reloads;
     out->errors = s_errors;
     out->loads = s_loads;

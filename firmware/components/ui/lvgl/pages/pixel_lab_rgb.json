@@ -136,9 +136,9 @@
                 "h": 28,
                 "style": {
                   "bg": "0x3DDC97",
-                  "opa": 20,
+                  "opa": 0,
                   "radius": 8,
-                  "border": 1,
+                  "border": 0,
                   "border_color": "0x3DDC97",
                   "border_opa": 60
                 },

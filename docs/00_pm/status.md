@@ -25539,3 +25539,19 @@ records CRC。原本 §7.781 嘅限制不變。
   - `bindings.json` 加 `node.master`；`nc_ui_data.c` 實作 NVS 讀取（nvs_open("node")+master_cid），未配對回 `—`。
 - **設計 target 未改**（`web_tools/ui_design/targets/renderdock-glass/fw` / HTML 仍係設計稿 sample；要保留 visuals test）。真機 firmware snapshot 已同 sample 分開；以後 copy target 要記得 re-apply。
 - **驗證**：`ui_spec check` PASS；`test_lvgl_studio` 17 passed（加 asserts：firmware pages 冇 sample、remote cid/mac IDs、node.master bind、flow gates）；WebMaster **410 passed／1 skipped**；host **46/46**；build OK；OTA `9f80eceb…` `ota-20261220-190014`；8 頁 errors0（launcher 7/x9→全部 8 頁都 load）。未 push。
+
+### 7.833 2026-12-20（真機操作層級＋focus 記憶：page.back 還原離開項；CP 首焦框；PixelLab 兩層）
+
+- **用家**：操作仍然唔係一層一層入去選取；空嘅第一頁入去預設冇選框但已經揀咗第一；退出返嚟永遠係第一個，唔係進入去嗰個。
+- **修正**：
+  1. **page focus history**：`nc_ui_page_enter` 以前只 push page id，page.back load 完 `load_nav()` 一定 reset `s_nav_focus=0`。加 `s_history_focus[8]` 同 page history 同步；enter 時記 `s_nav_focus`，back pop 後 clamp 並 `focus_apply()`（launcher list frame 會 scroll 返 selected row）。→ 例如 row_settings→settings→back = focus 6，而唔係 0。
+  2. **Pixel 控制首個 focus 框唔出**：`s_cp_pending_init` 喺 tick 第一次 `cp_place_frame`，frame 喺 `lv_layer_top()`，只 invalidate `lv_screen_active()`，top layer 未 invalidate。加 `lv_obj_invalidate(s_cp_frame)`。initial `s_cp_section=0` 但無綠框的 bug 修好。
+  3. **PixelLab 仲係 flat nav**：firmware 只 port 咗 now/remote flow，PCA／RGB／APA 未；加 `FLOW_EDIT_PCA_TARGETS/CHANNEL`、`FLOW_EDIT_LAB_TARGETS/INDEX`：confirm 入 edit（琥珀框）、旋鈕改 target（PCA 3／RGB 3／APA 2，highlight 跟）、confirm/back 退 edit；scan／apply action 照舊。未有真實 channel/index 資料時，唔憑空改值（只保留選取層）。
+  4. 清 residual selected styling：空白 PixelLab target rows 原本 JSON 第一個仍有 amber highlight（即使資料已 —）；firmware pages 全部初始 opa0/border0，唔再「未選但已亮第一」。
+  5. **驗證介面**：`display.ui` 加 `focus`、`editing`、`focus_id`（CP 用 section＋mode_card/bright_card），方便 WebMaster 驗焦點；`nc_ui_stat_t` 加對應欄。
+- **真機驗證**（`/api/status?keys=display` + HW_CTL，OTA `143b63b6…`／`ota-20261220-194535`、1,713,888 B）：
+  - boot launcher focus0 row_pixel_controller；home 旋 6 次→settings→back：focus 6 `row_settings`（之前一定0）。
+  - now_channel confirm→editing1→back editing0 focus1→back回home focus5 `row_now_setting`。
+  - pixel_controller initial focus0 `mode_card` editing0（有焦框 invalidation）；confirm editing1；back editing0；page back home focus0。
+  - pixel_lab_pca initial focus0 `pca_targets` editing0→confirm editing1→back editing0→back home focus1 `row_pixel_lab_pca`；RGB／APA flow branch 加入（未逐個驗）。
+- **驗證**：ui_spec PASS、baseline；`test_lvgl_studio` 17 passed（加 asserts：history_focus、cp invalidate、pca/lab edit codes、lab target 初始 opa0/border0、display focus fields）；WebMaster 410 passed／1 skipped、host 46/46。未 push。
