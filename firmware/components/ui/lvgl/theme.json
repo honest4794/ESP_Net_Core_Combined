@@ -18,7 +18,19 @@
     "focus_bg": "0xE8F0FE",
     "danger_bg": "0xFCE8E6"
   },
-  "radii": { "card": 10, "button": 8, "list": 3 },
-  "fonts": { "numXL": 28, "numL": 22, "numM": 16, "numS": 12 },
-  "focus": { "width": 3, "pad": 3 }
+  "radii": {
+    "card": 10,
+    "button": 8,
+    "list": 3
+  },
+  "fonts": {
+    "numXL": 48,
+    "numL": 22,
+    "numM": 16,
+    "numS": 12
+  },
+  "focus": {
+    "width": 3,
+    "pad": 3
+  }
 }

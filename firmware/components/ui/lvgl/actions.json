@@ -111,6 +111,88 @@
       "args": [
         "ms"
       ]
+    },
+    "now.toggle_enable": {
+      "desc": "切換 ESP-NOW 啟用（ESP-NOW 設定頁）",
+      "args": []
+    },
+    "now.channel_step": {
+      "desc": "ESP-NOW 頻道步進（now 設定頁）",
+      "args": []
+    },
+    "now.toggle_encrypt": {
+      "desc": "切換 ESP-NOW 加密（now 設定頁）",
+      "args": []
+    },
+    "now.pick_opt": {
+      "desc": "選可取清單中的節點（arg=index）",
+      "args": [
+        "index"
+      ]
+    },
+    "now.select_ff": {
+      "desc": "已選清單選 FF 廣播列",
+      "args": []
+    },
+    "now.scan": {
+      "desc": "掃描 ESP-NOW 可選節點",
+      "args": []
+    },
+    "now.add": {
+      "desc": "把可選節點加入已選清單",
+      "args": []
+    },
+    "now.remove": {
+      "desc": "從已選清單移除節點",
+      "args": []
+    },
+    "now.apply": {
+      "desc": "套用 ESP-NOW peer 清單",
+      "args": []
+    },
+    "now.clear": {
+      "desc": "清除已選節點清單",
+      "args": []
+    },
+    "remote.pick": {
+      "desc": "遠端遙控選節點（arg=node id）",
+      "args": [
+        "node"
+      ]
+    },
+    "remote.scan": {
+      "desc": "遠端遙控掃描節點",
+      "args": []
+    },
+    "remote.bind": {
+      "desc": "綁定所選遠端節點",
+      "args": []
+    },
+    "remote.unbind": {
+      "desc": "解除所選遠端節點",
+      "args": []
+    },
+    "remote.fetch_list": {
+      "desc": "取得遠端節點清單",
+      "args": []
+    },
+    "remote.fetch_details": {
+      "desc": "取得所選遠端節點細節",
+      "args": []
+    },
+    "pca.pick": {
+      "desc": "PixelLab PWM 選 PCA target（arg=index）",
+      "args": [
+        "index"
+      ]
+    },
+    "pca.scan": {
+      "desc": "PixelLab PWM 掃描 I2C target",
+      "args": []
+    },
+    "lab.commit": {
+      "desc": "PixelLab RGB／APA 套用目前 index",
+      "args": []
     }
   }
 }

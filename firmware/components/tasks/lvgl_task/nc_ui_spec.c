@@ -98,6 +98,10 @@ static const char *TAG = "ui_spec";
 // 前置宣告（theme 熱載入會 rebuild 當前 page）
 static bool load_page_any(const char *id);
 static void nc_cp_on_page_loaded(const char *id);
+static void flow_page_loaded(const char *id);
+static bool flow_confirm(void);
+static bool flow_adjust(int delta);
+static bool flow_exit(void);
 static bool s_cp_pending_init;
 static int s_cp_section, s_cp_edit, s_cp_cursor, s_cp_active_idx, s_cp_bright;
 static bool s_cp_need_final_refr;
@@ -224,6 +228,7 @@ static lv_obj_t *s_nav[UI_MAX_NAV];
 static int       s_nnav;
 static int       s_nav_focus;
 static lv_obj_t *s_edit_obj;   // 正在用旋鈕改值的 slider（NULL = 唔係 edit）
+static int       s_flow_edit_code;  // RenderDock flow 第二層：0 none、1 now channel、2 now opt、3 now sel、4 remote nodes
 static int       s_update_every = 20;
 static uint32_t  s_tick;
 static uint32_t  s_reloads;
@@ -536,6 +541,7 @@ static const lv_font_t *resolve_font(const char *role)
     case 16: return &lv_font_montserrat_16;
     case 22: return &lv_font_montserrat_22;
     case 28: return &lv_font_montserrat_28;
+    case 48: return &lv_font_montserrat_48;
     default: break;
     }
     ESP_LOGW(TAG, "字型角色 %s 未有對應（用 zh）", role);
@@ -1960,7 +1966,7 @@ static void focus_apply(void)
         return;
     }
     lv_obj_set_style_outline_color(o,
-        s_edit_obj ? resolve_color("warning", "warning")
+        (s_edit_obj != NULL || s_flow_edit_code != 0) ? resolve_color("warning", "warning")
                    : (s_focus_color_set ? s_focus_color
                                         : resolve_color("primary", "primary")), 0);
     focus_anim_start(o);
@@ -2013,6 +2019,7 @@ static void page_reset(void)
     s_nnav = 0;
     s_nav_focus = 0;
     s_edit_obj = NULL;
+    s_flow_edit_code = 0;
     s_focus_color_set = false;
     s_n_action_binds = 0;   // 舊 widget 已刪；action 綁定表可以重用（唔清會累積爆 24 條）
     s_n_cmd_binds = 0;
@@ -2080,6 +2087,7 @@ static bool build_page(const char *json, size_t len, const char *src, bool from_
     snprintf(s_page_id, sizeof(s_page_id), "%s", pid);
     page_timers_start(page);
     nc_cp_on_page_loaded(pid);
+    flow_page_loaded(pid);
     s_loaded = true;
     s_from_fat = from_fat;
     s_loads++;
@@ -3138,10 +3146,310 @@ static const char *find_widget_id(const lv_obj_t *o)
     return "?";
 }
 
+
+// ── RenderDock flow：now_setting（ESP-NOW 設定）／remote（遠端遙控）─────────
+// 對齊 79-lvgl.js 的 nowFlow／remoteFlow：
+//   第一層 focus block → confirm 入 edit（channel／opt／sel／node list）
+//   → 旋鈕改 → confirm 或 back 出。動作字串由 nc_ui_data.c 的 act_* 轉入。
+//   狀態留在 C 記憶體（同模擬器一樣跨頁保留）；真正 radio／NC4 backend 仍未接。
+enum { FLOW_EDIT_NONE = 0, FLOW_EDIT_NOW_CHANNEL = 1, FLOW_EDIT_NOW_OPT = 2,
+       FLOW_EDIT_NOW_SEL = 3, FLOW_EDIT_REMOTE_NODES = 4 };
+static const char *const FLOW_NOW_IDS[3] = { "0012", "1401", "5960" };
+static const char *const FLOW_REMOTE_IDS[3] = { "0012", "1401", "5960" };
+static struct {
+    bool enable;
+    int channel;
+    bool encrypt;
+    int opt_sel;
+    int sel_sel;
+    int peers[3];
+    int n_peers;
+} s_now = { true, 6, false, -1, 0, { 0 }, 1 };
+static int s_remote_sel = 0;
+static bool s_remote_bound[3] = { true, false, false };
+
+static void flow_text(const char *id, const char *text)
+{
+    lv_obj_t *o = find_widget(id);
+    if (o != NULL && lv_obj_check_type(o, &lv_label_class)) {
+        lv_label_set_text(o, text);
+    }
+}
+
+static void flow_text_color(const char *id, uint32_t rgb)
+{
+    lv_obj_t *o = find_widget(id);
+    if (o != NULL) {
+        lv_obj_set_style_text_color(o, lv_color_hex(rgb), 0);
+    }
+}
+
+static void flow_bg(const char *id, uint32_t rgb, int opa)
+{
+    lv_obj_t *o = find_widget(id);
+    if (o == NULL) return;
+    lv_obj_set_style_bg_color(o, lv_color_hex(rgb), 0);
+    lv_obj_set_style_bg_opa(o, (lv_opa_t)opa, 0);
+}
+
+static void flow_border(const char *id, uint32_t rgb, int width, int opa)
+{
+    lv_obj_t *o = find_widget(id);
+    if (o == NULL) return;
+    lv_obj_set_style_border_color(o, lv_color_hex(rgb), 0);
+    lv_obj_set_style_border_width(o, (lv_coord_t)width, 0);
+    lv_obj_set_style_border_opa(o, (lv_opa_t)opa, 0);
+}
+
+static void flow_now_sync(void)
+{
+    char buf[16];
+    flow_text("now_enable_val", s_now.enable ? "ON" : "OFF");
+    flow_text_color("now_enable_val", s_now.enable ? 0x3DDC97u : 0x8B95A8u);
+    snprintf(buf, sizeof buf, "%d", s_now.channel);
+    flow_text("now_channel_val", buf);
+    flow_text("now_encrypt_val", s_now.encrypt ? "ON" : "OFF");
+    flow_text_color("now_encrypt_val", s_now.encrypt ? 0x3DDC97u : 0x8B95A8u);
+    for (int i = 0; i < 3; i++) {
+        char id[20];
+        snprintf(id, sizeof id, "opt_lbl_%d", i);
+        flow_text_color(id, s_now.opt_sel == i ? 0x3DDC97u : 0xE9EEF7u);
+        snprintf(id, sizeof id, "opt_row_%d", i);
+        flow_bg(id, 0x3DDC97u, s_now.opt_sel == i ? 14 : 0);
+    }
+    snprintf(buf, sizeof buf, "已選 (%d/19)", s_now.n_peers);
+    flow_text("now_sel_count", buf);
+    flow_bg("sel_ff", 0x3DDC97u, s_now.sel_sel == 0 ? 16 : 0);
+    flow_text_color("sel_ff_txt", s_now.sel_sel == 0 ? 0x3DDC97u : 0x8B95A8u);
+    flow_text_color("sel_ff_tag", s_now.sel_sel == 0 ? 0x3DDC97u : 0x8B95A8u);
+    char lines[256];
+    lines[0] = '\0';
+    if (s_now.n_peers == 0) {
+        snprintf(lines, sizeof lines, "—");
+    } else {
+        size_t used = 0;
+        for (int i = 0; i < s_now.n_peers; i++) {
+            const char *id = FLOW_NOW_IDS[s_now.peers[i]];
+            const int n = snprintf(lines + used, sizeof(lines) - used, "%s%snode·%s",
+                                   i ? "\n" : "",
+                                   s_now.sel_sel == i + 1 ? "› " : "  ", id);
+            if (n < 0 || (size_t)n >= sizeof(lines) - used) break;
+            used += (size_t)n;
+        }
+    }
+    flow_text("sel_nodes_txt", lines);
+    flow_text_color("sel_nodes_txt", s_now.sel_sel > 0 ? 0x3DDC97u : 0xE9EEF7u);
+}
+
+static void flow_remote_sync(void)
+{
+    for (int i = 0; i < 3; i++) {
+        const bool sel = (i == s_remote_sel);
+        const bool bound = s_remote_bound[i];
+        char row[20], txtid[32], stid[32];
+        snprintf(row, sizeof row, "node_%d", i);
+        flow_bg(row, 0x42C2FFu, sel ? 18 : 0);
+        flow_border(row, 0x42C2FFu, sel ? 1 : 0, sel ? 50 : 0);
+        snprintf(txtid, sizeof txtid, "remote_node_%d_txt", i);
+        flow_text_color(txtid, sel ? 0x9FDCFFu : (bound ? 0x3DDC97u : 0xE9EEF7u));
+        snprintf(stid, sizeof stid, "remote_node_%d_status", i);
+        flow_text(stid, bound ? "已綁" : "");
+        flow_text_color(stid, 0x3DDC97u);
+    }
+    char buf[32];
+    snprintf(buf, sizeof buf, "目標 node·%s", FLOW_REMOTE_IDS[s_remote_sel]);
+    flow_text("remote_target_txt", buf);
+}
+
+static void flow_sync_current(void)
+{
+    if (strcmp(s_page_id, "now_setting") == 0) {
+        flow_now_sync();
+    } else if (strcmp(s_page_id, "remote") == 0) {
+        flow_remote_sync();
+    }
+}
+
+static void flow_page_loaded(const char *id)
+{
+    s_flow_edit_code = FLOW_EDIT_NONE;
+    if (id == NULL) return;
+    if (strcmp(id, "now_setting") == 0) {
+        flow_now_sync();
+    } else if (strcmp(id, "remote") == 0) {
+        flow_remote_sync();
+    }
+}
+
+static bool flow_exit(void)
+{
+    if (s_flow_edit_code == FLOW_EDIT_NONE) return false;
+    s_flow_edit_code = FLOW_EDIT_NONE;
+    flow_sync_current();
+    focus_apply();
+    return true;
+}
+
+static bool flow_confirm(void)
+{
+    if (s_nnav <= 0 || s_nav_focus < 0 || s_nav_focus >= s_nnav) return false;
+    const char *id = find_widget_id(s_nav[s_nav_focus]);
+    if (strcmp(s_page_id, "now_setting") == 0) {
+        if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
+        if (strcmp(id, "now_channel") == 0) s_flow_edit_code = FLOW_EDIT_NOW_CHANNEL;
+        else if (strcmp(id, "now_opt_panel") == 0) {
+            s_flow_edit_code = FLOW_EDIT_NOW_OPT;
+            if (s_now.opt_sel < 0) s_now.opt_sel = 0;
+        } else if (strcmp(id, "now_sel_panel") == 0) s_flow_edit_code = FLOW_EDIT_NOW_SEL;
+        else return false;
+        flow_now_sync();
+        focus_apply();
+        return true;
+    }
+    if (strcmp(s_page_id, "remote") == 0) {
+        if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
+        if (strcmp(id, "remote_node_list") != 0) return false;
+        s_flow_edit_code = FLOW_EDIT_REMOTE_NODES;
+        focus_apply();
+        return true;
+    }
+    return false;
+}
+
+static bool flow_adjust(int delta)
+{
+    if (s_flow_edit_code == FLOW_EDIT_NONE) return false;
+    if (s_flow_edit_code == FLOW_EDIT_NOW_CHANNEL) {
+        int ch = s_now.channel - 1 + delta;
+        ch %= 13;
+        if (ch < 0) ch += 13;
+        s_now.channel = ch + 1;
+    } else if (s_flow_edit_code == FLOW_EDIT_NOW_OPT) {
+        if (s_now.opt_sel < 0) s_now.opt_sel = 0;
+        s_now.opt_sel = (s_now.opt_sel + delta) % 3;
+        if (s_now.opt_sel < 0) s_now.opt_sel += 3;
+    } else if (s_flow_edit_code == FLOW_EDIT_NOW_SEL) {
+        const int n = s_now.n_peers + 1;
+        s_now.sel_sel = (s_now.sel_sel + delta) % n;
+        if (s_now.sel_sel < 0) s_now.sel_sel += n;
+    } else if (s_flow_edit_code == FLOW_EDIT_REMOTE_NODES) {
+        s_remote_sel = (s_remote_sel + delta) % 3;
+        if (s_remote_sel < 0) s_remote_sel += 3;
+    } else {
+        return false;
+    }
+    ESP_LOGI(TAG, "flow adjust code=%d → now ch=%d opt=%d sel=%d／remote sel=%d",
+             s_flow_edit_code, s_now.channel, s_now.opt_sel, s_now.sel_sel, s_remote_sel);
+    flow_sync_current();
+    return true;
+}
+
+static int flow_now_peer_index(int idx)
+{
+    for (int i = 0; i < s_now.n_peers; i++) {
+        if (s_now.peers[i] == idx) return i;
+    }
+    return -1;
+}
+
+bool nc_ui_flow_action(const char *action, const char *arg)
+{
+    if (action == NULL) return false;
+    if (strncmp(action, "now.", 4) == 0) {
+        if (strcmp(action, "now.toggle_enable") == 0) {
+            s_now.enable = !s_now.enable;
+        } else if (strcmp(action, "now.toggle_encrypt") == 0) {
+            s_now.encrypt = !s_now.encrypt;
+        } else if (strcmp(action, "now.channel_step") == 0) {
+            s_now.channel = (s_now.channel % 13) + 1;
+        } else if (strcmp(action, "now.pick_opt") == 0) {
+            int i = atoi(arg ? arg : "0");
+            if (i < 0 || i > 2) i = 0;
+            s_now.opt_sel = i;
+        } else if (strcmp(action, "now.select_ff") == 0) {
+            s_now.sel_sel = 0;
+            s_now.opt_sel = -1;
+        } else if (strcmp(action, "now.scan") == 0) {
+            if (s_now.opt_sel < 0) s_now.opt_sel = 0;
+            ESP_LOGI(TAG, "flow now.scan：%d 個可選節點（UI 狀態）", 3);
+        } else if (strcmp(action, "now.add") == 0) {
+            if (s_now.opt_sel < 0) {
+                ESP_LOGW(TAG, "flow now.add：未揀可選節點");
+                return true;
+            }
+            if (flow_now_peer_index(s_now.opt_sel) >= 0) {
+                ESP_LOGW(TAG, "flow now.add：節點已在已選清單");
+                return true;
+            }
+            if (s_now.n_peers < 3) {
+                s_now.peers[s_now.n_peers++] = s_now.opt_sel;
+                s_now.sel_sel = s_now.n_peers;
+            }
+        } else if (strcmp(action, "now.remove") == 0) {
+            if (s_now.sel_sel <= 0 || s_now.n_peers == 0) {
+                ESP_LOGW(TAG, "flow now.remove：先揀已選節點（FF 不可移除）");
+                return true;
+            }
+            const int ri = s_now.sel_sel - 1;
+            if (ri >= 0 && ri < s_now.n_peers) {
+                for (int i = ri; i + 1 < s_now.n_peers; i++) {
+                    s_now.peers[i] = s_now.peers[i + 1];
+                }
+                s_now.n_peers--;
+                if (s_now.sel_sel > s_now.n_peers) s_now.sel_sel = s_now.n_peers;
+            }
+        } else if (strcmp(action, "now.apply") == 0) {
+            ESP_LOGI(TAG, "flow now.apply：%d 個 peer（UI 狀態；ESP-NOW backend 未接）", s_now.n_peers);
+        } else if (strcmp(action, "now.clear") == 0) {
+            s_now.n_peers = 0;
+            s_now.opt_sel = -1;
+            s_now.sel_sel = 0;
+        } else {
+            return false;
+        }
+        ESP_LOGI(TAG, "flow %s → enable=%d ch=%d enc=%d opt=%d sel=%d peers=%d",
+                 action, s_now.enable ? 1 : 0, s_now.channel, s_now.encrypt ? 1 : 0,
+                 s_now.opt_sel, s_now.sel_sel, s_now.n_peers);
+        flow_now_sync();
+        return true;
+    }
+    if (strncmp(action, "remote.", 7) == 0) {
+        if (strcmp(action, "remote.pick") == 0) {
+            int i = -1;
+            for (int k = 0; k < 3; k++) {
+                if (arg != NULL && strcmp(arg, FLOW_REMOTE_IDS[k]) == 0) i = k;
+            }
+            if (i < 0) return true;
+            s_remote_sel = i;
+        } else if (strcmp(action, "remote.scan") == 0) {
+            ESP_LOGI(TAG, "flow remote.scan：3 個節點（UI 狀態）");
+            return true;
+        } else if (strcmp(action, "remote.bind") == 0) {
+            s_remote_bound[s_remote_sel] = true;
+        } else if (strcmp(action, "remote.unbind") == 0) {
+            s_remote_bound[s_remote_sel] = false;
+        } else if (strcmp(action, "remote.fetch_list") == 0 || strcmp(action, "remote.fetch_details") == 0) {
+            ESP_LOGI(TAG, "flow %s：UI 狀態（remote backend 未接）", action);
+            return true;
+        } else {
+            return false;
+        }
+        ESP_LOGI(TAG, "flow %s → selected=%s bound=%d%d%d",
+                 action, FLOW_REMOTE_IDS[s_remote_sel], s_remote_bound[0] ? 1 : 0,
+                 s_remote_bound[1] ? 1 : 0, s_remote_bound[2] ? 1 : 0);
+        flow_remote_sync();
+        return true;
+    }
+    return false;
+}
+
 void nc_ui_confirm(void)
 {
     if (s_cp_active) {
         cp_confirm();
+        return;
+    }
+    if (flow_confirm()) {
         return;
     }
     if (s_edit_obj != NULL) {
@@ -3694,6 +4002,9 @@ void nc_ui_adjust(int delta)
     if (delta == 0) {
         return;
     }
+    if (flow_adjust(delta)) {
+        return;
+    }
     if (s_edit_obj != NULL) {
         int v = (int)lv_slider_get_value(s_edit_obj) + delta;
         if (v < 0) {
@@ -3710,12 +4021,15 @@ void nc_ui_adjust(int delta)
 
 bool nc_ui_editing(void)
 {
-    return s_edit_obj != NULL;
+    return s_edit_obj != NULL || s_flow_edit_code != 0;
 }
 
 bool nc_ui_exit(void)
 {
     if (s_cp_active && cp_back()) {
+        return true;
+    }
+    if (flow_exit()) {
         return true;
     }
     if (s_edit_obj != NULL) {

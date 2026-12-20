@@ -127,8 +127,11 @@ python3 tools/ui_spec.py check-baseline
 - 多頁 action：`page.enter`（`{"action":"page.enter","arg":"settings"}`）／`page.back`，
   history 最多 8 層；`nc_ui_exit()` = back。
 - `status display.ui`：`page/pages/history/widgets/bind/reloads/errors`。
-- 現有 10 頁（2026-12-18）：launcher（主頁／網頁叫 home）＋pixel_controller（原 control_panel）＋
-  pixel_lab_rgb/apa/pca＋now_setting＋remote＋ports＋settings＋system；`category` 已刪。未接子系統頁用 `pixel.available` 等 key 老實標「未啟用（設計版）」。
+- 現有 8 頁（2026-12-20 RenderDock 搬入）：launcher（主頁）＋pixel_controller＋pixel_lab_pca/rgb/apa＋
+  now_setting＋remote＋settings；ports／system 已移除。`pixel_controller` 仍用舊 CP 兩層輪式 harness；
+  `now_setting`／`remote` 兩頁新增 C flow（channel／opt／sel／node list 第二層；state UI memory）；
+  `pixel_lab_*`／`settings` 其他新頁動作只登記 placeholder（功能待補）。`nav kind:"row"`、scroll 子項
+  可以超界；theme `numXL=48`（Montserrat 48）＋display sdkconfig 已開。
 
 ## 8. 旋鈕輸入（2026-12-06）
 

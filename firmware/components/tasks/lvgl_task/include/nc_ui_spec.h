@@ -123,6 +123,9 @@ bool nc_ui_exit(void);
 void nc_ui_adjust(int delta);
 bool nc_ui_editing(void);
 
+// RenderDock 的 ESP-NOW／remote UI flow（唔係 hardware backend；由 nc_ui_data action 轉入）。
+bool nc_ui_flow_action(const char *action, const char *arg);
+
 void nc_ui_stat(nc_ui_stat_t *out);
 
 #ifdef __cplusplus

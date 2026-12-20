@@ -646,6 +646,139 @@ static void act_page_back(const char *arg)
     }
 }
 
+static void act_flow_now_toggle_enable(const char *arg)
+{
+    if (!nc_ui_flow_action("now.toggle_enable", arg)) {
+        ESP_LOGW(TAG, "action now.toggle_enable：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_channel_step(const char *arg)
+{
+    if (!nc_ui_flow_action("now.channel_step", arg)) {
+        ESP_LOGW(TAG, "action now.channel_step：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_toggle_encrypt(const char *arg)
+{
+    if (!nc_ui_flow_action("now.toggle_encrypt", arg)) {
+        ESP_LOGW(TAG, "action now.toggle_encrypt：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_pick_opt(const char *arg)
+{
+    if (!nc_ui_flow_action("now.pick_opt", arg)) {
+        ESP_LOGW(TAG, "action now.pick_opt：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_select_ff(const char *arg)
+{
+    if (!nc_ui_flow_action("now.select_ff", arg)) {
+        ESP_LOGW(TAG, "action now.select_ff：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_scan(const char *arg)
+{
+    if (!nc_ui_flow_action("now.scan", arg)) {
+        ESP_LOGW(TAG, "action now.scan：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_add(const char *arg)
+{
+    if (!nc_ui_flow_action("now.add", arg)) {
+        ESP_LOGW(TAG, "action now.add：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_remove(const char *arg)
+{
+    if (!nc_ui_flow_action("now.remove", arg)) {
+        ESP_LOGW(TAG, "action now.remove：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_apply(const char *arg)
+{
+    if (!nc_ui_flow_action("now.apply", arg)) {
+        ESP_LOGW(TAG, "action now.apply：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_clear(const char *arg)
+{
+    if (!nc_ui_flow_action("now.clear", arg)) {
+        ESP_LOGW(TAG, "action now.clear：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_pick(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.pick", arg)) {
+        ESP_LOGW(TAG, "action remote.pick：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_scan(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.scan", arg)) {
+        ESP_LOGW(TAG, "action remote.scan：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_bind(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.bind", arg)) {
+        ESP_LOGW(TAG, "action remote.bind：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_unbind(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.unbind", arg)) {
+        ESP_LOGW(TAG, "action remote.unbind：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_fetch_list(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.fetch_list", arg)) {
+        ESP_LOGW(TAG, "action remote.fetch_list：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_fetch_details(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.fetch_details", arg)) {
+        ESP_LOGW(TAG, "action remote.fetch_details：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_pca_pick(const char *arg)
+{
+    if (!nc_ui_flow_action("pca.pick", arg)) {
+        ESP_LOGW(TAG, "action pca.pick：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_pca_scan(const char *arg)
+{
+    if (!nc_ui_flow_action("pca.scan", arg)) {
+        ESP_LOGW(TAG, "action pca.scan：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_lab_commit(const char *arg)
+{
+    if (!nc_ui_flow_action("lab.commit", arg)) {
+        ESP_LOGW(TAG, "action lab.commit：UI flow 未接（介面保留）");
+    }
+}
+
 static const ui_action_t k_actions[] = {
     { "wifi.toggle", act_wifi_toggle },
     { "ui.reload",   act_ui_reload },
@@ -668,6 +801,25 @@ static const ui_action_t k_actions[] = {
     { "ui.back",     act_ui_back },
     { "brightness.set", act_brightness_set },
     { "pixel.brightness.set", act_pixel_brightness_set },
+    { "now.toggle_enable", act_flow_now_toggle_enable },
+    { "now.channel_step", act_flow_now_channel_step },
+    { "now.toggle_encrypt", act_flow_now_toggle_encrypt },
+    { "now.pick_opt", act_flow_now_pick_opt },
+    { "now.select_ff", act_flow_now_select_ff },
+    { "now.scan", act_flow_now_scan },
+    { "now.add", act_flow_now_add },
+    { "now.remove", act_flow_now_remove },
+    { "now.apply", act_flow_now_apply },
+    { "now.clear", act_flow_now_clear },
+    { "remote.pick", act_flow_remote_pick },
+    { "remote.scan", act_flow_remote_scan },
+    { "remote.bind", act_flow_remote_bind },
+    { "remote.unbind", act_flow_remote_unbind },
+    { "remote.fetch_list", act_flow_remote_fetch_list },
+    { "remote.fetch_details", act_flow_remote_fetch_details },
+    { "pca.pick", act_flow_pca_pick },
+    { "pca.scan", act_flow_pca_scan },
+    { "lab.commit", act_flow_lab_commit },
 };
 
 int nc_ui_action_find(const char *name)
