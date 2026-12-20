@@ -736,19 +736,11 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     }
 
     // ── 旋鈕輸入（ENC；hardware.enc[0]）──
+    // 2026-12-20 起 trigger_task 係 hardware owner：佢安裝 drv_enc 並經 nctx
+    // 0x1401 → hw_action；lvgl_task 只 consume 經緩衝回來嘅 take_ui_* events。
     const nc_hardware_cfg_t *hw = nc_cfg_hardware();
     if (hw != NULL && hw->n_enc > 0) {
-        const nc_enc_cfg_t *e = &hw->enc[0];
-        nc_enc_drv_cfg_t ec = {
-            .a = e->a, .b = e->b, .confirm = e->confirm, .back = e->back,
-            .invert = e->invert, .steps = e->steps,
-            .phases = e->phases, .filter_ns = e->filter_ns,
-        };
-        if (nc_enc_drv_install(&ec) == ESP_OK) {
-            s_enc_on = true;
-        } else {
-            ESP_LOGE(TAG, "旋鈕 install 失敗 → UI 暫時冇實體輸入（可用 /ui/start dev 檔）");
-        }
+        ESP_LOGI(TAG, "ENC 由 trigger_task 管理（nctx → 0x1401 → hw_action）");
     } else {
         ESP_LOGW(TAG, "hardware.json 冇 ENC 段 → UI 冇旋鈕輸入");
     }
@@ -892,10 +884,8 @@ static void display_stop(void)
         lv_deinit();
         s_disp = NULL;
     }
-    if (s_enc_on) {
-        nc_enc_drv_uninstall();
-        s_enc_on = false;
-    }
+    // Encoder hardware 由 trigger_task 擁有；UI stop 唔 uninstall 佢。
+    s_enc_on = false;
     if (s_osd_tl != NULL) {
         lv_obj_delete(s_osd_tl);
         s_osd_tl = NULL;
@@ -1013,8 +1003,9 @@ static void display_loop(void *arg)
             s_tick_us_last = dt; s_tick_us_sum += dt; s_tick_n++;
         }
         const int64_t ad0 = esp_timer_get_time();
+        s_enc_on = nc_enc_drv_ready();
         if (s_enc_on) {
-            int d = nc_enc_drv_take_delta();
+            int d = nc_enc_drv_take_ui_delta();
             if (d != 0) {
                 // 每次旋鈕／注入都留一行：同舊專案 `[CP] enc_delta=±1 pos=N` 對齊，
                 // UI 究竟食咗幾多步、而家累計位置係幾多，log 直接答。
@@ -1034,9 +1025,8 @@ static void display_loop(void *arg)
             if (nc_enc_drv_take_back()) {
                 (void)nc_ui_exit();
             }
-            const uint8_t lng = nc_enc_drv_poll(now);
-            if ((lng & NC_ENC_LONG_BACK) != 0) {
-                (void)nc_ui_home();       // 長按返回鍵 = 回 Home
+            if (nc_enc_drv_take_home()) {
+                (void)nc_ui_home();       // 長按返回鍵 = 回 Home（經 nctx 0x1401）
             }
         }
         {

@@ -1,7 +1,8 @@
 // nc_enc_drv.h — 旋轉編碼器（A/B 正交）＋兩粒按鈕（confirm／back）。
 //
-// 只識 GPIO／PCNT 同「轉了幾格／按了邊粒掣」；唔知 LVGL、唔知 UI。UI 由 lvgl_task 消費：
-//   轉 → nc_ui_adjust(±1)；confirm → nc_ui_confirm()；back → nc_ui_exit()。
+// 只識 GPIO／PCNT 同「轉了幾格／按了邊粒掣」；唔知 LVGL、唔知 UI。
+// 2026-12-20 起 trigger_task 係 hardware owner：take_hw_delta()／poll_hw() 嘅事件
+// 經 nctx 0x1401 → hw_action → inject_*；lvgl_task 只 consume take_ui_*。
 //
 // 解碼（2026-12-14 起）：
 //   主路 = 硬件 PCNT（S3／P4／C6）：正交解碼在硬件完成，唔會漏格。`phases` 揀倍率
@@ -10,7 +11,7 @@
 //   即機械編碼器一格（4 個正交 edge）＝一步，同舊版軟件解碼的輸出一致。
 //   fallback = 軟件輪詢（SOC 冇 PCNT 或 PCNT 開唔到）：A/B 1 kHz task＋4-state 表，
 //   會漏格，開機大聲 warn。
-// 按鈕：兩條路都係 GPIO polling（30 ms debounce、700 ms 長按），latch 到 consume。
+// 按鈕：trigger_task 每 5 ms poll GPIO（state debounce、700 ms 長按），經 buffer 去 UI。
 #pragma once
 
 #include <stdbool.h>
@@ -72,30 +73,41 @@ esp_err_t nc_enc_drv_install(const nc_enc_drv_cfg_t *cfg);
 void      nc_enc_drv_uninstall(void);
 bool      nc_enc_drv_ready(void);
 
-// 消費累積值（回傳後清零）。delta 已套 invert／steps。
+// 軟件 fallback 1 kHz task 內部用。
 void      nc_enc_drv_poll_inputs(void);
 int       nc_enc_drv_raw(void);
-int       nc_enc_drv_take_delta(void);
+
+// ── hardware owner（trigger_task）────────────────────────────
+// 只讀真 hardware 累積；回傳後清零，已套 invert／steps。唔會食 UI 注入事件。
+int       nc_enc_drv_take_hw_delta(void);
+
+// 讀按鍵 state machine：bit0 confirm、bit1 back、bit2 long confirm、bit3 long back。
+// 只回 hardware 邊沿；唔再 set confirm_hit／back_hit。
+#define NC_ENC_EV_CONFIRM       0x01u
+#define NC_ENC_EV_BACK          0x02u
+#define NC_ENC_EV_LONG_CONFIRM  0x04u
+#define NC_ENC_EV_LONG_BACK     0x08u
+uint8_t   nc_enc_drv_poll_hw(uint32_t now_ms);
+
+// ── UI（lvgl_task）──────────────────────────────────────────
+// 只 consume 經 nctx → 0x1401 → hw_action 回來嘅事件。
+int       nc_enc_drv_take_ui_delta(void);
 bool      nc_enc_drv_take_confirm(void);
 bool      nc_enc_drv_take_back(void);
-
-// 長按（display loop 每 tick 呼叫；按住 ≥700 ms 觸發一次）：
-//   bit0 = confirm 長按、bit1 = back 長按。回傳後 flag 已清。
-#define NC_ENC_LONG_CONFIRM 0x01u
-#define NC_ENC_LONG_BACK    0x02u
-uint8_t   nc_enc_drv_poll(uint32_t now_ms);
+bool      nc_enc_drv_take_home(void);
 
 // ── 解碼來源（status／診斷用）──
 bool      nc_enc_drv_hw(void);        // true = PCNT 硬件解碼（false = 軟件輪詢 fallback）
 int       nc_enc_drv_counts(void);    // 硬件累計 count（軟件 fallback 回 -1）
 uint8_t   nc_enc_drv_phases(void);    // 實際生效的 PCNT 倍率（軟件 fallback 回 0）
 
-// ── 虛擬硬件注入（NC4 0x1401 HW_CTL／舊 hw_actions 遷移）──
-// 同真實硬件事件入同一組 counters：UI 分唔到真硬件定注入。
+// ── UI event 注入（NC4 0x1401 HW_CTL → hw_action）────────────
+// 呢組就係「經中間緩衝」嘅 UI 入口（真 hardware 由 trigger_task 送入 nctx）。
 // delta 係「已解碼後」的邏輯增量（唔再乘 steps／invert）。
 void      nc_enc_drv_inject_delta(int delta);
 void      nc_enc_drv_inject_confirm(void);
 void      nc_enc_drv_inject_back(void);
+void      nc_enc_drv_inject_home(void);
 
 // 帳面（status 用；累計，唔會清零）
 uint32_t  nc_enc_drv_virtual(void);

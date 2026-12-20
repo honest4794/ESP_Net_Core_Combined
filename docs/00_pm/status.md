@@ -25635,3 +25635,15 @@ records CRC。原本 §7.781 嘅限制不變。
 - **調線前實體 PCNT A/B**：現版、昨晚 `46835aae`、PCNT 前 `06a48205`、最初 PCNT `f8aa85d`、最後 ISR 版 `7c4a1c0c` 都係單向（filter_ns 1000→12000、phases 4→2→1 都唔通）；強制 `s.hw=false`（1 kHz software）曾一次 focus 2→1→0、scroll 20→6→0。舊 build 亦未能重現雙向平順。
 - **真正 root cause（22:48，用家自行調整線材後）**：同一版最新 firmware（`src=pcnt`）立即雙向正常：順時針 `cnt 0→16`、`rpos 16→32`、`pos 0→4`、`focus 0→4`、`scroll 0→108`；逆時針 `cnt 16→−8`、`rneg 16→40`、`pos 4→−2`、`focus 4→0`、`scroll 108→0`；`errors=0`。→ 之前全部 build 嘅單向現象係線材／接點問題，非 PCNT 解碼、非 GPIO 被搶用、亦非今日更新。
 - **架構現況**：`trigger_task` 仍係 48 行 scaffold（100 ms heartbeat，冇 GPIO source／queue／rule）；encoder 仍由 `lvgl_task` 安裝 `drv_enc` 並 `take_delta()`。此次冇搬 owner。
+
+### 7.842 2026-12-20（encoder 移交 trigger_task：hardware owner → nctx 0x1401 → hw_action → UI）
+
+- **用家目標**：encoder 歸 `trigger_task` 管理，經 `nctx` 中間緩衝控制 UI；`lvgl_task` 唔再直接讀 hardware。
+- **driver API 分界**：
+  - hardware owner：`nc_enc_drv_take_hw_delta()`、`nc_enc_drv_poll_hw()` — 只讀真 PCNT／GPIO，已套 invert／steps；`NC_ENC_EV_CONFIRM/BACK/LONG_*`。
+  - UI：`nc_enc_drv_take_ui_delta()`／`take_confirm()`／`take_back()`／`take_home()` — 只 consume 經 `nctx → 0x1401 → hw_action → inject_*` 回來嘅 events；`pos` 只在 UI consume 時累計。舊 `nc_enc_drv_take_delta()` 移除。
+- **trigger_task**（SYSTEM L2 order10、**core0**、5 ms loop）：install `drv_enc`（唯一 owner）；wheel delta／短鍵／長按 back 分別 pack `0x1401 HW_CTL` 的 `enc_delta`／VBTN／`enc_home` → `nc4_bus_local_send()` → nctx → decode0 → hw_action → inject_* → lvgl_task。nctx 滿（`ESP_ERR_NO_MEM`）就留住 pending 下 loop 重試，唔靜默丟。core0 同 nctx 的 decode0 同核，避免跨核 kick。
+- **lvgl_task**：唔再 install／uninstall／poll encoder；`s_enc_on = nc_enc_drv_ready()`，只 `take_ui_*`。`hw_action` 新增 `enc_home` → `nc_enc_drv_inject_home()`，UI 收到後 `nc_ui_home()`。
+- **上板驗證**（fw `b8f80ea3-dirty`／app `f4c9b873`／idf=v6.1.1，線材已調好）：順時針3→逆時針3：log `trigger: ENC hw delta=±1 → 0x1401 → nctx` → `hw_action: HW_CTL enc_delta=±1` → `display: ENC delta=±1`，pos 0→3→0、focus 0→3→0、errors0；`nctx.frames 0→6`／`reads 6`、`remote=0`（同核）、`slot_full=0`、`crc_err=0`、`bad_hdr=0`。
+- **按鍵**：實體 confirm → Pixel 控制；短 back → launcher；頁面 VBTN confirm 再入 Pixel 控制，再由實體長按 back → `enc_home → nctx → launcher`；`errors0`。全測試後 `nctx.frames=16`、`reads=16`、`remote=0`、`peak=2`。
+- **測試／Build**：host **46/46**、WebMaster **411 passed／1 skipped**、`ui_spec` 8 pages 0 error；OTA `05516e97…`（2,246,144 B，44.03s／`ota-20261220-225559`）。之前 clamp 修正保留；冇改 hardware／wiring 設定。

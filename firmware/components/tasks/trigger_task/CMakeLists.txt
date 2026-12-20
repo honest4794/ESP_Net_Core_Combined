@@ -1,7 +1,7 @@
-# trigger_task：trigger event／rule → 本機 NC4 指令。
-# 目前只係 scaffold（未有規則表、GPIO 來源、delay 或發射邏輯）。
+# trigger_task：輸入事件 → 本機 NC4 指令。
+# 2026-12-20 起 encoder hardware owner：5 ms → nctx 0x1401 → hw_action → UI。
 idf_component_register(
     SRCS "nc_trigger_task.c"
-    REQUIRES task freertos
+    REQUIRES task freertos drv_enc config nc4 esp_timer log
     WHOLE_ARCHIVE
 )

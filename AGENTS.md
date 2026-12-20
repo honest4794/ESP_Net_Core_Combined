@@ -41,7 +41,7 @@
 > 根因未明；`fs_format` 後再跑 matrix 約 42 秒 panic 重現。WebMaster `STATUS_GET` 分頁已修
 > （`request_status`）；詳見 status §7.799、`artifacts/panic_2026-12-18/`。
 > **2026-12-18 component 收斂**：`sys/cache`＝`nc_cache`（NCRED 檔層）＋`nc_cache_tbl`（7-slot 狀態）＋`nc_cache_dict`（`keys.ncst` 字典）；`sys/task`＝`nc_task_loop.c`＋`nc_task.c`（型別／loop＋管理器）。`sys/core`（`nc_core.c`）保持獨立：main／nc_wifi／任務管理器共用，唔屬 task；task 的 manager-only `config`／`core`／`log` 依賴改 PRIVATE，避免 nc4 等 caller 經 task 拉入 core。只搬檔、更新 CMake／hosttest include paths；API、行為、cache 格式不變。`bus_core`／`bus_uart` 係 2026-11-10 起未接線 prototype（0 caller、0 host test），今次只記錄，未刪。Host 46/46；Windows native IDF v6.1.1 ModeTest build PASS（1,702,960 B、0x19fc30；見 status §7.800）。
-> **2026-12-18 trigger_task 第一版（scaffold）**：刪 `tasks/hw_gpio`（舊 GPIO owner task 退役，唔再 register `gpio` resource／snapshot／10 ms polling）；新增 `tasks/trigger_task`（SYSTEM、level 2、order 10；第一版只係 idle heartbeat，未有 rule table／GPIO source／delay／NC4 發射）。`hw_action` 收 `0x1401` 非按鈕 PIN label 時，喺 decoder task 直接 `gpio_config()`＋`gpio_set_level()`（保留 claim／reserved 檢查）；`main` B05 的 `gpio_boot()` 直接套 `PIN.list`。lab 的 `0xF03E HW_GPIO`／`0xF036 HW_SNAP` 移除，`0xF037 HW_INFO` 保留。Encoder 仍由 `lvgl_task` 擁有／安裝 `drv_enc`，唔關 trigger_task。見 status §7.801。
+> **2026-12-18 trigger_task 第一版（scaffold）**：刪 `tasks/hw_gpio`（舊 GPIO owner task 退役，唔再 register `gpio` resource／snapshot／10 ms polling）；新增 `tasks/trigger_task`（SYSTEM、level 2、order 10；第一版只係 idle heartbeat，未有 rule table／GPIO source／delay／NC4 發射）。`hw_action` 收 `0x1401` 非按鈕 PIN label 時，喺 decoder task 直接 `gpio_config()`＋`gpio_set_level()`（保留 claim／reserved 檢查）；`main` B05 的 `gpio_boot()` 直接套 `PIN.list`。lab 的 `0xF03E HW_GPIO`／`0xF036 HW_SNAP` 移除，`0xF037 HW_INFO` 保留。**2026-12-20 起：encoder 已移交 `trigger_task`（唯一 hardware owner）→ nctx 0x1401 → hw_action → UI，見 §7.842。**
 > **維護規則**：每次架構／流程／工具改變，先改這份；過期內容直接覆蓋，唔好累積兩套講法。
 >
 > **2026-12-16 更新（模式生命週期 → render_task＋ring mode/step tag）**：
@@ -527,7 +527,7 @@ esp_Net-Core/
 │  ├─ components/action/     file／ota／test 指令表
 │  ├─ components/sw/pixel/   環、codec、layout、engine（純 C）
 │  ├─ components/sw/plugin/  插件工具：解碼 .nct／.nce ＋ 實例化 ＋ tick（唯一識 WAMR）
-│  ├─ components/tasks/      trigger_task（trigger rule scaffold）、pixel_*_task、lvgl_task（LVGL／UI／頁面生產者）、
+│  ├─ components/tasks/      trigger_task（encoder hardware source → nctx 0x1401）、pixel_*_task、lvgl_task（LVGL／UI／頁面生產者）、
 │  │                         render_task（公用輸出層：pixel backend＋display backend）
 │  ├─ components/effects/    內建效果
 │  ├─ components/driver/     drv_i80、drv_spi、drv_rmt、drv_uart、drv_usb、drv_sd、
@@ -1714,4 +1714,6 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 
 > **2026-12-20 PCNT in PSRAM 真因（§7.840）**：`SPIRAM_MALLOC_ALWAYSINTERNAL=0`（ESP-NOW memory 調整）令 IDF PCNT `MALLOC_CAP_DEFAULT` 嘅 unit/chan struct 落 PSRAM → 反轉方向唔穩（之前 §7.838/7.839 只係 partial/wrong，7.839 已 revert）。加 `CONFIG_PCNT_ISR_IRAM_SAFE=y` 強制 PCNT alloc internal 後，真機即見 +1/-1 交替、pos 正負連續。`display.input.rpos/rneg` 是新 raw 診斷。threshold256/custom LVGL allocator 兩試都 OOM，已 revert。OTA ef96b51a。未 push。
 
-> **2026-12-20 頁面方向反轉＝焦點邊界 wrap；encoder 真正 root cause＝線材（§7.841）**：頁面 `0x1401 HW_CTL` ±1 兩向到 UI；焦點 0 再 −1 因 `% nav` wrap 去 6（scroll 0→124），睇落似反轉。`nc_ui_focus_next()` 改 **clamp**（首尾停住），真機 0→3→0 後再 −1 仍 0、最底 +1 仍 6；host 46／Web 411 pass 1 skip／test_lvgl 18；OTA `0fec2f89…`／app `3de30d99`。**22:48 用家自行調整線材後，同一最新 firmware 即時雙向正常**：順時針 pos 0→4／focus0→4／scroll0→108；逆時針 pos4→−2／focus4→0／scroll108→0；`errors=0`。之前 threshold0／PSRAM 真因及「PCNT 解碼壞」推測全部撤銷；GPIO／UI／中間緩衝正常。`trigger_task` 仍未接管 encoder（48 行 scaffold）。未 push。
+> **2026-12-20 頁面方向反轉＝焦點邊界 wrap；encoder 真正 root cause＝線材（§7.841）**：頁面 `0x1401 HW_CTL` ±1 兩向到 UI；焦點 0 再 −1 因 `% nav` wrap 去 6（scroll 0→124），睇落似反轉。`nc_ui_focus_next()` 改 **clamp**（首尾停住），真機 0→3→0 後再 −1 仍 0、最底 +1 仍 6；host 46／Web 411 pass 1 skip／test_lvgl 18；OTA `0fec2f89…`／app `3de30d99`。**22:48 用家自行調整線材後，同一最新 firmware 即時雙向正常**：順時針 pos 0→4／focus0→4／scroll0→108；逆時針 pos4→−2／focus4→0／scroll108→0；`errors=0`。之前 threshold0／PSRAM 真因及「PCNT 解碼壞」推測全部撤銷；GPIO／UI／中間緩衝正常。未 push。
+
+> **2026-12-20 encoder 移交 trigger_task（§7.842）**：`trigger_task` 係唯一 `drv_enc` hardware owner（SYSTEM L2 order10、core0、5 ms）；`take_hw_delta()/poll_hw()` → `nc4_bus_local_send(0x1401 HW_CTL)` → nctx → decode0 → hw_action → `inject_*` → `lvgl_task` 的 `take_ui_*`。按鍵 VBTN、長按 back 新 `enc_home` 同一路徑；nctx 滿會 pending retry。上板 wheel `nctx.frames 0→6/reads6`、pos 0→3→0；按鍵 confirm/back/長按 home 都通、`errors=0`、`remote=0`；host 46／Web 411 pass 1 skip／ui_spec 8；OTA `05516e97…`／app `f4c9b873`。未 push。

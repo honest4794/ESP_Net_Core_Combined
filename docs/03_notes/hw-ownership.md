@@ -1,8 +1,9 @@
 # 硬體 claim 與 `nc_hw` registry（2026-12-18 現況）
 
 > **2026-12-18 用家定案**：舊 `hw_gpio` owner task 已退役。原因：一個 task 唔應該再
-> 包辦所有 hardware；`trigger_task` 只會做「輸入事件 → 規則 → NC4 指令」，
-> 第一版仍係 scaffold，未有任何 GPIO 規則。
+> 包辦所有 hardware；`trigger_task` 只會做「輸入事件 → 規則 → NC4 指令」。
+> **2026-12-20 更新**：`trigger_task` 已接管實體 encoder（5 ms → nctx 0x1401 → UI）；
+> 未做通用 GPIO 規則。
 >
 > 舊 2026-11-10 的 owner／command／snapshot 設計已由 git 保留；本頁只講現時。
 > 相關：[component-layout.md](component-layout.md)、
@@ -24,12 +25,13 @@
 - **`nc_hw` 的 queue／snapshot API**（`nc_hw_register/send/recv/publish/snapshot`）仍然
   編譯喺 `sys/hw`，但 2026-12-18 起冇任何 producer／owner；`nc_hw_send("gpio", ...)`
   唔會再有作用。唔好當佢係現有 GPIO 控制路徑；日後有需要才建立真正 owner。
-- **Encoder** 唔關 `hw_gpio` 事：`lvgl_task` 用 `hardware.json ENC[0]` 安裝
-  `drv_enc`（PCNT 硬件正交解碼／confirm・back polling），0x1401 的 VBTN／enc_delta
-  就由 `hw_action` 直接注入同一組 counters。
-- **`trigger_task`**（`components/tasks/trigger_task/`）係 SYSTEM task、level 2、
-  order 10 的 scaffold；未有 rule table／GPIO source／delay／NC4 發射。
-  將來只會用 event → rule → `nc4_bus_local_send(cmd,payload)`，唔會接手 GPIO owner。
+- **Encoder**（2026-12-20 起）：`trigger_task` 係唯一 hardware owner（SYSTEM、level 2、
+  order 10、core 0、5 ms loop），用 `hardware.json ENC[0]` 安裝 `drv_enc`，
+  `take_hw_delta()／poll_hw()` 讀 PCNT／GPIO → `nc4_bus_local_send(0x1401 HW_CTL)`
+  → nctx → decode0 → `hw_action` → `inject_*` → `lvgl_task` 只 `take_ui_*`。
+  網頁／NC4 的 `0x1401` 注入照舊經 `hw_action` 入同一 UI event queue。
+- **`trigger_task`** 現時第一個 GPIO source 就係 encoder；未有通用 rule table／delay／
+  其他 GPIO source。`hw_action` 仍係 decoder action layer，唔係 task。
 
 ## 2. `0x1401 HW_CTL` PIN 分支（現時）
 
@@ -40,6 +42,7 @@
 | PIN 其他 label | claim/reserved check → `gpio_config()` output → `gpio_set_level()`（同步，喺 decoder task） |
 | VBTN id 0／1 | 注入 back／confirm |
 | ENC_EVENT／`enc_delta` | `nc_enc_drv_inject_delta()` |
+| ENC_EVENT／`enc_home` | `nc_enc_drv_inject_home()`（長按 back → Home） |
 | PWM | `nc_pwm_drv_set()`（driver 直接） |
 
 `0x1401` 仍然係單向（唔回覆；廣播 `EXEC_SILENT`），只用 log 表示結果。

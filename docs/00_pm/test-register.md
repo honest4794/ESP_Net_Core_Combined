@@ -49,7 +49,7 @@
 
 | 組件 | 位置 | 處置 |
 |---|---|---|
-| `trigger_task` | `components/tasks/trigger_task` | 第一版 scaffold（未有規則／GPIO source；舊 `hw_gpio` 2026-12-18 退役） |
+| `trigger_task` | `components/tasks/trigger_task` | 2026-12-20 起 encoder hardware owner（5 ms → nctx 0x1401）；未有通用規則表／其他 GPIO source |
 | ncm（前 `test_mod_tasks`：loader／WAMR engine） | `components/sys/ncm` | 外掛宿主；`NC_ENABLE_NCM` 開關（tests 自動開；release 預設冇、亦唔 fetch WAMR） |
 | `test_action`（0xF0xx 55 條＋0xF050） | `components/action/test_action` | 留測試固件（開發／量測工具，唔係任務） |
 | `test_bench_a/b/c` | **已刪（2026-11-19）** | 預設 `(0,0)` 從來唔跑；native 基準對照由 `0xF050 CPU_BURN`／`0xF0xx` 指令提供 |
