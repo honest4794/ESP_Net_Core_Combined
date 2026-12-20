@@ -844,3 +844,22 @@ def test_firmware_boot_never_publishes_lvgl_default_white_screen():
     # FULL 模式的 flush_cb 也一樣，第一 frame 直接 flush_ready、唔送 job。
     flush = src[src.index("static void flush_cb("):src.index("// ── OSD")]
     assert "s_ui_pending" in flush[:flush.index("#else")]
+
+
+def test_firmware_backlight_turns_on_only_after_first_successful_frame():
+    """Init／黑幀期間背光 OFF；第一張正式 page submit 成功後才開 PWM。"""
+    repo = Path(__file__).resolve().parents[3]
+    backend = (repo / "firmware" / "components" / "tasks" / "render_task" /
+               "nc_display_backend.c").read_text(encoding="utf-8")
+    boot = backend[backend.index("esp_err_t nc_display_backend_boot(void)"):
+                   backend.index("void nc_display_backend_teardown(void)")]
+    assert "nc_tft_backlight(true)" not in boot
+    helper = backend[backend.index("void nc_display_backend_first_frame_done(uint32_t seq)"):]
+    assert "nc_tft_backlight(true)" in helper and "s_first_frame_shown" in helper
+    step = backend[backend.index("bool nc_display_backend_step(uint32_t wait_ms)"):
+                   backend.index("void nc_display_backend_first_frame_done(uint32_t seq)")]
+    assert "nc_display_backend_first_frame_done(job.seq)" in step
+    rt = (repo / "firmware" / "components" / "tasks" / "render_task" /
+          "nc_render_task.c").read_text(encoding="utf-8")
+    out = rt[rt.index("static void lcd_out_loop(void *arg)"):]
+    assert "nc_display_backend_first_frame_done(page.job.seq)" in out

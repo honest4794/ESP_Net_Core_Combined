@@ -25659,6 +25659,8 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.844 2026-12-20（開機 LCD：背光 OFF → init → 全屏黑色首幀 → 背光 ON → 才交 UI）
 
+> **§7.848 更新：用完家最後定案，背光要等第一張正式 UI frame 成功 submit 先開；本節「黑幀後立即開背光」唔再係現行次序。**
+
 - **用家**：開機 LCD 次序要係先黑屏 → init 成功 → 輸出黑色畫面 → 才亮燈 → 之後才交其他畫面／輸入；要查邊個負責。
 - **owner**：`render_task` 的 `on_start`（order 10）→ `nc_display_backend_boot()` → `nc_tft_init()`；唔係 LVGL。舊 `nc_tft_init()` 一開頭 `nc_tft_backlight(true)` 就亮燈，init 完亦冇寫黑畫面，所以 init／reset 期間已經著燈，之後空白／舊 GRAM 直到 LVGL 第一頁才覆蓋。
 - **修正**：
@@ -25706,3 +25708,14 @@ records CRC。原本 §7.781 嘅限制不變。
   - **PWM 初始化唔係來源**：`nc_tft_ctrl_gpio_create()` 先 `gpio_out_init(pin_bl, off)`；`ledc_channel_config()`（IDF v6.1）係先 set duty=0／update duty／bind timer，最後才 `_ledc_set_pin()` 將 GPIO route 去 LEDC。未 route 前 pin 一直由我們拉低；LEDC 冇「通電默認輸出 level」可設（GPIO reset 前唔存在 peripheral clock／route）。所以能修嘅只係軟件啟動之後嘅 pin 初值（已做），唔能夠覆蓋 app_main 之前嘅 ROM／bootloader 時間。
 - **未做**：bootloader hook（會改 build；需要 compile-time 帶 pin 的方案）。如要由呢一步再縮短最早白時間，或接受硬件 pull-down，請講。
 - **上板（撤回 wait 後）**：OTA `3c4eb5e6e706…`／`ota-20261220-234937`（2,247,296 B，44.02s）、`fw=d1b61fb3-dirty`／app `f92e5b9f`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、`errors=0`、`fail=0`。Host **46/46**、`tft_test` **132/132**。
+
+### 7.848 2026-12-20（背光要等第一張正式 UI frame 成功 submit 才開）
+
+- **用家指正**：仲係處理得太急；應該係**準備好才開 PWM**，唔係開背光後俾幾個黑畫面再入正式 UI。
+- **修正**：`nc_display_backend_boot()` **唔再**喺 `nc_tft_init()` 完（黑幀後）就 `nc_tft_backlight(true)`；全程保持 OFF。新 `nc_display_backend_first_frame_done(seq)`：
+  - display-only `nc_display_backend_step()`：第一頁 `nc_tft_submit()` 成功＋`nc_display_page_done(ok)` 後才 call；
+  - pixel build `lcd_out_loop()`：整頁所有 band（或 streaming frames_end）成功，`ok && got == page.bands` 後才 call；
+  - `s_first_frame_shown` 每個 boot 只開一次；submit／stage 失敗保持 OFF，等下一張成功 frame。無加任何 sleep／時間猜測。
+- **次序**：背光 OFF → init → 20 band 全屏黑（GRAM）→ LVGL build launcher → 第一張正式 frame 完整 SPI submit → `nc_tft_backlight(true)` → 正式 UI 已在屏。Default white frame 已係 7.846 被 discard，so 第一個 page 已係 launcher。
+- **上板**：OTA `98d2e895e53f…`／`ota-20261220-235653`（2,247,600 B，43.96s）；`fw=c3ea06a9-dirty`／app `86a03833`／idf v6.1.1。Log `lcd_out: 第一張正式 frame 完成（seq=1）→ 開背光`，同 tick `tft: 背光 ON（active=1，100% PWM）`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、errors0、fail0。
+- **測試**：host **46/46**、WebMaster **414 passed／1 skipped**、`test_lvgl_studio` **21**（加 backlight-after-first-frame 源碼閘）、`ui_spec` 8 pages 0 error。

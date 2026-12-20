@@ -153,9 +153,11 @@ nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
 - **2026-12-20 開機次序**：render_task `on_start` → `nc_display_backend_boot()` →
   `nc_tft_init()`（唔係 LVGL／render loop）。`nc_tft_init()` 一開始強制背光 OFF，
   完成 descriptor init／全屏 window 後，用 ≤8 KB band 經 `nc_tft_submit()` 寫滿全屏
-  黑色首幀，仍然保持背光 OFF；返到 display backend 才 `nc_tft_backlight(true)`。
+  黑色首幀，仍然保持背光 OFF。**2026-12-20 7.848 起**唔再喺 boot 完立即開燈；
+  `nc_display_backend_boot()` 保持 OFF，等 `lcd_out` 第一張正式 frame 成功 submit
+  之後才 `nc_display_backend_first_frame_done()` → `nc_tft_backlight(true)`。
   render_task order 10 早過 lvgl_task order 20，而且 all `on_start` 同步完成先開 loop，
-  所以 UI／input 一定係最後先接手。init／黑幀失敗會回 error（唔會開燈）。
+  所以 UI／input 係最後先接手。init／黑幀失敗會回 error（唔會開燈）。
   另為避免「開機第一刻已亮」：`main` 的 `tft_backlight_early_off()` 在 `app_main` 最前
   用 build-time TFT BL pin 先寫 latch0 再開 output（等於舊 `PIN.list tft_bl initial:0`），
   config load 後用實際 hardware.json 再套一次；黑幀每個 band 都以 `spi_device_get_trans_result`

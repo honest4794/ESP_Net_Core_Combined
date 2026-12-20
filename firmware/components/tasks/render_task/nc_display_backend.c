@@ -48,6 +48,7 @@ typedef struct {
 } panel_cfg_t;
 
 static bool        s_booted;
+static bool        s_first_frame_shown;   // 第一張正式 frame 完成前，背光保持 OFF
 static void       *s_bus_ctx;
 static uint8_t     s_bus_kind;
 
@@ -319,13 +320,10 @@ esp_err_t nc_display_backend_boot(void)
         bus_uninstall(pcfg.kind, bus_ctx);
         return e;
     }
-    // nc_tft_init 完成時背光仍然 OFF，而且 GRAM 已經寫咗全屏黑；
-    // 而家先開背光。呢個 boot 係 render on_start 同步做，所有 loop／LVGL
-    // 都未開始，所以「黑屏 → init → 黑畫面 → 亮燈 → 交 UI」有硬次序。
-    const esp_err_t ble = nc_tft_backlight(true);
-    if (ble != ESP_OK && ble != ESP_ERR_NOT_SUPPORTED) {
-        ESP_LOGW(TAG, "背光開啟失敗：%s（黑色首幀已寫完）", esp_err_to_name(ble));
-    }
+    // 用家定案（2026-12-20）：PWM／背光要等第一張正式 UI frame 準備好先開，
+    // 唔可以 init 完就開住背光等 UI。nc_tft_init 寫完黑幀後仍然保持 OFF；
+    // lcd_out loop 第一頁成功 submit 後才會 call first_frame_done()。
+    s_first_frame_shown = false;
     s_bus_ctx = bus_ctx;
     s_bus_kind = pcfg.kind;
     s_booted = true;
@@ -346,6 +344,7 @@ void nc_display_backend_teardown(void)
     bus_uninstall(s_bus_kind, s_bus_ctx);
     s_bus_ctx = NULL;
     s_booted = false;
+    s_first_frame_shown = false;
 }
 
 bool nc_display_stage_apply(nc_disp_frame_t *bf, const nc_disp_job_t *job,
@@ -447,7 +446,29 @@ bool nc_display_backend_step(uint32_t wait_ms)
     }
     const uint32_t out_us = (uint32_t)(esp_timer_get_time() - tx0);
     nc_display_page_done(&job, ok, stage_us, out_us);
+    if (ok) {
+        nc_display_backend_first_frame_done(job.seq);
+    }
     return true;
+}
+
+void nc_display_backend_first_frame_done(uint32_t seq)
+{
+    if (!s_booted || s_first_frame_shown) {
+        return;
+    }
+    s_first_frame_shown = true;
+    const esp_err_t e = nc_tft_backlight(true);
+    if (e == ESP_ERR_NOT_SUPPORTED) {
+        ESP_LOGI(TAG, "第一張正式 frame 完成（seq=%u）；面板無背光 control", (unsigned)seq);
+        return;
+    }
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "第一張正式 frame 完成（seq=%u），但開背光失敗：%s",
+                 (unsigned)seq, esp_err_to_name(e));
+        return;
+    }
+    ESP_LOGI(TAG, "第一張正式 frame 完成（seq=%u）→ 開背光", (unsigned)seq);
 }
 
 #endif  // NC_HAS_LCD
