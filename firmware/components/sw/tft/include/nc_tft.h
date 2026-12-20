@@ -52,7 +52,9 @@ esp_err_t nc_tft_install(const nc_tft_install_cfg_t *cfg);
 void      nc_tft_uninstall(void);
 bool      nc_tft_ready(void);
 
-// RST → init sequence（含 variants／inversion）→ 全屏 window。可重複呼叫。
+// RST → init sequence（含 variants／inversion）→ 全屏 window → 全屏黑色首幀。
+// 2026-12-20：初始化期間及成功後都保持背光 OFF；caller 要確認黑色首幀完成才
+// 呼叫 nc_tft_backlight(true)（見 nc_display_backend_boot）。可重複呼叫。
 esp_err_t nc_tft_init(void);
 esp_err_t nc_tft_backlight(bool on);
 // 背光亮度（0–100）。有 LEDC PWM 就真調光；冇就 0/100 兩級（明示 fallback）。

@@ -313,11 +313,18 @@ esp_err_t nc_display_backend_boot(void)
     }
     e = nc_tft_init();
     if (e != ESP_OK) {
-        ESP_LOGE(TAG, "面板 init 失敗：%s（%s）", esp_err_to_name(e),
+        ESP_LOGE(TAG, "面板 init／黑色首幀失敗：%s（%s）", esp_err_to_name(e),
                  nc_tft_last_err());
         nc_tft_uninstall();
         bus_uninstall(pcfg.kind, bus_ctx);
         return e;
+    }
+    // nc_tft_init 完成時背光仍然 OFF，而且 GRAM 已經寫咗全屏黑；
+    // 而家先開背光。呢個 boot 係 render on_start 同步做，所有 loop／LVGL
+    // 都未開始，所以「黑屏 → init → 黑畫面 → 亮燈 → 交 UI」有硬次序。
+    const esp_err_t ble = nc_tft_backlight(true);
+    if (ble != ESP_OK && ble != ESP_ERR_NOT_SUPPORTED) {
+        ESP_LOGW(TAG, "背光開啟失敗：%s（黑色首幀已寫完）", esp_err_to_name(ble));
     }
     s_bus_ctx = bus_ctx;
     s_bus_kind = pcfg.kind;

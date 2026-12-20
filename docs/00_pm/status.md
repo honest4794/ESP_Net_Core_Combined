@@ -25656,3 +25656,16 @@ records CRC。原本 §7.781 嘅限制不變。
 - **修正**：`build_page` 喺 `focus_apply` 前 `lv_obj_update_layout(lv_screen_active())`（flow text／visibility 後再做一次）；`nc_ui_page_back` 用 one-shot `s_pending_focus` 喺 build 第一次 `focus_apply` 前設返 restore index；build／restore 第一輪用 `s_focus_no_anim` → frame 直接到位、scroll `LV_ANIM_OFF`、非 list outline 直接 100%（之後正常旋轉仍保留動畫）。
 - **上板驗證**（fw `16997083-dirty`／app `da35adc3`／idf=v6.1.1）：修後同一流程 back 後 **第一個讀值 0 ms 已經 focus=5、scroll_y=124**，之後全部 sample 維持 124、errors0；開機 launcher focus0／scroll0／errors0。
 - **測試／Build**：host **46/46**、WebMaster **412 passed／1 skipped**、`test_lvgl_studio` 19（加 layout 次序、pending restore 源碼閘）、`ui_spec` 8 pages 0 error；OTA `9773c6e7ce48…`（2,246,320 B，44.04s／`ota-20261220-230814`）。
+
+### 7.844 2026-12-20（開機 LCD：背光 OFF → init → 全屏黑色首幀 → 背光 ON → 才交 UI）
+
+- **用家**：開機 LCD 次序要係先黑屏 → init 成功 → 輸出黑色畫面 → 才亮燈 → 之後才交其他畫面／輸入；要查邊個負責。
+- **owner**：`render_task` 的 `on_start`（order 10）→ `nc_display_backend_boot()` → `nc_tft_init()`；唔係 LVGL。舊 `nc_tft_init()` 一開頭 `nc_tft_backlight(true)` 就亮燈，init 完亦冇寫黑畫面，所以 init／reset 期間已經著燈，之後空白／舊 GRAM 直到 LVGL 第一頁才覆蓋。
+- **修正**：
+  1. `nc_tft_init()` 開頭強制 `nc_tft_backlight(false)`，reset 前背光保持 OFF。
+  2. init 成功 → `nc_tft_set_window` 全屏 → `tft_clear_black()`：`calloc` ≤8 KB 零 buffer，320×240 係每段 12 行、20 段，逐段 `nc_tft_submit()` 寫滿 76,800 px 黑色；全部成功才 return，仍然背光 OFF；失敗 return error（backend 唔開燈）。
+  3. `nc_display_backend_boot()` 確認 init＋黑幀成功後才 `nc_tft_backlight(true)`；呢個係 render on_start 同步做，`nc_task_start_all` 全部 on_start 完才開 loop；lvgl_task 係 order 20，所以 UI／input 最後先接手。
+  4. LEDC／GPIO backlight、brightness、NVS 解說不變；黑幀會計入 `display.draws/px`；`tft_test` 更新 init 後背光 OFF、draws>0、px=view 面積。
+- **上板**：OTA `ac9f93ff424b…`／`ota-20261220-231618`（2,246,960 B，44.04s）；`fw=34ac76f6-dirty`／app `8ca18a7d`／idf v6.1.1。Boot 後 `display.draws=22`、`px=230,400`＝3×320×240（20 個黑 band＋2 頁 UI）、`bright=100`、`pwm=1`、`ui.page=launcher`、`ui.focus=0`、`ui.errors=0`、`fail=0`、`flush_fail=0`、`pipe.pages_done=2`。
+- **備註**：USB CDC 重連前嘅早期 boot log 收唔到（WebMaster 重連時已過）；次序由 code path＋host test 驗，裝置 counters 對得上黑幀已寫入。
+- **測試**：host **46/46**、WebMaster **412 passed／1 skipped**、`tft_test` **132/132**、`ui_spec` 8 pages 0 error。

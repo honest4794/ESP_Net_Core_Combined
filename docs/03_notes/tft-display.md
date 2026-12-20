@@ -138,7 +138,8 @@ nc_tft_install(&(nc_tft_cfg_t){
     .panel_id = "ST7789", .bus = bus,
     .pin_rst = 13, .pin_bl = 10,
     .rotation = 90, .color_order = 0, .invert = 0, .init_variant = 0 });
-nc_tft_init();                              // BL→RST→descriptor init→全屏 window
+nc_tft_init();                              // BL OFF→RST→descriptor init→全屏 window→全屏黑色首幀（仍 OFF）
+nc_tft_backlight(true);                     // caller 確認黑色首幀完成後才開背光
 nc_tft_draw_bitmap(x, y, w, h, rgb565);     // set_window + RAMWR + 像素（格式轉換）
 nc_tft_set_window(x0,y0,x1,y1);             // CASET/RASET（+offset）
 nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
@@ -149,6 +150,12 @@ nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
 - **MADCTL 只准一邊送**：renderer 按 rotation／color_order 算一次；UI 層唔准再送。
 - **顏色**：LVGL native RGB565 LE；renderer 按 descriptor `color_format`
   （`RGB565_BE`／`LE`）做 swap。RGB888 暫未支援（明示 NOT_SUPPORTED）。
+- **2026-12-20 開機次序**：render_task `on_start` → `nc_display_backend_boot()` →
+  `nc_tft_init()`（唔係 LVGL／render loop）。`nc_tft_init()` 一開始強制背光 OFF，
+  完成 descriptor init／全屏 window 後，用 ≤8 KB band 經 `nc_tft_submit()` 寫滿全屏
+  黑色首幀，仍然保持背光 OFF；返到 display backend 才 `nc_tft_backlight(true)`。
+  render_task order 10 早過 lvgl_task order 20，而且 all `on_start` 同步完成先開 loop，
+  所以 UI／input 一定係最後先接手。init／黑幀失敗會回 error（唔會開燈）。
 - **腳位**：RST／BL 由 renderer 經 `nc_tft_ctrl_ops_t` 管（預設 GPIO／LEDC；board 可換 expander／PMIC）；
   CS／DC／SCK／data 由 backend／wiring。
 - **FAT 來源＋cache 流程（2026-12-17 定案）**：來源＝`/data/tft/<profile>.json`；boot 時

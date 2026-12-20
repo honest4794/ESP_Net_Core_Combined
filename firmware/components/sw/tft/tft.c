@@ -370,13 +370,63 @@ static uint16_t init_cmd_delay(const nc_panel_cmd_t *c)
     return c->has_delay ? c->delay_ms : s_r.panel.init_delay_ms;
 }
 
+// 初始化成功後先寫一個全屏黑色 frame（背光仍然 OFF）。用 band 避免一次攞
+// 153 KB；每 band 完成才繼續，全部送完 caller 才可以開背光。
+static esp_err_t tft_clear_black(void)
+{
+    const uint16_t w = s_r.view_w;
+    const uint16_t h = s_r.view_h;
+    if (w == 0 || h == 0) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (s_r.panel.color_format != NC_TFT_FMT_RGB565_LE &&
+        s_r.panel.color_format != NC_TFT_FMT_RGB565_BE) {
+        ESP_LOGE(TAG, "黑色首幀：未支援 color_format=%u", (unsigned)s_r.panel.color_format);
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    const size_t row_bytes = (size_t)w * 2u;
+    int lines = (int)(8192u / row_bytes);
+    if (lines < 1) lines = 1;
+    if (lines > h) lines = h;
+    const size_t bytes = row_bytes * (size_t)lines;
+    uint8_t *zero = calloc(1, bytes);
+    if (zero == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_err_t e = ESP_OK;
+    for (int y = 0; y < h; y += lines) {
+        const int bh = (h - y < lines) ? (h - y) : lines;
+        const nc_tft_frame_t f = {
+            .pixels = zero,
+            .x = 0,
+            .y = (uint16_t)y,
+            .w = w,
+            .h = (uint16_t)bh,
+            .format = (uint8_t)s_r.panel.color_format,
+        };
+        e = nc_tft_submit(&f);
+        if (e != ESP_OK) {
+            break;
+        }
+    }
+    if (e == ESP_OK) {
+        ESP_LOGI(TAG, "黑色首幀完成：%ux%u（%d 段、band %d 行，%u B）；背光仍然 OFF",
+                 (unsigned)w, (unsigned)h, (h + lines - 1) / lines, lines,
+                 (unsigned)bytes);
+    }
+    free(zero);
+    return e;
+}
+
 esp_err_t nc_tft_init(void)
 {
     if (!s_r.ready) {
         return ESP_ERR_INVALID_STATE;
     }
-    // 舊專案教訓：先開背光／電源，面板才收得到 init 命令。
-    (void)nc_tft_backlight(true);
+    // 用家定案（2026-12-20）：初始化期間背光一定 OFF（先黑屏）→ init 成功 →
+    // 寫全屏黑色 → caller 才開背光。背光唔係 panel 邏輯供電，唔需要開住收 init。
+    (void)nc_tft_backlight(false);
+    s_r.inited = false;
 
     if (s_r.ctrl != NULL && s_r.ctrl->reset != NULL) {
         (void)s_r.ctrl->reset(s_r.ctrl->ctx, true);
@@ -443,6 +493,13 @@ esp_err_t nc_tft_init(void)
         return e;
     }
     s_r.inited = true;
+    const esp_err_t black_e = tft_clear_black();
+    if (black_e != ESP_OK) {
+        s_r.inited = false;
+        set_err("黑色首幀寫入失敗：%s", esp_err_to_name(black_e));
+        ESP_LOGE(TAG, "%s", s_r.last_err);
+        return black_e;
+    }
     ESP_LOGI(TAG, "init 完成：variant %u（層 1..%u）、invert %u、repeat %u、delay %u ms、UI %ux%u",
              (unsigned)s_r.init_variant, (unsigned)s_r.init_variant,
              (unsigned)s_r.invert, (unsigned)s_r.panel.init_repeat,
