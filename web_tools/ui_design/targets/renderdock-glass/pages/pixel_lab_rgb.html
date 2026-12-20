@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · PixelLab RGB</title>
 <style>
+  .target .tlen{font-size:9px;color:#8b95a8;margin-left:auto}
+  .pos-track{position:absolute;left:30px;top:118px;width:124px;height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
+  .pos-track i{display:block;height:100%;width:2px;border-radius:2px;background:#3ddc97}
   html,body{margin:0;width:320px;height:240px;overflow:hidden}
   *{box-sizing:border-box}
   body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#07080c;color:#e9eef7}
@@ -25,9 +28,6 @@
   .h-num{font-size:48px;line-height:56px;font-weight:700;color:#3ddc97;letter-spacing:-2px}
   .h-total{font-size:12px;color:#8b95a8}
   .h-rule{position:absolute;left:16px;top:100px;width:152px;height:1px;background:#ffffff12}
-  .h-rail{position:absolute;left:30px;top:118px;width:124px;display:flex;justify-content:space-between;align-items:center}
-  .h-rail b{display:block;width:4px;height:4px;border-radius:2px;background:#3d4858}
-  .h-rail b.on{background:#3ddc97;box-shadow:0 0 6px #3ddc9766}
   .bar-lab{position:absolute;top:147px;font-size:9px;color:#8b95a8}
   .track{position:absolute;top:161px;width:72px;height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
   .track i{display:block;height:100%;width:0%;border-radius:2px;background:#3ddc97}
@@ -38,15 +38,15 @@
 <div class="subtitle mono">WS2812 · 16 × 600 · 3 路線</div>
 <div class="glass left">
   <div class="cap">目標</div>
-  <div data-nav class="targets"><div class="target on mono">BUS 0</div><div class="target mono">BUS 1</div><div class="target mono">BUS 2</div></div>
+  <div data-nav class="targets"><div class="target on mono">GPIO 1<span class="tlen mono">600</span></div><div class="target mono">GPIO 2<span class="tlen mono">600</span></div><div class="target mono">GPIO 3<span class="tlen mono">600</span></div></div>
   <div data-nav class="apply">套用</div>
 </div>
 <div class="glass right">
   <div class="rail"></div>
   <div class="cap2">選取 INDEX</div><div class="io">IO —</div>
-  <div class="h-read"><span class="h-num mono">16</span><span class="h-total mono" hidden>/ 16</span></div>
+  <div class="h-read"><span class="h-num mono">000</span><span class="h-total mono">/ 600</span></div>
   <div class="h-rule"></div>
-  <div class="h-rail"><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b></div>
+  <div class="pos-track"><i></i></div>
   <div data-nav class="abs" style="left:4px;top:22px;width:176px;height:124px"></div>
   <div class="bar-lab" style="left:12px">呼吸</div>
   <div class="bar-lab" style="left:100px">選中</div>

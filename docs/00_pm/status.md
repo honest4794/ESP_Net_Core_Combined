@@ -25448,3 +25448,13 @@ records CRC。原本 §7.781 嘅限制不變。
   - **改用同 PWM 一樣兩段式**（因 3 個 nav item 唔可以再用舊「轉動即套用」）：`nav=[lab_targets,idx_box,lab_apply]`；confirm 入 `lab_targets` 或 `idx_box` edit（`labFlow.edit`，wasm 現成 `sim_set_edit` → amber 框），旋鈕改 BUS／index，confirm／back 收返第一層；`套用` 或 confirm `lab_apply` 行 `lab.commit`。`currentEditKind` 包 LAB pages。
   - HTML 雙卡鏡像；targets 3/2、`套用`、`idx_box` wrapper、兩個 bar；script `?v=20261220i`。wasm 不變（仍 `index_20261220c`、M48/numXL）。
 - **驗證**：test 更新 `test_renderdock_simulator_flow_wiring`（lab nav 3＋grouped BUS targets）＋`test_renderdock_led_pages_h_style`（雙卡幾何、BUS rows、accent、bars 72、all/index、兩段式 JS static）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB／APA：target edit BUS 0→1、exit、index 16→00、套用 → bars 42/100、focus 1/3→2/3→3/3、無 pageerror；未 build firmware／未 OTA。
+
+### 7.824 2026-12-20（RenderDock RGB／APA：目標改 GPIO／SPI＋LED 長度動態 index）
+
+- **用家校正**：RGB 目標應顯示 GPIO、APA（SPI）顯示 SPI 幾多（或兩個 GPIO）；LED 長度唔一定係十六。
+- **改（RGB／APA）**：
+  - 目標 rows 改標示：RGB `GPIO 1`／`GPIO 2`／`GPIO 3`，APA `SPI0`／`SPI1`；每 row 右邊細字長期顯示對應 LED 長度 `600`／`300`（依 subtitle `16 × 600`／`16 × 300`）。GPIO 編號為本頁 3 條路線示例，實際 config 可直接換。
+  - 右卡 `lab_index_txt` 改 **3 位數** index（初始 `000`、範圍 **0..len-1**；`dx=-20,dy=-26`）＋`/ 600`／`/ 300`（dx45,dy-13）；拿走「16＝全部」／`/16`／16 點；加位置軌 `lab_pos_track` x30,y118,w124,h4＋`lab_pos_fill`（index/len 比例，初始 w2）。
+  - `labFlow.index` 預設 **0**；驗證按 `LAB_TARGETS[target].len`；`labStepIndex` 一圈 0..len-1（唔再 include 16）；`labStepTarget` 換 target 後 clamp。`LAB_TARGETS` 改 `{name,len}`（RGB 3×600、APA 2×300）；`syncLabDoc` 更新 `000`／`/600`／pos fill；`LAB_BAR_W=72` 不變。
+  - HTML 鏡像（目標 row 加 `.tlen`；`000`、`/ 600`；`.pos-track`；移除 `.h-rail`）；script `?v=20261220j`；wasm 不變（index c）。
+- **測試**：`test_renderdock_led_pages_h_style` 更新（GPIO/SPI labels＋長度、3 位 index、dx/dy、`/600`、pos track、冇 dot／冇 16 全部、HTML 鏡像、JS `len: 600/300`）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB GPIO 1→2、index `000`→`001` /600、APA SPI0→1 /300、套用 bars、無 pageerror；未 build firmware／未 OTA。

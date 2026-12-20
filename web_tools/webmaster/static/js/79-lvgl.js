@@ -698,24 +698,26 @@ window.LvglStudio = (function () {
     return true;
   }
 
-  // PixelLab RGB／APA 模擬：旋鈕即改 selected index（00..15＋16＝全部，初始 16），
+  // PixelLab RGB／APA 模擬：target 用總線代表（RGB GPIO×3／APA SPI×2）；
+  // 選中 index 係該總線嘅 LED 位置（RGB 600／APA 300 len），唔係固定 16。
   // 一有操作就轉「運行中」並顯示示範呼吸／選中值（舊頁資料由 PixelLabTask 餵）。
-  // 目標清單用總線代表：RGB 3 條、APA 2 條（跟 subtitle 路線數）。
   const LAB_PAGES = ["pixel_lab_rgb", "pixel_lab_apa"];
   const LAB_ACCENTS = { pixel_lab_rgb: "0x3DDC97", pixel_lab_apa: "0xB18CFF" };
   const LAB_TARGETS = {
-    pixel_lab_rgb: ["BUS 0", "BUS 1", "BUS 2"],
-    pixel_lab_apa: ["BUS 0", "BUS 1"],
+    pixel_lab_rgb: [{ name: "GPIO 1", len: 600 }, { name: "GPIO 2", len: 600 },
+                    { name: "GPIO 3", len: 600 }],
+    pixel_lab_apa: [{ name: "SPI0", len: 300 }, { name: "SPI1", len: 300 }],
   };
   const LAB_BAR_W = 72;
   function labFlow(pageId) {
     let s = LV.simFlows[pageId];
     if (!s) s = LV.simFlows[pageId] = {
-      target: 0, index: 16, status: "待機", base: 0, sel: 0, edit: null,
+      target: 0, index: 0, status: "待機", base: 0, sel: 0, edit: null,
     };
-    if (!Number.isInteger(s.index) || s.index < 0 || s.index > 16) s.index = 16;
-    if (!Number.isInteger(s.target) || s.target < 0 ||
-        s.target >= (LAB_TARGETS[pageId] || []).length) s.target = 0;
+    const ts = LAB_TARGETS[pageId] || [];
+    if (!Number.isInteger(s.target) || s.target < 0 || s.target >= ts.length) s.target = 0;
+    const len = ts.length ? ts[s.target].len : 0;
+    if (!Number.isInteger(s.index) || s.index < 0 || s.index >= len) s.index = 0;
     return s;
   }
   function syncLabDoc(pageId) {
@@ -724,14 +726,13 @@ window.LvglStudio = (function () {
     const s = labFlow(pageId);
     let n = fwNodeById(doc, "lab_status_txt");
     if (n) n.text = s.status;
-    const isAll = s.index === 16;
+    const len = (LAB_TARGETS[pageId] || [])[s.target]?.len || 0;
     n = fwNodeById(doc, "lab_index_txt");
     if (n) {
-      n.text = String(s.index).padStart(2, "0");
-      n.dx = isAll ? 0 : -10;
+      n.text = String(s.index).padStart(3, "0");
     }
     n = fwNodeById(doc, "lab_index_total_txt");
-    if (n) n.text = isAll ? "" : "/ 16";
+    if (n) n.text = len ? `/ ${len}` : "";
     n = fwNodeById(doc, "lab_breath_fill");
     if (n) n.w = Math.round(LAB_BAR_W * s.base / 100);
     n = fwNodeById(doc, "lab_sel_fill");
@@ -751,25 +752,25 @@ window.LvglStudio = (function () {
       const txt = fwNodeById(doc, `lab_tgt_${i}_txt`);
       if (txt) txt.color = sel ? accent : "0xE9EEF7";
     }
-    for (let i = 0; i < 16; i++) {
-      const dot = fwNodeById(doc, `lab_dot_${i}`);
-      if (dot?.style) dot.style.bg = (isAll || i === s.index) ? accent : "0x3D4858";
-    }
+    n = fwNodeById(doc, "lab_pos_fill");
+    if (n) n.w = len ? Math.max(2, Math.round(124 * (s.index + 1) / len)) : 0;
   }
   function labStepTarget(pageId, delta) {
     const s = labFlow(pageId);
     const count = (LAB_TARGETS[pageId] || []).length;
     if (!count) return;
     s.target = wrapIndex(s.target + delta, count);
+    const len = LAB_TARGETS[pageId][s.target].len;
+    if (s.index >= len) s.index = 0;
     s.status = s.edit ? "調整中" : "運行中";
     syncLabDoc(pageId);
     refreshFwSim();
   }
   function labStepIndex(pageId, delta) {
     const s = labFlow(pageId);
-    const seq = [...Array.from({ length: 16 }, (_, i) => i), 16];
-    const pos = Math.max(0, seq.indexOf(s.index));
-    s.index = seq[wrapIndex(pos + delta, seq.length)];
+    const len = (LAB_TARGETS[pageId] || [])[s.target]?.len || 0;
+    if (!len) return;
+    s.index = wrapIndex(s.index + delta, len);
     s.status = s.edit ? "調整中" : "運行中";
     s.base = 42;
     s.sel = 100;

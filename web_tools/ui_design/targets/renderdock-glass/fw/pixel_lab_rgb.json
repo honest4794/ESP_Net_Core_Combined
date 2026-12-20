@@ -1,5 +1,5 @@
 {
-  "_comment": "PixelLab RGB（RenderDock glass v10＝PWM H 版型＋目標）— 左卡 BUS targets（3 條，總線代表）＋套用；右卡 48px index 16＝全部、16 點、底部 呼吸／選中 兩條 bar（無 %）。",
+  "_comment": "PixelLab RGB（RenderDock glass＝PWM H 版型＋目標）— 左卡目標用總線：GPIO 1／GPIO 2／GPIO 3（LED 長度 600）；右卡 INDEX 000.. 為該總線 LED 位置、/ 600 並有位置軌；底部呼吸／選中 bars，無 %。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -146,12 +146,21 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "BUS 0",
+                    "text": "GPIO 1",
                     "id": "lab_tgt_0_txt",
                     "x": 8,
                     "y": 6,
                     "font": "zh_s",
                     "color": "0x3DDC97"
+                  },
+                  {
+                    "type": "label",
+                    "text": "600",
+                    "id": "lab_tgt_0_len",
+                    "x": 68,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x8B95A8"
                   }
                 ]
               },
@@ -173,12 +182,21 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "BUS 1",
+                    "text": "GPIO 2",
                     "id": "lab_tgt_1_txt",
                     "x": 8,
                     "y": 6,
                     "font": "zh_s",
                     "color": "0xE9EEF7"
+                  },
+                  {
+                    "type": "label",
+                    "text": "600",
+                    "id": "lab_tgt_1_len",
+                    "x": 68,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x8B95A8"
                   }
                 ]
               },
@@ -200,12 +218,21 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "BUS 2",
+                    "text": "GPIO 3",
                     "id": "lab_tgt_2_txt",
                     "x": 8,
                     "y": 6,
                     "font": "zh_s",
                     "color": "0xE9EEF7"
+                  },
+                  {
+                    "type": "label",
+                    "text": "600",
+                    "id": "lab_tgt_2_len",
+                    "x": 68,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x8B95A8"
                   }
                 ]
               }
@@ -293,19 +320,20 @@
           },
           {
             "type": "label",
-            "text": "16",
+            "text": "000",
             "id": "lab_index_txt",
             "align": "center",
             "dy": -26,
             "font": "numXL",
-            "color": "0x3DDC97"
+            "color": "0x3DDC97",
+            "dx": -20
           },
           {
             "type": "label",
-            "text": "",
+            "text": "/ 600",
             "id": "lab_index_total_txt",
             "align": "center",
-            "dx": 32,
+            "dx": 45,
             "dy": -13,
             "font": "zh_s",
             "color": "0x8B95A8"
@@ -322,230 +350,6 @@
               "radius": 0,
               "border": 0
             }
-          },
-          {
-            "type": "obj",
-            "x": 30,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_0"
-          },
-          {
-            "type": "obj",
-            "x": 38,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_1"
-          },
-          {
-            "type": "obj",
-            "x": 46,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_2"
-          },
-          {
-            "type": "obj",
-            "x": 54,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_3"
-          },
-          {
-            "type": "obj",
-            "x": 62,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_4"
-          },
-          {
-            "type": "obj",
-            "x": 70,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_5"
-          },
-          {
-            "type": "obj",
-            "x": 78,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_6"
-          },
-          {
-            "type": "obj",
-            "x": 86,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_7"
-          },
-          {
-            "type": "obj",
-            "x": 94,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_8"
-          },
-          {
-            "type": "obj",
-            "x": 102,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_9"
-          },
-          {
-            "type": "obj",
-            "x": 110,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_10"
-          },
-          {
-            "type": "obj",
-            "x": 118,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_11"
-          },
-          {
-            "type": "obj",
-            "x": 126,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_12"
-          },
-          {
-            "type": "obj",
-            "x": 134,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_13"
-          },
-          {
-            "type": "obj",
-            "x": 142,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_14"
-          },
-          {
-            "type": "obj",
-            "x": 150,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "lab_dot_15"
           },
           {
             "type": "label",
@@ -620,6 +424,36 @@
                   "border": 0
                 },
                 "id": "lab_sel_fill"
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 30,
+            "y": 118,
+            "w": 124,
+            "h": 4,
+            "id": "lab_pos_track",
+            "style": {
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
+              "border": 0
+            },
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 2,
+                "h": 4,
+                "id": "lab_pos_fill",
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                }
               }
             ]
           }

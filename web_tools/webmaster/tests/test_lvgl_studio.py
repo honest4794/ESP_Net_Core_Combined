@@ -587,13 +587,13 @@ def test_renderdock_pwm_visual_details():
 
 
 def test_renderdock_led_pages_h_style():
-    """RGB／APA 同 PWM H 版一樣係雙卡：左卡 BUS target（RGB 3／APA 2）＋套用，
-    右卡大字 index 16＝全部、16 點索引、底部呼吸／選中 bar（冇 %）。"""
+    """RGB 目標顯示 GPIO、APA 顯示 SPI；index 跟該總線 LED 長度（600／300），
+    唔係固定 16；保留 H 大字／位置軌／底部呼吸＋選中 bar（冇 %）。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
-    cases = (("pixel_lab_rgb", "0x3DDC97", ["BUS 0", "BUS 1", "BUS 2"]),
-             ("pixel_lab_apa", "0xB18CFF", ["BUS 0", "BUS 1"]))
-    for page, accent, targets in cases:
+    cases = (("pixel_lab_rgb", "0x3DDC97", ["GPIO 1", "GPIO 2", "GPIO 3"], "600"),
+             ("pixel_lab_apa", "0xB18CFF", ["SPI0", "SPI1"], "300"))
+    for page, accent, targets, length in cases:
         doc = json.loads((root / "fw" / f"{page}.json").read_text(encoding="utf-8"))
         by_id = {}
         stack = [doc["root"]]
@@ -603,7 +603,6 @@ def test_renderdock_led_pages_h_style():
                 assert n["id"] not in by_id, f"{page}: id 重複 {n['id']}"
                 by_id[n["id"]] = n
             stack.extend(n.get("children") or [])
-        # 左卡 target：跟 PWM 同一個 104×168 玻璃卡，BUS rows 用 page accent。
         assert (by_id["lab_left_card"]["x"], by_id["lab_left_card"]["y"],
                 by_id["lab_left_card"]["w"], by_id["lab_left_card"]["h"]) == (12, 42, 104, 168)
         tg = by_id["lab_targets"]
@@ -612,24 +611,28 @@ def test_renderdock_led_pages_h_style():
         for i, text in enumerate(targets):
             assert by_id[f"lab_tgt_{i}_txt"]["text"] == text
             assert by_id[f"lab_tgt_{i}_txt"]["x"] == 8 and by_id[f"lab_tgt_{i}_txt"]["y"] == 6
+            assert by_id[f"lab_tgt_{i}_len"]["text"] == length
+            assert by_id[f"lab_tgt_{i}_len"]["x"] == 68 and by_id[f"lab_tgt_{i}_len"]["y"] == 6
             assert by_id[f"lab_tgt_{i}"]["y"] == i * 32
         assert by_id["lab_tgt_0"]["style"]["opa"] == 20
         assert by_id["lab_tgt_1"]["style"]["opa"] == 0
         assert by_id["lab_apply"]["on_press"] == "lab.commit"
         assert by_id["lab_apply_lbl"]["text"] == "套用"
-        # 右卡：跟 PWM H 同一個 184×168 panel（x124,y42）。
         assert (by_id["lab_panel"]["x"], by_id["lab_panel"]["y"],
                 by_id["lab_panel"]["w"], by_id["lab_panel"]["h"]) == (124, 42, 184, 168)
         idx = by_id["lab_index_txt"]
-        assert idx["font"] == "numXL" and idx["text"] == "16"
-        assert idx["align"] == "center" and (idx.get("dx", 0), idx["dy"]) == (0, -26)
-        assert by_id["lab_index_total_txt"]["text"] == ""
+        assert idx["font"] == "numXL" and idx["text"] == "000"
+        assert idx["align"] == "center" and (idx["dx"], idx["dy"]) == (-20, -26)
+        total = by_id["lab_index_total_txt"]
+        assert total["text"] == f"/ {length}"
+        assert (total["dx"], total["dy"]) == (45, -13)
         assert (by_id["idx_box"]["x"], by_id["idx_box"]["y"],
                 by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (128, 64, 176, 124)
-        for i in range(16):
-            dot = by_id[f"lab_dot_{i}"]
-            assert (dot["x"], dot["y"], dot["w"], dot["h"]) == (30 + 8 * i, 118, 4, 4)
-            assert dot["style"]["bg"] == accent
+        assert "lab_dot_0" not in by_id, "16 點係 PWM channel，RGB/APA 長度唔係固定 16"
+        track = by_id["lab_pos_track"]
+        assert (track["x"], track["y"], track["w"], track["h"]) == (30, 118, 124, 4)
+        fill = by_id["lab_pos_fill"]
+        assert fill["w"] == 2 and fill["h"] == 4 and fill["style"]["bg"] == accent
         assert by_id["lab_io_txt"]["text"] == "IO —"
         assert by_id["lab_badge"]["style"]["bg"] == accent
         assert by_id["lab_breath_fill"]["style"]["bg"] == accent
@@ -640,23 +643,24 @@ def test_renderdock_led_pages_h_style():
         assert by_id["breath_bar"]["y"] == 161 and by_id["sel_bar"]["y"] == 161
 
         html = (root / "pages" / f"{page}.html").read_text(encoding="utf-8")
-        for token in ("目標", "套用", "選取 INDEX", "h-read", "h-num", "h-rail",
+        for token in ("目標", "套用", "選取 INDEX", "h-read", "h-num", "pos-track",
                       "class=\"track\"", "data-nav"):
             assert token in html, f"{page}.html 缺少 {token!r}"
         assert all(t in html for t in targets)
-        assert html.count("BUS ") == len(targets)
+        assert f">/ {length}<" in html
+        assert '<span class="h-num mono">000</span>' in html
+        assert "h-rail" not in html
         assert html.count('class="track"') == 2
-        assert '<span class="h-num mono">16</span>' in html
-        assert 'class="h-total mono" hidden' in html
-        assert html.count('<b class="on"></b>') == 16
-        assert html.count('<b></b>') == 0
+        assert html.count('<b class="on"></b>') == 0
 
     js = (repo / "web_tools" / "webmaster" / "static" / "js" /
           "79-lvgl.js").read_text(encoding="utf-8")
     lab_js = js[js.index("const LAB_PAGES"):js.index("function runLabAction")]
-    assert "index: 16" in lab_js and "target: 0" in lab_js
+    assert "index: 0" in lab_js and "target: 0" in lab_js
     assert "LAB_TARGETS" in lab_js and "LAB_BAR_W = 72" in lab_js
-    assert "labStepTarget" in lab_js
+    assert "len: 600" in lab_js and "len: 300" in lab_js
+    assert "labStepTarget" in lab_js and "lab_pos_fill" in lab_js
+    assert "lab_dot_" not in lab_js
     assert 'id === "lab_targets"' in js
     assert "lab_index_total_txt" in lab_js
     assert "lab_breath_pct" not in lab_js
