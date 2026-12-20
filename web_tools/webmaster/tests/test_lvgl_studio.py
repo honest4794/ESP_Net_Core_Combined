@@ -507,6 +507,39 @@ def test_renderdock_simulator_flow_wiring():
                 assert cid in nested, f"{page}: {gid} 包唔到 {cid}"
                 assert cid not in flat_nav, f"{page}: {cid} 仍然係平層 nav target"
 
+    # 2026-12-20 細節回復：home 頁數綁定＋generic obj scroll；pixel_controller timer ids；
+    # settings 動態值同舊有固件／IDF 文字。
+    def walk_n(doc):
+        out = {}
+        st = [doc["root"]]
+        while st:
+            n = st.pop()
+            out.setdefault(n.get("id"), []).append(n)
+            st.extend(n.get("children") or [])
+        return out
+    hp = walk_n(load("home"))
+    assert any(n.get("bind", {}).get("text") == "state:ui.pages.count" for n in hp[None])
+    assert load("home")["root"]["children"][-1].get("scroll") is True
+    pc = walk_n(load("pixel_controller"))
+    for nid in ("timer_chip", "timer_val", "timer_track", "timer_bar"):
+        assert nid in pc and pc[nid][0].get("type") in ("label", "obj"), f"timer id {nid} 遺失"
+    st_doc = load("settings")
+    st_nodes = []
+    stack = [st_doc["root"]]
+    while stack:
+        n = stack.pop()
+        st_nodes.append(n)
+        stack.extend(n.get("children") or [])
+    labels = [n.get("text") for n in st_nodes if n.get("type") == "label"]
+    assert "固件" in labels and "IDF" in labels
+    binds = [n.get("bind", {}).get("text") for n in st_nodes if n.get("bind")]
+    assert {"state:sys.fw", "state:sys.idf", "state:net.hostname",
+            "state:net.wifi.ssid", "state:dev.id", "state:dev.mac"} <= set(binds)
+    csrc = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+            "nc_ui_spec.c").read_text(encoding="utf-8")
+    assert "lv_obj_set_scrollable(o, scroll_ok);" in csrc
+    assert "lv_obj_set_scroll_dir(o, LV_DIR_VER);" in csrc
+
 
 def test_renderdock_pwm_visual_details():
     """PWM：channel 大字 00..16（16＝全部，初始 16）；已拿走中央亮度圖、百分比、

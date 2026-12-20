@@ -151,7 +151,10 @@
             "x": 8,
             "y": 16,
             "font": "zh",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:net.hostname"
+            }
           }
         ]
       },
@@ -225,7 +228,10 @@
             "x": 8,
             "y": 16,
             "font": "zh",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:net.wifi.ssid"
+            }
           }
         ]
       },
@@ -262,7 +268,10 @@
             "x": 8,
             "y": 16,
             "font": "zh",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:dev.id"
+            }
           }
         ]
       },
@@ -299,7 +308,94 @@
             "x": 8,
             "y": 16,
             "font": "zh",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:dev.mac"
+            }
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "id": "settings_fw_card",
+        "x": 12,
+        "y": 184,
+        "w": 144,
+        "h": 38,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "固件",
+            "x": 8,
+            "y": 1,
+            "font": "zh",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "f94902c6",
+            "id": "settings_fw_val",
+            "x": 8,
+            "y": 22,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:sys.fw"
+            }
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "id": "settings_idf_card",
+        "x": 164,
+        "y": 184,
+        "w": 144,
+        "h": 38,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "IDF",
+            "x": 8,
+            "y": 1,
+            "font": "zh",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "v6.1.1",
+            "id": "settings_idf_val",
+            "x": 8,
+            "y": 22,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:sys.idf"
+            }
           }
         ]
       }

@@ -417,6 +417,7 @@ static void act_wifi_toggle(const char *arg)
     s_wifi_override = true;
     s_wifi_enable = s_wifi_enable ? 0 : 1;
     s_events++;
+    nc_ui_flow_wifi_sync();
     ESP_LOGI(TAG, "action wifi.toggle → %d（示範；本 project 冇編 Wi-Fi，只改 UI 值）",
              s_wifi_enable);
 }

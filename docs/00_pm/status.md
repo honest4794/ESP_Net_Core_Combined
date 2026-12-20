@@ -25514,3 +25514,15 @@ records CRC。原本 §7.781 嘅限制不變。
   - **命令執行**：`0x3101 MODE_LIST(type1)` 回 5 個 mode `0x0115..0x0119`；`0x3105` payload `[type1,id0x15,delay0,bri200]` → `0x3103` 見 id **21**、elapsed 95 ms、running **1**；0.7 s 後 elapsed **1606**。`0x3106` action1 → 回 mode0、running0（已 stop／還原）。
   - **解除**：定址 `0x1016` payload `FFFF` → `0x1101` ADDR 回 `0xFFFF`。最後 ordinary 未配對、mode0/stopped。
 - **界線**：呢次係 USB 直送 NC4 的協定配對／命令執行測試（唔經 screen）；**ESP-NOW air** 仍未今次重測；CP screen 保留 RenderDock firmware 同 now_setting page。未改 firmware / 未 format 任一塊；test 無 regression（17／410+1skip／46）。
+
+### 7.831 2026-12-20（RenderDock 搬 firmware 後遺失細節：首頁 scroll、計時器、動態文字）
+
+- **用家**：新 firmware 版本遺失好多小細節，例如主頁滾動、文字，叫我睇一睇。
+- **查到真正 regressions／修正**：
+  1. **home menu scroll 冇咗**：generic `obj` builder 一律 `lv_obj_set_scrollable(o,false)`，完全冇睇 spec 的 `scroll:true`（validator 新加容許但 runtime 未跟）。→ `nc_ui_spec.c` obj 分支讀 `scroll`，true 時 `lv_obj_set_scrollable(true)`＋`lv_obj_set_scroll_dir(LV_DIR_VER)`＋scrollbar off。原本第 5–7 行（遠端遙控／ESP-NOW 設定／系統設定）因不能捲動而「文字唔見」。
+  2. **pixel_controller 計時卡唔再 dynamic**：舊 firmware 有 `timer_chip/timer_val/timer_track/timer_bar` IDs；RenderDock page 重建時消失，`nc_cp_on_page_loaded` 找唔到 → 唔更新。→ 兩個 snapshot（target fw＋firmware pages）補回 4 個 ID（文字同計時 track/bar）。
+  3. **home 頁數 static**：舊 `ui.pages.count` binding 失去；補回 count label `bind.text="state:ui.pages.count"`（仍顯示 7）。
+  4. **settings 失去動態文字＋舊詳情**：新 page 冇 bindings；補回 hostname→`net.hostname`、Wi-Fi→`net.wifi.ssid`、裝置 ID→`dev.id`、MAC→`dev.mac`；加返「固件」／「IDF」兩個 cards（`sys.fw`／`sys.idf`）；settings HTML preview 同步加兩格。`wifi.toggle` 後 new badge/ON-OFF 會由 `nc_ui_flow_wifi_sync()` 更新顏色／文字（page load 亦 sync）。
+  - `nx_ui_spec.h` 加 `nc_ui_flow_wifi_sync`；`act_wifi_toggle` 呼叫。`baseline` 重生。
+- **未補**（另外舊 settings 有但 RenderDock 新版設計冇）：`切換主題`／`OSD 顯示`／`返回`按鈕；舊 launcher 嘅 dynamic `ui.pages` rows 現為固定 7 行（count 已重新 bind）。如需 100% parity 可以再補。
+- **驗證**：`ui_spec check` PASS 8 頁；`test_lvgl_studio` **17 passed**（加 regression assertions：home scroll／count bind、timer ids、settings binds/固件IDF、C scroll lines）；WebMaster **410 passed／1 skipped**；host **46/46**；fresh incremental build 成功（1.6 MB），OTA `af1a3730…`、`ota-20261220-184750` 成功；真機 `launcher` 7 widgets/9 → 8 頁都載入 errors0；pixel_controller widgets 42→46（timer 4 fields）、settings widgets 4→8（new cards）。未 push。

@@ -78,7 +78,10 @@
         "x": 17,
         "y": 10,
         "font": "zh",
-        "color": "0x3DDC97"
+        "color": "0x3DDC97",
+        "bind": {
+          "text": "state:ui.pages.count"
+        }
       },
       {
         "type": "label",

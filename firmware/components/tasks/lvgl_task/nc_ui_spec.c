@@ -1644,7 +1644,14 @@ static lv_obj_t *build_node(const cJSON *node, lv_obj_t *parent, const char *whe
         lv_obj_set_pos(o, x, y);
         lv_obj_set_size(o, jint(node, "w", 100), jint(node, "h", 40));
         apply_obj_style(o, node);
-        lv_obj_set_scrollable(o, false);
+        // 2026-12-20：RenderDock home menu 用 generic obj scroll:true（舊 list widget 除外）。
+        const cJSON *scroll = cJSON_GetObjectItemCaseSensitive(node, "scroll");
+        const bool scroll_ok = cJSON_IsTrue(scroll);
+        lv_obj_set_scrollable(o, scroll_ok);
+        if (scroll_ok) {
+            lv_obj_set_scroll_dir(o, LV_DIR_VER);
+            lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_OFF);
+        }
         const cJSON *on_press = cJSON_GetObjectItemCaseSensitive(node, "on_press");
         if (on_press != NULL) {
             lv_obj_set_clickable(o, true);
@@ -3270,6 +3277,28 @@ static void flow_sync_current(void)
     }
 }
 
+static void flow_wifi_sync(void)
+{
+    if (strcmp(s_page_id, "settings") != 0) return;
+    bool on = false;
+    (void)nc_ui_key_bool("net.wifi.enable", &on);
+    const uint32_t col = on ? 0x3DDC97u : 0x8B95A8u;
+    flow_text("wifi_badge_txt", on ? "Wi-Fi ON" : "Wi-Fi OFF");
+    flow_text_color("wifi_badge_txt", col);
+    lv_obj_t *badge = find_widget("wifi_badge");
+    if (badge != NULL) {
+        lv_obj_set_style_bg_color(badge, lv_color_hex(col), 0);
+        lv_obj_set_style_border_color(badge, lv_color_hex(col), 0);
+    }
+    flow_text("wifi_sw_txt", on ? "ON" : "OFF");
+    flow_text_color("wifi_sw_txt", col);
+}
+
+void nc_ui_flow_wifi_sync(void)
+{
+    flow_wifi_sync();
+}
+
 static void flow_page_loaded(const char *id)
 {
     s_flow_edit_code = FLOW_EDIT_NONE;
@@ -3278,6 +3307,8 @@ static void flow_page_loaded(const char *id)
         flow_now_sync();
     } else if (strcmp(id, "remote") == 0) {
         flow_remote_sync();
+    } else if (strcmp(id, "settings") == 0) {
+        flow_wifi_sync();
     }
 }
 

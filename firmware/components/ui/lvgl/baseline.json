@@ -27,14 +27,14 @@
     "bindings.json": "9a12cb9a153815a27778676a4e43300f266d88409abf9ba6547d89760dc794bf",
     "osd.json": "96b024d8125c049291a1de8afd000b90a7ce7fdf00cf6169d858b1370d5e3738",
     "theme_dark.json": "fe33709f5db592104184d095e87e5474ae9a6226ea1c1d91fff5a96ca9a52811",
-    "pages/launcher.json": "78a2eaa86dfa66acccd9c5eb0779d375ca260004b6a2ad0fbbf90566a86889e1",
+    "pages/launcher.json": "1552bedd09746a4516ee93c9b741275483781e9211a21cf68bd06f7780ab509c",
     "pages/now_setting.json": "339f00e0b86955d181a2e0b6bbfda084cbf2eb28d679d0aea6050f1ebb1fc9ea",
-    "pages/pixel_controller.json": "1f8929bec7efa29c0b1d9ce59993f806bbcb90681b61c0dd538024ad1ab17e3d",
+    "pages/pixel_controller.json": "b4189fce0fdcfc11ca19f97296e27e6734ffc31710890ea80ca74f046070e68c",
     "pages/pixel_lab_apa.json": "616cedd3f0be114c6d896133bd64c5ac626c48c5c462f7b82a45f97fd5dfb320",
     "pages/pixel_lab_pca.json": "fa92aeb43ff63f3f14888e3086892f8293ed136e632cd98028a415f8a1d923ea",
     "pages/pixel_lab_rgb.json": "c2edb07a586d3f1445c596812f00f6e2ed32a672e20ef92084f75ad9a9ec004f",
     "pages/remote.json": "6b1f94442bf5ea1e8bb04eb1e79cfd7a237b85161ba874c90dc38d7855305c85",
-    "pages/settings.json": "8982ac92855892a94752c4481d205e070f1a3975e4aaff3cea293c8bc2c287f9"
+    "pages/settings.json": "4549ae0f55945bd7f2f1aee63326d7ca977bbcdf93307090047693df35ee46f0"
   },
   "fonts": {
     "zh": {

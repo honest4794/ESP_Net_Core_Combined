@@ -737,7 +737,8 @@
                 "text": "倒數中",
                 "font": "zh_s",
                 "color": "0x42C2FF",
-                "align": "center"
+                "align": "center",
+                "id": "timer_chip"
               }
             ]
           },
@@ -747,7 +748,8 @@
             "x": 10,
             "y": 13,
             "font": "numM",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "timer_val"
           },
           {
             "type": "obj",
@@ -759,7 +761,8 @@
               "bg": "0x1F242C",
               "radius": 2,
               "border": 0
-            }
+            },
+            "id": "timer_track"
           },
           {
             "type": "obj",
@@ -773,7 +776,8 @@
               "border": 0,
               "bg2": "0x42C2FF",
               "grad": "hor"
-            }
+            },
+            "id": "timer_bar"
           }
         ]
       }
