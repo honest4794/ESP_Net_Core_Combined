@@ -68,20 +68,6 @@ static inline int nc_enc_steps_div(int counts, int *acc, int steps)
     return out;
 }
 
-// 同上，但處理「快速轉完後反方向」的餘數（純函式；host test）。
-// 例子：右轉完剩 acc=3，即刻左轉 -4：舊算法 t=-1 → 0 步，要再轉一格先有
-// -1（用家會覺「反方向唔得，要大格先轉」）。反方向的第一批 count 開始時
-// 清走舊方向餘數，令下一個 detent 即時出 -1；同方向照保留餘數唔丟。
-static inline int nc_enc_steps_div_dir(int counts, int *acc, int steps, int *dir)
-{
-    if (counts != 0) {
-        const int d = (counts > 0) ? 1 : -1;
-        if (*dir != 0 && d != *dir) *acc = 0;
-        *dir = d;
-    }
-    return nc_enc_steps_div(counts, acc, steps);
-}
-
 esp_err_t nc_enc_drv_install(const nc_enc_drv_cfg_t *cfg);
 void      nc_enc_drv_uninstall(void);
 bool      nc_enc_drv_ready(void);
