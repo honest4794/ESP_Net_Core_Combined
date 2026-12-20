@@ -816,3 +816,17 @@ def test_firmware_focus_navigation_clamps_at_list_edges():
     assert "% s_nnav" not in fn, "focus_next 仍然 wrap 去另一端"
     assert "if (next < 0)" in fn and "next = 0;" in fn
     assert "next = s_nnav - 1;" in fn
+
+
+def test_firmware_first_focus_frame_is_laid_out_and_restored_before_draw():
+    """page.back／build 第一幀：先用 layout，再以還原 focus 直接畫框（唔經 focus 0 動畫）。"""
+    repo = Path(__file__).resolve().parents[3]
+    src = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+           "nc_ui_spec.c").read_text(encoding="utf-8")
+    bp = src[src.index("static bool build_page("):src.index("static const nc_ui_page_src_t")]
+    assert bp.index("lv_obj_update_layout(lv_screen_active())") < bp.index("focus_apply();")
+    assert bp.index("load_nav(page)") < bp.index("s_pending_focus >= 0") < bp.index("focus_apply();")
+    assert bp.index("s_focus_no_anim = true;") < bp.index("focus_apply();")
+    pb = src[src.index("bool nc_ui_page_back(void)"):src.index("const char *nc_ui_page_current(void)")]
+    assert pb.index("s_pending_focus =") < pb.index("nc_ui_load_page(id)")
+    assert "s_focus_no_anim" in src

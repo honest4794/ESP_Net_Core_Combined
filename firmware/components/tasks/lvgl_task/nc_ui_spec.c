@@ -290,6 +290,8 @@ static long      s_action_size;
 static char      s_history[8][24];               // page 返回棧
 static int       s_history_focus[8];             // 對應 s_history：離開時嘅 nav focus index
 static int       s_history_n;
+static int       s_pending_focus = -1;           // page.back：load 前先放返入去，避免首幀 focus 0
+static bool      s_focus_no_anim;                // build／restore：第一幀要即刻到位，唔好由 0 動畫滑去
 
 // 具名 action 綁定（可以有 arg，例如 page.enter "settings"）
 #define UI_MAX_ACTION_BINDS 24
@@ -1947,18 +1949,22 @@ static void list_frame_place(lv_obj_t *row, bool animate)
 // 每一步都會跟住郁。舊做法 `lv_obj_scroll_to_view` 只保證「已經 visible」的
 // 行唔再捲：由底部向上行，焦點會連續幾步停喺同一 scroll offset，睇落就係
 // 「落到去但捲唔返上」。注意 row 的 y 係 parent content 座標，唔受 scroll 影響。
-static void list_scroll_focus(lv_obj_t *o)
+static void list_scroll_focus(lv_obj_t *o, bool animate)
 {
     lv_obj_t *p = (o != NULL) ? lv_obj_get_parent(o) : NULL;
-    if (p == NULL || !s_use_list_frame) {
-        if (p != NULL) lv_obj_scroll_to_view(o, LV_ANIM_ON);
+    if (p == NULL) {
+        return;
+    }
+    const lv_anim_enable_t an = animate ? LV_ANIM_ON : LV_ANIM_OFF;
+    if (!s_use_list_frame) {
+        lv_obj_scroll_to_view(o, an);
         return;
     }
     const lv_coord_t vh = lv_obj_get_height(p);
     const lv_coord_t rh = lv_obj_get_height(o);
     lv_coord_t target = lv_obj_get_y(o) - (vh - rh) / 2;
     if (target < 0) target = 0;
-    lv_obj_scroll_to_y(p, target, LV_ANIM_ON);
+    lv_obj_scroll_to_y(p, target, an);
 }
 
 static void focus_apply(void)
@@ -1988,9 +1994,9 @@ static void focus_apply(void)
     }
     lv_obj_t *o = (s_edit_obj != NULL) ? s_edit_obj : s_nav[s_nav_focus];
     if (s_use_list_frame && s_edit_obj == NULL) {
-        list_frame_place(o, true);
+        list_frame_place(o, !s_focus_no_anim);
         if (lv_obj_get_parent(o) != NULL) {
-            list_scroll_focus(o);
+            list_scroll_focus(o, !s_focus_no_anim);
         }
         return;
     }
@@ -1998,9 +2004,13 @@ static void focus_apply(void)
         (s_edit_obj != NULL || s_flow_edit_code != 0) ? resolve_color("warning", "warning")
                    : (s_focus_color_set ? s_focus_color
                                         : resolve_color("primary", "primary")), 0);
-    focus_anim_start(o);
+    if (s_focus_no_anim) {
+        focus_anim_cb(o, 1000);       // 第一幀就要完整個框，唔好由 0 淡入
+    } else {
+        focus_anim_start(o);
+    }
     if (lv_obj_get_parent(o) != NULL) {
-        lv_obj_scroll_to_view(o, LV_ANIM_ON);    // 跟設計稿：focus 捲動有過場
+        lv_obj_scroll_to_view(o, s_focus_no_anim ? LV_ANIM_OFF : LV_ANIM_ON);
     }
 }
 
@@ -2083,6 +2093,7 @@ static bool build_page(const char *json, size_t len, const char *src, bool from_
         nc_ui_registry_set_category("");
     }
     page_reset();
+    s_focus_no_anim = false;
     s_use_list_frame = (strcmp(pid, "launcher") == 0);
     s_cp_page = (strcmp(pid, "pixel_controller") == 0);
     const char *fc = jstr(page, "focus_color");
@@ -2107,6 +2118,16 @@ static bool build_page(const char *json, size_t len, const char *src, bool from_
         s_update_every = 20;
     }
     load_nav(page);
+    if (s_pending_focus >= 0) {
+        if (s_nnav > 0) {
+            int want = s_pending_focus;
+            if (want >= s_nnav) want = s_nnav - 1;
+            s_nav_focus = want;
+        }
+        s_pending_focus = -1;
+    }
+    s_focus_no_anim = true;
+    lv_obj_update_layout(lv_screen_active());   // scroll 範圍／row coords 未計好之前 scroll_to_y 會 clamp 0
     focus_apply();
 
     if (s_page != NULL) {
@@ -2118,8 +2139,10 @@ static bool build_page(const char *json, size_t len, const char *src, bool from_
     nc_cp_on_page_loaded(pid);
     flow_page_loaded(pid);
     if (!s_cp_page) {
+        lv_obj_update_layout(lv_screen_active()); // flow 改完 text／visibility 後重新 layout
         focus_apply();                     // flow 改完 style 之後再畫一次 focus（開機首頁都要）
     }
+    s_focus_no_anim = false;
     s_loaded = true;
     s_from_fat = from_fat;
     s_loads++;
@@ -2681,14 +2704,12 @@ bool nc_ui_page_back(void)
     const int restore_focus = s_history_focus[back_n];
     snprintf(id, sizeof(id), "%s", s_history[back_n]);
     s_history_n = back_n;
+    s_pending_focus = (restore_focus >= 0) ? restore_focus : -1;
     const int n = nc_ui_load_page(id);
     if (n <= 0) {
+        s_pending_focus = -1;
         ESP_LOGE(TAG, "page.back %s 失敗", id);
         return false;
-    }
-    if (restore_focus >= 0 && restore_focus < s_nnav) {
-        s_nav_focus = restore_focus;
-        focus_apply();
     }
     ESP_LOGI(TAG, "page.back → %s（history %d, focus %d）", id, s_history_n, s_nav_focus);
     return true;

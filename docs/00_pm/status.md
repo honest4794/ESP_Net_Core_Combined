@@ -25647,3 +25647,12 @@ records CRC。原本 §7.781 嘅限制不變。
 - **上板驗證**（fw `b8f80ea3-dirty`／app `f4c9b873`／idf=v6.1.1，線材已調好）：順時針3→逆時針3：log `trigger: ENC hw delta=±1 → 0x1401 → nctx` → `hw_action: HW_CTL enc_delta=±1` → `display: ENC delta=±1`，pos 0→3→0、focus 0→3→0、errors0；`nctx.frames 0→6`／`reads 6`、`remote=0`（同核）、`slot_full=0`、`crc_err=0`、`bad_hdr=0`。
 - **按鍵**：實體 confirm → Pixel 控制；短 back → launcher；頁面 VBTN confirm 再入 Pixel 控制，再由實體長按 back → `enc_home → nctx → launcher`；`errors0`。全測試後 `nctx.frames=16`、`reads=16`、`remote=0`、`peak=2`。
 - **測試／Build**：host **46/46**、WebMaster **411 passed／1 skipped**、`ui_spec` 8 pages 0 error；OTA `05516e97…`（2,246,144 B，44.03s／`ota-20261220-225559`）。之前 clamp 修正保留；冇改 hardware／wiring 設定。
+
+### 7.843 2026-12-20（主頁第一幀 focus 框：先 layout、page.back 先放返 restore focus；build／restore 唔用動畫）
+
+- **用家**：入主頁第一瞬間（包括開機、由子頁退出返嚟）冇正確顯示選定框。
+- **重現**：用頁面 `${focus=5}` 入 `now_setting` 再 back：`display.ui.focus` 已經係 5，但 `scroll_y` 一直 0（1.5 s 後都冇捲去 124）→ 焦點框喺摺起範圍外，睇落冇咗／錯位。
+- **根因**：`build_page()` 喺 LVGL layout 前 `focus_apply()` → `lv_obj_scroll_to_y()` 仲未有 scroll 範圍，被 clamp 0；page.back 又先 load 預設 focus0，之後才 `s_nav_focus=restore; focus_apply()` → 第一幀先畫 focus0，再用 160ms 動畫滑去記住嘅行。
+- **修正**：`build_page` 喺 `focus_apply` 前 `lv_obj_update_layout(lv_screen_active())`（flow text／visibility 後再做一次）；`nc_ui_page_back` 用 one-shot `s_pending_focus` 喺 build 第一次 `focus_apply` 前設返 restore index；build／restore 第一輪用 `s_focus_no_anim` → frame 直接到位、scroll `LV_ANIM_OFF`、非 list outline 直接 100%（之後正常旋轉仍保留動畫）。
+- **上板驗證**（fw `16997083-dirty`／app `da35adc3`／idf=v6.1.1）：修後同一流程 back 後 **第一個讀值 0 ms 已經 focus=5、scroll_y=124**，之後全部 sample 維持 124、errors0；開機 launcher focus0／scroll0／errors0。
+- **測試／Build**：host **46/46**、WebMaster **412 passed／1 skipped**、`test_lvgl_studio` 19（加 layout 次序、pending restore 源碼閘）、`ui_spec` 8 pages 0 error；OTA `9773c6e7ce48…`（2,246,320 B，44.04s／`ota-20261220-230814`）。
