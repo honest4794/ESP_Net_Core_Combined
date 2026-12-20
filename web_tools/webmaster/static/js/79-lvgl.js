@@ -354,6 +354,7 @@ window.LvglStudio = (function () {
     if (LV.pageId === "now_setting") return nowFlow().edit;
     if (LV.pageId === "remote") return remoteFlow().edit;
     if (LV.pageId === "pixel_lab_pca") return pcaFlow().edit;
+    if (LAB_PAGES.includes(LV.pageId)) return labFlow(LV.pageId).edit;
     return null;
   }
   // 換頁（包括返回主頁）＝所有頁面層 editing 收返起；唔好帶去下一頁。
@@ -699,15 +700,22 @@ window.LvglStudio = (function () {
 
   // PixelLab RGB／APA 模擬：旋鈕即改 selected index（00..15＋16＝全部，初始 16），
   // 一有操作就轉「運行中」並顯示示範呼吸／選中值（舊頁資料由 PixelLabTask 餵）。
+  // 目標清單用總線代表：RGB 3 條、APA 2 條（跟 subtitle 路線數）。
   const LAB_PAGES = ["pixel_lab_rgb", "pixel_lab_apa"];
   const LAB_ACCENTS = { pixel_lab_rgb: "0x3DDC97", pixel_lab_apa: "0xB18CFF" };
-  const LAB_BAR_W = 264;
+  const LAB_TARGETS = {
+    pixel_lab_rgb: ["BUS 0", "BUS 1", "BUS 2"],
+    pixel_lab_apa: ["BUS 0", "BUS 1"],
+  };
+  const LAB_BAR_W = 72;
   function labFlow(pageId) {
     let s = LV.simFlows[pageId];
     if (!s) s = LV.simFlows[pageId] = {
-      index: 16, status: "待機", base: 0, sel: 0,
+      target: 0, index: 16, status: "待機", base: 0, sel: 0, edit: null,
     };
     if (!Number.isInteger(s.index) || s.index < 0 || s.index > 16) s.index = 16;
+    if (!Number.isInteger(s.target) || s.target < 0 ||
+        s.target >= (LAB_TARGETS[pageId] || []).length) s.target = 0;
     return s;
   }
   function syncLabDoc(pageId) {
@@ -729,17 +737,40 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "lab_sel_fill");
     if (n) n.w = Math.round(LAB_BAR_W * s.sel / 100);
     const accent = LAB_ACCENTS[pageId] || "0x3DDC97";
+    const targets = LAB_TARGETS[pageId] || [];
+    for (let i = 0; i < targets.length; i++) {
+      const row = fwNodeById(doc, `lab_tgt_${i}`);
+      const sel = i === s.target;
+      if (row?.style) {
+        row.style.bg = accent;
+        row.style.opa = sel ? 20 : 0;
+        row.style.border = sel ? 1 : 0;
+        row.style.border_color = accent;
+        row.style.border_opa = 60;
+      }
+      const txt = fwNodeById(doc, `lab_tgt_${i}_txt`);
+      if (txt) txt.color = sel ? accent : "0xE9EEF7";
+    }
     for (let i = 0; i < 16; i++) {
       const dot = fwNodeById(doc, `lab_dot_${i}`);
       if (dot?.style) dot.style.bg = (isAll || i === s.index) ? accent : "0x3D4858";
     }
+  }
+  function labStepTarget(pageId, delta) {
+    const s = labFlow(pageId);
+    const count = (LAB_TARGETS[pageId] || []).length;
+    if (!count) return;
+    s.target = wrapIndex(s.target + delta, count);
+    s.status = s.edit ? "調整中" : "運行中";
+    syncLabDoc(pageId);
+    refreshFwSim();
   }
   function labStepIndex(pageId, delta) {
     const s = labFlow(pageId);
     const seq = [...Array.from({ length: 16 }, (_, i) => i), 16];
     const pos = Math.max(0, seq.indexOf(s.index));
     s.index = seq[wrapIndex(pos + delta, seq.length)];
-    s.status = "運行中";
+    s.status = s.edit ? "調整中" : "運行中";
     s.base = 42;
     s.sel = 100;
     syncLabDoc(pageId);
@@ -2319,9 +2350,11 @@ window.LvglStudio = (function () {
       if (s.edit === "output") { pcaStepOutput(delta * 128); return true; }
       return false;
     }
-    if (LAB_PAGES.includes(LV.pageId) && id === "idx_box") {
-      labStepIndex(LV.pageId, delta);
-      return true;
+    if (LAB_PAGES.includes(LV.pageId)) {
+      const s = labFlow(LV.pageId);
+      if (s.edit === "targets") { labStepTarget(LV.pageId, delta); return true; }
+      if (s.edit === "index") { labStepIndex(LV.pageId, delta); return true; }
+      return false;
     }
     return false;
   }
@@ -2381,6 +2414,23 @@ window.LvglStudio = (function () {
       refreshFwSim();
       return true;
     }
+    if (LAB_PAGES.includes(LV.pageId)) {
+      const s = labFlow(LV.pageId);
+      if (s.edit) {
+        s.edit = null;
+        s.status = "運行中";
+        syncLabDoc(LV.pageId);
+        refreshFwSim();
+        return true;
+      }
+      if (id === "lab_targets") s.edit = "targets";
+      else if (id === "idx_box") s.edit = "index";
+      else return false;
+      s.status = "調整中";
+      syncLabDoc(LV.pageId);
+      refreshFwSim();
+      return true;
+    }
     return false;
   }
   // back 喺第二層 = 退出調整（舊 nav.exit()：唔 rollback 已改值）；第一層交 goBack()。
@@ -2406,6 +2456,15 @@ window.LvglStudio = (function () {
       s.edit = null;
       s.status = "運行中";
       syncPcaDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LAB_PAGES.includes(LV.pageId)) {
+      const s = labFlow(LV.pageId);
+      if (!s.edit) return false;
+      s.edit = null;
+      s.status = "運行中";
+      syncLabDoc(LV.pageId);
       refreshFwSim();
       return true;
     }

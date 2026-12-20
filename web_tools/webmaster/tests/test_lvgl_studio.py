@@ -456,8 +456,8 @@ def test_renderdock_simulator_flow_wiring():
         },
         "pixel_lab_pca": {"pca_scan": "pca.scan"},
         # 舊 SimplePage：轉動已套用；confirm 只係確認同一個 index（唔可以再 +1）。
-        "pixel_lab_rgb": {"idx_box": "lab.commit"},
-        "pixel_lab_apa": {"idx_box": "lab.commit"},
+        "pixel_lab_rgb": {"idx_box": "lab.commit", "lab_apply": "lab.commit"},
+        "pixel_lab_apa": {"idx_box": "lab.commit", "lab_apply": "lab.commit"},
     }
     wanted_nav_all = {
         "settings": ["wifi_sw"],
@@ -467,8 +467,8 @@ def test_renderdock_simulator_flow_wiring():
         "remote": ["remote_node_list", "btn_0", "btn_1", "btn_2", "btn_3", "btn_4"],
         "pixel_lab_pca": ["pca_targets", "pca_channel_txt", "pca_output_txt",
                           "pca_scan"],
-        "pixel_lab_rgb": ["idx_box"],
-        "pixel_lab_apa": ["idx_box"],
+        "pixel_lab_rgb": ["lab_targets", "idx_box", "lab_apply"],
+        "pixel_lab_apa": ["lab_targets", "idx_box", "lab_apply"],
     }
     for page, wanted in checks.items():
         doc = load(page)
@@ -489,6 +489,8 @@ def test_renderdock_simulator_flow_wiring():
                         "now_sel_panel": ["sel_ff"]},
         "remote": {"remote_node_list": ["node_0", "node_1", "node_2"]},
         "pixel_lab_pca": {"pca_targets": ["tgt_0", "tgt_1", "tgt_2"]},
+        "pixel_lab_rgb": {"lab_targets": ["lab_tgt_0", "lab_tgt_1", "lab_tgt_2"]},
+        "pixel_lab_apa": {"lab_targets": ["lab_tgt_0", "lab_tgt_1"]},
     }
     for page, groups in grouped.items():
         doc = load(page)
@@ -585,11 +587,13 @@ def test_renderdock_pwm_visual_details():
 
 
 def test_renderdock_led_pages_h_style():
-    """RGB／APA 跟 PWM H 版同一套語言：大字 index 16（16＝全部）＋16 點索引＋
-    底部呼吸／選中 bar，冇百分比讀數；各有自己 accent（RGB 綠／APA 紫）。"""
+    """RGB／APA 同 PWM H 版一樣係雙卡：左卡 BUS target（RGB 3／APA 2）＋套用，
+    右卡大字 index 16＝全部、16 點索引、底部呼吸／選中 bar（冇 %）。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
-    for page, accent in (("pixel_lab_rgb", "0x3DDC97"), ("pixel_lab_apa", "0xB18CFF")):
+    cases = (("pixel_lab_rgb", "0x3DDC97", ["BUS 0", "BUS 1", "BUS 2"]),
+             ("pixel_lab_apa", "0xB18CFF", ["BUS 0", "BUS 1"]))
+    for page, accent, targets in cases:
         doc = json.loads((root / "fw" / f"{page}.json").read_text(encoding="utf-8"))
         by_id = {}
         stack = [doc["root"]]
@@ -599,39 +603,60 @@ def test_renderdock_led_pages_h_style():
                 assert n["id"] not in by_id, f"{page}: id 重複 {n['id']}"
                 by_id[n["id"]] = n
             stack.extend(n.get("children") or [])
+        # 左卡 target：跟 PWM 同一個 104×168 玻璃卡，BUS rows 用 page accent。
+        assert (by_id["lab_left_card"]["x"], by_id["lab_left_card"]["y"],
+                by_id["lab_left_card"]["w"], by_id["lab_left_card"]["h"]) == (12, 42, 104, 168)
+        tg = by_id["lab_targets"]
+        assert (tg["x"], tg["y"], tg["w"], tg["h"]) == (4, 24, 96, 92)
+        assert [c["id"] for c in tg["children"]] == [f"lab_tgt_{i}" for i in range(len(targets))]
+        for i, text in enumerate(targets):
+            assert by_id[f"lab_tgt_{i}_txt"]["text"] == text
+            assert by_id[f"lab_tgt_{i}_txt"]["x"] == 8 and by_id[f"lab_tgt_{i}_txt"]["y"] == 6
+            assert by_id[f"lab_tgt_{i}"]["y"] == i * 32
+        assert by_id["lab_tgt_0"]["style"]["opa"] == 20
+        assert by_id["lab_tgt_1"]["style"]["opa"] == 0
+        assert by_id["lab_apply"]["on_press"] == "lab.commit"
+        assert by_id["lab_apply_lbl"]["text"] == "套用"
+        # 右卡：跟 PWM H 同一個 184×168 panel（x124,y42）。
         assert (by_id["lab_panel"]["x"], by_id["lab_panel"]["y"],
-                by_id["lab_panel"]["w"], by_id["lab_panel"]["h"]) == (12, 42, 296, 188)
+                by_id["lab_panel"]["w"], by_id["lab_panel"]["h"]) == (124, 42, 184, 168)
         idx = by_id["lab_index_txt"]
         assert idx["font"] == "numXL" and idx["text"] == "16"
-        assert idx["align"] == "center" and (idx["dx"], idx["dy"]) == (0, -40)
+        assert idx["align"] == "center" and (idx.get("dx", 0), idx["dy"]) == (0, -26)
         assert by_id["lab_index_total_txt"]["text"] == ""
         assert (by_id["idx_box"]["x"], by_id["idx_box"]["y"],
-                by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (28, 66, 264, 98)
+                by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (128, 64, 176, 124)
         for i in range(16):
             dot = by_id[f"lab_dot_{i}"]
-            assert (dot["x"], dot["y"], dot["w"], dot["h"]) == (86 + 8 * i, 114, 4, 4)
+            assert (dot["x"], dot["y"], dot["w"], dot["h"]) == (30 + 8 * i, 118, 4, 4)
             assert dot["style"]["bg"] == accent
+        assert by_id["lab_io_txt"]["text"] == "IO —"
         assert by_id["lab_badge"]["style"]["bg"] == accent
         assert by_id["lab_breath_fill"]["style"]["bg"] == accent
         assert by_id["lab_sel_fill"]["style"]["bg"] == accent
         assert by_id["lab_breath_fill"]["w"] == 0 and by_id["lab_sel_fill"]["w"] == 0
         assert "lab_breath_pct" not in by_id and "lab_sel_pct" not in by_id
-        assert by_id["breath_bar"]["w"] == 264 and by_id["sel_bar"]["w"] == 264
+        assert by_id["breath_bar"]["w"] == 72 and by_id["sel_bar"]["w"] == 72
+        assert by_id["breath_bar"]["y"] == 161 and by_id["sel_bar"]["y"] == 161
 
         html = (root / "pages" / f"{page}.html").read_text(encoding="utf-8")
-        for token in ("選取 INDEX", "呼吸", "選中", "num mono", "class=\"dots\"",
-                      "class=\"track\"", "data-nav", "/ 16"):
+        for token in ("目標", "套用", "選取 INDEX", "h-read", "h-num", "h-rail",
+                      "class=\"track\"", "data-nav"):
             assert token in html, f"{page}.html 缺少 {token!r}"
+        assert all(t in html for t in targets)
+        assert html.count("BUS ") == len(targets)
         assert html.count('class="track"') == 2
-        assert '<span class="num mono">16</span>' in html
-        assert 'class="total mono" hidden' in html
+        assert '<span class="h-num mono">16</span>' in html
+        assert 'class="h-total mono" hidden' in html
         assert html.count('<b class="on"></b>') == 16
         assert html.count('<b></b>') == 0
 
     js = (repo / "web_tools" / "webmaster" / "static" / "js" /
           "79-lvgl.js").read_text(encoding="utf-8")
     lab_js = js[js.index("const LAB_PAGES"):js.index("function runLabAction")]
-    assert "index: 16" in lab_js
-    assert "isAll" in lab_js
-    assert 'lab_index_total_txt' in lab_js
+    assert "index: 16" in lab_js and "target: 0" in lab_js
+    assert "LAB_TARGETS" in lab_js and "LAB_BAR_W = 72" in lab_js
+    assert "labStepTarget" in lab_js
+    assert 'id === "lab_targets"' in js
+    assert "lab_index_total_txt" in lab_js
     assert "lab_breath_pct" not in lab_js

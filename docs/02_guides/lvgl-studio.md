@@ -196,14 +196,16 @@ web_tools/ui_design/targets/<項目>/
     `/ 16` 隱藏、大字置中），旋轉一圈 16→00..15→16；單選只亮所選點。
     掃描中按鈕轉「掃描中...」、badge「掃描中」。
     **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、DIP／die 全部。
-  - `pixel_lab_rgb`／`apa` 跟返舊 `SimplePage`：冇第二層，旋鈕**轉動即套用**；
-    confirm 係冪等確認（唔再加 index）。兩頁套用 PWM H 版型：full-width panel
-    x12,y42,w296,h188＋accent rail；header `選取 INDEX`／`IO —`；48px `numXL`
-    index 00..15＋**16＝全部（初始 16）**（單選 dx=-10、全部 dx=0）；16 點索引
-    x86+8i,y114（選中 accent／其餘 `0x3D4858`）；y96 分隔線；`idx_box` x28,y66,
-    w264,h98。下面 `呼吸`／`選中` 兩條 264×5 bar 保留操作回饋；**拎走百分比**
-    （`lab_breath_pct`／`lab_sel_pct`）；`/ 16` 單選先顯示。index 一圈
-    16→00..15→16；RGB accent `0x3DDC97`、APA `0xB18CFF`。
+  - `pixel_lab_rgb`／`apa` 也套 PWM H **雙卡**版型：左卡 104×168（x12,y42）＝`目標`＋
+    BUS rows（RGB 3 條 `BUS 0..2`／APA 2 條 `BUS 0..1`，用總線代表）＋底部 `套用`
+    （`lab_apply`，on_press `lab.commit`）；右卡 184×168（x124,y42）＝accent rail、
+    `選取 INDEX`／`IO —`、48px `numXL` index 00..15＋**16＝全部（初始 16）**
+    （單選 dx=-10／全部 dx=0、dy=-26）、16 點索引 x30+8i,y118、y100 分隔線；
+    focus `idx_box` x128,y64,w176,h124。底部 `呼吸`／`選中` 兩條 72×4 bar
+    （x12／x100、y161）保留操作回饋；**冇 %**（`lab_breath_pct`／`lab_sel_pct` 拎走）。
+    RGB accent `0x3DDC97`、APA `0xB18CFF`。`nav`＝`lab_targets`／`idx_box`／`lab_apply`；
+    三頁而家同樣兩段式：confirm 入 `目標`／index 先旋鈕改（目標圈 BUS、index 一圈
+    16→00..15→16），confirm／back 收返第一層；confirm `套用` 才 `lab.commit`。
     `settings` 嘅 Wi-Fi、`now_setting` 開關、各頁掣／掃描都係 confirm 即做（冇 editing）。
   - 實作：`79-lvgl.js` 的 `simSpecialRotary`／`simPreConfirm`／`simPreBack` 管 page
     flow；wasm 新增 `sim_set_edit(1/0)` export 令非 slider 都有真琥珀框；換頁

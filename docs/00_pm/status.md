@@ -25437,3 +25437,14 @@ records CRC。原本 §7.781 嘅限制不變。
   - `79-lvgl.js`：`labFlow.index` 預設 16、合法 0..16（越界回 16）；`labStepIndex` 一圈 16→00..15→16；`syncLabDoc` 加 `isAll`（大字 dx、total 隱藏、16 點全亮）、bar 寬 264、移除 pct code；`?v=20261220g→h`。無改 wasm（仍 `index_20261220c`／`numXL`）。
   - `fw/pixel_lab_rgb.json`／`pixel_lab_apa.json`＋HTML 同步；RGB／APA 保留原 accent（綠／紫）。
 - **測試**：新 `test_renderdock_led_pages_h_style`（panel 296×188、numXL 16、dx/dy、16 點位置／全部 accent、idx_box、兩 bar、無 pct、HTML hidden total／16 點、JS isAll／index 16）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB＋APA initial 16、ArrowRight→00、16→00 循環、dots、bars、focus、無 pageerror；截圖 `.devtmp/pixel_lab_rgb-h16-full.png`／`.devtmp/pixel_lab_apa-h16-full.png`。未 build firmware／未 OTA。
+
+### 7.823 2026-12-20（RenderDock RGB／APA 加目標 list＋套用；兩卡同 PWM H）
+
+- **用家要求**：RGB／APA 都可以加「目標」，用**總線**代表（問答確認）；三頁整到幾乎一樣，其他微調。
+- **改（RGB／APA 一齊）**：
+  - 變返 `pixel_lab_pca` 同款雙卡：左卡 104×168（x12,y42）`目標`＋BUS rows（RGB 3 條 `BUS 0..2`／APA 2 條 `BUS 0..1`，用各頁 accent）＋底部 `套用`（`lab_apply`, `on_press:"lab.commit"`）；右卡 `lab_panel` 184×168（x124,y42），同 H：caption `選取 INDEX`／`IO —`、48px `numXL` index（初始 16＝全部、dx0；單選 dx=-10；dy=-26）、16 點索引 x30+8i,y118、rule y100、`idx_box` x128,y64,w176,h124。
+  - 底部保留 `呼吸`／`選中` 兩條 72×4 bar（x12／x100、y161）作操作回饋，無 `%` 文字。
+  - `79-lvgl.js`：`labFlow.target` 預設 0；`LAB_TARGETS` RGB 3／APA 2；`labStepTarget`；`syncLabDoc` 更新 target 選中（accent bg／text）＋dots；`LAB_BAR_W=72`。
+  - **改用同 PWM 一樣兩段式**（因 3 個 nav item 唔可以再用舊「轉動即套用」）：`nav=[lab_targets,idx_box,lab_apply]`；confirm 入 `lab_targets` 或 `idx_box` edit（`labFlow.edit`，wasm 現成 `sim_set_edit` → amber 框），旋鈕改 BUS／index，confirm／back 收返第一層；`套用` 或 confirm `lab_apply` 行 `lab.commit`。`currentEditKind` 包 LAB pages。
+  - HTML 雙卡鏡像；targets 3/2、`套用`、`idx_box` wrapper、兩個 bar；script `?v=20261220i`。wasm 不變（仍 `index_20261220c`、M48/numXL）。
+- **驗證**：test 更新 `test_renderdock_simulator_flow_wiring`（lab nav 3＋grouped BUS targets）＋`test_renderdock_led_pages_h_style`（雙卡幾何、BUS rows、accent、bars 72、all/index、兩段式 JS static）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB／APA：target edit BUS 0→1、exit、index 16→00、套用 → bars 42/100、focus 1/3→2/3→3/3、無 pageerror；未 build firmware／未 OTA。
