@@ -125,6 +125,8 @@ void nc_ui_confirm(void);
 bool nc_ui_exit(void);
 void nc_ui_adjust(int delta);
 bool nc_ui_editing(void);
+// 診斷：目前 focus 所在 scroll container 的 y 偏移（-1 = 冇 container）。
+int  nc_ui_scroll_y(void);
 
 // RenderDock 的 ESP-NOW／remote UI flow（唔係 hardware backend；由 nc_ui_data action 轉入）。
 bool nc_ui_flow_action(const char *action, const char *arg);

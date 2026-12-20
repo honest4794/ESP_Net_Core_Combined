@@ -1313,7 +1313,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         "\"job\":{\"seq\":%u,\"x\":%u,\"y\":%u,\"w\":%u,\"h\":%u,\"bytes\":%u,\"ready\":%u}},"
         "\"ui\":{\"spec\":%d,\"src\":\"%s\",\"page\":\"%s\",\"theme\":\"%s\","
         "\"theme_mode\":\"%s\",\"font\":\"%s/%s\",\"pages\":%d,\"nav\":%d,"
-        "\"history\":%d,\"focus\":%d,\"editing\":%d,\"focus_id\":\"%s\",\"widgets\":%d,"
+        "\"history\":%d,\"scroll_y\":%d,\"focus\":%d,\"editing\":%d,\"focus_id\":\"%s\",\"widgets\":%d,"
         "\"espnow\":{\"ready\":%d,\"stage\":%d,\"err\":%d},"
         "\"bind\":%d,\"reloads\":%u,\"errors\":%u,\"events\":%u,"
         "\"selftest_pages\":%u,\"selftest_fails\":%u,\"selftest_left\":%u,"
@@ -1358,7 +1358,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         s_ui_spec ? ust.page_id : "-", s_ui_spec ? ust.theme : "-",
         s_ui_spec ? ust.theme_mode : "-",
         s_ui_spec ? ust.font_zh : "-", s_ui_spec ? ust.font_icon : "-",
-        ust.pages, ust.nav, ust.history,
+        ust.pages, ust.nav, ust.history, nc_ui_scroll_y(),
         ust.focus, ust.editing ? 1 : 0, ust.focus_id,
         ust.widgets,
         nc4_espnow_ready() ? 1 : 0, nc4_espnow_stage(), nc4_espnow_last_error(),

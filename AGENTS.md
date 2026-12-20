@@ -1709,3 +1709,5 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-20 | **PixelLab 三色 icon＋numeric glyph**：PCA amber/RGB green/APA purple 配對；選中通道 em dash 豆腐→`--`；lab index `---`；ui_spec 加 Montserrat coverage；OTA 9c87fe1b；17／410／46；未 push。status §7.835。 | lead（AI） |
 | 2026-12-20 | **numXL 4+ 位自動縮字**：pca_channel_val／lab_index_txt ≤3位48、4位28、5位22、6+16；flow_text auto-fit；placeholder 不變；OTA 317e6cf9；17／410／46；未 push。status §7.836。 | lead（AI） |
 | 2026-12-20 | **ESP-NOW 真機綁定**：nc4_espnow transport＋main 0x100E handler；remote scan 0x100D→peer 0x0011；bind 0x1016→USB check reply addr 0x9830；unbind→FFFF；rebind→0x9830；NVS bound cid reboot scan bound=1。WiFi memory tuning＋SPIRAM malloc threshold 0→h_int39.8K；OTA 193265a2。now_setting/fetch modes未接。17／410／46；未 push。status §7.837。 | lead（AI） |
+
+> **2026-12-20 launcher scroll-up 修正（§7.838）**：encoder 真方向有 -1 事件（非 driver）；launcher `scroll_to_view` 對仍 visible 的上方 row 唔捲。`list_scroll_focus()` 每步 `lv_obj_scroll_to_y` 置中，保留 `display.ui.scroll_y` 診斷；0→6 scroll 0/0/20/64/108/124/124，6→0 124/126/108/64/20/0/0。OTA 1f5912da。未 push。

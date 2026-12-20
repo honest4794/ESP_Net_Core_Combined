@@ -1943,6 +1943,24 @@ static void list_frame_place(lv_obj_t *row, bool animate)
     lv_anim_start(&a);
 }
 
+// launcher 的 focus 行要喺可視範圍中間（clamp 至 scroll 邊界），咁向下／向上
+// 每一步都會跟住郁。舊做法 `lv_obj_scroll_to_view` 只保證「已經 visible」的
+// 行唔再捲：由底部向上行，焦點會連續幾步停喺同一 scroll offset，睇落就係
+// 「落到去但捲唔返上」。注意 row 的 y 係 parent content 座標，唔受 scroll 影響。
+static void list_scroll_focus(lv_obj_t *o)
+{
+    lv_obj_t *p = (o != NULL) ? lv_obj_get_parent(o) : NULL;
+    if (p == NULL || !s_use_list_frame) {
+        if (p != NULL) lv_obj_scroll_to_view(o, LV_ANIM_ON);
+        return;
+    }
+    const lv_coord_t vh = lv_obj_get_height(p);
+    const lv_coord_t rh = lv_obj_get_height(o);
+    lv_coord_t target = lv_obj_get_y(o) - (vh - rh) / 2;
+    if (target < 0) target = 0;
+    lv_obj_scroll_to_y(p, target, LV_ANIM_ON);
+}
+
 static void focus_apply(void)
 {
     if (s_cp_page) {
@@ -1972,7 +1990,7 @@ static void focus_apply(void)
     if (s_use_list_frame && s_edit_obj == NULL) {
         list_frame_place(o, true);
         if (lv_obj_get_parent(o) != NULL) {
-            lv_obj_scroll_to_view(o, LV_ANIM_ON);
+            list_scroll_focus(o);
         }
         return;
     }
@@ -4280,6 +4298,16 @@ void nc_ui_adjust(int delta)
         return;
     }
     nc_ui_focus_next(delta);
+}
+
+int nc_ui_scroll_y(void)
+{
+    if (s_cp_active || s_nnav <= 0 || s_nav_focus < 0 || s_nav_focus >= s_nnav) {
+        return -1;
+    }
+    lv_obj_t *o = (s_edit_obj != NULL) ? s_edit_obj : s_nav[s_nav_focus];
+    lv_obj_t *p = (o != NULL) ? lv_obj_get_parent(o) : NULL;
+    return (p != NULL) ? (int)lv_obj_get_scroll_y(p) : -1;
 }
 
 bool nc_ui_editing(void)

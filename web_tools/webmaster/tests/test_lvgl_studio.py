@@ -595,6 +595,9 @@ def test_renderdock_simulator_flow_wiring():
     assert "nc4_espnow_peer_count()" in ui_spec_c and "nc4_espnow_scan()" in ui_spec_c
     assert "CONFIG_NETCORE_WIFI=y" in sdk and "CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0" in sdk
     assert "nc4_espnow_ready()" in (repo / "firmware/components/tasks/lvgl_task/nc_ui_data.c").read_text(encoding="utf-8")
+    # 2026-12-20：launcher 焦點置中捲動（唔用 scroll_to_view：向上時 visible 行會唔捲）。
+    assert "static void list_scroll_focus" in ui_spec_c and "lv_obj_scroll_to_y" in ui_spec_c
+    assert "nc_ui_scroll_y" in ui_spec_c
 
     # 2026-12-20 開機首頁首焦框 + 未初始化清單 0 行（唔假設 3／16）。
     assert "lv_obj_invalidate(s_list_frame);" in csrc

@@ -25604,3 +25604,11 @@ records CRC。原本 §7.781 嘅限制不變。
   - Reboot screen → scan → log `peer 0x0011 ... bound=1`（NVS 持久化）；ordinary 一直記得 master。
 - **限制／下一段**：`now_setting` 頁（radio peer 多選/套用）仍未有真 backend；`remote.fetch_list/fetch_details` 未接（mode list 查詢）。Reboot 後 peer 清單係 RAM（需重新 scan；間中以 bound=1 顯示）；UI 只顯示 3 個 slot（多過 3 的 peer count 仍顯示但未可 scroll list）；首次 scan 未必收到（可再按 scan）。
 - **驗證**：fresh build OK、OTA `193265a2…`／`ota-20261220-205645`；全部 8 頁 errors0；`ui_spec` PASS；`test_lvgl_studio` 17 passed（加 ESP-NOW wiring assertions）；WebMaster **410 passed／1 skipped**、host **46/46**。未 push。
+
+### 7.838 2026-12-20（「可以向下捲，唔可以向上捲」：encoder 好，係 launcher `scroll_to_view` 只郁 visible 以外）
+
+- **用家回報**：encoder 可以向下滾，但向上滾唔到。先 audit：今輪 commits **冇改過** `drv_enc`／PCNT／GPIO／wiring；只係之前暫時停 lvgl、boot-guard 安全模式期間 UI loop 唔行（已恢復）。
+- **真機**：`display.input.en=1 src=pcnt`；真硬體有 `display: ENC delta=-1 pos=0`（唔係 HW_CTL），所以反方向 encoder 係有數。加 `display.ui.scroll_y` 診斷（`nc_ui_scroll_y()`）量到真正問題：launcher `menu` 落到底 `scroll_y=124`，焦點 6→5→4→3 都仲係 `124`；去到 2→94、1→50、0→6/0 先開始捲。即 `lv_obj_scroll_to_view()` 見 row 仲 visible 就唔再捲；向下時每行越過底部所以會捲，向上就「焦點有行但畫面唔跟」。
+- **修正**：`nc_ui_spec.c` 新 `list_scroll_focus()`：launcher（`s_use_list_frame`）focus 每步用 `lv_obj_scroll_to_y(parent, row_y - (viewport-row_h)/2, LV_ANIM_ON)`，置中＋clamp 上下界；其他頁照用 `scroll_to_view`。`display.ui.scroll_y` 保留做日後診斷。
+- **真機驗證**（HW_CTL enc_delta ±1，每次 0.8 s）：由 0 下到 6，scroll 0→0→20→64→108→124→124；再由 6 上返 0，scroll 124→126→108→64→20→0→0。上下都每一步跟；`ui_spec` pages errors0、test_lvgl 17。
+- **Build/OTA**：`1f5912da…`／`ota-20261220-210928`。仍然係 memory slim 之後（h_int≈39.8K），OTA 唔使再停 lvgl。未 push。
