@@ -243,6 +243,12 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 #if NC_LVGL_FULL_MODE
     // FULL：LVGL 已經畫好整頁（px_map = LVGL 的單一 draw buffer）。
     // 交出去前一定要 copy 入 job slot：render 讀上一頁時，LVGL 可能已經畫下一頁。
+    if (s_ui_pending) {
+        // 起始頁未 build：呢個係 LVGL 預設空 screen 的首次 render，只用嚟
+        // 配置 draw buffer；唔好送落屏（否則 boot 黑幀後閃一頁白）。
+        lv_display_flush_ready(disp);
+        return;
+    }
     const int32_t vw = (int32_t)nc_tft_view_width();
     const int32_t vh = (int32_t)nc_tft_view_height();
     s_flush_calls++;
@@ -819,6 +825,14 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
 #endif
     lv_display_set_flush_cb(s_disp, flush_cb);
+    // LVGL 第一個 lv_timer_handler() 會 render 預設空 screen（default theme 係
+    // 白色），用嚟配置 draw buffer；下面會 discard 呢個 frame。為免任何路徑
+    // 意外送出白底，screen 一建立就先明確設成黑底（build_page 之後會按 page
+    // 的 root.style.bg 覆寫）。
+    if (lv_screen_active() != NULL) {
+        lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, 0);
+    }
 
     // 頁 ring（第一次開機建立；重啟時重用，避免同 render 的 lcd_out 搶所有權）。
     if (s_job_q == NULL) {
@@ -932,6 +946,8 @@ static void display_loop(void *arg)
             // 「第一次 render 才配置」的記憶體就位，第二個 tick 才建起始頁。
             // 否則建頁同 LVGL 首次配置撞在同一個 tick，重頁（pixel_controller）就會
             // 令 heap 見底（2026-12-10 實測 h_int 191 B、檔案操作全失敗）。
+            // 注意：呢個空 screen 只係用嚟配置，唔可以送落屏（下面會 discard），
+            // 否則 boot 黑色首幀之後會閃一頁 LVGL 預設白畫面。
             if (++s_ui_delay >= 2) {
                 s_ui_pending = false;
                 ui_build_page();
@@ -956,7 +972,17 @@ static void display_loop(void *arg)
         // PARTIAL 繪完：pack dirty 矩形入 slot，交 render；唔等完成（double buffer）。
         // 兩個 slot 都喺 render 手 → 保留 dirty，下圈併入更大矩形（背壓，唔掉頁）。
 #if !NC_LVGL_FULL_MODE
-        if (s_page_dirty && s_started) {
+        if (s_page_dirty && s_started && s_ui_pending) {
+            // 起始頁未 build：呢一幀只係 LVGL 預設空 screen 的首次 render
+            // （用嚟配置 draw buffer）。千萬唔好交落屏；清 dirty，保留
+            // s_force_full_band（build_page 後第一張正式頁會 full flush）。
+            portENTER_CRITICAL(&s_band_mux);
+            s_page_dirty = false;
+            s_dirty_x1 = (int32_t)nc_tft_view_width();
+            s_dirty_y1 = (int32_t)nc_tft_view_height();
+            s_dirty_x2 = -1; s_dirty_y2 = -1;
+            portEXIT_CRITICAL(&s_band_mux);
+        } else if (s_page_dirty && s_started) {
             const int32_t vw = (int32_t)nc_tft_view_width();
             const int32_t vh = (int32_t)nc_tft_view_height();
             const int si = page_claim_slot();

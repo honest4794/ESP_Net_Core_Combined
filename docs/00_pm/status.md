@@ -25682,3 +25682,15 @@ records CRC。原本 §7.781 嘅限制不變。
   - `tft_test` delay 總數預期 224／304 → **244／324**（含 settle 20ms）。
 - **上板**：OTA `e7a6d814f2b6…`／`ota-20261220-232530`（2,247,120 B，43.97s）；`fw=06f9ca2d-dirty`／app `c92917f3`／idf v6.1.1；Boot 後 `draws=22`、`px=230400`（20 黑 band＋2 UI 頁）、`bright=100`、`errors=0`、`fail=0`。
 - **測試**：host **46/46**、`tft_test` **132/132**、WebMaster **412 passed／1 skipped**、`ui_spec` 8 pages。
+
+### 7.846 2026-12-20（開機 LVGL 首幀白 screen：s_ui_delay 空 screen 被送落屏）
+
+- **用家**：開機次序仍然見到「白畫面 → 黑畫面 → 一頁白 → 正式 UI」。
+- **根因**：`display_loop` 的 `s_ui_pending／s_ui_delay` 要等 2 個 tick 才 build 起始頁；第一個 tick 會 `lv_timer_handler()` 用 **LVGL 預設空 screen**（default theme 白底）行一次首次 render（為 draw buffer 配置）。`flush_cb()` 會 mark `s_page_dirty`，之後 pack／`page_send()` 把呢張空 white screen 正式送去 render。Boot 後 `display.pipe.pages_done=2` 其實係「白空 screen＋launcher」，唔係兩張 UI。
+- **修正**：
+  1. `lv_display_create` 後即刻將 `lv_screen_active()` bg_color 設黑／`LV_OPA_COVER`（防禦；`build_page` 之後會按 page `root.style.bg` 覆寫）。
+  2. PARTIAL：送頁前如果 `s_ui_pending` 仍未 build，清 `s_page_dirty`／dirty rect、**唔 claim slot、唔 page_send**；保留 `s_force_full_band=true`，下一張正式頁 full flush。
+  3. FULL：`flush_cb()` 如果 `s_ui_pending` 就 `lv_display_flush_ready()` 直接 return，唔 copy／送 job。
+  4. 新 regression gate：`test_firmware_boot_never_publishes_lvgl_default_white_screen()`。
+- **上板**：OTA `af297972f97d…`／`ota-20261220-234249`（2,247,312 B，44.01s）；`fw=98ea8aad-dirty`／app `0907cffd`／idf v6.1.1。Boot 後 **`draws=21`、`px=153,600`、`pipe.pages_done=1`、`puts=1`**（之前 22／230,400／2；即係白空 screen 冇再送）、`ui.page=launcher`、`ui.errors=0`、`fail=0`。
+- **測試**：host **46/46**、WebMaster **413 passed／1 skipped**、`test_lvgl_studio` **20**、`ui_spec` 8 pages 0 error。

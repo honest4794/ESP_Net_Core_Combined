@@ -830,3 +830,17 @@ def test_firmware_first_focus_frame_is_laid_out_and_restored_before_draw():
     pb = src[src.index("bool nc_ui_page_back(void)"):src.index("const char *nc_ui_page_current(void)")]
     assert pb.index("s_pending_focus =") < pb.index("nc_ui_load_page(id)")
     assert "s_focus_no_anim" in src
+
+
+def test_firmware_boot_never_publishes_lvgl_default_white_screen():
+    """s_ui_delay 首次 render 只用嚟配置 draw buffer；空 screen frame 要 discard。"""
+    repo = Path(__file__).resolve().parents[3]
+    src = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+           "nc_lvgl_task.c").read_text(encoding="utf-8")
+    assert "s_page_dirty && s_started && s_ui_pending" in src, "partial 模式冇 discard 首個空 screen"
+    assert "lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0)" in src
+    start = src.index("if (s_page_dirty && s_started && s_ui_pending)")
+    assert start < src.index("page_claim_slot()", start)
+    # FULL 模式的 flush_cb 也一樣，第一 frame 直接 flush_ready、唔送 job。
+    flush = src[src.index("static void flush_cb("):src.index("// ── OSD")]
+    assert "s_ui_pending" in flush[:flush.index("#else")]

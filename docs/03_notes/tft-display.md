@@ -160,6 +160,9 @@ nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
   用 build-time TFT BL pin 先寫 latch0 再開 output（等於舊 `PIN.list tft_bl initial:0`），
   config load 後用實際 hardware.json 再套一次；黑幀最後一 band 後等 **20 ms** 讓 panel
   掃到 frame，才由 backend 開背光。
+  LVGL 啟動第一個 tick 只用嚟配置 draw buffer 的預設空 screen（白色）亦要 discard：
+  PARTIAL／FULL `flush_cb` 都會喺 `s_ui_pending` 時唔送 job，等起始頁 build 完先送
+  第一張正式 UI；否則黑色 boot frame 之後會閃一頁白。
 - **腳位**：RST／BL 由 renderer 經 `nc_tft_ctrl_ops_t` 管（預設 GPIO／LEDC；board 可換 expander／PMIC）；
   CS／DC／SCK／data 由 backend／wiring。
 - **FAT 來源＋cache 流程（2026-12-17 定案）**：來源＝`/data/tft/<profile>.json`；boot 時
