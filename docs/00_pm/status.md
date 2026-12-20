@@ -25717,5 +25717,5 @@ records CRC。原本 §7.781 嘅限制不變。
   - pixel build `lcd_out_loop()`：整頁所有 band（或 streaming frames_end）成功，`ok && got == page.bands` 後才 call；
   - `s_first_frame_shown` 每個 boot 只開一次；submit／stage 失敗保持 OFF，等下一張成功 frame。無加任何 sleep／時間猜測。
 - **次序**：背光 OFF → init → 20 band 全屏黑（GRAM）→ LVGL build launcher → 第一張正式 frame 完整 SPI submit → `nc_tft_backlight(true)` → 正式 UI 已在屏。Default white frame 已係 7.846 被 discard，so 第一個 page 已係 launcher。
-- **上板**：OTA `98d2e895e53f…`／`ota-20261220-235653`（2,247,600 B，43.96s）；`fw=c3ea06a9-dirty`／app `86a03833`／idf v6.1.1。Log `lcd_out: 第一張正式 frame 完成（seq=1）→ 開背光`，同 tick `tft: 背光 ON（active=1，100% PWM）`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、errors0、fail0。
+- **上板**：最終 OTA `6c5b4a52f731…`／`ota-20261220-235940`（2,247,600 B，43.98s）；`fw=e797d4e7`／app `f36f45b2`／idf v6.1.1（包括 teardown reset 的一行；初版 `98d2e895…` 行為相同）。Log `lcd_out: 第一張正式 frame 完成（seq=1）→ 開背光`，同 tick `tft: 背光 ON（active=1，100% PWM）`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、errors0、fail0。
 - **測試**：host **46/46**、WebMaster **414 passed／1 skipped**、`test_lvgl_studio` **21**（加 backlight-after-first-frame 源碼閘）、`ui_spec` 8 pages 0 error。
