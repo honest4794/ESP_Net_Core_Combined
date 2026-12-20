@@ -129,3 +129,19 @@ CP 的 `system.json`（project seed，兩個 CP project 都有）：
   `render` 要改名 `render_task`（新 task manager 會自動加一個 level−1 的 render_task，
   會令 render 唔起）。
 - host 46/46、WebMaster 415 passed／1 skipped、test_lvgl_studio 22、ui_spec 8 pages。
+
+
+## 6. 後續修正（2026-12-21；用戶：見到設定但 GPIO48 冇效果）
+
+1. **reload 之後要 set `paint_ready=true`**：`s_c.paint_ready` 只有開機 content_start 成功才 set。
+   如果開機 load 失敗（例如 sync mode 的 effect 唔存在），之後 upload 觸發 auto-reload
+   成功 apply 都冇 set → `nc_content_tick()` 永久 early-return → 0x3105 pending 唔套、
+   圈尾唔處理 → 0x3103 卡 elapsed=total。修：content_loop apply ok 後
+   `nc_content_note_paint_ready(true)`。
+2. **`nc_px_layout_load` 要清 array**：lalloc 的 aprog/job/run 未清零，cache 驗證失敗
+   → layout_free → program_free 垃圾 `seg` → heap_caps_free assert → 開機 loop → 安全模式。
+   修：lalloc 之後即刻 memset 三個 array（任何 failure path 之前）。
+3. **唔好 upload sync_* modes**：`sync_rainbow`／`sync_breath_r/g/b`／`sync_dark` 的
+   effect 名喺 effects.json 從來唔存在 → layout skipped=1/3 → 永遠唔轉。只留
+   seed 3 個：rgb_breath(0101)、rainbow(0102)、white_breath(0103)。
+   修完之後 ordinary 0x3103 mode3 elapsed 640→1480→2340→3040（running=1）真實前進。

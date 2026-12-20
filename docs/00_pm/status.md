@@ -25746,3 +25746,14 @@ records CRC。原本 §7.781 嘅限制不變。
   - now_setting：`now.toggle_enable` enabled 1→0→1；`now.channel_step` ch 1→2→（再 12 次）→1；`now.apply` 重送 0x1016 至 1 個已選節點成功、state 不變。
   - 普通 ESP 為 0x3107 detail：舊 fw 8d1e738 冇 handler，已 OTA 到同一 HEAD（fw 84fff8a9-dirty／app 0f9c8c17）。OTA_BEGIN 在舊 fw（pixel tasks ×4 running）會 rst=6 WDT → 暫把 tasks.json 4 個 pixel level 設 −1 reboot → OTA 成功（33.9s）→ factory reset（cid 變 2c30）→ 上傳備份 config（cid 0011…）＋修正 tasks.json 舊 alias `render`→`render_task`（新 manager 自動加 render_task level −1 會令 render 唔起；改返後 4 tasks started1）→ 回復 pixel assets（5 個 sync mode；另加 project seed 3 個）。現 ordinary：`status cfg modes` src1 n8、4 個 pixel task started1、0x3103 running。**未改 repo 內含 regular project 的相應設定**（只改 CP project 的 system.json）。
 - **測試**：host **46/46**；WebMaster **415 passed／1 skipped**；`test_lvgl_studio` **22**（加 espnow flow source gate）；`ui_spec` 8 pages 0 error；baseline OK。未 push。
+
+### 7.850 2026-12-21（用家：見到設定但 GPIO48 冇效果 → paint_ready 卡死＋layout cache 載入 crash）
+
+- **用家回報**：見到設定（CP 模式清單），但 GPIO48 冇效果轉變。
+- **根因 1（為何 0x3103 話 running 但唔郁）**：`s_c.paint_ready` 只在開機 `content_start_pipeline()` 成功時設 true。今輪開機只有 5 個 sync mode（effect `sync_*` 唔存在 → layout 失敗 → 冇設 true）；之後上傳 seed mode 觸發 **auto-reload**，`content_reload` → 成功 apply，但**從來冇再 set paint_ready=true**。`nc_content_tick()` 一開頭 `if (!s_c.paint_ready) return;` → 唔處理 0x3105 pending、唔處理圈尾。所以 observe 到達 160/160 之後 `0x3103` 永遠 elapsed=total=3200、running=1，實際上停在最後一格（睇落冇變化）。
+  - 修：`content_loop()` apply branch `ok` → `nc_content_note_paint_ready(true)`（成功 apply 就代表 ring/canvas+plan ready）。
+- **根因 2（reboot 後 boot loop → 安全模式 → pixel 任務被 skip）**：`nc_px_layout_load()` 用 `lalloc` 拿 aprog/job/run 後**冇清零**；cache 驗證中途失敗（key／asset 唔對）會 `nc_px_layout_free(out)` → `nc_px_engine_program_free(&aprog[i].prog)` 讀到垃圾 `seg` → `assert heap_caps_free ... free() target pointer is outside heap areas` → reboot；連續 3 次早崩 → boot guard 安全模式跳過 pixel/render/ncm（`tm: [render_task] 未啟動`）。serial 捉到完整 backtrace：`nc_px_layout_load → nc_px_layout_free → nc_px_engine_program_free → free → assert`。
+  - 修：三個 array 一 lalloc 完就 `memset(..., 0, ...)`（所有 failure path 之前）→ 無效 cache 只會返回 invalid，重建即可。
+- **模式清單清理**：5 個舊 `sync_*` mode 一直 build 唔到（`effect 唔存在`；effects.json 從來只有 breath_r/g/b、rainbow_r/g/b、breathe…）→ 用戶揀中嗰 5 個就永遠黑／冇效果。本輪 factory reset 後**只還原 / 重上 3 個有效 seed mode**（rgb_breath 0101、rainbow 0102、white_breath 0103）＋ effects/map/registry；CP 再 fetch list/details 後 catalog=3。以後唔好再 upload sync_* 呢堆壞 data。
+- **驗證**：rebuild ordinary（app **a78a1ae2**／fw 29d4957c-dirty／idf v6.1.1）→ OTA 後 factory reset → 重上 config（cID 0011、hardware、driver、tasks 用 `render_task`）＋ seed pixel → boot；CP confirm 由新 catalog 出 **0x0103 → 0x3105，3s ESP_OK**；ordinary `0x3103`：mode 3，elapsed **640→1480→2340→3040 / 3200、running=1**（之前 mode1 都 960→1660→2360→3060）→ 進度真係走、唔再卡 total。CP `cfg.modes` src2 n=3；`test_lvgl` 22、host 46/46、Web 415 skip1。
+- 未做：CAN／其他 GPIO 係咪有實燈，要人手／相機確認；軟件觀察（step 前進＋i80 ready 16-lane 9600）正常。
