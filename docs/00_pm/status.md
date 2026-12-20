@@ -25502,3 +25502,15 @@ records CRC。原本 §7.781 嘅限制不變。
 - **C flow**（`nc_ui_spec.c`）：`s_flow_edit_code`（now channel／opt／sel、remote nodes）；confirm block 入 edit、旋轉改、confirm/back 出（warning ring）；`flow_now_sync`／`flow_remote_sync` 用 label/style helper 更新 values／highlight／target；state static C memory 跨頁保留。now：enable／encrypt toggle、channel 1..13、opt 選取、add/remove/apply/clear／sel FF；remote：選 0012／1401／5960、bind／unbind、scan／fetch。sync 動作之後寫 `ESP_LOGI("flow …")` 方便真機對數。
 - **驗證（真實 device）**：fresh build `ESP32-S3-Control-Panel-F`（1.6 MB，無 doctor 因既有 pixel-ring warning）；**OTA applied**（`ota-20261220-183005`，sha256 `50d12af…`）；新 UI：`pages 8 / launcher nav 7 / widgets 9 / errors 0`。用 WebMaster 真機 HW_CTL 逐頁（launcher→pixel_controller→pca→rgb→apa→remote→now_setting→settings）全部 `errors 0`。其後 direct serial 收 log：remote 入 node list edit → 旋轉選 1401（`flow adjust code=4 … sel=1`）→ bind `bound=110` → unbind `bound=100`；now toggle enable→0、channel 6→7、encrypt 0→1、opt 0→1、sel 0→1、scan → add（peers 1→2）→ remove（2→1）。WebMaster 已重連並留喺 remote／可轉頁。
 - **未接／界線**：now／remote 係**UI flow memory state**，未接真正 ESP-NOW peer registry／radio／NC4 remote backend；pca／lab 既有動作係 placeholder；`pixel_controller` 仍跑 CP harness（新目標缺少 timer widgets，guard 可能停 timer）。test_lvgl_studio 17、WebMaster 410／1 skipped、host 46/46；未 push。
+
+### 7.830 2026-12-20（用家提示第二塊普通 ESP；直接測 ESP-NOW／remote 配對邏輯＋命令執行）
+
+- **用家**：USB 有兩個 device（一個屏幕、一個普通 ESP）；普通 ESP 不需要屏幕，只需執行普通任務；邏輯和屏幕不是天然綁定 → 直接測配對邏輯／發指令，不要執著屏幕；兩塊可以 format。
+- **裝置確認**：`/dev/cu.usbmodem11401`＝Control-Panel-F（cID `0x9830`）；`/dev/cu.usbmodem1401`＝普通 ESP32-S3（cID `0x0011`、MAC `24:EC:4A:2C:2C:30`、無 display、fw `8d1e738-dirty`，cID 同 `espnow` 能力由 `nc4_identify.py` 確認）。WebMaster 兩個都 connected；active 留屏幕板。
+- **測試方法**：唔用 screen；暫時同 WebMaster 釋放 1401 serial，直接 NC4 over USB（`pack()`），睇 **response frame 的 ADDR**。最後已 re-connect 1401、WebMaster active 改返 11401。
+- **結果**（全部真機）：
+  - baseline `0x1101 STATUS_GET(sys)` 回覆 frame ADDR=`0xFFFF`；`0x100D`（reply_cid 1、force0）回 `0x100E`，`nc4_identify.py` 解到 cid `0x0011`、role slave、caps `espnow`。
+  - **配對**：定址 `0x1016` payload `30 98`（master=0x9830）→ 之後 `0x1101` 回覆 ADDR=`0x9830`。`0x3103 MODE_GET` 回覆 ADDR=`0x9830`、mode id 0、running0。
+  - **命令執行**：`0x3101 MODE_LIST(type1)` 回 5 個 mode `0x0115..0x0119`；`0x3105` payload `[type1,id0x15,delay0,bri200]` → `0x3103` 見 id **21**、elapsed 95 ms、running **1**；0.7 s 後 elapsed **1606**。`0x3106` action1 → 回 mode0、running0（已 stop／還原）。
+  - **解除**：定址 `0x1016` payload `FFFF` → `0x1101` ADDR 回 `0xFFFF`。最後 ordinary 未配對、mode0/stopped。
+- **界線**：呢次係 USB 直送 NC4 的協定配對／命令執行測試（唔經 screen）；**ESP-NOW air** 仍未今次重測；CP screen 保留 RenderDock firmware 同 now_setting page。未改 firmware / 未 format 任一塊；test 無 regression（17／410+1skip／46）。
