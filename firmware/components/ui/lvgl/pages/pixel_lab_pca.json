@@ -8,7 +8,7 @@
     "icon": "gauge",
     "desc": "PCA9685",
     "order": 2,
-    "accent": "0x6D5BD0"
+    "accent": "0xD97706"
   },
   "root": {
     "type": "screen",
@@ -303,7 +303,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "--",
             "id": "pca_channel_val",
             "align": "center",
             "dx": 0,

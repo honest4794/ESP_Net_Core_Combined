@@ -121,7 +121,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "0",
             "id": "mode_count",
             "x": 268,
             "y": 8,
@@ -174,7 +174,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "",
             "id": "mode_prev",
             "font": "numS",
             "color": "0x6F7A8C",
@@ -197,7 +197,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "",
             "id": "mode_cur",
             "font": "numM",
             "color": "0xE9EEF7",
@@ -220,7 +220,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "",
             "id": "mode_next",
             "font": "numS",
             "color": "0x6F7A8C",
@@ -259,7 +259,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "--",
             "id": "bright_val",
             "x": 240,
             "y": 2,
@@ -744,7 +744,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "--:--",
             "x": 10,
             "y": 13,
             "font": "numM",

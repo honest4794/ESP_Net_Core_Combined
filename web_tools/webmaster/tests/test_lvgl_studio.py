@@ -594,6 +594,35 @@ def test_renderdock_simulator_flow_wiring():
     assert "flow_data_available(\"pca.available\")" in csrc
     assert "flow_data_available(\"pixel.available\")" in csrc
 
+    # 2026-12-20：三個 PixelLab icon 顏色跟返內部 accent；數字 placeholder 唔可以係
+    # Montserrat 冇嘅 em dash（真機會變豆腐），用 `--` / `---` 並由 ui_spec numeric font check 擋。
+    home_doc = json.loads((root / "fw" / "home.json").read_text(encoding="utf-8"))
+    hd = {}
+    stack = [home_doc["root"]]
+    while stack:
+        n = stack.pop()
+        if n.get("id"):
+            hd[n["id"]] = n
+        stack.extend(n.get("children") or [])
+    for rid, col in (("row_pixel_lab_pca", "0xD97706"), ("row_pixel_lab_rgb", "0x3DDC97"),
+                     ("row_pixel_lab_apa", "0xB18CFF")):
+        row = hd[rid]
+        assert row["style"]["bg"] == col and row["style"]["border_color"] == col
+        assert any(c.get("font") == "icon" and c.get("color") == col for c in row["children"])
+    for page, label, expect in (("pixel_lab_pca", "pca_channel_val", "--"),
+                                 ("pixel_lab_rgb", "lab_index_txt", "---"),
+                                 ("pixel_lab_apa", "lab_index_txt", "---")):
+        doc = json.loads((fw_pages / f"{page}.json").read_text(encoding="utf-8"))
+        stack = [doc["root"]]
+        while stack:
+            n = stack.pop()
+            if n.get("id") == label:
+                assert n.get("text") == expect, f"{page}/{label} 仍然係缺字 placeholder"
+                break
+            stack.extend(n.get("children") or [])
+        else:
+            raise AssertionError(label)
+
 
 def test_renderdock_pwm_visual_details():
     """PWM：channel 大字 00..16（16＝全部，初始 16）；已拿走中央亮度圖、百分比、

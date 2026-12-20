@@ -8,7 +8,7 @@
     "icon": "gauge",
     "desc": "PCA9685 16 通道",
     "order": 2,
-    "accent": "0x6D5BD0"
+    "accent": "0xD97706"
   },
   "root": {
     "type": "screen",

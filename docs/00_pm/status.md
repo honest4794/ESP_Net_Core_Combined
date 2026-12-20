@@ -25570,3 +25570,13 @@ records CRC。原本 §7.781 嘅限制不變。
   - 未初始化 rows 仍保留喺 page JSON 做 layout slot；頁 runtime 按 available flag hide（0 行），未來 initialized 時先 show（有資料路徑保留）。
 - **真機**：OTA `95e84047…`／`ota-20261220-195558`（1,714,912 B）；boot `launcher` focus0 `row_pixel_controller` errors0；8 頁逐頁入 errors0；之前 focus 還原 test 保持（row settings→back focus6）。
 - **驗證**：ui_spec PASS、baseline；`test_lvgl_studio` 17 passed（加 assertions：list_frame invalidate、launcher_sync、flow_show/hide、pca/pixel available gate、無 16 通道 desc）；WebMaster 410／1 skipped、host 46/46。未 push。
+
+### 7.835 2026-12-20（PixelLab 三色配對；選中通道 `—` 豆腐 → `--`；numeric font 覆蓋率閘門）
+
+- **用家**：三個 PixelLab 嘅內頁顏色同出面 icon 顏色配對（現在三個 icon 都紫色）；「選中通道」中間格變咗方框，估計原本有字無放入；確認字型夠支援。
+- **顏色**：
+  - Home 三個 PixelLab row tile bg／border／icon color：was 全 `0x6D5BD0` → **PCA `0xD97706`（amber）、RGB `0x3DDC97`（綠）、APA `0xB18CFF`（紫）**，對返內頁 accent／badge／target fill。改 firmware launcher＋target fw home＋target home.html；pca `meta.accent` 也改 `0xD97706`。
+- **豆腐 root cause**：`pca_channel_val`（numXL＝LVGL Montserrat 48）text 設 `—`（U+2014）；Montserrat 12/16/48 只有 ASCII `-` 冇 em dash，所以出現方框。RGB／APA `lab_index_txt` 同樣；pixel_controller 初始 placeholder 都有。
+  - 改 `pca_channel_val` = **`--`**；rgb／apa `lab_index_txt` = **`---`**；pixel_controller initial `mode_count="0"`、mode 名 empty、`bright_val="--"`、`timer_val="--:--"`（runtime 之後照 state／mode catalog 填）。
+  - **`tools/ui_spec.py` 加 numeric font coverage**：theme `fonts` 角色（numS/numM/numL/numXL）由 `firmware/managed_components/lvgl__lvgl/src/font/lv_font_montserrat_<size>.c` 的 glyph comment 讀 coverage，同 bin 字型一齊檢查；所以以後缺字在 build 前 FAIL。`ui_spec check` firmware 8 頁 PASS、工具 ui_design 12 頁 PASS。
+- **驗證**：`test_lvgl_studio` 17 passed（加 asserts：三個 icon 色＋tile/border、pca channel `--`、rgb/apa index `---`）；WebMaster **410／1 skip**、host **46/46**；build OK、OTA `9c87fe1b…`／`ota-20261220-200212`（1,714,976 B）；boot launcher focus0 errors0 widgets10。未 push。

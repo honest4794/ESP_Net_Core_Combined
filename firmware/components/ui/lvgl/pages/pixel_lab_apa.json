@@ -284,7 +284,7 @@
           },
           {
             "type": "label",
-            "text": "—",
+            "text": "---",
             "id": "lab_index_txt",
             "align": "center",
             "dy": -26,

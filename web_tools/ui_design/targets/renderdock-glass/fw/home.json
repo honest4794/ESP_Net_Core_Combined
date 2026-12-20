@@ -195,10 +195,11 @@
             "w": 292,
             "h": 42,
             "style": {
-              "bg": "0xFFFFFF",
+              "bg": "0xD97706",
               "opa": 8,
               "radius": 10,
-              "border": 0
+              "border": 0,
+              "border_color": "0xD97706"
             },
             "id": "row_pixel_lab_pca",
             "on_press": {
@@ -213,11 +214,11 @@
                 "w": 30,
                 "h": 30,
                 "style": {
-                  "bg": "0x6D5BD0",
+                  "bg": "0xD97706",
                   "opa": 24,
                   "radius": 9,
                   "border": 1,
-                  "border_color": "0x6D5BD0",
+                  "border_color": "0xD97706",
                   "border_opa": 60
                 }
               },
@@ -227,7 +228,7 @@
                 "x": 13,
                 "y": 13,
                 "font": "icon",
-                "color": "0x6D5BD0"
+                "color": "0xD97706"
               },
               {
                 "type": "label",
@@ -262,10 +263,11 @@
             "w": 292,
             "h": 42,
             "style": {
-              "bg": "0xFFFFFF",
+              "bg": "0x3DDC97",
               "opa": 8,
               "radius": 10,
-              "border": 0
+              "border": 0,
+              "border_color": "0x3DDC97"
             },
             "id": "row_pixel_lab_rgb",
             "on_press": {
@@ -280,11 +282,11 @@
                 "w": 30,
                 "h": 30,
                 "style": {
-                  "bg": "0x6D5BD0",
+                  "bg": "0x3DDC97",
                   "opa": 24,
                   "radius": 9,
                   "border": 1,
-                  "border_color": "0x6D5BD0",
+                  "border_color": "0x3DDC97",
                   "border_opa": 60
                 }
               },
@@ -294,7 +296,7 @@
                 "x": 13,
                 "y": 13,
                 "font": "icon",
-                "color": "0x6D5BD0"
+                "color": "0x3DDC97"
               },
               {
                 "type": "label",
@@ -329,10 +331,11 @@
             "w": 292,
             "h": 42,
             "style": {
-              "bg": "0xFFFFFF",
+              "bg": "0xB18CFF",
               "opa": 8,
               "radius": 10,
-              "border": 0
+              "border": 0,
+              "border_color": "0xB18CFF"
             },
             "id": "row_pixel_lab_apa",
             "on_press": {
@@ -347,11 +350,11 @@
                 "w": 30,
                 "h": 30,
                 "style": {
-                  "bg": "0x6D5BD0",
+                  "bg": "0xB18CFF",
                   "opa": 24,
                   "radius": 9,
                   "border": 1,
-                  "border_color": "0x6D5BD0",
+                  "border_color": "0xB18CFF",
                   "border_opa": 60
                 }
               },
@@ -361,7 +364,7 @@
                 "x": 13,
                 "y": 13,
                 "font": "icon",
-                "color": "0x6D5BD0"
+                "color": "0xB18CFF"
               },
               {
                 "type": "label",
