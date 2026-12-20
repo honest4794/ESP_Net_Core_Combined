@@ -18,7 +18,7 @@
 > **2026-12-20 RenderDock 移除 ports／system**：兩頁係新 firmware 跟出嚟嘅靜態 dashboard（`nav=[]`，唔在舊 project 7 頁）；用家話暫時唔需要 → project pages 10→8（home＋7 功能頁）、刪 HTML／fw、home nav 9→7／頁數 label 7。RenderDock 頁集回復：Pixel 控制、PixelLab PWM/RGB/APA、遠端遙控、ESP-NOW、系統設定；firmware snapshot 仍留兩頁（未 build／未 OTA）。test_lvgl_studio 15、WebMaster 408／1 skipped、host 46/46、Playwright 7 行＋deep-link fallback PASS。見 status §7.818。
 >
 > **2026-12-20 RenderDock PWM v9（方案 H：選中 channel 大字，冇 %／中央亮度圖）**：用家睇完 A–J 後揀 H。左 target（`0x40`→`0x41`→`0x70 廣播`）＋掃描；右 header `選中通道`／`I2C0`、48px `numXL` `00`..`16`、16 點索引 x30+8i、focus wrapper 176×124、底 output `2048 / 4095`＋bar、amber badge。**`channel` 初始 16＝全部**（大字 16 置中、`/ 16` 隱藏、16 點全亮），只循環 **16→00..15→16**。冇 pct／腳位／die；wasm 開 M48 重建 `index_20261220c`（sha `99124d7…`）。`test_lvgl_studio` 16、WebMaster 409／1 skipped、host 46/46、Playwright PASS；未 build／OTA。見 status §7.819–§7.821。
-> **2026-12-20 RenderDock PWM channel 由 00 開始**：初始／未編輯仍 16＝全部；confirm 入 channel 編輯先設 00（只亮 dot0），編輯中 00..15→16；confirm／back 退出或換頁即返 16＝全部。其他時間全選。script `?v=20261220l`；wasm 無改。test_lvgl_studio 17、WebMaster 410／1 skipped、host 46/46、Playwright PASS；未 build／OTA。見 status §7.826。
+> **2026-12-20 RenderDock 三頁統一呼吸／選中 bar**：PWM 拿走 16 點同 output 2048/4095（nav 3 區：目標／channel／掃描）；RGB／APA 拿走進度條 lab_pos_track；三頁只保留最底 呼吸／選中 72×4 bars（x12／x100、y161；PWM 叫 pca_breath_*／pca_sel_*，channel step / lab index step 後 42／100）；大字 index 保留。script `?v=20261220m`；wasm 無改。test_lvgl_studio 17、WebMaster 410／1 skipped、host 46/46、Playwright PASS；未 build／OTA。見 status §7.827。
 >
 > **2026-12-19 RenderDock 焦點框修正**：`nav` 唔可以指 raw label（2px 外擴焦點框會蓋字）；RGB/APA `idx_box`、PCA channel/output/scan、ESP-NOW 可選列都改用有 padding 嘅容器；ESP-NOW 頂卡值改 `zh_s`。見 status §7.816。
 >
@@ -1689,3 +1689,4 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-20 | **RenderDock RGB／APA GPIO／SPI targets＋LED 長度**：RGB `GPIO 1..3`、APA `SPI0`／`SPI1` + row 長度 600／300；右 index 3 位 000 初始 0..len-1、/600 /300、位置軌（無 16 點／16 全部）；兩段式 nav、套用；script j。test 17、WebMaster 410／1 skipped、host 46/46、Playwright PASS；未 build／OTA。status §7.824。 | lead（AI） |
 | 2026-12-20 | **RenderDock：選擇大字唔顯示上限**：刪 PWM /16、RGB/APA /600 /300；大字 dx0 置中；目標 rows 保留長度；HTML h-total 刪；script k。test 17、WebMaster 410／1 skipped、host 46/46；未 build／OTA。status §7.825。 | lead（AI） |
 | 2026-12-20 | **PWM channel 只在選取時由 00 開始**：初始／其他時間 16＝全部；confirm 入 channel 編輯即設 00，編輯中 00..15→16，退出或換頁回復 16；script l。test 17、WebMaster 410／1 skipped、host 46/46、Playwright PASS；未 build／OTA。status §7.826。 | lead（AI） |
+| 2026-12-20 | **三頁統一最底呼吸／選中兩條 bar**：PWM 刪 16 點＋output（nav 3）、RGB/APA 刪進度條；底部 呼吸／選中 72×4 bars 就好；大字 index 保留；script m。test 17、WebMaster 410／1 skipped、host 46/46、Playwright PASS；未 build／OTA。status §7.827。 | lead（AI） |

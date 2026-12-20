@@ -19,18 +19,13 @@
   .target{height:28px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-size:10.5px;white-space:nowrap;color:#e9eef7}
   .target.on{background:#d9770633;border:1px solid #d9770699;color:#f0b35a}
   .scan{position:absolute;left:6px;top:132px;width:92px;height:28px;border:1px solid #d9770666;border-radius:10px;background:#d977061a;color:#f0b35a;font-size:14px;display:grid;place-items:center}
-  .output{position:absolute;left:6px;top:147px;width:172px;height:18px}
-  .outlbl{position:absolute;left:2px;top:1px;font-size:9px;color:#8b95a8}
-  .outval{position:absolute;left:98px;top:0;font-size:8.5px}
-  .bar{position:absolute;left:2px;top:13px;width:164px;height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
-  .bar i{display:block;width:50%;height:100%;border-radius:2px;background:#d97706}
 
   .h-read{position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center;align-items:baseline;gap:8px}
   .h-num{font-size:48px;line-height:56px;font-weight:700;color:#f0b35a;letter-spacing:-2px}
   .h-rule{position:absolute;left:16px;top:100px;width:152px;height:1px;background:#ffffff12}
-  .h-rail{position:absolute;left:30px;top:118px;width:124px;display:flex;justify-content:space-between;align-items:center}
-  .h-rail b{display:block;width:4px;height:4px;border-radius:2px;background:#3d4858}
-  .h-rail b.on{background:#f0b35a;box-shadow:0 0 6px #d9770688}
+  .bar-lab{position:absolute;top:147px;font-size:9px;color:#8b95a8}
+  .track{position:absolute;top:161px;width:72px;height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
+  .track i{display:block;height:100%;width:0%;border-radius:2px;background:#d97706}
 </style></head><body><div class="bg"></div>
 <div class="title">PixelLab PWM</div>
 <div class="badge">待機</div>
@@ -44,7 +39,9 @@
   <div class="cap2">選中通道</div><div class="io">I2C0</div>
   <div class="h-read"><span class="h-num mono">16</span></div>
   <div class="h-rule"></div>
-  <div class="h-rail"><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b></div>
   <div data-nav class="abs" style="left:4px;top:22px;width:176px;height:124px"></div>
-  <div data-nav class="output"><div class="outlbl">輸出</div><div class="outval mono">2048 / 4095</div><div class="bar"><i></i></div></div>
+  <div class="bar-lab" style="left:12px">呼吸</div>
+  <div class="bar-lab" style="left:100px">選中</div>
+  <div class="track" style="left:12px"><i></i></div>
+  <div class="track" style="left:100px"><i></i></div>
 </div></body></html>

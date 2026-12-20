@@ -25478,3 +25478,12 @@ records CRC。原本 §7.781 嘅限制不變。
   - `clearSimPageEdits()` 換頁前若 PWM 係 channel 編輯中，也把 channel 回復 16。
   - 冇改 JSON／HTML layout；script `?v=20261220l`；wasm 無改。
 - **驗證**：Playwright PWM：初始 16（16 點亮）→ confirm channel 即 00（只亮 dot0）→ 右轉 01 → confirm 退出即 16（全點亮）→ 再入編輯再見 00；無 pageerror。test_lvgl_studio **17 passed**（加 static assert：channel=0、退出 channel 回復16、clear page 回復16）、WebMaster **410 passed／1 skipped**、host **46/46**；未 build／OTA。
+
+### 7.827 2026-12-20（三頁統一最底呼吸／選中兩條 bar；拿走 16 點、進度條、PWM output）
+
+- **用家要求**：全部頁都用最底嘅 `呼吸`／`選中` 兩條 bar 代表就夠，唔要一個額外提示選中邊個嘅方法；PWM 嘅 16 點、其他頁嘅進度條全部拎走。
+- **改**：
+  - PWM：JSON／HTML 刪 `pca_dot_0..15`、`pca_output_txt`（輸出 label/value/bar）；底部加 `呼吸`／`選中` labels ＋ `pca_breath_bar`／`pca_sel_bar`（x12／x100、y161、72×4、fill 初始 w0、amber）；nav 由 4 區變 3 區（targets／channel／scan）。`pcaFlow` 取消 `output`，加 `base`／`sel` 預設 0；channel step 設 base42／sel100；`syncPcaDoc` 更新兩個 fill，刪 output／dot update；`pcaStepOutput`、`pca.output_step`、output edit branches 全刪；`PCA_BAR_W` 164→72。
+  - RGB／APA：JSON／HTML／JS 刪 `lab_pos_track`、`lab_pos_fill`、`.pos-track` 同 update；保留大字 index、目標長度、最底 `呼吸`／`選中` 72×4 bars。3 頁都冇 16 點／進度條作為選中提示；大字仍係 index。
+  - `index.html` script `?v=20261220m`；wasm 無改。`test_lvgl_studio.py` 更新 PWM nav、PWM 底部 bars／冇 dot／冇 output、LED 頁冇 pos track；count 仍 17。
+- **驗證**：Playwright PWM 初始 16（無點）→ confirm channel 00 → 右轉 01，兩條 bar 42／100 → exit 16；focus 1/3→2/3；RGB／APA 初始冇進度條、底部兩 bar；無 pageerror。WebMaster **410 passed／1 skipped**、host **46/46**；未 build／未 OTA。

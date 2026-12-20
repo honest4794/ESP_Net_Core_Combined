@@ -465,8 +465,7 @@ def test_renderdock_simulator_flow_wiring():
         "now_setting": ["now_enable", "now_channel", "now_encrypt", "now_opt_panel",
                         "now_sel_panel", "btn_0", "btn_1", "btn_2", "btn_3", "btn_4"],
         "remote": ["remote_node_list", "btn_0", "btn_1", "btn_2", "btn_3", "btn_4"],
-        "pixel_lab_pca": ["pca_targets", "pca_channel_txt", "pca_output_txt",
-                          "pca_scan"],
+        "pixel_lab_pca": ["pca_targets", "pca_channel_txt", "pca_scan"],
         "pixel_lab_rgb": ["lab_targets", "idx_box", "lab_apply"],
         "pixel_lab_apa": ["lab_targets", "idx_box", "lab_apply"],
     }
@@ -510,8 +509,8 @@ def test_renderdock_simulator_flow_wiring():
 
 
 def test_renderdock_pwm_visual_details():
-    """PWM H 設計：channel 大字 00..16（16＝全部，初始 16）＋16 點索引；已拿走中央亮度圖、
-    百分比同腳位／die；底部 output bar／target 次序／HTML 鏡像要鎖住。"""
+    """PWM：channel 大字 00..16（16＝全部，初始 16）；已拿走中央亮度圖、百分比、
+    16 點索引同 output；底部只用呼吸／選中兩條 bar。target 次序／HTML 鏡像要鎖住。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
     doc = json.loads((root / "fw" / "pixel_lab_pca.json").read_text(encoding="utf-8"))
@@ -537,12 +536,16 @@ def test_renderdock_pwm_visual_details():
     assert by_id["pca_channel_val"]["align"] == "center"
     assert (by_id["pca_channel_val"]["dx"], by_id["pca_channel_val"]["dy"]) == (0, -26)
     assert "pca_channel_total_txt" not in by_id, "上限唔顯示，目標／索引自己已經有"
-    # 16 點索引：x=30+8i、y=118；初始 16＝全部，16 點全亮。
-    for i in range(16):
-        dot = by_id[f"pca_dot_{i}"]
-        assert (dot["x"], dot["y"], dot["w"], dot["h"]) == (30 + 8 * i, 118, 4, 4)
-        assert dot["style"]["bg"] == "0xF0B35A"
-    assert by_id["pca_output_val"]["text"] == "2048 / 4095"
+    assert not any(i.startswith("pca_dot_") for i in by_id), "16 點唔要"
+    assert "pca_output_txt" not in by_id, "output 唔要，最底只用呼吸／選中兩條 bar"
+    # 呼吸／選中 bar：同 RGB／APA 一樣 72×4、x=12／100、y=161、w 初始 0（no %）。
+    assert (by_id["pca_breath_bar"]["x"], by_id["pca_breath_bar"]["y"],
+            by_id["pca_breath_bar"]["w"], by_id["pca_breath_bar"]["h"]) == (12, 161, 72, 4)
+    assert (by_id["pca_sel_bar"]["x"], by_id["pca_sel_bar"]["y"],
+            by_id["pca_sel_bar"]["w"], by_id["pca_sel_bar"]["h"]) == (100, 161, 72, 4)
+    assert by_id["pca_breath_fill"]["w"] == 0 and by_id["pca_sel_fill"]["w"] == 0
+    assert by_id["pca_breath_fill"]["style"]["bg"] == "0xD97706"
+    assert by_id["pca_sel_fill"]["style"]["bg"] == "0xD97706"
     assert by_id["pca_io_txt"]["text"] == "I2C0"
     assert "選中通道" in labels
     assert not any("%" in t for t in labels), "H 設計唔可以有百分比讀數"
@@ -565,12 +568,12 @@ def test_renderdock_pwm_visual_details():
     # HTML 設計稿要鏡返同一結構（right preview 同 left wasm 對得上）。
     html = (root / "pages" / "pixel_lab_pca.html").read_text(encoding="utf-8")
     for token in ("選中通道", "0x40", "0x41", "0x70 廣播", "I2C0",
-                  "h-read", "h-num", "h-rail", "2048 / 4095"):
+                  "h-read", "h-num", "呼吸", "選中"):
         assert token in html, f"pixel_lab_pca.html 缺少 {token!r}"
     assert "h-total" not in html and "/ 16" not in html
+    assert "h-rail" not in html and "2048 / 4095" not in html
     assert ">50%<" not in html
-    assert html.count('<b class="on"></b>') == 16
-    assert html.count('<b></b>') == 0
+    assert html.count('class="track"') == 2
     assert '<span class="h-num mono">16</span>' in html
 
     # 用家 2026-12-20：16 代表全部（初始 16），唔用文字 ALL。
@@ -582,6 +585,8 @@ def test_renderdock_pwm_visual_details():
     assert "s.channel > 16" in pwm_js
     assert "i), 16]" in pwm_js
     assert "Array.from({ length: 16 }" in pwm_js
+    assert "pca_dot_" not in pwm_js and "pca_output" not in pwm_js
+    assert "pca_breath_fill" in pwm_js and "pca_sel_fill" in pwm_js
     # 只在 channel 編輯時由 00 開始；退出編輯／換頁即返 16＝全部。
     assert 's.channel = 0;' in js
     assert 'if (s.edit === "channel") s.channel = 16;' in js
@@ -590,7 +595,7 @@ def test_renderdock_pwm_visual_details():
 
 def test_renderdock_led_pages_h_style():
     """RGB 目標顯示 GPIO、APA 顯示 SPI；index 跟該總線 LED 長度（600／300），
-    唔係固定 16；保留 H 大字／位置軌／底部呼吸＋選中 bar（冇 %）。"""
+    唔係固定 16；保留 H 大字／底部呼吸＋選中 bar（冇 %）；冇點點、冇進度條。"""
     repo = Path(__file__).resolve().parents[3]
     root = repo / "web_tools" / "ui_design" / "targets" / "renderdock-glass"
     cases = (("pixel_lab_rgb", "0x3DDC97", ["GPIO 1", "GPIO 2", "GPIO 3"], "600"),
@@ -629,10 +634,7 @@ def test_renderdock_led_pages_h_style():
         assert (by_id["idx_box"]["x"], by_id["idx_box"]["y"],
                 by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (128, 64, 176, 124)
         assert "lab_dot_0" not in by_id, "16 點係 PWM channel，RGB/APA 長度唔係固定 16"
-        track = by_id["lab_pos_track"]
-        assert (track["x"], track["y"], track["w"], track["h"]) == (30, 118, 124, 4)
-        fill = by_id["lab_pos_fill"]
-        assert fill["w"] == 2 and fill["h"] == 4 and fill["style"]["bg"] == accent
+        assert "lab_pos_track" not in by_id and "lab_pos_fill" not in by_id, "進度條唔要"
         assert by_id["lab_io_txt"]["text"] == "IO —"
         assert by_id["lab_badge"]["style"]["bg"] == accent
         assert by_id["lab_breath_fill"]["style"]["bg"] == accent
@@ -643,12 +645,12 @@ def test_renderdock_led_pages_h_style():
         assert by_id["breath_bar"]["y"] == 161 and by_id["sel_bar"]["y"] == 161
 
         html = (root / "pages" / f"{page}.html").read_text(encoding="utf-8")
-        for token in ("目標", "套用", "選取 INDEX", "h-read", "h-num", "pos-track",
+        for token in ("目標", "套用", "選取 INDEX", "h-read", "h-num",
                       "class=\"track\"", "data-nav"):
             assert token in html, f"{page}.html 缺少 {token!r}"
         assert all(t in html for t in targets)
         assert '<span class="h-num mono">000</span>' in html
-        assert "h-rail" not in html and "h-total" not in html
+        assert "h-rail" not in html and "h-total" not in html and "pos-track" not in html
         assert html.count('class="track"') == 2
         assert html.count('<b class="on"></b>') == 0
 
@@ -658,7 +660,7 @@ def test_renderdock_led_pages_h_style():
     assert "index: 0" in lab_js and "target: 0" in lab_js
     assert "LAB_TARGETS" in lab_js and "LAB_BAR_W = 72" in lab_js
     assert "len: 600" in lab_js and "len: 300" in lab_js
-    assert "labStepTarget" in lab_js and "lab_pos_fill" in lab_js
+    assert "labStepTarget" in lab_js and "lab_pos_fill" not in lab_js
     assert "lab_dot_" not in lab_js
     assert 'id === "lab_targets"' in js
     assert "lab_index_total_txt" not in lab_js

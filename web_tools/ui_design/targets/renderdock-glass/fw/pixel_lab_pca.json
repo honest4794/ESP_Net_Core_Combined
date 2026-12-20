@@ -1,5 +1,5 @@
 {
-  "_comment": "PixelLab PWM（RenderDock glass H 版）— 大字 selected channel 00..16（16＝全部，初始 16）、16 點索引、底部 output；無 50% 讀數、無中央亮度圖。第一層 4 區：pca_targets／pca_channel_txt（大字+索引）／pca_output_txt／pca_scan。",
+  "_comment": "PixelLab PWM（RenderDock glass H 版）— 大字 selected channel 00..16（16＝全部，初始 16）、分隔線；已拿走 16 點索引／output，只用底部 呼吸／選中 兩條 bar；無 50% 讀數、無中央亮度圖。第一層 3 區：pca_targets／pca_channel_txt／pca_scan。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
@@ -326,230 +326,6 @@
           },
           {
             "type": "obj",
-            "x": 30,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_0"
-          },
-          {
-            "type": "obj",
-            "x": 38,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_1"
-          },
-          {
-            "type": "obj",
-            "x": 46,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_2"
-          },
-          {
-            "type": "obj",
-            "x": 54,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_3"
-          },
-          {
-            "type": "obj",
-            "x": 62,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_4"
-          },
-          {
-            "type": "obj",
-            "x": 70,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_5"
-          },
-          {
-            "type": "obj",
-            "x": 78,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_6"
-          },
-          {
-            "type": "obj",
-            "x": 86,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_7"
-          },
-          {
-            "type": "obj",
-            "x": 94,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_8"
-          },
-          {
-            "type": "obj",
-            "x": 102,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_9"
-          },
-          {
-            "type": "obj",
-            "x": 110,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_10"
-          },
-          {
-            "type": "obj",
-            "x": 118,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_11"
-          },
-          {
-            "type": "obj",
-            "x": 126,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_12"
-          },
-          {
-            "type": "obj",
-            "x": 134,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_13"
-          },
-          {
-            "type": "obj",
-            "x": 142,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_14"
-          },
-          {
-            "type": "obj",
-            "x": 150,
-            "y": 118,
-            "w": 4,
-            "h": 4,
-            "style": {
-              "bg": "0xF0B35A",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "id": "pca_dot_15"
-          },
-          {
-            "type": "obj",
             "x": 4,
             "y": 22,
             "w": 176,
@@ -563,65 +339,78 @@
             "id": "pca_channel_txt"
           },
           {
-            "type": "obj",
-            "x": 6,
+            "type": "label",
+            "text": "呼吸",
+            "x": 12,
             "y": 147,
-            "w": 172,
-            "h": 18,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "選中",
+            "x": 100,
+            "y": 147,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "x": 12,
+            "y": 161,
+            "w": 72,
+            "h": 4,
+            "id": "pca_breath_bar",
             "style": {
-              "bg": "0x000000",
-              "opa": 0,
-              "radius": 8,
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
               "border": 0
             },
-            "id": "pca_output_txt",
             "children": [
               {
-                "type": "label",
-                "text": "輸出",
-                "x": 2,
-                "y": 1,
-                "font": "zh_s",
-                "color": "0x8B95A8"
-              },
-              {
-                "type": "label",
-                "text": "2048 / 4095",
-                "id": "pca_output_val",
-                "x": 98,
-                "y": 0,
-                "font": "numS",
-                "color": "0xE9EEF7"
-              },
-              {
                 "type": "obj",
-                "x": 2,
-                "y": 13,
-                "w": 164,
+                "x": 0,
+                "y": 0,
+                "w": 0,
                 "h": 4,
+                "id": "pca_breath_fill",
                 "style": {
-                  "bg": "0x1F242C",
+                  "bg": "0xD97706",
                   "opa": 255,
                   "radius": 2,
                   "border": 0
-                },
-                "id": "pca_bar",
-                "children": [
-                  {
-                    "type": "obj",
-                    "x": 0,
-                    "y": 0,
-                    "w": 82,
-                    "h": 4,
-                    "style": {
-                      "bg": "0xD97706",
-                      "opa": 255,
-                      "radius": 2,
-                      "border": 0
-                    },
-                    "id": "pca_bar_fill"
-                  }
-                ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 100,
+            "y": 161,
+            "w": 72,
+            "h": 4,
+            "id": "pca_sel_bar",
+            "style": {
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
+              "border": 0
+            },
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 4,
+                "id": "pca_sel_fill",
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                }
               }
             ]
           }
@@ -636,10 +425,6 @@
     },
     {
       "id": "pca_channel_txt",
-      "kind": "row"
-    },
-    {
-      "id": "pca_output_txt",
       "kind": "row"
     },
     {

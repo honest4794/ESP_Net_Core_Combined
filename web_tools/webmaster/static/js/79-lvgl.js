@@ -591,14 +591,15 @@ window.LvglStudio = (function () {
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
   // 2026-12-20 v9（方案 H）：選中 channel 大字＋16 點索引；唔再顯示中央
-  // 亮度圖／百分比，底部 output bar 照舊。channel 00..15＋16＝全部（初始 16）；
+  // 亮度圖／百分比。channel 00..15＋16＝全部（初始 16）；
   // 平時當全部，只有 confirm 入 channel 編輯時由 00 開始，退出即返 16＝全部。
-  const PCA_BAR_W = 164;
+  // 2026-12-20 v10：拿走 16 點／output，底部改用呼吸／選中兩條 bar（同 RGB／APA）。
+  const PCA_BAR_W = 72;
   let pcaScanTimer = 0;
   function pcaFlow() {
     let s = LV.simFlows.pixel_lab_pca;
     if (!s) s = LV.simFlows.pixel_lab_pca = {
-      target: 0, channel: 16, output: 2048, scanned: false, scanning: false,
+      target: 0, channel: 16, base: 0, sel: 0, scanned: false, scanning: false,
       status: "待機", edit: null,
     };
     if (!Number.isInteger(s.channel) || s.channel < 0 || s.channel > 16) s.channel = 16;
@@ -610,13 +611,8 @@ window.LvglStudio = (function () {
     const pos = Math.max(0, seq.indexOf(s.channel));
     s.channel = seq[wrapIndex(pos + dir, seq.length)];
     s.status = s.edit ? "調整中" : "運行中";
-    syncPcaDoc();
-    refreshFwSim();
-  }
-  function pcaStepOutput(delta) {
-    const s = pcaFlow();
-    s.output = Math.max(0, Math.min(4095, s.output + delta));
-    s.status = s.edit ? "調整中" : "運行中";
+    s.base = 42;
+    s.sel = 100;
     syncPcaDoc();
     refreshFwSim();
   }
@@ -624,7 +620,6 @@ window.LvglStudio = (function () {
     const doc = LV.fw.pages.get("pixel_lab_pca")?.doc;
     if (!doc) return;
     const s = pcaFlow();
-    const isAll = s.channel === 16;            // 16＝全部：大字置中、/16 隱藏、16 點全亮
     for (let i = 0; i < 3; i++) {
       const row = fwNodeById(doc, `tgt_${i}`);
       const sel = s.target === i;
@@ -645,10 +640,10 @@ window.LvglStudio = (function () {
       n.text = String(s.channel).padStart(2, "0");
       n.dx = 0;                            // 上限唔顯示；大字直接置中
     }
-    n = fwNodeById(doc, "pca_output_val");
-    if (n) n.text = `${s.output} / 4095`;
-    n = fwNodeById(doc, "pca_bar_fill");
-    if (n) n.w = Math.round(PCA_BAR_W * s.output / 4095);
+    n = fwNodeById(doc, "pca_breath_fill");
+    if (n) n.w = Math.round(PCA_BAR_W * s.base / 100);
+    n = fwNodeById(doc, "pca_sel_fill");
+    if (n) n.w = Math.round(PCA_BAR_W * s.sel / 100);
     // 狀態 badge 跟原稿：amber pill；只換字（待機／調整中／運行中／掃描中）。
     n = fwNodeById(doc, "pca_status_txt");
     if (n) {
@@ -657,12 +652,6 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_scan_lbl");
     if (n) n.text = s.scanning ? "掃描中..." : "掃描";
 
-    // 16 點 channel 索引：16＝全部時全亮，否則只亮所選 channel。
-    for (let i = 0; i < 16; i++) {
-      const active = isAll || s.channel === i;
-      const dot = fwNodeById(doc, `pca_dot_${i}`);
-      if (dot?.style) dot.style.bg = active ? "0xF0B35A" : "0x3D4858";
-    }
   }
   function runPcaAction(action, arg) {
     if (!String(action || "").startsWith("pca.")) return false;
@@ -672,9 +661,6 @@ window.LvglStudio = (function () {
       s.status = "運行中";
     } else if (action === "pca.channel_step") {
       pcaStepChannel(Number(arg) >= 0 ? 1 : -1);
-      return true;
-    } else if (action === "pca.output_step") {
-      pcaStepOutput(Number(arg) || 256);
       return true;
     } else if (action === "pca.scan") {
       s.scanned = true;
@@ -727,7 +713,6 @@ window.LvglStudio = (function () {
     const s = labFlow(pageId);
     let n = fwNodeById(doc, "lab_status_txt");
     if (n) n.text = s.status;
-    const len = (LAB_TARGETS[pageId] || [])[s.target]?.len || 0;
     n = fwNodeById(doc, "lab_index_txt");
     if (n) {
       n.text = String(s.index).padStart(3, "0");
@@ -751,8 +736,6 @@ window.LvglStudio = (function () {
       const txt = fwNodeById(doc, `lab_tgt_${i}_txt`);
       if (txt) txt.color = sel ? accent : "0xE9EEF7";
     }
-    n = fwNodeById(doc, "lab_pos_fill");
-    if (n) n.w = len ? Math.max(2, Math.round(124 * (s.index + 1) / len)) : 0;
   }
   function labStepTarget(pageId, delta) {
     const s = labFlow(pageId);
@@ -2347,7 +2330,6 @@ window.LvglStudio = (function () {
         return true;
       }
       if (s.edit === "channel") { pcaStepChannel(delta); return true; }
-      if (s.edit === "output") { pcaStepOutput(delta * 128); return true; }
       return false;
     }
     if (LAB_PAGES.includes(LV.pageId)) {
@@ -2407,9 +2389,6 @@ window.LvglStudio = (function () {
       } else if (id === "pca_channel_txt") {
         s.edit = "channel";
         s.channel = 0;                 // 只在選取 channel 時由 00 開始
-        s.status = "調整中";
-      } else if (id === "pca_output_txt") {
-        s.edit = "output";
         s.status = "調整中";
       } else return false;
       syncPcaDoc();

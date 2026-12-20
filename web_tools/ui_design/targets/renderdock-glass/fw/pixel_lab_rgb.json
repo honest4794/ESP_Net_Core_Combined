@@ -416,36 +416,6 @@
                 "id": "lab_sel_fill"
               }
             ]
-          },
-          {
-            "type": "obj",
-            "x": 30,
-            "y": 118,
-            "w": 124,
-            "h": 4,
-            "id": "lab_pos_track",
-            "style": {
-              "bg": "0x1F242C",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            },
-            "children": [
-              {
-                "type": "obj",
-                "x": 0,
-                "y": 0,
-                "w": 2,
-                "h": 4,
-                "id": "lab_pos_fill",
-                "style": {
-                  "bg": "0x3DDC97",
-                  "opa": 255,
-                  "radius": 2,
-                  "border": 0
-                }
-              }
-            ]
           }
         ]
       },

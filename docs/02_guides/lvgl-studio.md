@@ -185,17 +185,17 @@ web_tools/ui_design/targets/<項目>/
     套用仍然係唯一 commit（只係模擬器入面嘅 toast）。
   - `remote` 第一層 6 項：**節點清單**＋掃描／綁定／解除／取清單／取細節；
     confirm 入節點清單先用旋鈕改 `selected`（即場更新目標）。
-  - `pixel_lab_pca` 第一層 4 個區：**目標組**、通道、輸出、掃描；confirm 入區
-    之後旋鈕即改（目標 0..2、channel 00..15＋16＝全部一圈、初始 16；output 0..4095 每次 ±128）。
-    版面回到原稿嘅簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
+  - `pixel_lab_pca` 第一層 3 個區：**目標組**、通道、掃描（output 區已拎走）；
+    confirm 入區之後旋鈕即改（目標 0..2、channel 00..15＋16＝全部一圈，初始 16）。
+    版面係簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
     右卡係 **方案 H：選中 channel 大字**：header `選中通道`＋`I2C0`；48px
     `numXL` `00`..`16`（16＝全部，初始 16；dx=0、dy=-26；**上限唔顯示**）；y=100
-    細分隔線；16 點索引 x=30+8i、y=118（選中 amber／其餘灰）；focus wrapper
-    `pca_channel_txt` x4,y22,w176,h124；底 output 2048 / 4095＋bar；amber badge。
-    **冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始 **16＝全部**（16 點全亮、
-    大字置中）。**只在 confirm 入 channel 編輯時先設 00 開始**，編輯中一圈
-    00..15→16；confirm／back 退出編輯或換頁即返 16＝全部，其他時間都當全選。
-    單選只亮所選點。
+    細分隔線；focus wrapper `pca_channel_txt` x4,y22,w176,h124。
+    **已拿走 16 點索引同 output 2048/4095**；底部只用 `呼吸`／`選中` 兩條
+    72×4 bar（x12／x100、y161；`pca_breath_fill`／`pca_sel_fill`），無 %；
+    amber badge。**冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始 **16＝全部**（大字置中）。
+    **只在 confirm 入 channel 編輯時先設 00 開始**，編輯中一圈 00..15→16；
+    confirm／back 退出編輯或換頁即返 16＝全部，其他時間都當全選。
     掃描中按鈕轉「掃描中...」、badge「掃描中」。
     **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、DIP／die 全部。
   - `pixel_lab_rgb`／`apa` 也套 PWM H **雙卡**版型：左卡 104×168（x12,y42）＝`目標`
@@ -203,8 +203,7 @@ web_tools/ui_design/targets/<項目>/
     顯示 LED 長度 600／300）＋底部 `套用`（`lab_apply`, `on_press:"lab.commit"`）。
     右卡 184×168（x124,y42）＝accent rail、`選取 INDEX`／`IO —`、48px `numXL`
     3 位數 index（初始 `000`，範圍 0..len-1；dx=0、dy=-26；**上限唔顯示**）；
-    y100 分隔線；位置軌 `lab_pos_track` x30,y118,w124,h4
-    （`lab_pos_fill` 按 index/len 更新，唔再係 16 點）。focus `idx_box` x128,y64,
+    y100 分隔線；**已拿走 16 點／進度條 `lab_pos_track`**。focus `idx_box` x128,y64,
     w176,h124。底部 `呼吸`／`選中` 兩條 72×4 bar（x12／x100、y161），無 %；
     RGB accent `0x3DDC97`、APA `0xB18CFF`。`nav`＝`lab_targets`／`idx_box`／`lab_apply`；
     三頁同樣兩段式：confirm 入 `目標`／index 先旋鈕改，confirm／back 收返第一層；
