@@ -22,6 +22,19 @@ void nc4_espnow_note_identify_rsp(const nc4_disc_node_t *n, const uint8_t *m) { 
 bool nc4_espnow_scan(void) { return false; }
 bool nc4_espnow_bind(int idx) { (void)idx; return false; }
 bool nc4_espnow_unbind(int idx) { (void)idx; return false; }
+bool nc4_espnow_enabled(void) { return false; }
+bool nc4_espnow_set_enabled(bool on) { (void)on; return false; }
+int  nc4_espnow_channel(void) { return 0; }
+bool nc4_espnow_set_channel(int ch) { (void)ch; return false; }
+bool nc4_espnow_encrypt_on(void) { return false; }
+bool nc4_espnow_set_encrypt(bool on) { (void)on; return false; }
+uint16_t nc4_espnow_target(void) { return 0xFFFF; }
+bool nc4_espnow_set_target(uint16_t cid) { (void)cid; return false; }
+int  nc4_espnow_bound_count(void) { return 0; }
+bool nc4_espnow_send_cmd(uint16_t cid, uint16_t cmd,
+                         const uint8_t *payload, size_t len)
+{ (void)cid; (void)cmd; (void)payload; (void)len; return false; }
+void nc4_espnow_clear_peers(void) {}
 
 #else
 
@@ -75,6 +88,22 @@ static TaskHandle_t s_rxtask;
 static uint8_t s_last_rx_mac[6];
 static bool s_last_rx_ok;
 
+// now_setting 頁面的真 settings（NVS namespace "now"）。enable/channel 以前寫死
+// （s_ready 就永遠開、channel 永遠 1），UI 只能改自己嘅 RAM 狀態 —— 呢度補回
+// 「UI 睇到嘅 = transport 真正用嘅」。
+static bool s_enabled = true;
+static int  s_channel = 1;
+static bool s_encrypt_on;
+static bool s_has_pmk;
+static bool s_has_lmk;
+static uint8_t s_pmk[16];
+static uint8_t s_lmk[16];
+static uint16_t s_target = 0xFFFF;
+// 收幀時學返嚟嘅 MAC（peer 表項目）：ESP-NOW 單播要求對方 MAC 已 add_peer。
+// 被控端要靠這個才可以回 0x100E／0x3102（舊 lab 同樣係收幀即學）。
+static uint8_t s_learned_mac[NC4_ESPNOW_PEER_MAX][6];
+static int s_nlearned;
+
 static const uint8_t k_bcast[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
 
 static bool now_bound_has(uint16_t cid)
@@ -119,6 +148,73 @@ static void now_bound_remove(uint16_t cid)
     now_bound_save();
 }
 
+// ── NVS "now"：enable / channel / encrypt / target ────────────────────────
+// 寫入失敗要大聲講（沿用項目習慣），但唔好令 UI action 直接爆。
+static bool now_nvs_save_u8(const char *key, uint8_t v)
+{
+    nvs_handle_t h;
+    if (nvs_open("now", NVS_READWRITE, &h) != ESP_OK) {
+        ESP_LOGW(TAG, "NVS now/%s：開唔到 namespace", key);
+        return false;
+    }
+    esp_err_t e = nvs_set_u8(h, key, v);
+    if (e == ESP_OK) e = nvs_commit(h);
+    nvs_close(h);
+    if (e != ESP_OK) ESP_LOGW(TAG, "NVS now/%s 寫入失敗：%s", key, esp_err_to_name(e));
+    return e == ESP_OK;
+}
+
+static void now_settings_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("now", NVS_READONLY, &h) != ESP_OK) return;
+    uint8_t v = 0;
+    size_t len = sizeof(s_pmk);
+    if (nvs_get_u8(h, "enabled", &v) == ESP_OK) s_enabled = (v != 0);
+    if (nvs_get_u8(h, "channel", &v) == ESP_OK && v >= 1 && v <= 13) s_channel = v;
+    if (nvs_get_u8(h, "encrypt", &v) == ESP_OK) s_encrypt_on = (v != 0);
+    {
+        uint16_t tv = 0xFFFF;
+        if (nvs_get_u16(h, "target", &tv) == ESP_OK) s_target = tv;
+    }
+    if (nvs_get_blob(h, "pmk", s_pmk, &len) == ESP_OK && len == sizeof(s_pmk)) s_has_pmk = true;
+    len = sizeof(s_lmk);
+    if (nvs_get_blob(h, "lmk", s_lmk, &len) == ESP_OK && len == sizeof(s_lmk)) s_has_lmk = true;
+    nvs_close(h);
+    if (!(s_has_pmk && s_has_lmk)) s_encrypt_on = false;   // 冇 key 唔可能真加密
+    ESP_LOGI(TAG, "now settings：enabled=%d channel=%d encrypt=%d keys=%d",
+             s_enabled ? 1 : 0, s_channel, s_encrypt_on ? 1 : 0,
+             (s_has_pmk && s_has_lmk) ? 1 : 0);
+}
+
+// 收幀時學 MAC：單播回覆前一定要有 hardware peer 表項目。
+// 舊 lab 版本喺 now_recv_cb 直接學；新版集中喺 rx task（唔喺 Wi-Fi callback 做 add_peer）。
+static void now_learn_mac(const uint8_t mac[6])
+{
+    if (mac == NULL) return;
+    bool zero = true;
+    for (int i = 0; i < 6; i++) if (mac[i] != 0) { zero = false; break; }
+    if (zero || memcmp(mac, k_bcast, 6) == 0) return;
+    for (int i = 0; i < s_nlearned; i++) {
+        if (memcmp(s_learned_mac[i], mac, 6) == 0) return;
+    }
+    esp_now_peer_info_t p;
+    memset(&p, 0, sizeof p);
+    memcpy(p.peer_addr, mac, 6);
+    p.channel = 0; p.ifidx = WIFI_IF_STA; p.encrypt = s_encrypt_on;
+    if (s_encrypt_on) memcpy(p.lmk, s_lmk, sizeof p.lmk);
+    const esp_err_t e = esp_now_add_peer(&p);
+    if (e == ESP_OK || e == ESP_ERR_ESPNOW_EXIST) {
+        if (s_nlearned < NC4_ESPNOW_PEER_MAX) {
+            memcpy(s_learned_mac[s_nlearned++], mac, 6);
+        }
+        ESP_LOGI(TAG, "learn rx mac %02X:%02X:%02X:%02X:%02X:%02X",
+                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    } else {
+        ESP_LOGW(TAG, "learn rx mac add_peer：%s", esp_err_to_name(e));
+    }
+}
+
 static unsigned now_hin(void)
 {
     return (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
@@ -128,7 +224,8 @@ static unsigned now_hin(void)
 
 static int now_esp_send_mac(const uint8_t mac[6], const uint8_t *data, size_t len)
 {
-    if (!s_ready || mac == NULL || data == NULL || len == 0 || len > NOW_MTU) return -1;
+    if (!s_ready || !s_enabled || mac == NULL || data == NULL || len == 0 ||
+        len > NOW_MTU) return -1;
     const esp_err_t e = esp_now_send(mac, data, (int)len);
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "esp_now_send(%02X:%02X:%02X:%02X:%02X:%02X,len=%u): %s",
@@ -180,6 +277,7 @@ static esp_err_t now_reply_send(void *arg, const uint8_t *frame, size_t len)
 
 static void now_recv_cb(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
+    if (!s_ready || !s_enabled) return;
     if (data == NULL || len < NC4_HDR_LEN || len > NOW_MTU || s_rxq == NULL) return;
     if (data[0] != NC4_SOF_0 || data[1] != NC4_SOF_1) return;
     now_msg_t m;
@@ -204,6 +302,7 @@ static void now_rx_task(void *arg)
     for (;;) {
         if (xQueueReceive(s_rxq, &m, portMAX_DELAY) != pdTRUE) continue;
         if (m.src[0] | m.src[1] | m.src[2] | m.src[3] | m.src[4] | m.src[5]) {
+            now_learn_mac(m.src);
             memcpy(s_last_rx_mac, m.src, 6);
             s_last_rx_ok = true;
             nc4_note_rx_source_mac(m.src);
@@ -220,6 +319,7 @@ esp_err_t nc4_espnow_boot(nc4_decoder_t *decoder)
     if (decoder == NULL) return ESP_ERR_INVALID_ARG;
     if (s_ready) return ESP_OK;
     s_cid = nc4_decoder_cid(decoder);
+    now_settings_load();
     {
         nvs_handle_t h;
         size_t blen = sizeof(s_bound_cids);
@@ -253,13 +353,20 @@ esp_err_t nc4_espnow_boot(nc4_decoder_t *decoder)
         s_err = e; ESP_LOGE(TAG, "esp_wifi_start: %s", esp_err_to_name(e)); return e;
     }
     NOW_STEP(5);
-    // ESP-NOW fixed channel 1（本 build 唔用 Wi-Fi STA 連線）。
-    e = esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
+    // 頻道：NVS 記住的（預設 1）—— 兩端要同頻道；now_setting 頁可改。
+    e = esp_wifi_set_channel((uint8_t)s_channel, WIFI_SECOND_CHAN_NONE);
     if (e != ESP_OK) { s_err = e; ESP_LOGE(TAG, "esp_wifi_set_channel: %s", esp_err_to_name(e)); return e; }
 
     NOW_STEP(6);
     e = esp_now_init();
     if (e != ESP_OK) { s_err = e; ESP_LOGE(TAG, "esp_now_init: %s", esp_err_to_name(e)); return e; }
+    if (s_encrypt_on && s_has_pmk && s_has_lmk) {
+        const esp_err_t pe = esp_now_set_pmk(s_pmk);
+        if (pe != ESP_OK) {
+            ESP_LOGW(TAG, "esp_now_set_pmk：%s → 加密關閉", esp_err_to_name(pe));
+            s_encrypt_on = false;
+        }
+    }
     NOW_STEP(7);
     esp_now_register_recv_cb(now_recv_cb);
     esp_now_register_send_cb(now_send_cb);
@@ -279,8 +386,14 @@ esp_err_t nc4_espnow_boot(nc4_decoder_t *decoder)
     NOW_STEP(9);
     s_rxq = xQueueCreateWithCaps(NOW_RXQ_LEN, sizeof(now_msg_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (s_rxq == NULL) { s_err = ESP_ERR_NO_MEM; ESP_LOGE(TAG, "rx queue alloc failed"); return ESP_ERR_NO_MEM; }
+    // ⚠ stack 一定要 INTERNAL：ESP-NOW handler 會做 NVS／FAT 寫入（0x1016 SET_MASTER、
+    // 0x3102/0x3108 mode feed → nc_mode_catalog_set_remote → save_now）。寫 flash 時
+    // cache 關咗，cache_utils.c 會 assert「task stack 唔可以喺 PSRAM」
+    // （spi_flash_disable_interrupts_caches_and_other_cpu：esp_task_stack_is_sane_cache_disabled）。
+    // 以前用 PSRAM stack → 第一次 remote.fetch_list 收到 0x3102 就 panic（rst=4）。
+    // 實測 hwm=3060（free）→ 4096 內部 stack 夠；唔好改返 PSRAM。
     if (xTaskCreatePinnedToCoreWithCaps(now_rx_task, "espnow_rx", 4096, NULL, 4, &s_rxtask, 0,
-                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+                                        MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) != pdPASS) {
         s_err = ESP_ERR_NO_MEM; ESP_LOGE(TAG, "espnow_rx task failed"); return ESP_ERR_NO_MEM;
     }
     NOW_STEP(10);
@@ -290,8 +403,8 @@ esp_err_t nc4_espnow_boot(nc4_decoder_t *decoder)
     }
     s_ready = true;
     s_stage = 99; s_err = 0;
-    ESP_LOGW(TAG, "ESP-NOW ready：cid=0x%04X channel=1 heap_int=%u",
-             (unsigned)s_cid, now_hin());
+    ESP_LOGW(TAG, "ESP-NOW ready：cid=0x%04X channel=%d enabled=%d heap_int=%u",
+             (unsigned)s_cid, s_channel, s_enabled ? 1 : 0, now_hin());
     return ESP_OK;
 }
 
@@ -355,7 +468,8 @@ void nc4_espnow_note_identify_rsp(const nc4_disc_node_t *node, const uint8_t *sr
     esp_now_peer_info_t p;
     memset(&p, 0, sizeof p);
     memcpy(p.peer_addr, newmac, 6);
-    p.channel = 0; p.ifidx = WIFI_IF_STA; p.encrypt = false;
+    p.channel = 0; p.ifidx = WIFI_IF_STA; p.encrypt = s_encrypt_on;
+    if (s_encrypt_on) memcpy(p.lmk, s_lmk, sizeof p.lmk);
     const esp_err_t e = esp_now_add_peer(&p);
     if (e != ESP_OK && e != ESP_ERR_ESPNOW_EXIST) {
         ESP_LOGW(TAG, "esp_now_add_peer(%04X): %s", (unsigned)node->cid, esp_err_to_name(e));
@@ -367,7 +481,7 @@ void nc4_espnow_note_identify_rsp(const nc4_disc_node_t *node, const uint8_t *sr
 
 bool nc4_espnow_scan(void)
 {
-    if (!s_ready) return false;
+    if (!s_ready || !s_enabled) return false;
     uint8_t payload[NC4_DISC_REQ_LEN];
     nc4_disc_req_t r = { .reply_cid = s_cid, .timeout_ms = 500, .force = 0 };
     const size_t plen = nc4_disc_encode_req(payload, sizeof payload, &r);
@@ -400,8 +514,17 @@ static bool now_send_set_master(int idx, uint16_t master)
         portENTER_CRITICAL(&s_lock);
         s_peers[idx].bound = (master != 0xFFFF);
         portEXIT_CRITICAL(&s_lock);
-        if (master != 0xFFFF) now_bound_add(cid);
-        else now_bound_remove(cid);
+        if (master != 0xFFFF) {
+            now_bound_add(cid);
+            s_target = cid;                    // 已選＝操作對象
+            (void)nc4_espnow_set_target(cid);
+        } else {
+            now_bound_remove(cid);
+            if (s_target == cid) {
+                s_target = 0xFFFF;
+                (void)nc4_espnow_set_target(0xFFFF);
+            }
+        }
     }
     ESP_LOGI(TAG, "SET_MASTER 0x%04X → peer 0x%04X %s", (unsigned)master, (unsigned)cid,
              ok ? "sent" : "fail");
@@ -410,5 +533,145 @@ static bool now_send_set_master(int idx, uint16_t master)
 
 bool nc4_espnow_bind(int idx) { return now_send_set_master(idx, s_cid); }
 bool nc4_espnow_unbind(int idx) { return now_send_set_master(idx, 0xFFFF); }
+
+// ── now_setting 真設定 API ────────────────────────────────────────────────
+static bool now_save_target(uint16_t cid)
+{
+    nvs_handle_t h;
+    if (nvs_open("now", NVS_READWRITE, &h) != ESP_OK) return false;
+    esp_err_t e = nvs_set_u16(h, "target", cid);
+    if (e == ESP_OK) e = nvs_commit(h);
+    nvs_close(h);
+    return e == ESP_OK;
+}
+
+bool nc4_espnow_enabled(void) { return s_enabled; }
+
+bool nc4_espnow_set_enabled(bool on)
+{
+    if (!s_ready) return false;
+    s_enabled = on;
+    const bool ok = now_nvs_save_u8("enabled", on ? 1 : 0);
+    ESP_LOGI(TAG, "ESP-NOW %s（NVS %s）", on ? "ON" : "OFF（軟閘：scan／send 停）",
+             ok ? "ok" : "fail");
+    return true;
+}
+
+int nc4_espnow_channel(void) { return s_channel; }
+
+bool nc4_espnow_set_channel(int ch)
+{
+    if (!s_ready || ch < 1 || ch > 13) return false;
+    const esp_err_t e = esp_wifi_set_channel((uint8_t)ch, WIFI_SECOND_CHAN_NONE);
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "set channel %d：%s", ch, esp_err_to_name(e));
+        return false;
+    }
+    s_channel = ch;
+    (void)now_nvs_save_u8("channel", (uint8_t)ch);
+    ESP_LOGI(TAG, "channel → %d（對端要同頻道）", ch);
+    return true;
+}
+
+bool nc4_espnow_encrypt_on(void) { return s_encrypt_on; }
+
+bool nc4_espnow_set_encrypt(bool on)
+{
+    if (!s_ready) return false;
+    if (on && !(s_has_pmk && s_has_lmk)) {
+        ESP_LOGW(TAG, "encrypt ON 拒絕：NVS now/pmk、now/lmk（各 16 B）未設");
+        return false;
+    }
+    if (on) {
+        const esp_err_t pe = esp_now_set_pmk(s_pmk);
+        if (pe != ESP_OK) {
+            ESP_LOGW(TAG, "esp_now_set_pmk：%s", esp_err_to_name(pe));
+            return false;
+        }
+    }
+    // 所有已 add 嘅 peer（探測到嘅 cid peer＋收幀學返嘅 MAC）一齊改。
+    for (int i = 0; i < s_npeers; i++) {
+        esp_now_peer_info_t p;
+        if (esp_now_get_peer(s_peers[i].mac, &p) == ESP_OK) {
+            p.encrypt = on;
+            if (on) memcpy(p.lmk, s_lmk, sizeof p.lmk);
+            (void)esp_now_mod_peer(&p);
+        }
+    }
+    for (int i = 0; i < s_nlearned; i++) {
+        esp_now_peer_info_t p;
+        if (esp_now_get_peer(s_learned_mac[i], &p) == ESP_OK) {
+            p.encrypt = on;
+            if (on) memcpy(p.lmk, s_lmk, sizeof p.lmk);
+            (void)esp_now_mod_peer(&p);
+        }
+    }
+    s_encrypt_on = on;
+    (void)now_nvs_save_u8("encrypt", on ? 1 : 0);
+    ESP_LOGI(TAG, "encrypt → %d（兩端要同一對 PMK/LMK）", on ? 1 : 0);
+    return true;
+}
+
+uint16_t nc4_espnow_target(void) { return s_target; }
+
+bool nc4_espnow_set_target(uint16_t cid)
+{
+    s_target = cid;
+    return now_save_target(cid);
+}
+
+int nc4_espnow_bound_count(void)
+{
+    int n = 0;
+    portENTER_CRITICAL(&s_lock);
+    for (int i = 0; i < s_npeers; i++) if (s_peers[i].bound) n++;
+    portEXIT_CRITICAL(&s_lock);
+    return n;
+}
+
+bool nc4_espnow_send_cmd(uint16_t cid, uint16_t cmd,
+                         const uint8_t *payload, size_t len)
+{
+    if (!s_ready || !s_enabled) return false;
+    if (cid == 0 || cid == 0xFFFF) return false;
+    uint8_t mac[6];
+    if (now_peer_by_cid(cid, mac, NULL) < 0) {
+        ESP_LOGW(TAG, "send 0x%04X → 0x%04X：未識別 peer（先 scan）", (unsigned)cmd, (unsigned)cid);
+        return false;
+    }
+    if (len > NOW_MTU - (NC4_HDR_LEN + NC4_CRC_LEN)) return false;
+    uint8_t frame[NOW_MTU];
+    const int n = nc4_pack_into(frame, sizeof frame, cmd, cid, payload, len);
+    if (n <= 0) return false;
+    const bool ok = (now_esp_send_mac(mac, frame, (size_t)n) > 0);
+    ESP_LOGI(TAG, "send 0x%04X → 0x%04X（payload %u B）：%s",
+             (unsigned)cmd, (unsigned)cid, (unsigned)len, ok ? "sent" : "fail");
+    return ok;
+}
+
+void nc4_espnow_clear_peers(void)
+{
+    uint8_t macs[NC4_ESPNOW_PEER_MAX][6];
+    int n = 0;
+    portENTER_CRITICAL(&s_lock);
+    for (int i = 0; i < s_npeers && n < NC4_ESPNOW_PEER_MAX; i++) {
+        memcpy(macs[n++], s_peers[i].mac, 6);
+    }
+    s_npeers = 0;
+    s_nbound = 0;
+    portEXIT_CRITICAL(&s_lock);
+    for (int i = 0; i < n; i++) {
+        const esp_err_t e = esp_now_del_peer(macs[i]);
+        if (e != ESP_OK && e != ESP_ERR_ESPNOW_NOT_FOUND) {
+            ESP_LOGW(TAG, "del peer：%s", esp_err_to_name(e));
+        }
+    }
+    for (int i = 0; i < s_nlearned; i++) (void)esp_now_del_peer(s_learned_mac[i]);
+    s_nlearned = 0;
+    s_target = 0xFFFF;
+    now_bound_save();
+    (void)now_save_target(0xFFFF);
+    ESP_LOGI(TAG, "clear peers：%d 個 peer 表項目＋bound＋target 已清", n);
+}
 
 #endif

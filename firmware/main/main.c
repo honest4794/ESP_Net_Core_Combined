@@ -3597,7 +3597,15 @@ static int router_from_cfg(nc4_route_t *out, int max)
             outs[n_out++] = s;
         }
         if (core == NC4_ROUTE_NONE) {
-            continue;   // 只轉發／丟棄 → 本地冇人要解（forward-only 尚未支援，見 routing.md）
+            // `outbound` 係部機自己產生、要送去外面嘅幀 —— 佢冇 decodeN 都應該
+            // 保留（「本機 → 外」唔需要本地 decoder）。core 只係 router 表的
+            // 欄位，畀 nc4_bus cfg 知 producer 喺邊個核（同 nctx 一樣 = 0）：
+            // outbound 的 entry 只有 link 出口，唔會叫 decoder 做嘢。
+            if (strcmp(row->in, "outbound") == 0 && n_out > 0) {
+                core = nc_core_clamp(0);
+            } else {
+                continue;   // 其他 forward-only 尚未支援，見 routing.md
+            }
         }
         // 名字已喺 struct 裡面（壽命 = 程式執行期），但仍抄入 router 自己的 pool：
         // router 的介面契約是「唔借 caller 的字串」。
@@ -3712,6 +3720,7 @@ static void link_apply_echo(void)
 // 全部沿用，唔會變成第二套規則。
 // 冇 nctx 路由列 = 冇人路由本機幀（連 bus 都唔建，0 B）。
 static nc4_bus_handle_t s_nctx_bus;
+static nc4_bus_handle_t s_outbound_bus;
 
 static nc4_bus_handle_t nctx_bus_setup(void)
 {
@@ -3737,6 +3746,36 @@ static nc4_bus_handle_t nctx_bus_setup(void)
         return NULL;
     }
     ESP_LOGI(TAG, "本機來源 nctx：decode%d、4 槽 × 256 B", core);
+    return h;
+}
+
+// 本機 → 外（routing.md §2.1）。同 nctx 分開：nctx 係「本機 → 自己」，
+// outbound 先用 caller 指定的 addr（peer cid）＋ route 表嘅 link 出口。
+// 以前 outbound 只有一列空 out（冇 transport）—— 而家 ESPNOW 係第一條用佢嘅線。
+static nc4_bus_handle_t outbound_bus_setup(void)
+{
+    const int line_core = nc4_router_core("outbound");
+    if (line_core == NC4_ROUTE_NONE) {
+        ESP_LOGI(TAG, "本機外送 outbound：routes[] 冇 outbound 列 → 唔建立");
+        return NULL;
+    }
+    const int core = decoder_core(nc_core_clamp(line_core));
+    const nc4_bus_cfg_t cfg = {
+        .name = "outbound",
+        .mode = NC4_BUS_PUSH,
+        .core = core,
+        .send = NULL,             // 對方回覆走返佢自己的來源（ESPNOW parser）
+        .rx_ring_size = 256,
+        .rx_slots = 4,
+        .max_frame = 256,
+    };
+    nc4_bus_handle_t h = (nc4_bus_handle_t)0;
+    const esp_err_t e = nc4_bus_add(decoder_for_core(core), &cfg, &h);
+    if (e != ESP_OK) {
+        ESP_LOGE(TAG, "本機外送 outbound 建立失敗：%s", esp_err_to_name(e));
+        return NULL;
+    }
+    ESP_LOGI(TAG, "本機外送 outbound：decode%d、4 槽 × 256 B", core);
     return h;
 }
 
@@ -5097,6 +5136,15 @@ static esp_err_t ph_channels(void)
         }
 #endif
         ESP_LOGI(TAG, "NC4 通道: %s", esp_err_to_name(berr));
+        // ESP-NOW 要喺 nc_task_boot() 之前初始化：WiFi 要一段連續 internal RAM。
+        // 等 lvgl_loop 起咗先 call，heap 得 ~63K（largest < WiFi 要求）→ ESP_ERR_NO_MEM。
+        // 而且要喺 link_audit()／link_apply_fwd_staging() 之前：佢登記 "ESPNOW"
+        // link 之後，outbound → ESPNOW 的轉寄出口才存在（router 的 route 早就 set）。
+        {
+            const esp_err_t nerr = nc4_espnow_boot(s_decoder[0]);
+            ESP_LOGW(TAG, "ESP-NOW boot：%s%s", esp_err_to_name(nerr),
+                     nc4_espnow_ready() ? "（ready）" : "");
+        }
         link_audit();     // routes[].out 的 link 名逐個對出口（未建立 → 開機就講）
         // 轉寄 staging 要在 echo 之前：staging 用 4 格（放得落完整幀），echo 只會
         // 沿用已存在的 queue（唔會縮返做 2 格）。反過來就會令轉寄出口只有 2 格。
@@ -5110,13 +5158,9 @@ static esp_err_t ph_channels(void)
             (void)nc_schedule_bind_bus(s_nctx_bus);
             nc4_bus_set_local(s_nctx_bus);
         }
-
-        // ESP-NOW 要喺 nc_task_boot() 之前初始化：WiFi 要一段連續 internal RAM。
-        // 等 lvgl_loop 起咗先 call，heap 得 ~63K（largest < WiFi 要求）→ ESP_ERR_NO_MEM。
-        {
-            const esp_err_t nerr = nc4_espnow_boot(s_decoder[0]);
-            ESP_LOGW(TAG, "ESP-NOW boot：%s%s", esp_err_to_name(nerr),
-                     nc4_espnow_ready() ? "（ready）" : "");
+        s_outbound_bus = outbound_bus_setup();
+        if (s_outbound_bus != NULL) {
+            nc4_bus_set_outbound(s_outbound_bus);
         }
         // 任務已經由各模組在 start 時登記（decode0/1、ncm、log）；
         // 這裡只負責「依 layer 啟動」，不再手動 xTaskCreate 任何 loop。

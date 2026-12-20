@@ -863,3 +863,49 @@ def test_firmware_backlight_turns_on_only_after_first_successful_frame():
           "nc_render_task.c").read_text(encoding="utf-8")
     out = rt[rt.index("static void lcd_out_loop(void *arg)"):]
     assert "nc_display_backend_first_frame_done(page.job.seq)" in out
+
+
+def test_espnow_settings_line_pairing_and_remote_mode_flow_are_wired():
+    """now_setting 真 backend、outbound→ESPNOW route、remote 0x3101/0x3107/0x3105。"""
+    repo = Path(__file__).resolve().parents[3]
+    main_c = (repo / "firmware" / "main" / "main.c").read_text(encoding="utf-8")
+    esp_c = (repo / "firmware" / "main" / "nc4_espnow.c").read_text(encoding="utf-8")
+    ui_c = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+            "nc_ui_spec.c").read_text(encoding="utf-8")
+    data_c = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+              "nc_ui_data.c").read_text(encoding="utf-8")
+    bus_c = (repo / "firmware" / "components" / "sys" / "nc4" / "nc4_bus.c").read_text(encoding="utf-8")
+
+    # now_setting：以前全部係 UI-only sample state，而家真叫 transport。
+    for sym in ("nc4_espnow_set_enabled", "nc4_espnow_set_channel",
+                "nc4_espnow_encrypt_on", "nc4_espnow_bound_count",
+                "nc4_espnow_clear_peers"):
+        assert sym in esp_c and sym in ui_c, f"now_setting 未接 {sym}"
+    assert "nc4_espnow_set_enabled(!nc4_espnow_enabled())" in ui_c
+    assert 'strcmp(key, "now.available") == 0' in data_c
+    assert "nc4_espnow_ready() ? 1 : 0" in data_c
+    assert "now.available" in ui_c
+
+    # 線路配對：CP 專案 links[] 有 ESPNOW 佔位 link；outbound→ESPNOW、ESPNOW→decode0。
+    sysf = json.loads((repo / "ports/project/S3/ESP32-S3-Control-Panel-F/data/config/system.json")
+                      .read_text(encoding="utf-8"))
+    links = sysf["nc4"]["links"]
+    assert any(l.get("name") == "ESPNOW" and l.get("kind") == "espnow" for l in links)
+    routes = {r["in"]: r["out"] for r in sysf["nc4"]["routes"]}
+    assert routes["outbound"] == ["ESPNOW"], routes
+    assert routes["ESPNOW"] == ["decode0"], routes
+    assert routes["nctx"] == ["decode0"], "nctx 唔應該變成本機→外（會泄漏 HW_CTL）"
+    assert "outbound_bus_setup" in main_c and "nc4_bus_set_outbound" in main_c
+    assert "nc4_bus_outbound_send" in bus_c
+
+    # remote：fetch_list 用 outbound 0x3101（唔經 USB）、fetch_details 逐個 0x3107；
+    # 冇 pixel 管線嘅 CP 由 pixel_controller confirm 經 0x3105 設定遠端 mode。
+    assert "nc4_bus_outbound_send(p.cid, 0x3101, &type, 1)" in ui_c
+    assert "nc4_bus_outbound_send(p.cid, 0x3107, pl, 2)" in ui_c
+    assert "flow_remote_set_mode" in ui_c and "nc4_bus_outbound_send(tgt, 0x3105" in ui_c
+    assert "nc_mode_catalog_count()" in ui_c  # remote_mode_0/1 讀真目錄
+    assert "vTaskDelay(pdMS_TO_TICKS(10))" in ui_c, "fetch_details 要節流（TX queue 4 格）"
+
+    # espnow rx task 要 internal stack：handler 會寫 NVS／FAT（PSRAM stack 寫 flash 會 assert）。
+    assert "MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT" in esp_c
+    assert "esp_task_stack_is_sane_cache_disabled" in esp_c or "internal stack" in esp_c.lower()

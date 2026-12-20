@@ -199,8 +199,12 @@ static bool key_str(const char *key, char *out, size_t cap)
         snprintf(out, cap, "%d", nc4_espnow_ready() ? 1 : 0);
         return true;
     }
-    if (strcmp(key, "pixel.available") == 0 || strcmp(key, "now.available") == 0 ||
-        strcmp(key, "pca.available") == 0) {
+    if (strcmp(key, "now.available") == 0) {
+        // ESP-NOW 設定頁：module 起咗就有真狀態（enabled/channel/peers）可讀。
+        snprintf(out, cap, "%d", nc4_espnow_ready() ? 1 : 0);
+        return true;
+    }
+    if (strcmp(key, "pixel.available") == 0 || strcmp(key, "pca.available") == 0) {
         snprintf(out, cap, "0");
         return true;
     }

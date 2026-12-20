@@ -19,6 +19,8 @@
 #include "nc_mode_state.h"
 #include "nc_state_db.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 // UI（控制面板）→ pixel 管線：產品冇 pixel 時呢兩個符號唔存在（weak → NULL），
 // 卡片就只顯示；有 pixel（Show／測試映像）就真係「選了就播」。
@@ -104,6 +106,7 @@ static bool flow_confirm(void);
 static bool flow_adjust(int delta);
 static bool flow_exit(void);
 static void flow_remote_sync(void);
+static void flow_now_sync(void);
 static bool s_cp_pending_init;
 static int s_cp_section, s_cp_edit, s_cp_cursor, s_cp_active_idx, s_cp_bright;
 static bool s_cp_need_final_refr;
@@ -3016,6 +3019,15 @@ void nc_ui_tick(uint32_t now_ms)
             flow_remote_sync();
         }
     }
+    // ESP-NOW scan 回覆（0x100E）同 channel／enable 狀態非同步變；now_setting
+    // 同樣每 250 ms 重讀 transport 真狀態（否則 scan 完清單永遠唔會出現）。
+    if (strcmp(s_page_id, "now_setting") == 0) {
+        static uint32_t s_now_sync_ms;
+        if ((uint32_t)(now_ms - s_now_sync_ms) >= 250u) {
+            s_now_sync_ms = now_ms;
+            flow_now_sync();
+        }
+    }
     // 模式卡：目錄被 local 掃描／remote 查詢更新、或者播放中的 mode 變了 → 重畫。
     if (s_cp_active) {
         static uint32_t s_cp_seen_ms;
@@ -3230,21 +3242,15 @@ static const char *find_widget_id(const lv_obj_t *o)
 // 對齊 79-lvgl.js 的 nowFlow／remoteFlow：
 //   第一層 focus block → confirm 入 edit（channel／opt／sel／node list）
 //   → 旋鈕改 → confirm 或 back 出。動作字串由 nc_ui_data.c 的 act_* 轉入。
-//   狀態留在 C 記憶體（同模擬器一樣跨頁保留）；真正 radio／NC4 backend 仍未連。
+//   狀態唔再係假資料：now_setting／remote 讀 nc4_espnow 的真 peer registry
+//   （peer cid/MAC/bound、channel、enabled、target）；動作直接叫 transport。
+//   下面兩個 cursor 只係 UI focus（跨頁保留），唔係事實來源。
 enum { FLOW_EDIT_NONE = 0, FLOW_EDIT_NOW_CHANNEL = 1, FLOW_EDIT_NOW_OPT = 2,
        FLOW_EDIT_NOW_SEL = 3, FLOW_EDIT_REMOTE_NODES = 4,
        FLOW_EDIT_PCA_TARGETS = 5, FLOW_EDIT_PCA_CHANNEL = 6,
        FLOW_EDIT_LAB_TARGETS = 7, FLOW_EDIT_LAB_INDEX = 8 };
-static const char *const FLOW_NOW_IDS[3] = { "0012", "1401", "5960" };
-static struct {
-    bool enable;
-    int channel;
-    bool encrypt;
-    int opt_sel;
-    int sel_sel;
-    int peers[3];
-    int n_peers;
-} s_now = { true, 6, false, -1, 0, { 0 }, 1 };
+static int s_now_opt_sel = -1;   // 可選 cursor（peer registry index；只顯示頭 3 個）
+static int s_now_sel_sel = 0;    // 已選 cursor：0=FF 廣播，1..n=bound peers
 static int s_remote_sel = 0;
 
 // pca_channel_val／lab_index_txt 係 numXL（Montserrat48）大字：
@@ -3354,9 +3360,41 @@ static bool flow_data_available(const char *key)
     return nc_ui_key_bool(key, &on) && on;
 }
 
+// 已選清單 = peer registry 裡面 bound 咗嘅節點（同 remote.bind 係同一份）。
+static int flow_now_bound_count(void)
+{
+    int n = 0;
+    const int total = nc4_espnow_peer_count();
+    for (int i = 0; i < total && i < NC4_ESPNOW_PEER_MAX; i++) {
+        nc4_espnow_peer_t p;
+        if (nc4_espnow_peer_get(i, &p) && p.bound) n++;
+    }
+    return n;
+}
+
+static int flow_now_bound_peer(int k)
+{
+    int seen = 0;
+    const int total = nc4_espnow_peer_count();
+    for (int i = 0; i < total && i < NC4_ESPNOW_PEER_MAX; i++) {
+        nc4_espnow_peer_t p;
+        if (nc4_espnow_peer_get(i, &p) && p.bound) {
+            if (seen == k) return i;
+            seen++;
+        }
+    }
+    return -1;
+}
+
+static int flow_now_shown(void)
+{
+    const int total = nc4_espnow_peer_count();
+    return (total > 3) ? 3 : total;      // UI 只有 3 個 row slot
+}
+
 static void flow_now_sync(void)
 {
-    char buf[16];
+    char buf[64];
     if (!flow_data_available("now.available")) {
         flow_text("now_badge_txt", "未連");
         flow_text_color("now_badge_txt", 0x8B95A8u);
@@ -3372,6 +3410,8 @@ static void flow_now_sync(void)
             snprintf(id, sizeof id, "opt_lbl_%d", i);
             flow_text(id, "—");
             flow_text_color(id, 0x8B95A8u);
+            snprintf(id, sizeof id, "opt_aux_%d", i);
+            flow_text(id, "");
             snprintf(id, sizeof id, "opt_row_%d", i);
             flow_bg(id, 0x3DDC97u, 0);
             flow_show(id, false);              // 未初始化：0 行
@@ -3380,46 +3420,62 @@ static void flow_now_sync(void)
         flow_text_color("sel_nodes_txt", 0x8B95A8u);
         return;
     }
-    for (int i = 0; i < 3; i++) {
-        char id[20]; snprintf(id, sizeof id, "opt_row_%d", i); flow_show(id, true);
-    }
-    flow_text("now_badge_txt", s_now.enable ? "射頻 ON" : "射頻 OFF");
-    flow_text_color("now_badge_txt", s_now.enable ? 0x3DDC97u : 0x8B95A8u);
-    flow_text("now_enable_val", s_now.enable ? "ON" : "OFF");
-    flow_text_color("now_enable_val", s_now.enable ? 0x3DDC97u : 0x8B95A8u);
-    snprintf(buf, sizeof buf, "%d", s_now.channel);
+    const int total = nc4_espnow_peer_count();
+    const int shown = flow_now_shown();
+    if (s_now_opt_sel >= shown) s_now_opt_sel = shown ? 0 : -1;
+    const int nbound = flow_now_bound_count();
+    if (s_now_sel_sel < 0) s_now_sel_sel = 0;
+    if (s_now_sel_sel > nbound) s_now_sel_sel = nbound;
+
+    const bool en = nc4_espnow_enabled();
+    flow_text("now_badge_txt", en ? "射頻 ON" : "射頻 OFF");
+    flow_text_color("now_badge_txt", en ? 0x3DDC97u : 0x8B95A8u);
+    flow_text("now_enable_val", en ? "ON" : "OFF");
+    flow_text_color("now_enable_val", en ? 0x3DDC97u : 0x8B95A8u);
+    snprintf(buf, sizeof buf, "%d", nc4_espnow_channel());
     flow_text("now_channel_val", buf);
-    flow_text("now_encrypt_val", s_now.encrypt ? "ON" : "OFF");
-    flow_text_color("now_encrypt_val", s_now.encrypt ? 0x3DDC97u : 0x8B95A8u);
+    const bool enc = nc4_espnow_encrypt_on();
+    flow_text("now_encrypt_val", enc ? "ON" : "OFF");
+    flow_text_color("now_encrypt_val", enc ? 0x3DDC97u : 0x8B95A8u);
+    snprintf(buf, sizeof buf, "可選 (%d)", total);
+    flow_text("now_opt_count", buf);
+    snprintf(buf, sizeof buf, "已選 (%d/%d)", nbound, NC4_ESPNOW_PEER_MAX);
+    flow_text("now_sel_count", buf);
     for (int i = 0; i < 3; i++) {
         char id[20];
-        snprintf(id, sizeof id, "opt_lbl_%d", i);
-        flow_text_color(id, s_now.opt_sel == i ? 0x3DDC97u : 0xE9EEF7u);
         snprintf(id, sizeof id, "opt_row_%d", i);
-        flow_bg(id, 0x3DDC97u, s_now.opt_sel == i ? 14 : 0);
+        if (i >= shown) { flow_show(id, false); flow_bg(id, 0x3DDC97u, 0); continue; }
+        nc4_espnow_peer_t p;
+        if (!nc4_espnow_peer_get(i, &p)) { flow_show(id, false); continue; }
+        flow_show(id, true);
+        flow_bg(id, 0x3DDC97u, s_now_opt_sel == i ? 14 : 0);
+        snprintf(id, sizeof id, "opt_lbl_%d", i);
+        snprintf(buf, sizeof buf, "node·%04X", (unsigned)p.cid);
+        flow_text(id, buf);
+        flow_text_color(id, s_now_opt_sel == i ? 0x3DDC97u : 0xE9EEF7u);
+        snprintf(id, sizeof id, "opt_aux_%d", i);
+        flow_text(id, p.bound ? "已選" : "");
     }
-    snprintf(buf, sizeof buf, "已選 (%d/19)", s_now.n_peers);
-    flow_text("now_sel_count", buf);
-    flow_bg("sel_ff", 0x3DDC97u, s_now.sel_sel == 0 ? 16 : 0);
-    flow_text_color("sel_ff_txt", s_now.sel_sel == 0 ? 0x3DDC97u : 0x8B95A8u);
-    flow_text_color("sel_ff_tag", s_now.sel_sel == 0 ? 0x3DDC97u : 0x8B95A8u);
+    flow_bg("sel_ff", 0x3DDC97u, s_now_sel_sel == 0 ? 16 : 0);
+    flow_text_color("sel_ff_txt", s_now_sel_sel == 0 ? 0x3DDC97u : 0x8B95A8u);
+    flow_text_color("sel_ff_tag", s_now_sel_sel == 0 ? 0x3DDC97u : 0x8B95A8u);
     char lines[256];
+    size_t used = 0;
     lines[0] = '\0';
-    if (s_now.n_peers == 0) {
-        snprintf(lines, sizeof lines, "—");
-    } else {
-        size_t used = 0;
-        for (int i = 0; i < s_now.n_peers; i++) {
-            const char *id = FLOW_NOW_IDS[s_now.peers[i]];
-            const int n = snprintf(lines + used, sizeof(lines) - used, "%s%snode·%s",
-                                   i ? "\n" : "",
-                                   s_now.sel_sel == i + 1 ? "› " : "  ", id);
-            if (n < 0 || (size_t)n >= sizeof(lines) - used) break;
-            used += (size_t)n;
-        }
+    for (int k = 0; k < nbound; k++) {
+        nc4_espnow_peer_t p;
+        const int idx = flow_now_bound_peer(k);
+        if (idx < 0 || !nc4_espnow_peer_get(idx, &p)) continue;
+        const int n = snprintf(lines + used, sizeof(lines) - used, "%s%snode·%04X",
+                               k ? "\n" : "",
+                               s_now_sel_sel == k + 1 ? "› " : "  ",
+                               (unsigned)p.cid);
+        if (n < 0 || (size_t)n >= sizeof(lines) - used) break;
+        used += (size_t)n;
     }
+    if (nbound == 0) snprintf(lines, sizeof lines, "—");
     flow_text("sel_nodes_txt", lines);
-    flow_text_color("sel_nodes_txt", s_now.sel_sel > 0 ? 0x3DDC97u : 0xE9EEF7u);
+    flow_text_color("sel_nodes_txt", s_now_sel_sel > 0 ? 0x3DDC97u : 0xE9EEF7u);
 }
 
 static void flow_remote_sync(void)
@@ -3493,8 +3549,22 @@ static void flow_remote_sync(void)
             flow_text("remote_target_txt", line);
         }
     }
-    flow_text("remote_mode_0", "—");
-    flow_text("remote_mode_1", "—");
+    // 模式目錄（NCMODES）：remote 0x3101/0x3107 feed 之後喺呢度見第一、二個。
+    for (int i = 0; i < 2; i++) {
+        char mid[24];
+        snprintf(mid, sizeof mid, "remote_mode_%d", i);
+        const nc_mode_ent_t *e = ((uint32_t)i < nc_mode_catalog_count())
+                                     ? nc_mode_catalog_at((uint32_t)i) : NULL;
+        if (e == NULL) {
+            flow_text(mid, "—");
+        } else if (e->name[0] != '\0') {
+            flow_text(mid, e->name);
+        } else {
+            char mb[24];
+            snprintf(mb, sizeof mb, "mode·%04X", (unsigned)e->id);
+            flow_text(mid, mb);
+        }
+    }
 }
 
 static void flow_sync_current(void)
@@ -3573,12 +3643,17 @@ static bool flow_confirm(void)
     const char *id = find_widget_id(s_nav[s_nav_focus]);
     if (strcmp(s_page_id, "now_setting") == 0) {
         if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
-        if (strcmp(id, "now_channel") == 0) s_flow_edit_code = FLOW_EDIT_NOW_CHANNEL;
-        else if (strcmp(id, "now_opt_panel") == 0) {
+        if (!flow_data_available("now.available")) return true;  // 未連：唔入 edit
+        if (strcmp(id, "now_channel") == 0) {
+            s_flow_edit_code = FLOW_EDIT_NOW_CHANNEL;
+        } else if (strcmp(id, "now_opt_panel") == 0) {
+            if (flow_now_shown() <= 0) return true;            // 0 個可選
             s_flow_edit_code = FLOW_EDIT_NOW_OPT;
-            if (s_now.opt_sel < 0) s_now.opt_sel = 0;
-        } else if (strcmp(id, "now_sel_panel") == 0) s_flow_edit_code = FLOW_EDIT_NOW_SEL;
-        else return false;
+            if (s_now_opt_sel < 0 || s_now_opt_sel >= flow_now_shown()) s_now_opt_sel = 0;
+        } else if (strcmp(id, "now_sel_panel") == 0) {
+            if (flow_now_bound_count() <= 0) return true;     // 0 個已選
+            s_flow_edit_code = FLOW_EDIT_NOW_SEL;
+        } else return false;
         flow_now_sync();
         focus_apply();
         return true;
@@ -3616,18 +3691,23 @@ static bool flow_adjust(int delta)
 {
     if (s_flow_edit_code == FLOW_EDIT_NONE) return false;
     if (s_flow_edit_code == FLOW_EDIT_NOW_CHANNEL) {
-        int ch = s_now.channel - 1 + delta;
+        int ch = nc4_espnow_channel() - 1 + delta;
         ch %= 13;
         if (ch < 0) ch += 13;
-        s_now.channel = ch + 1;
+        (void)nc4_espnow_set_channel(ch + 1);
     } else if (s_flow_edit_code == FLOW_EDIT_NOW_OPT) {
-        if (s_now.opt_sel < 0) s_now.opt_sel = 0;
-        s_now.opt_sel = (s_now.opt_sel + delta) % 3;
-        if (s_now.opt_sel < 0) s_now.opt_sel += 3;
+        const int n = flow_now_shown();
+        if (n <= 0) {
+            s_now_opt_sel = -1;
+        } else {
+            if (s_now_opt_sel < 0) s_now_opt_sel = 0;
+            s_now_opt_sel = (s_now_opt_sel + delta) % n;
+            if (s_now_opt_sel < 0) s_now_opt_sel += n;
+        }
     } else if (s_flow_edit_code == FLOW_EDIT_NOW_SEL) {
-        const int n = s_now.n_peers + 1;
-        s_now.sel_sel = (s_now.sel_sel + delta) % n;
-        if (s_now.sel_sel < 0) s_now.sel_sel += n;
+        const int n = flow_now_bound_count() + 1;
+        s_now_sel_sel = (s_now_sel_sel + delta) % n;
+        if (s_now_sel_sel < 0) s_now_sel_sel += n;
     } else if (s_flow_edit_code == FLOW_EDIT_REMOTE_NODES) {
         const int n = nc4_espnow_peer_count();
         if (n <= 0) {
@@ -3651,17 +3731,9 @@ static bool flow_adjust(int delta)
         return false;
     }
     ESP_LOGI(TAG, "flow adjust code=%d → now ch=%d opt=%d sel=%d／remote sel=%d",
-             s_flow_edit_code, s_now.channel, s_now.opt_sel, s_now.sel_sel, s_remote_sel);
+             s_flow_edit_code, nc4_espnow_channel(), s_now_opt_sel, s_now_sel_sel, s_remote_sel);
     flow_sync_current();
     return true;
-}
-
-static int flow_now_peer_index(int idx)
-{
-    for (int i = 0; i < s_now.n_peers; i++) {
-        if (s_now.peers[i] == idx) return i;
-    }
-    return -1;
 }
 
 bool nc_ui_flow_action(const char *action, const char *arg)
@@ -3669,59 +3741,73 @@ bool nc_ui_flow_action(const char *action, const char *arg)
     if (action == NULL) return false;
     if (strncmp(action, "now.", 4) == 0) {
         if (strcmp(action, "now.toggle_enable") == 0) {
-            s_now.enable = !s_now.enable;
+            (void)nc4_espnow_set_enabled(!nc4_espnow_enabled());
         } else if (strcmp(action, "now.toggle_encrypt") == 0) {
-            s_now.encrypt = !s_now.encrypt;
+            if (!nc4_espnow_set_encrypt(!nc4_espnow_encrypt_on())) {
+                ESP_LOGW(TAG, "flow now.toggle_encrypt：未設 PMK/LMK → 保持 OFF");
+            }
         } else if (strcmp(action, "now.channel_step") == 0) {
-            s_now.channel = (s_now.channel % 13) + 1;
+            int ch = nc4_espnow_channel();
+            if (ch < 1 || ch > 13) ch = 1;
+            (void)nc4_espnow_set_channel((ch % 13) + 1);
         } else if (strcmp(action, "now.pick_opt") == 0) {
             int i = atoi(arg ? arg : "0");
-            if (i < 0 || i > 2) i = 0;
-            s_now.opt_sel = i;
+            if (i >= 0 && i < flow_now_shown()) s_now_opt_sel = i;
         } else if (strcmp(action, "now.select_ff") == 0) {
-            s_now.sel_sel = 0;
-            s_now.opt_sel = -1;
+            s_now_sel_sel = 0;
+            s_now_opt_sel = -1;
         } else if (strcmp(action, "now.scan") == 0) {
-            if (s_now.opt_sel < 0) s_now.opt_sel = 0;
-            ESP_LOGI(TAG, "flow now.scan：%d 個可選節點（UI 狀態）", 3);
+            const bool ok = nc4_espnow_scan();
+            ESP_LOGI(TAG, "flow now.scan → ESP-NOW 0x100D：%s", ok ? "sent" : "FAIL");
+            if (ok && s_now_opt_sel < 0) s_now_opt_sel = 0;
         } else if (strcmp(action, "now.add") == 0) {
-            if (s_now.opt_sel < 0) {
+            nc4_espnow_peer_t p;
+            if (s_now_opt_sel < 0 || s_now_opt_sel >= flow_now_shown() ||
+                !nc4_espnow_peer_get(s_now_opt_sel, &p)) {
                 ESP_LOGW(TAG, "flow now.add：未揀可選節點");
                 return true;
             }
-            if (flow_now_peer_index(s_now.opt_sel) >= 0) {
-                ESP_LOGW(TAG, "flow now.add：節點已在已選清單");
+            if (p.bound) {
+                ESP_LOGW(TAG, "flow now.add：0x%04X 已在已選清單", (unsigned)p.cid);
                 return true;
             }
-            if (s_now.n_peers < 3) {
-                s_now.peers[s_now.n_peers++] = s_now.opt_sel;
-                s_now.sel_sel = s_now.n_peers;
-            }
+            const bool ok = nc4_espnow_bind(s_now_opt_sel);
+            ESP_LOGI(TAG, "flow now.add → 0x1016 綁定 0x%04X：%s",
+                     (unsigned)p.cid, ok ? "sent" : "FAIL");
         } else if (strcmp(action, "now.remove") == 0) {
-            if (s_now.sel_sel <= 0 || s_now.n_peers == 0) {
+            if (s_now_sel_sel <= 0) {
                 ESP_LOGW(TAG, "flow now.remove：先揀已選節點（FF 不可移除）");
                 return true;
             }
-            const int ri = s_now.sel_sel - 1;
-            if (ri >= 0 && ri < s_now.n_peers) {
-                for (int i = ri; i + 1 < s_now.n_peers; i++) {
-                    s_now.peers[i] = s_now.peers[i + 1];
-                }
-                s_now.n_peers--;
-                if (s_now.sel_sel > s_now.n_peers) s_now.sel_sel = s_now.n_peers;
+            const int idx = flow_now_bound_peer(s_now_sel_sel - 1);
+            if (idx >= 0) {
+                const bool ok = nc4_espnow_unbind(idx);
+                ESP_LOGI(TAG, "flow now.remove → 0x1016 FFFF 解除：%s", ok ? "sent" : "FAIL");
             }
         } else if (strcmp(action, "now.apply") == 0) {
-            ESP_LOGI(TAG, "flow now.apply：%d 個 peer（UI 狀態；ESP-NOW backend 未連）", s_now.n_peers);
+            int n = 0;
+            const int total = nc4_espnow_peer_count();
+            for (int i = 0; i < total; i++) {
+                nc4_espnow_peer_t p;
+                if (nc4_espnow_peer_get(i, &p) && p.bound && nc4_espnow_bind(i)) n++;
+            }
+            ESP_LOGI(TAG, "flow now.apply → 重送 0x1016 至 %d 個已選節點", n);
         } else if (strcmp(action, "now.clear") == 0) {
-            s_now.n_peers = 0;
-            s_now.opt_sel = -1;
-            s_now.sel_sel = 0;
+            const int total = nc4_espnow_peer_count();
+            for (int i = 0; i < total; i++) {
+                nc4_espnow_peer_t p;
+                if (nc4_espnow_peer_get(i, &p) && p.bound) (void)nc4_espnow_unbind(i);
+            }
+            nc4_espnow_clear_peers();
+            s_now_opt_sel = -1;
+            s_now_sel_sel = 0;
         } else {
             return false;
         }
-        ESP_LOGI(TAG, "flow %s → enable=%d ch=%d enc=%d opt=%d sel=%d peers=%d",
-                 action, s_now.enable ? 1 : 0, s_now.channel, s_now.encrypt ? 1 : 0,
-                 s_now.opt_sel, s_now.sel_sel, s_now.n_peers);
+        ESP_LOGI(TAG, "flow %s → enabled=%d ch=%d enc=%d opt=%d sel=%d peers=%d bound=%d",
+                 action, nc4_espnow_enabled() ? 1 : 0, nc4_espnow_channel(),
+                 nc4_espnow_encrypt_on() ? 1 : 0, s_now_opt_sel, s_now_sel_sel,
+                 nc4_espnow_peer_count(), nc4_espnow_bound_count());
         flow_now_sync();
         return true;
     }
@@ -3730,6 +3816,8 @@ bool nc_ui_flow_action(const char *action, const char *arg)
             int i = (arg != NULL) ? atoi(arg) : -1;
             if (i < 0 || i >= nc4_espnow_peer_count()) return true;
             s_remote_sel = i;
+            nc4_espnow_peer_t p;
+            if (nc4_espnow_peer_get(i, &p)) (void)nc4_espnow_set_target(p.cid);
         } else if (strcmp(action, "remote.scan") == 0) {
             const bool ok = nc4_espnow_scan();
             ESP_LOGI(TAG, "flow remote.scan → ESP-NOW 0x100D：%s", ok ? "sent" : "FAIL");
@@ -3740,8 +3828,54 @@ bool nc_ui_flow_action(const char *action, const char *arg)
         } else if (strcmp(action, "remote.unbind") == 0) {
             const bool ok = nc4_espnow_unbind(s_remote_sel);
             ESP_LOGI(TAG, "flow remote.unbind idx=%d → %s", s_remote_sel, ok ? "sent" : "FAIL");
-        } else if (strcmp(action, "remote.fetch_list") == 0 || strcmp(action, "remote.fetch_details") == 0) {
-            ESP_LOGI(TAG, "flow %s：mode 查詢未接", action);
+        } else if (strcmp(action, "remote.fetch_list") == 0) {
+            nc4_espnow_peer_t p;
+            if (!nc4_espnow_peer_get(s_remote_sel, &p)) {
+                ESP_LOGW(TAG, "flow remote.fetch_list：未揀節點");
+                return true;
+            }
+            const uint8_t type = 1;       // LED mode_type（0 = 全部）
+            const esp_err_t e = nc4_bus_outbound_send(p.cid, 0x3101, &type, 1);
+            ESP_LOGI(TAG, "flow remote.fetch_list → 0x3101 指定 0x%04X：%s",
+                     (unsigned)p.cid, esp_err_to_name(e));
+            return true;
+        } else if (strcmp(action, "remote.fetch_details") == 0) {
+            nc4_espnow_peer_t p;
+            if (!nc4_espnow_peer_get(s_remote_sel, &p)) {
+                ESP_LOGW(TAG, "flow remote.fetch_details：未揀節點");
+                return true;
+            }
+            const uint32_t n = nc_mode_catalog_count();
+            int sent = 0;
+            for (uint32_t i = 0; i < n; i++) {
+                const nc_mode_ent_t *e = nc_mode_catalog_at(i);
+                if (e == NULL) continue;
+                const uint8_t type = (uint8_t)((e->id >> 8) ? (e->id >> 8) : 1);
+                const uint8_t pl[2] = { type, (uint8_t)(e->id & 0xFF) };
+                // outbound 4 格 ＋ ESPNOW link TX queue 4 格：一瞬間連發 5 個
+                // 0x3107 會在第 5 個撞 ESP_ERR_NO_MEM（實測：0119 冇送到）。
+                // 細睡 5 ms 讓較低 prio 的 link TX task 清一格再試 —— 唔可以靜靜漏。
+                esp_err_t se = ESP_ERR_NO_MEM;
+                for (int attempt = 0; attempt < 40; attempt++) {
+                    se = nc4_bus_outbound_send(p.cid, 0x3107, pl, 2);
+                    if (se == ESP_OK || se != ESP_ERR_NO_MEM) break;
+                    vTaskDelay(pdMS_TO_TICKS(5));
+                }
+                if (se == ESP_OK) {
+                    sent++;
+                    // 唔止「有 error 才 retry」：nc4_bus_outbound_send 回 OK 只係
+                    // push 到 outbound bus；之後 decode0 先 nc4_link_send → link TX
+                    // queue（4 格）。一瞬間連發第 5 個會喺 decode0 嘅 forward 被
+                    // 丟（ESP_ERR_NO_MEM），caller 見唔到。所以每個之間讓一讓，
+                    // 等 prio 低過 LVGL 的 link TX task 有機會清一格。
+                    vTaskDelay(pdMS_TO_TICKS(10));
+                } else {
+                    ESP_LOGW(TAG, "fetch_details：0x%04X 0x3107 送唔出（%s）",
+                             (unsigned)e->id, esp_err_to_name(se));
+                }
+            }
+            ESP_LOGI(TAG, "flow remote.fetch_details → 0x3107 × %d（目錄 %u 筆）→ 0x%04X",
+                     sent, (unsigned)n, (unsigned)p.cid);
             return true;
         } else {
             return false;
@@ -4249,6 +4383,32 @@ static void cp_rotary(int delta)
     }
 }
 
+// 控制面板（冇 pixel 管線）揀完 mode：經 outbound→ESPNOW 向 remote target 送
+// 0x3105 MODE_SET（同 0x3105 命令語義：start_delay_ms=3000、brightness=255 不改）。
+// target 未有（重掃後未揀）→ 退回第一個 bound peer。兩個都冇 → false。
+static bool flow_remote_set_mode(uint16_t id)
+{
+    uint16_t tgt = nc4_espnow_target();
+    if (tgt == 0xFFFF) {
+        const int n = nc4_espnow_peer_count();
+        for (int i = 0; i < n; i++) {
+            nc4_espnow_peer_t p;
+            if (nc4_espnow_peer_get(i, &p) && p.bound) { tgt = p.cid; break; }
+        }
+    }
+    if (tgt == 0xFFFF) return false;
+    uint8_t pl[5];
+    pl[0] = (uint8_t)((id >> 8) ? (id >> 8) : 1);    // mode_type（LED=1）
+    pl[1] = (uint8_t)(id & 0xFF);                    // mode_id
+    pl[2] = (uint8_t)(3000 & 0xFF);                  // start_delay_ms LE
+    pl[3] = (uint8_t)(3000 >> 8);
+    pl[4] = 255;                                     // brightness 255 = 不改
+    const esp_err_t e = nc4_bus_outbound_send(tgt, 0x3105, pl, sizeof pl);
+    ESP_LOGI(TAG, "CP 套用 mode 0x%04X → 遠端 0x%04X（0x3105，3s）：%s",
+             (unsigned)id, (unsigned)tgt, esp_err_to_name(e));
+    return e == ESP_OK;
+}
+
 static void cp_confirm(void)
 {
     if (!s_cp_active) return;
@@ -4282,8 +4442,10 @@ static void cp_confirm(void)
                 const esp_err_t re = nc_px_paint_request_mode(e->id, 3000);
                 ESP_LOGI(TAG, "CP 套用 mode %u（3s 倒數，%s）",
                          (unsigned)e->id, esp_err_to_name(re));
+            } else if (flow_remote_set_mode(e->id)) {
+                // 已送 0x3105（outbound → ESPNOW → 遠端）。
             } else {
-                ESP_LOGI(TAG, "CP 選 mode %u：本機冇 pixel 管線 → 只顯示",
+                ESP_LOGI(TAG, "CP 選 mode %u：本機冇 pixel 管線、亦未綁遠端 → 只顯示",
                          (unsigned)e->id);
             }
         }

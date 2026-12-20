@@ -25719,3 +25719,30 @@ records CRC。原本 §7.781 嘅限制不變。
 - **次序**：背光 OFF → init → 20 band 全屏黑（GRAM）→ LVGL build launcher → 第一張正式 frame 完整 SPI submit → `nc_tft_backlight(true)` → 正式 UI 已在屏。Default white frame 已係 7.846 被 discard，so 第一個 page 已係 launcher。
 - **上板**：最終 OTA `6c5b4a52f731…`／`ota-20261220-235940`（2,247,600 B，43.98s）；`fw=e797d4e7`／app `f36f45b2`／idf v6.1.1（包括 teardown reset 的一行；初版 `98d2e895…` 行為相同）。Log `lcd_out: 第一張正式 frame 完成（seq=1）→ 開背光`，同 tick `tft: 背光 ON（active=1，100% PWM）`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、errors0、fail0。
 - **測試**：host **46/46**、WebMaster **414 passed／1 skipped**、`test_lvgl_studio` **21**（加 backlight-after-first-frame 源碼閘）、`ui_spec` 8 pages 0 error。
+
+### 7.849 2026-12-21（ESP-NOW now_setting 真 backend＋outbound→ESPNOW 線路配對＋remote 模式 0x3101／0x3107／0x3105）
+
+- **用家**：整理 ESP-NOW 配對、線路配對、模式獲取／設定（參考 mp_Net-Core；CP 0x9830＋普通 ESP 0x0011 都可直控）。
+- **now_setting 真 backend**（之前全部係 `s_now` UI-only sample：enable/channel/encrypt/可選/已選/加入/移除/套用/清除 都只改 C 記憶體）：
+  - `nc4_espnow.h/.c` 新 API：`enabled/set_enabled`（軟閘：scan/send/RX 停）、`channel/set_channel`（真 `esp_wifi_set_channel` 1..13）、`encrypt_on/set_encrypt`（NVS 有 16 B `now/pmk`＋`now/lmk` 才可開，否則明示拒絕；否則維持舊 project 語義）、`target/set_target`、`bound_count`、`send_cmd`、`clear_peers`。NVS namespace `now`（enabled/channel/encrypt/target）；target 開機載返。
+  - 收到任何帶 MAC 嘅 ESP-NOW 幀 → 學返 MAC 做 hardware peer（舊 lab 收幀即學）→ 被控（新 firmware）可以回 0x100E／0x3102／0x3108；之前只有主控 scan 得，slave 冇 peer 回唔到覆。
+  - `nc_ui_spec.c` `flow_now_sync` 改讀真 peer registry（cid/MAC/bound）＋enabled/channel/encrypt；頁面每 250 ms sync（scan 回覆非同步）。可選＝發現 peers（shown 3 slots；count 真總數），已選＝`bound`（同 remote.bind 共用）。加入＝`nc4_espnow_bind`（0x1016）、移除＝unbind、套用＝重送 0x1016 全部已選、清除＝unbind＋clear peers。`now.add/remove/apply/clear/scan/enable/channel/encrypt/pick_opt` 全部真 call。`nc_ui_data.c` `now.available` 改真 `nc4_espnow_ready()`（之前寫死 0）。UI 加 `opt_aux_*`「已選」標示。
+- **線路配對**：
+  - `outbound` 以前只有 `{in:"outbound",out:[]}` 空 route；實作：`router_from_cfg` 接受 outbound 冇 decodeN（core=0 僅 producer 欄位）；main `outbound_bus_setup()`（PUSH, 4×256 B）＋`nc4_bus_set_outbound()`＋`nc4_bus_outbound_send(addr,cmd,payload,len)`（addr=peer cid，唔再硬寫 FFFF）。
+  - CP project system.json：links 加 `{name:"ESPNOW",kind:"espnow",index:0,enable:1}`（佔位，transport 由 `nc4_espnow.c` boot 登記）；routes 加 `ESPNOW→decode0` 同 `outbound→ESPNOW`；**`nctx→decode0` 不變**（唔好令 HW_CTL／本機指令泄漏去無線）。`nc4_espnow_boot` 搬到 `link_audit()` 前：link 已登記，staging 才對到 ESPNOW（txq 4＋txrun1）。
+  - `display.ui.espnow` 診斷加 `enabled/ch/enc/peers/bound/target`。
+- **模式獲取／設定**：
+  - `remote.fetch_list`：outbound → 0x3101（type=1）→ 0x3102 入 mode catalog；`remote.fetch_details`：逐個 0x3107 → 0x3108。每 send 後 `vTaskDelay(10ms)`：一瞬間連發 5 個 0x3107 會撞 link TX queue（4 格）→ 第 5 個在 decode0 `parser_forward` 被 ESP_ERR_NO_MEM 靜默丟（實測 0119 缺失）；節流後 8/8 收到。
+  - `flow_remote_sync` 的 remote_mode_0/1 改讀真目錄（有 name 用 name，冇就 mode·ID）。`pixel_controller` confirm：有 local pixel 用原 `nc_px_paint_request_mode`；display-only CP（weak NULL）→ `flow_remote_set_mode()` 經 outbound→ESPNOW 送 0x3105（type、id、delay 3000、brightness 255=不改），target 未有 → 第一個 bound peer。
+  - `remote.pick` 寫 target；bind 亦會 target=peer；unbind 清返。
+- **踩到＋修**：
+  1. 首次真 0x3102 feed → `rst=4`：assert `spi_flash_disable_interrupts_caches_and_other_cpu … esp_task_stack_is_sane_cache_disabled` — espnow_rx task 用 PSRAM stack，handler 寫 mode catalog（FAT）時 flash cache 關；改 **INTERNAL stack**（4096；hwm 3060 free）。任何 ESP-NOW handler 寫 NVS／FAT 都靠這個。
+  2. 5×0x3107 第 5 個被 TX queue（4）NO_MEM 丟 → 每 send 後 10 ms 節流（見上）。
+  3. target 開機未 load（漏 `nvs_get_u16 target`）→ 修返。
+- **真機驗證（CP 0x9830 fw 84fff8a9-dirty／app e43d43e9／idf v6.1.1，OTA 2,255,056 B sha 6ec5c261…，ota-20261221-004343）**：
+  - ROUTE_GET：`nctx→decode0`、`usb0→decode0`、`ESPNOW→decode0`、`outbound→ESPNOW`；net links ESPNOW txq=4 txrun=1；display.ui.espnow `ready1 enabled1 ch1 enc0 peers2 bound1 target17`。
+  - scan → 0011＋0001（之前 session 的 0001 都在）；pick 0 → target 17。fetch_list → `modes src2 n5`（其後加 seed modes → n8）。fetch_details → 5/5 names：sync_rainbow/sync_dark/sync_breath_r/g/b steps 50；再 upload 3 個 seed modes（id 0101 rgb_breath steps160／0102 rainbow 256／0103 white_breath 160），list 8、details 8/8（ncbin 讀出全部 name＋steps）。
+  - pixel_controller（confirm→enc +1→confirm）log `CP 套用 mode 0x0103 → 遠端 0x0011（0x3105，3s）：ESP_OK`；3 秒後 ordinary `0x3103` = `01 01 800c0000 800c0000 01` → type1、mode1、elapsed=total=3200ms、running=1（已由待機 mode0 轉為 running）。
+  - now_setting：`now.toggle_enable` enabled 1→0→1；`now.channel_step` ch 1→2→（再 12 次）→1；`now.apply` 重送 0x1016 至 1 個已選節點成功、state 不變。
+  - 普通 ESP 為 0x3107 detail：舊 fw 8d1e738 冇 handler，已 OTA 到同一 HEAD（fw 84fff8a9-dirty／app 0f9c8c17）。OTA_BEGIN 在舊 fw（pixel tasks ×4 running）會 rst=6 WDT → 暫把 tasks.json 4 個 pixel level 設 −1 reboot → OTA 成功（33.9s）→ factory reset（cid 變 2c30）→ 上傳備份 config（cid 0011…）＋修正 tasks.json 舊 alias `render`→`render_task`（新 manager 自動加 render_task level −1 會令 render 唔起；改返後 4 tasks started1）→ 回復 pixel assets（5 個 sync mode；另加 project seed 3 個）。現 ordinary：`status cfg modes` src1 n8、4 個 pixel task started1、0x3103 running。**未改 repo 內含 regular project 的相應設定**（只改 CP project 的 system.json）。
+- **測試**：host **46/46**；WebMaster **415 passed／1 skipped**；`test_lvgl_studio` **22**（加 espnow flow source gate）；`ui_spec` 8 pages 0 error；baseline OK。未 push。

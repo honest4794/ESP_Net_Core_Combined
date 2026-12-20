@@ -116,6 +116,14 @@ esp_err_t nc4_bus_reset(nc4_bus_handle_t bus);
 void      nc4_bus_set_local(nc4_bus_handle_t bus);
 esp_err_t nc4_bus_local_send(uint16_t cmd, const uint8_t *payload, size_t len);
 
+// 本機 → 外 bus（outbound）：addr = 對方 cid（唔再硬寫 0xFFFF）。route 表
+// `{ "in": "outbound", "out": ["ESPNOW"] }` 決定由邊條 link 出去 —— 同 nctx
+// 分開（nctx → decode0 係「本機 → 自己」）；唔會令所有本地指令都射去無線。
+// 唔經 nctx 嘅 ADDR 過濾：遠端自己會濾（addr != 自己 → drop）。
+void      nc4_bus_set_outbound(nc4_bus_handle_t bus);
+esp_err_t nc4_bus_outbound_send(uint16_t addr, uint16_t cmd,
+                                const uint8_t *payload, size_t len);
+
 // ── 零複製（frame_aligned=1 時給 consumer 用）──
 // 取下一格整幀（不複製）；解析完呼叫 end 歸還。沒有資料回 NULL。
 uint8_t *nc4_bus_frame_begin(nc4_bus_handle_t bus, size_t *len);

@@ -1330,7 +1330,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         "\"ui\":{\"spec\":%d,\"src\":\"%s\",\"page\":\"%s\",\"theme\":\"%s\","
         "\"theme_mode\":\"%s\",\"font\":\"%s/%s\",\"pages\":%d,\"nav\":%d,"
         "\"history\":%d,\"scroll_y\":%d,\"focus\":%d,\"editing\":%d,\"focus_id\":\"%s\",\"widgets\":%d,"
-        "\"espnow\":{\"ready\":%d,\"stage\":%d,\"err\":%d},"
+        "\"espnow\":{\"ready\":%d,\"stage\":%d,\"err\":%d,\"enabled\":%d,\"ch\":%d,\"enc\":%d,\"peers\":%d,\"bound\":%d,\"target\":%u},"
         "\"bind\":%d,\"reloads\":%u,\"errors\":%u,\"events\":%u,"
         "\"selftest_pages\":%u,\"selftest_fails\":%u,\"selftest_left\":%u,"
         "\"selftest_themes\":%u,\"selftest_fonts\":%u,"
@@ -1378,6 +1378,9 @@ size_t nc_display_status_json(char *buf, size_t cap)
         ust.focus, ust.editing ? 1 : 0, ust.focus_id,
         ust.widgets,
         nc4_espnow_ready() ? 1 : 0, nc4_espnow_stage(), nc4_espnow_last_error(),
+        nc4_espnow_enabled() ? 1 : 0, nc4_espnow_channel(),
+        nc4_espnow_encrypt_on() ? 1 : 0, nc4_espnow_peer_count(),
+        nc4_espnow_bound_count(), (unsigned)nc4_espnow_target(),
         ust.bindings, (unsigned)ust.reloads, (unsigned)ust.errors,
         (unsigned)nc_ui_data_events(), (unsigned)ust.selftest_pages,
         (unsigned)ust.selftest_fails, (unsigned)ust.selftest_left,
