@@ -1922,6 +1922,7 @@ static void list_frame_place(lv_obj_t *row, bool animate)
         lv_obj_set_pos(s_list_frame, tx, ty);
         lv_obj_set_size(s_list_frame, tw, th);
         s_list_frame_shown = true;
+        lv_obj_invalidate(s_list_frame);     // 開機第一次：唔可以等下一次 scroll 才畫框
         return;
     }
     s_lf_from_x = lv_obj_get_x(s_list_frame);
@@ -2096,6 +2097,9 @@ static bool build_page(const char *json, size_t len, const char *src, bool from_
     page_timers_start(page);
     nc_cp_on_page_loaded(pid);
     flow_page_loaded(pid);
+    if (!s_cp_page) {
+        focus_apply();                     // flow 改完 style 之後再畫一次 focus（開機首頁都要）
+    }
     s_loaded = true;
     s_from_fat = from_fat;
     s_loads++;
@@ -3222,6 +3226,32 @@ static void flow_border(const char *id, uint32_t rgb, int width, int opa)
 
 static int s_pca_target_sel;
 static int s_lab_target_sel;
+static bool flow_data_available(const char *key);
+
+static void flow_show(const char *id, bool show)
+{
+    lv_obj_t *o = find_widget(id);
+    if (o == NULL) return;
+    if (show) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+// 頁面 JSON 有 3 個 slot；只係設計預留，唔係已初始化資料。未初始化→0 行（唔好顯示假節點／假 target）。
+static void flow_lab_unavailable_sync(void)
+{
+    if (strcmp(s_page_id, "pixel_lab_pca") == 0) {
+        if (flow_data_available("pca.available")) return; // backend 有資料時才顯示實際 rows
+        for (int i = 0; i < 3; i++) {
+            char id[20]; snprintf(id, sizeof id, "tgt_%d", i); flow_show(id, false);
+        }
+    } else if (strcmp(s_page_id, "pixel_lab_rgb") == 0 || strcmp(s_page_id, "pixel_lab_apa") == 0) {
+        if (flow_data_available("pixel.available")) return;
+        const int n = (strcmp(s_page_id, "pixel_lab_apa") == 0) ? 2 : 3;
+        for (int i = 0; i < n; i++) {
+            char id[20]; snprintf(id, sizeof id, "lab_tgt_%d", i); flow_show(id, false);
+        }
+    }
+}
 
 static void flow_lab_target_highlight(void)
 {
@@ -3259,8 +3289,8 @@ static void flow_now_sync(void)
         flow_text("now_channel_val", "—");
         flow_text("now_encrypt_val", "—");
         flow_text_color("now_encrypt_val", 0x8B95A8u);
-        flow_text("now_opt_count", "可選 —");
-        flow_text("now_sel_count", "已選 —");
+        flow_text("now_opt_count", "可選 (0)");
+        flow_text("now_sel_count", "已選 (0)");
         for (int i = 0; i < 3; i++) {
             char id[20];
             snprintf(id, sizeof id, "opt_lbl_%d", i);
@@ -3268,10 +3298,14 @@ static void flow_now_sync(void)
             flow_text_color(id, 0x8B95A8u);
             snprintf(id, sizeof id, "opt_row_%d", i);
             flow_bg(id, 0x3DDC97u, 0);
+            flow_show(id, false);              // 未初始化：0 行
         }
         flow_text("sel_nodes_txt", "—");
         flow_text_color("sel_nodes_txt", 0x8B95A8u);
         return;
+    }
+    for (int i = 0; i < 3; i++) {
+        char id[20]; snprintf(id, sizeof id, "opt_row_%d", i); flow_show(id, true);
     }
     flow_text("now_badge_txt", s_now.enable ? "射頻 ON" : "射頻 OFF");
     flow_text_color("now_badge_txt", s_now.enable ? 0x3DDC97u : 0x8B95A8u);
@@ -3325,8 +3359,10 @@ static void flow_remote_sync(void)
         flow_text("remote_mac_txt", line);
     }
     if (!flow_data_available("remote.available")) {
-        flow_text("remote_count_txt", "未連");
+        flow_text("remote_count_txt", "0 節點");
         for (int i = 0; i < 3; i++) {
+            char rowid[20]; snprintf(rowid, sizeof rowid, "node_%d", i);
+            flow_show(rowid, false);           // 未初始化：0 行
             char txtid[32], stid[32], row[20];
             snprintf(txtid, sizeof txtid, "remote_node_%d_txt", i);
             flow_text(txtid, "—");
@@ -3343,6 +3379,7 @@ static void flow_remote_sync(void)
         return;
     }
     for (int i = 0; i < 3; i++) {
+        char rowid[20]; snprintf(rowid, sizeof rowid, "node_%d", i); flow_show(rowid, true);
         const bool sel = (i == s_remote_sel);
         const bool bound = s_remote_bound[i];
         char row[20], txtid[32], stid[32];
@@ -3390,16 +3427,33 @@ void nc_ui_flow_wifi_sync(void)
     flow_wifi_sync();
 }
 
+static void flow_launcher_sync(void)
+{
+    uint32_t n = 0;
+    if (nc_ui_key_u32("ui.pages.count", &n)) {
+        char buf[48];
+        snprintf(buf, sizeof buf, "%u 個功能頁 · 旋鈕選頁", (unsigned)n);
+        flow_text("pages_count_txt", buf);
+    }
+}
+
 static void flow_page_loaded(const char *id)
 {
     s_flow_edit_code = FLOW_EDIT_NONE;
     if (id == NULL) return;
+    if (strcmp(id, "launcher") == 0) {
+        flow_launcher_sync();
+        return;
+    }
     if (strcmp(id, "now_setting") == 0) {
         flow_now_sync();
     } else if (strcmp(id, "remote") == 0) {
         flow_remote_sync();
     } else if (strcmp(id, "settings") == 0) {
         flow_wifi_sync();
+    } else if (strcmp(id, "pixel_lab_pca") == 0 || strcmp(id, "pixel_lab_rgb") == 0 ||
+               strcmp(id, "pixel_lab_apa") == 0) {
+        flow_lab_unavailable_sync();
     }
 }
 
@@ -3437,6 +3491,7 @@ static bool flow_confirm(void)
     }
     if (strcmp(s_page_id, "pixel_lab_pca") == 0) {
         if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
+        if (!flow_data_available("pca.available")) return false;  // 未初始化：冇 selection layer
         if (strcmp(id, "pca_targets") == 0) s_flow_edit_code = FLOW_EDIT_PCA_TARGETS;
         else if (strcmp(id, "pca_channel_txt") == 0) s_flow_edit_code = FLOW_EDIT_PCA_CHANNEL;
         else return false;                      // scan 等 on_press 交返 action
@@ -3445,6 +3500,7 @@ static bool flow_confirm(void)
     }
     if (strcmp(s_page_id, "pixel_lab_rgb") == 0 || strcmp(s_page_id, "pixel_lab_apa") == 0) {
         if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
+        if (!flow_data_available("pixel.available")) return false;  // 未初始化：冇 selection layer
         if (strcmp(id, "lab_targets") == 0) s_flow_edit_code = FLOW_EDIT_LAB_TARGETS;
         else if (strcmp(id, "idx_box") == 0) s_flow_edit_code = FLOW_EDIT_LAB_INDEX;
         else return false;                      // apply 交返 lab.commit action

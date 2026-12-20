@@ -582,6 +582,18 @@ def test_renderdock_simulator_flow_wiring():
     for token in (r'\"focus\":%d', r'\"editing\":%d', r'\"focus_id\":\"%s\"'):
         assert token in disp_c
 
+    # 2026-12-20 開機首頁首焦框 + 未初始化清單 0 行（唔假設 3／16）。
+    assert "lv_obj_invalidate(s_list_frame);" in csrc
+    assert "flow_launcher_sync();" in csrc
+    assert "flow_show(id, false);" in csrc and "flow_lab_unavailable_sync();" in csrc
+    fw_launcher = json.loads((fw_pages / "launcher.json").read_text(encoding="utf-8"))
+    assert "pages_count_txt" in json.dumps(fw_launcher)
+    assert "PCA9685 16 通道" not in json.dumps(fw_launcher, ensure_ascii=False)
+    fw_pca = json.loads((fw_pages / "pixel_lab_pca.json").read_text(encoding="utf-8"))
+    assert "16" not in fw_pca["meta"].get("desc", "")
+    assert "flow_data_available(\"pca.available\")" in csrc
+    assert "flow_data_available(\"pixel.available\")" in csrc
+
 
 def test_renderdock_pwm_visual_details():
     """PWM：channel 大字 00..16（16＝全部，初始 16）；已拿走中央亮度圖、百分比、

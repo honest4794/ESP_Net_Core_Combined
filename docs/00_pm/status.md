@@ -25555,3 +25555,18 @@ records CRC。原本 §7.781 嘅限制不變。
   - pixel_controller initial focus0 `mode_card` editing0（有焦框 invalidation）；confirm editing1；back editing0；page back home focus0。
   - pixel_lab_pca initial focus0 `pca_targets` editing0→confirm editing1→back editing0→back home focus1 `row_pixel_lab_pca`；RGB／APA flow branch 加入（未逐個驗）。
 - **驗證**：ui_spec PASS、baseline；`test_lvgl_studio` 17 passed（加 asserts：history_focus、cp invalidate、pca/lab edit codes、lab target 初始 opa0/border0、display focus fields）；WebMaster 410 passed／1 skipped、host 46/46。未 push。
+
+### 7.834 2026-12-20（開機首頁首焦框；未初始化的選單=0 行，唔再假設 3／16）
+
+- **用家**：開機第一下畫面仍然未選中；其他動態數據「你全部都假設了數目」——追問後講明：**選單入面假設咗有三個、有十六個，實際上呢啲我們都未初始化**。
+- **修正**：
+  1. **開機 launcher 首焦框**：`list_frame_place` 第一次建立 frame 只 set pos/size，冇明確 invalidate；build_page 喺 `flow_page_loaded` 之後亦冇再 focus_apply。加 `lv_obj_invalidate(s_list_frame)`；build_page 尾（非 CP 頁）再 `focus_apply()`。保留 focus 0／`row_pixel_controller` 但確保第一幀有框。
+  2. **未初始化清單=0 行**（唔好填 3 行）：
+     - `now_setting`：`now.available=0` → `可選 (0)`／`已選 (0)`，`opt_row_0..2` hidden（之前 3 個空行）。
+     - `remote`：`remote.available=0` → `0 節點`，`node_0..2` hidden。
+     - `pixel_lab_pca` / rgb / apa：`pca.available`／`pixel.available=0` → `tgt_0..2`／`lab_tgt_0..2` hidden；`flow_confirm` 唔入 edit 層（冇 selection layer 到未初始化資料）。
+  3. **移除假設 16**：`pixel_lab_pca` meta desc 同 launcher row desc「PCA9685 16 通道」→「PCA9685」；pca 本身 channel value 已係 `—`，無 16 dots。
+  4. **主頁功能頁數**：subtitle 加 id `pages_count_txt`，`flow_launcher_sync` 用 `ui.pages.count` 砌 `N 個功能頁 · 旋鈕選頁`（唔再寫死 7）；圓形 count 之前已 bind。target fw home 加同一 id。
+  - 未初始化 rows 仍保留喺 page JSON 做 layout slot；頁 runtime 按 available flag hide（0 行），未來 initialized 時先 show（有資料路徑保留）。
+- **真機**：OTA `95e84047…`／`ota-20261220-195558`（1,714,912 B）；boot `launcher` focus0 `row_pixel_controller` errors0；8 頁逐頁入 errors0；之前 focus 還原 test 保持（row settings→back focus6）。
+- **驗證**：ui_spec PASS、baseline；`test_lvgl_studio` 17 passed（加 assertions：list_frame invalidate、launcher_sync、flow_show/hide、pca/pixel available gate、無 16 通道 desc）；WebMaster 410／1 skipped、host 46/46。未 push。

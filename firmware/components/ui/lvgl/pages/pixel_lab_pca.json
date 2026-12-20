@@ -6,7 +6,7 @@
     "id": "pixel_lab_pca",
     "title": "PixelLab PWM",
     "icon": "gauge",
-    "desc": "PCA9685 16 通道",
+    "desc": "PCA9685",
     "order": 2,
     "accent": "0x6D5BD0"
   },

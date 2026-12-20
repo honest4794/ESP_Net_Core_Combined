@@ -27,11 +27,11 @@
     "bindings.json": "31f9849696a822880a236b37980c3e4b847ea626d9ee4780397d97b577f7b842",
     "osd.json": "96b024d8125c049291a1de8afd000b90a7ce7fdf00cf6169d858b1370d5e3738",
     "theme_dark.json": "fe33709f5db592104184d095e87e5474ae9a6226ea1c1d91fff5a96ca9a52811",
-    "pages/launcher.json": "1552bedd09746a4516ee93c9b741275483781e9211a21cf68bd06f7780ab509c",
+    "pages/launcher.json": "fe7a1750560ea6219e9d1da0380c5df9baa438bd155a520da01970689ecd07ce",
     "pages/now_setting.json": "18b80e300bc4e27fbe01e6ed9f278fdb386c7af92fe781d8ed6dd0ec6f1e8960",
     "pages/pixel_controller.json": "0b43aa47b3e8fba0167ddc8d954fe0c4e40d01523b787848d84147fc77683604",
     "pages/pixel_lab_apa.json": "73d886a8e1b0830b9e1b6030bff9e7bcf6839120ce9d36a99f59ccde329f4871",
-    "pages/pixel_lab_pca.json": "187f50db2c8da8a6d1be9221582d1bb327d9237d8767f1f1442269dbb2bc5dd2",
+    "pages/pixel_lab_pca.json": "fdb81b31454d2d4b090f6abd8453f8e206caf77eed0f79234f93da4a08f91216",
     "pages/pixel_lab_rgb.json": "68d75c2a54eb5b103738cd0b60bbfc861dbf71f4efddd5d791f86f63279174e8",
     "pages/remote.json": "16e3f07a39d20e072c66dc9dd96e9bd585e43d4bf87a6d4e98e8ce6247de5ff5",
     "pages/settings.json": "7804ef82899bda416a4b38717729c59e5fce8564bae78baf9e6c4d43f2a35b47"

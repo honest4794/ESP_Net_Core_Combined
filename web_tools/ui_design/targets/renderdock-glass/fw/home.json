@@ -97,7 +97,8 @@
         "x": 44,
         "y": 25,
         "font": "zh_s",
-        "color": "0x8B95A8"
+        "color": "0x8B95A8",
+        "id": "pages_count_txt"
       },
       {
         "type": "obj",
