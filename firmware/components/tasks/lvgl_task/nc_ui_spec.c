@@ -61,6 +61,7 @@ static const char *cp_mode_name(int idx);
 #include "nc_ui_data.h"
 #include "nc_ui_registry.h"
 #include "nc4_bus.h"
+#include "nc4_espnow.h"
 #include "nc_clock.h"
 #include "nc_display_settings.h"
 #include "nc_state.h"
@@ -102,6 +103,7 @@ static void flow_page_loaded(const char *id);
 static bool flow_confirm(void);
 static bool flow_adjust(int delta);
 static bool flow_exit(void);
+static void flow_remote_sync(void);
 static bool s_cp_pending_init;
 static int s_cp_section, s_cp_edit, s_cp_cursor, s_cp_active_idx, s_cp_bright;
 static bool s_cp_need_final_refr;
@@ -2967,6 +2969,14 @@ void nc_ui_tick(uint32_t now_ms)
             (void)load_page_any(s_page_id);
         }
     }
+    // Remote peer registry 由 ESP-NOW RX 非同步更新（掃描回覆 0x100E）；每 250 ms 重讀。
+    if (strcmp(s_page_id, "remote") == 0) {
+        static uint32_t s_remote_sync_ms;
+        if ((uint32_t)(now_ms - s_remote_sync_ms) >= 250u) {
+            s_remote_sync_ms = now_ms;
+            flow_remote_sync();
+        }
+    }
     // 模式卡：目錄被 local 掃描／remote 查詢更新、或者播放中的 mode 變了 → 重畫。
     if (s_cp_active) {
         static uint32_t s_cp_seen_ms;
@@ -3178,7 +3188,6 @@ enum { FLOW_EDIT_NONE = 0, FLOW_EDIT_NOW_CHANNEL = 1, FLOW_EDIT_NOW_OPT = 2,
        FLOW_EDIT_PCA_TARGETS = 5, FLOW_EDIT_PCA_CHANNEL = 6,
        FLOW_EDIT_LAB_TARGETS = 7, FLOW_EDIT_LAB_INDEX = 8 };
 static const char *const FLOW_NOW_IDS[3] = { "0012", "1401", "5960" };
-static const char *const FLOW_REMOTE_IDS[3] = { "0012", "1401", "5960" };
 static struct {
     bool enable;
     int channel;
@@ -3189,7 +3198,6 @@ static struct {
     int n_peers;
 } s_now = { true, 6, false, -1, 0, { 0 }, 1 };
 static int s_remote_sel = 0;
-static bool s_remote_bound[3] = { true, false, false };
 
 // pca_channel_val／lab_index_txt 係 numXL（Montserrat48）大字：
 // 3 位內沿用 48，4 位轉 28，5 位以上轉 22／16，避免「四位數」頂爆／疊去旁邊卡。
@@ -3368,7 +3376,7 @@ static void flow_now_sync(void)
 
 static void flow_remote_sync(void)
 {
-    // 身份永遠跟實際 dev.id／MAC；節點／模式未有 backend 時唔顯示設計稿 sample。
+    // 身份永遠跟實際 dev.id／MAC。
     char id[32], mac[32], line[72];
     if (nc_ui_key_str("dev.id", id, sizeof id)) {
         snprintf(line, sizeof line, "cID %s", id);
@@ -3382,7 +3390,7 @@ static void flow_remote_sync(void)
         flow_text("remote_count_txt", "0 節點");
         for (int i = 0; i < 3; i++) {
             char rowid[20]; snprintf(rowid, sizeof rowid, "node_%d", i);
-            flow_show(rowid, false);           // 未初始化：0 行
+            flow_show(rowid, false);
             char txtid[32], stid[32], row[20];
             snprintf(txtid, sizeof txtid, "remote_node_%d_txt", i);
             flow_text(txtid, "—");
@@ -3398,24 +3406,49 @@ static void flow_remote_sync(void)
         flow_text("remote_mode_1", "—");
         return;
     }
+
+    // 真正 peer registry（0x100E）：有幾個就畫幾多，最多 3 個顯示 slot。
+    const int total = nc4_espnow_peer_count();
+    const int shown = (total > 3) ? 3 : total;
+    if (s_remote_sel < 0) s_remote_sel = 0;
+    if (shown == 0) s_remote_sel = 0;
+    else if (s_remote_sel >= shown) s_remote_sel = shown - 1;
+    char count[32];
+    snprintf(count, sizeof count, "%d 節點", total);
+    flow_text("remote_count_txt", count);
+
     for (int i = 0; i < 3; i++) {
-        char rowid[20]; snprintf(rowid, sizeof rowid, "node_%d", i); flow_show(rowid, true);
+        char rowid[20]; snprintf(rowid, sizeof rowid, "node_%d", i);
+        if (i >= shown) { flow_show(rowid, false); continue; }
+        nc4_espnow_peer_t peer;
+        if (!nc4_espnow_peer_get(i, &peer)) { flow_show(rowid, false); continue; }
+        flow_show(rowid, true);
         const bool sel = (i == s_remote_sel);
-        const bool bound = s_remote_bound[i];
-        char row[20], txtid[32], stid[32];
+        char row[20], txtid[32], stid[32], label[32];
         snprintf(row, sizeof row, "node_%d", i);
         flow_bg(row, 0x42C2FFu, sel ? 18 : 0);
         flow_border(row, 0x42C2FFu, sel ? 1 : 0, sel ? 50 : 0);
+        snprintf(label, sizeof label, "node·%04X", (unsigned)peer.cid);
         snprintf(txtid, sizeof txtid, "remote_node_%d_txt", i);
-        flow_text_color(txtid, sel ? 0x9FDCFFu : (bound ? 0x3DDC97u : 0xE9EEF7u));
+        flow_text(txtid, label);
+        flow_text_color(txtid, sel ? 0x9FDCFFu : (peer.bound ? 0x3DDC97u : 0xE9EEF7u));
         snprintf(stid, sizeof stid, "remote_node_%d_status", i);
-        flow_text(stid, bound ? "已綁" : "");
+        flow_text(stid, peer.bound ? "已綁" : "");
         flow_text_color(stid, 0x3DDC97u);
     }
-    char buf[32];
-    snprintf(buf, sizeof buf, "目標 node·%s", FLOW_REMOTE_IDS[s_remote_sel]);
-    flow_text("remote_target_txt", buf);
+    if (shown == 0) {
+        flow_text("remote_target_txt", "目標 —");
+    } else {
+        nc4_espnow_peer_t selp;
+        if (nc4_espnow_peer_get(s_remote_sel, &selp)) {
+            snprintf(line, sizeof line, "目標 node·%04X", (unsigned)selp.cid);
+            flow_text("remote_target_txt", line);
+        }
+    }
+    flow_text("remote_mode_0", "—");
+    flow_text("remote_mode_1", "—");
 }
+
 static void flow_sync_current(void)
 {
     if (strcmp(s_page_id, "now_setting") == 0) {
@@ -3505,6 +3538,7 @@ static bool flow_confirm(void)
     if (strcmp(s_page_id, "remote") == 0) {
         if (s_flow_edit_code != FLOW_EDIT_NONE) return flow_exit();
         if (strcmp(id, "remote_node_list") != 0) return false;
+        if (nc4_espnow_peer_count() <= 0) return true;   // 空清單冇嘢入編輯
         s_flow_edit_code = FLOW_EDIT_REMOTE_NODES;
         focus_apply();
         return true;
@@ -3547,8 +3581,13 @@ static bool flow_adjust(int delta)
         s_now.sel_sel = (s_now.sel_sel + delta) % n;
         if (s_now.sel_sel < 0) s_now.sel_sel += n;
     } else if (s_flow_edit_code == FLOW_EDIT_REMOTE_NODES) {
-        s_remote_sel = (s_remote_sel + delta) % 3;
-        if (s_remote_sel < 0) s_remote_sel += 3;
+        const int n = nc4_espnow_peer_count();
+        if (n <= 0) {
+            s_remote_sel = 0;
+        } else {
+            s_remote_sel = (s_remote_sel + delta) % n;
+            if (s_remote_sel < 0) s_remote_sel += n;
+        }
     } else if (s_flow_edit_code == FLOW_EDIT_PCA_TARGETS) {
         s_pca_target_sel = (s_pca_target_sel + delta) % 3;
         if (s_pca_target_sel < 0) s_pca_target_sel += 3;
@@ -3640,28 +3679,26 @@ bool nc_ui_flow_action(const char *action, const char *arg)
     }
     if (strncmp(action, "remote.", 7) == 0) {
         if (strcmp(action, "remote.pick") == 0) {
-            int i = -1;
-            for (int k = 0; k < 3; k++) {
-                if (arg != NULL && strcmp(arg, FLOW_REMOTE_IDS[k]) == 0) i = k;
-            }
-            if (i < 0) return true;
+            int i = (arg != NULL) ? atoi(arg) : -1;
+            if (i < 0 || i >= nc4_espnow_peer_count()) return true;
             s_remote_sel = i;
         } else if (strcmp(action, "remote.scan") == 0) {
-            ESP_LOGI(TAG, "flow remote.scan：3 個節點（UI 狀態）");
+            const bool ok = nc4_espnow_scan();
+            ESP_LOGI(TAG, "flow remote.scan → ESP-NOW 0x100D：%s", ok ? "sent" : "FAIL");
             return true;
         } else if (strcmp(action, "remote.bind") == 0) {
-            s_remote_bound[s_remote_sel] = true;
+            const bool ok = nc4_espnow_bind(s_remote_sel);
+            ESP_LOGI(TAG, "flow remote.bind idx=%d → %s", s_remote_sel, ok ? "sent" : "FAIL");
         } else if (strcmp(action, "remote.unbind") == 0) {
-            s_remote_bound[s_remote_sel] = false;
+            const bool ok = nc4_espnow_unbind(s_remote_sel);
+            ESP_LOGI(TAG, "flow remote.unbind idx=%d → %s", s_remote_sel, ok ? "sent" : "FAIL");
         } else if (strcmp(action, "remote.fetch_list") == 0 || strcmp(action, "remote.fetch_details") == 0) {
-            ESP_LOGI(TAG, "flow %s：UI 狀態（remote backend 未連）", action);
+            ESP_LOGI(TAG, "flow %s：mode 查詢未接", action);
             return true;
         } else {
             return false;
         }
-        ESP_LOGI(TAG, "flow %s → selected=%s bound=%d%d%d",
-                 action, FLOW_REMOTE_IDS[s_remote_sel], s_remote_bound[0] ? 1 : 0,
-                 s_remote_bound[1] ? 1 : 0, s_remote_bound[2] ? 1 : 0);
+        ESP_LOGI(TAG, "flow %s → selected idx=%d", action, s_remote_sel);
         flow_remote_sync();
         return true;
     }

@@ -142,7 +142,7 @@
             ],
             "on_press": {
               "action": "remote.pick",
-              "arg": "0012"
+              "arg": "0"
             }
           },
           {
@@ -182,7 +182,7 @@
             ],
             "on_press": {
               "action": "remote.pick",
-              "arg": "1401"
+              "arg": "1"
             }
           },
           {
@@ -222,7 +222,7 @@
             ],
             "on_press": {
               "action": "remote.pick",
-              "arg": "5960"
+              "arg": "2"
             }
           },
           {

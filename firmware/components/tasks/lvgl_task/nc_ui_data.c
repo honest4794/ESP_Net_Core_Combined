@@ -21,6 +21,7 @@
 #include "esp_timer.h"
 #include "nvs.h"
 #include "nc_cfg.h"
+#include "nc4_espnow.h"
 #include "nc_ui_pages_gen.h"
 #include "nc_ui_registry.h"
 #include "nc_clock.h"
@@ -194,8 +195,12 @@ static bool key_str(const char *key, char *out, size_t cap)
     }
     // 本 project（Control-Panel-F 正式項目）未編 pixel／ESP-NOW／PCA9685 子系統；
     // 頁面可以老實顯示「未啟用」，唔會造假數據。
+    if (strcmp(key, "remote.available") == 0) {
+        snprintf(out, cap, "%d", nc4_espnow_ready() ? 1 : 0);
+        return true;
+    }
     if (strcmp(key, "pixel.available") == 0 || strcmp(key, "now.available") == 0 ||
-        strcmp(key, "pca.available") == 0 || strcmp(key, "remote.available") == 0) {
+        strcmp(key, "pca.available") == 0) {
         snprintf(out, cap, "0");
         return true;
     }

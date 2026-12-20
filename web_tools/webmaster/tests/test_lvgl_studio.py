@@ -582,6 +582,20 @@ def test_renderdock_simulator_flow_wiring():
     for token in (r'\"focus\":%d', r'\"editing\":%d', r'\"focus_id\":\"%s\"'):
         assert token in disp_c
 
+    # ESP-NOW transport / remote scan+bind wiring（2026-12-20）。
+    esp_c = (repo / "firmware" / "main" / "nc4_espnow.c").read_text(encoding="utf-8")
+    main_c = (repo / "firmware" / "main" / "main.c").read_text(encoding="utf-8")
+    ui_spec_c = (repo / "firmware" / "components" / "tasks" / "lvgl_task" / "nc_ui_spec.c").read_text(encoding="utf-8")
+    sdk = (repo / "ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults").read_text()
+    for text in ("nc4_espnow_scan", "nc4_espnow_bind", "nc4_espnow_unbind",
+                 "now_bound_add", "now_bound_remove", "0x100D", "0x1016"):
+        assert text in esp_c, f"ESP-NOW core missing {text}"
+    assert "on_identify_rsp" in main_c and "nc4_espnow_boot(s_decoder[0])" in main_c
+    assert main_c.index("nc4_espnow_boot(s_decoder[0])") < main_c.index("nc_task_boot();")
+    assert "nc4_espnow_peer_count()" in ui_spec_c and "nc4_espnow_scan()" in ui_spec_c
+    assert "CONFIG_NETCORE_WIFI=y" in sdk and "CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0" in sdk
+    assert "nc4_espnow_ready()" in (repo / "firmware/components/tasks/lvgl_task/nc_ui_data.c").read_text(encoding="utf-8")
+
     # 2026-12-20 開機首頁首焦框 + 未初始化清單 0 行（唔假設 3／16）。
     assert "lv_obj_invalidate(s_list_frame);" in csrc
     assert "flow_launcher_sync();" in csrc

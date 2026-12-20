@@ -20,6 +20,7 @@
 //   · 面板未 boot／config 未 enable → on_start 回 INVALID_STATE，任務唔會開 loop
 //     （明示，唔會靜默用半死狀態跑）。
 #include <stdio.h>
+#include "nc4_espnow.h"
 #include <string.h>
 
 #include "esp_err.h"
@@ -1313,6 +1314,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         "\"ui\":{\"spec\":%d,\"src\":\"%s\",\"page\":\"%s\",\"theme\":\"%s\","
         "\"theme_mode\":\"%s\",\"font\":\"%s/%s\",\"pages\":%d,\"nav\":%d,"
         "\"history\":%d,\"focus\":%d,\"editing\":%d,\"focus_id\":\"%s\",\"widgets\":%d,"
+        "\"espnow\":{\"ready\":%d,\"stage\":%d,\"err\":%d},"
         "\"bind\":%d,\"reloads\":%u,\"errors\":%u,\"events\":%u,"
         "\"selftest_pages\":%u,\"selftest_fails\":%u,\"selftest_left\":%u,"
         "\"selftest_themes\":%u,\"selftest_fonts\":%u,"
@@ -1358,7 +1360,9 @@ size_t nc_display_status_json(char *buf, size_t cap)
         s_ui_spec ? ust.font_zh : "-", s_ui_spec ? ust.font_icon : "-",
         ust.pages, ust.nav, ust.history,
         ust.focus, ust.editing ? 1 : 0, ust.focus_id,
-        ust.widgets, ust.bindings, (unsigned)ust.reloads, (unsigned)ust.errors,
+        ust.widgets,
+        nc4_espnow_ready() ? 1 : 0, nc4_espnow_stage(), nc4_espnow_last_error(),
+        ust.bindings, (unsigned)ust.reloads, (unsigned)ust.errors,
         (unsigned)nc_ui_data_events(), (unsigned)ust.selftest_pages,
         (unsigned)ust.selftest_fails, (unsigned)ust.selftest_left,
         (unsigned)ust.selftest_themes, (unsigned)ust.selftest_fonts,

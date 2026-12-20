@@ -25589,3 +25589,18 @@ records CRC。原本 §7.781 嘅限制不變。
   - placeholder 維持 `--`／`---` 唔加長；`flow_lab_unavailable_sync` 用 `flow_text` 設 placeholder（順便行 auto-fit）。
   - 注意：只換字型；實際 channel／index 仍然未有 backend 值，未初始化顯示 — 或與設計 placeholders 不變。
 - **驗證**：ui_spec PASS；`test_lvgl_studio` 17 passed（加 asserts flow_numxl_fit／font 28／22）；build OK、OTA `317e6cf9…`／`ota-20261220-200634`（1,715,232 B）；boot focus0 `row_pixel_controller` errors0。WebMaster 410／1 skipped、host 46/46（見 log）。未 push。
+
+### 7.837 2026-12-20（真機 ESP-NOW transport＋remote scan／bind／unbind；memory 調到 39 KB 內部餘裕）
+
+- **用家**：而家處理功能「ESP-NOW 綁定」，參考 `mp_Net-Core`。讀舊 `todo/04_remote_pairing.md`、`todo/05_node_pairing.md`、`todo/07_now_setting_ui.md`、`slave/ui/lvgl/page/remote.py`：舊模型＝remote 掃描（0x100D）→ 收 0x100E 學 cid/MAC → 綁定（0x1016 master_cid=自己 cid）／解除（0x1016 FFFF）；ESP-NOW 只係 transport（scan／bind 唔好經 USB 假裝）。
+- **新 firmware**：
+  - 新 `firmware/components/sys/nc4/include/nc4_espnow.h`＋`firmware/main/nc4_espnow.c`：WiFiSTA + ESP-NOW init（channel 1）、ESP-NOW link 註冊名 `ESPNOW`、RX task（PSRAM stack）＋ 512 B parser＋4×250 B PSRAM RX queue、peer cache（8 筆：cid/mac/role/caps/fw/app/seen/bound）、`nc4_espnow_scan()`→broadcast 0x100D（reply_cid=自己 cid、500 ms jitter）、`nc4_espnow_bind(idx)`→unicast 0x1016 self cid、`nc4_espnow_unbind`→FFFF；bound cid list 寫 NVS `node/espnow_targets`（reboot 後下次 scan 見到 peer 會 set bound）。
+  - `main.c`：新 `on_identify_rsp` 0x100E handler（parse 0x100E + `nc4_espnow_note_identify_rsp`）掛入 core action；boot 喺 `nc_task_boot()` **之前** call `nc4_espnow_boot(s_decoder[0])`（WiFi 需要大 continuous internal；等 LVGL task 起咗才 init 會 NO_MEM）。`display.ui.espnow={ready,stage,err}` 診斷。
+  - `remote.available` = `nc4_espnow_ready()`（真嘢）；`flow_remote_sync` 改讀真 peer count（0..8；UI 顯示前 3 slot、count 真實總數）、cid 顯示 `node·%04X`、已綁由 peer.bound；`remote.scan/bind/unbind` 呼叫 module；頁每 250 ms 重新 sync peer 畫面；node row on_press arg 改 index（唔再係 sample 0012）。
+  - **Memory 調校**：`sdkconfig.defaults` `CONFIG_NETCORE_WIFI=y`；WiFi 固定 2 RX、4 RX dyn、dynamic TX 4、mgmt sbuf 8、ESPNOW encrypt 0、無 A-MPDU；**關鍵 `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0`** 令 LVGL 大 heap 用 PSRAM，真機 full UI+ESP-NOW 後 internal `h_int≈39.8 KB`（之前未調時 9.2 KB，WiFi/OTA/FS 會 NO_MEM）。成功前試過 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP`（反而只剩 151 B）已剔除；過渡期間曾用低記憶 OTA 流程（tasks.json 停 lvgl→reboot→OTA→還原→等 20 s 清 boot-guard 安全模式）。
+- **真機驗證**（CP-F 0x9830 + 普通 ESP32-S3 0x0011）：
+  - 由 remote UI 按 scan → log `np: scan 0x100D ... sent`；收到 `IDENTIFY_RSP cid=0x0011 role=2 mac=24:EC:4A:2C:2C:30`（另見 0x0001 master；清單有幾多就顯示幾多）→ peer 0x0011 `bound=0`。
+  - 選 0x0011 → 按綁定：`SET_MASTER 0x9830 → peer 0x0011 sent`；用 USB 直接讀 0x0011 0x1101 ⇒ **0x1102 回覆 frame ADDR=0x9830**（之前 unpaired=FFFF）。按解除：SET_MASTER FFFF sent → 讀 0x0011 回覆 ADDR=**FFFF**；再 bind → 回覆 ADDR=0x9830。
+  - Reboot screen → scan → log `peer 0x0011 ... bound=1`（NVS 持久化）；ordinary 一直記得 master。
+- **限制／下一段**：`now_setting` 頁（radio peer 多選/套用）仍未有真 backend；`remote.fetch_list/fetch_details` 未接（mode list 查詢）。Reboot 後 peer 清單係 RAM（需重新 scan；間中以 bound=1 顯示）；UI 只顯示 3 個 slot（多過 3 的 peer count 仍顯示但未可 scroll list）；首次 scan 未必收到（可再按 scan）。
+- **驗證**：fresh build OK、OTA `193265a2…`／`ota-20261220-205645`；全部 8 頁 errors0；`ui_spec` PASS；`test_lvgl_studio` 17 passed（加 ESP-NOW wiring assertions）；WebMaster **410 passed／1 skipped**、host **46/46**。未 push。

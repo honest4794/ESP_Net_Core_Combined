@@ -95,6 +95,7 @@
 #include "nc4_link.h"
 #include "nc4_defer.h"
 #include "nc4_discovery.h"
+#include "nc4_espnow.h"
 #include "nc4_line_net.h"
 #include "nc_net_lines.h"
 #include "nc_net_raw.h"
@@ -3401,6 +3402,18 @@ static void nc4_discovery_announce(void)
     ESP_LOGI(TAG, "📣 開機公告：cid=0x%04X → %d 條 link（唔等回覆）", (unsigned)s_cid, sent);
 }
 
+// 0x100E IDENTIFY_RSP（主控側）：記 cid＋MAC，畀 remote UI scan 之後有節點清單。
+static void on_identify_rsp(nc4_ctx_t *ctx, const nc4_frame_t *f)
+{
+    (void)ctx;
+    nc4_disc_node_t n;
+    if (!nc4_disc_parse_rsp(f->data, f->len, &n)) return;
+    nc4_espnow_note_identify_rsp(&n, NULL);
+    ESP_LOGI(TAG, "IDENTIFY_RSP：cid=0x%04X role=%u mac=%02X:%02X:%02X:%02X:%02X:%02X",
+             (unsigned)n.cid, (unsigned)n.role,
+             n.mac[0], n.mac[1], n.mac[2], n.mac[3], n.mac[4], n.mac[5]);
+}
+
 typedef struct {
     uint16_t cmd;
     nc4_handler_t fn;
@@ -3414,6 +3427,7 @@ static const nc_action_t s_core_actions[] = {
     { NC4_CMD_SYS_TASK_QUERY,    on_sys_task_query,    "core" },
     { NC4_CMD_SLAVE_ANNOUNCE,    on_slave_announce,    "core" },
     { NC4_CMD_IDENTIFY_REQ,      on_identify_req,      "core" },
+    { NC4_CMD_IDENTIFY_RSP,      on_identify_rsp,      "core" },
 };
 
 // 廣播政策例外（預設 DROP）：只有呢兩條可以喺 FF 下做嘢；
@@ -3421,6 +3435,7 @@ static const nc_action_t s_core_actions[] = {
 static const nc_bcast_rule_t s_core_bcast_rules[] = {
     { NC4_CMD_SLAVE_ANNOUNCE, NC_ACT_BCAST_EXEC_SILENT },
     { NC4_CMD_IDENTIFY_REQ,   NC_ACT_BCAST_REPLY },
+    { NC4_CMD_IDENTIFY_RSP,   NC_ACT_BCAST_EXEC_SILENT },
 };
 NC_ACTION_BCAST_DEF(s_core_bcast_rules);
 
@@ -5069,6 +5084,13 @@ static esp_err_t ph_channels(void)
             nc4_bus_set_local(s_nctx_bus);
         }
 
+        // ESP-NOW 要喺 nc_task_boot() 之前初始化：WiFi 要一段連續 internal RAM。
+        // 等 lvgl_loop 起咗先 call，heap 得 ~63K（largest < WiFi 要求）→ ESP_ERR_NO_MEM。
+        {
+            const esp_err_t nerr = nc4_espnow_boot(s_decoder[0]);
+            ESP_LOGW(TAG, "ESP-NOW boot：%s%s", esp_err_to_name(nerr),
+                     nc4_espnow_ready() ? "（ready）" : "");
+        }
         // 任務已經由各模組在 start 時登記（decode0/1、ncm、log）；
         // 這裡只負責「依 layer 啟動」，不再手動 xTaskCreate 任何 loop。
         nc_task_boot();
