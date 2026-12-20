@@ -65,6 +65,8 @@ typedef struct {
     atomic_bool      confirm_hit;
     atomic_bool      back_hit;
     atomic_uint      edges;
+    atomic_uint      raw_pos;       // 診斷：PCNT raw 正方向 count 總和
+    atomic_uint      raw_neg;       // 診斷：PCNT raw 負方向 count 總和（abs）
     atomic_uint      presses;
     atomic_uint      longs;
     atomic_int       virt_delta;    // 虛擬注入（已解碼邏輯增量）
@@ -396,6 +398,8 @@ int nc_enc_drv_take_delta(void)
 #endif
         if (raw != 0) {
             atomic_fetch_add(&s.edges, (unsigned)(raw > 0 ? raw : -raw));
+            if (raw > 0) atomic_fetch_add(&s.raw_pos, (unsigned)raw);
+            else atomic_fetch_add(&s.raw_neg, (unsigned)(-raw));
         }
     } else {
         raw = atomic_exchange(&s.delta, 0);
@@ -508,6 +512,9 @@ uint32_t nc_enc_drv_edges(void)
 {
     return atomic_load(&s.edges);
 }
+
+uint32_t nc_enc_drv_raw_pos(void) { return atomic_load(&s.raw_pos); }
+uint32_t nc_enc_drv_raw_neg(void) { return atomic_load(&s.raw_neg); }
 
 uint32_t nc_enc_drv_presses(void)
 {

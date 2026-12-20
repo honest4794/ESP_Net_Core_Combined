@@ -1711,3 +1711,5 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 | 2026-12-20 | **ESP-NOW 真機綁定**：nc4_espnow transport＋main 0x100E handler；remote scan 0x100D→peer 0x0011；bind 0x1016→USB check reply addr 0x9830；unbind→FFFF；rebind→0x9830；NVS bound cid reboot scan bound=1。WiFi memory tuning＋SPIRAM malloc threshold 0→h_int39.8K；OTA 193265a2。now_setting/fetch modes未接。17／410／46；未 push。status §7.837。 | lead（AI） |
 
 > **2026-12-20 launcher scroll-up 修正（§7.838）**：encoder 真方向有 -1 事件（非 driver）；launcher `scroll_to_view` 對仍 visible 的上方 row 唔捲。`list_scroll_focus()` 每步 `lv_obj_scroll_to_y` 置中，保留 `display.ui.scroll_y` 診斷；0→6 scroll 0/0/20/64/108/124/124，6→0 124/126/108/64/20/0/0。OTA 1f5912da。未 push。
+
+> **2026-12-20 PCNT in PSRAM 真因（§7.840）**：`SPIRAM_MALLOC_ALWAYSINTERNAL=0`（ESP-NOW memory 調整）令 IDF PCNT `MALLOC_CAP_DEFAULT` 嘅 unit/chan struct 落 PSRAM → 反轉方向唔穩（之前 §7.838/7.839 只係 partial/wrong，7.839 已 revert）。加 `CONFIG_PCNT_ISR_IRAM_SAFE=y` 強制 PCNT alloc internal 後，真機即見 +1/-1 交替、pos 正負連續。`display.input.rpos/rneg` 是新 raw 診斷。threshold256/custom LVGL allocator 兩試都 OOM，已 revert。OTA ef96b51a。未 push。

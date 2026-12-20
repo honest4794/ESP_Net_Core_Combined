@@ -101,6 +101,8 @@ void      nc_enc_drv_inject_back(void);
 uint32_t  nc_enc_drv_virtual(void);
 uint32_t  nc_enc_drv_longs(void);
 uint32_t  nc_enc_drv_edges(void);
+uint32_t  nc_enc_drv_raw_pos(void);   // 診斷：raw count 正方向總和
+uint32_t  nc_enc_drv_raw_neg(void);   // 診斷：raw count 負方向總和（abs）
 uint32_t  nc_enc_drv_presses(void);
 // 累計邏輯步數（detent；已套 invert／steps；虛擬注入都計）。對齊舊專案
 // `mp_Net-Core/slave/tasks/control_panel.py` 的 `log_schema=["enc_pos"]`＋每次

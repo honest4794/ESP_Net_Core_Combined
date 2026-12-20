@@ -25612,3 +25612,13 @@ records CRC。原本 §7.781 嘅限制不變。
 - **修正**：`nc_ui_spec.c` 新 `list_scroll_focus()`：launcher（`s_use_list_frame`）focus 每步用 `lv_obj_scroll_to_y(parent, row_y - (viewport-row_h)/2, LV_ANIM_ON)`，置中＋clamp 上下界；其他頁照用 `scroll_to_view`。`display.ui.scroll_y` 保留做日後診斷。
 - **真機驗證**（HW_CTL enc_delta ±1，每次 0.8 s）：由 0 下到 6，scroll 0→0→20→64→108→124→124；再由 6 上返 0，scroll 124→126→108→64→20→0→0。上下都每一步跟；`ui_spec` pages errors0、test_lvgl 17。
 - **Build/OTA**：`1f5912da…`／`ota-20261220-210928`。仍然係 memory slim 之後（h_int≈39.8K），OTA 唔使再停 lvgl。未 push。
+
+### 7.840 2026-12-20（真正原因：`SPIRAM_MALLOC_ALWAYSINTERNAL=0` 把 PCNT driver struct 搬入 PSRAM；用家之前嘅懷疑正確）
+
+- **用家**：encoder「之前一直非常穩定，更新後才這樣；有時得有時唔得，要轉大格才突然轉向」。之前 §7.838／§7.839 嘅 scroll 餘數解釋不足；§7.839 已 `git revert`（`be622a11`），方向殘餘 reset 已剔走。
+- **真正 regression**：本輪為 ESP-NOW 而加 `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0`（原本 board default 512）。IDF PCNT driver `pulse_cnt.c` 用 `heap_caps_calloc(..., PCNT_MEM_ALLOC_CAPS)`，而 `PCNT_MEM_ALLOC_CAPS` 在 `CONFIG_PCNT_ISR_IRAM_SAFE=n` 時係 `MALLOC_CAP_DEFAULT` → threshold=0 會將 `pcnt_unit_t`／`pcnt_chan_t` 放 PSRAM。PCNT 係 hardware count＋`accum_count` watch ISR；driver struct 落外部 RAM 之後方向／邊界個別事件唔穩（同之前 12-14 `PCNT_ISR_IRAM_SAFE=n`＋threshold512 全內部嘅已驗狀態唔同）。
+- **修正（保留 ESP-NOW 所需 internal headroom）**：`ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults` 加 **`CONFIG_PCNT_ISR_IRAM_SAFE=y`**：`PCNT_MEM_ALLOC_CAPS` 變 `INTERNAL|8BIT`，unit／channel／watch ISR 全部留 internal（driver code 亦 IRAM-safe）；其餘 `ALWAYSINTERNAL=0` 繼續供 LVGL／WiFi。**冇改** hardware.json：ENC 仍 phases4／steps4／filter1000／invert=false。
+- **A/B 失敗記錄**：試過 threshold256（UI+WiFi 內部只剩太少 → boot crash/safe mode）、試過用 LVGL custom PSRAM allocator＋舊512（正常 boot 得 511 B internal → crash），兩者都冇保留。原理由由 `PCNT_ISR_IRAM_SAFE` 針對性修，唔再靠全局 policy。
+- **真機即時證據（新 OTA 後、未再 reboot）**：`display.input` 同一 session 出現真硬體 `ENC delta=+1 pos=1` → **`-1 pos=0` → `-1 pos=-1` → `-1 pos=-2` → `-1 pos=-3`** → `+1 -2 → +1 -1 → +1 0` → **`-1 -1 → -1 -2 → -1 -3`**；`virt=0`。`input {en:1,src:pcnt,cnt:-20,edges:54,pos:-5}`、`focus` 由0向上移到2、scroll_y20，launcher errors0。→ 方向反轉／連續上下滾動都正常（唔再係之前全部 +1）。
+- **診斷欄**：`display.input` 新 `rpos`/`rneg`（raw PCNT 正/負 count 總和；soft=0）——今次 `rpos17 rneg37` 直接證明負方向 raw 有到。保留 `display.ui.scroll_y` 與 ESP-NOW diag。
+- **Build/OTA**：`ef96b51a…`／`ota-20261220-213109`；host 全部通過；footer `h_int≈39.6K`。未 push。
