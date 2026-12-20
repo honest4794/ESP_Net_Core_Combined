@@ -467,9 +467,9 @@ static void test_init_v2_fixture(void)
     ok("madctl=0x11（descriptor rot[0]）", nc_tft_madctl() == 0x11);
     ok("init OK", nc_tft_init() == ESP_OK);
     // 每輪：slpout(5) + madctl(20) + 0xB0(20) + inv(0) + delay(30) + dispon(20) = 95
-    // 兩輪＝190；reset 3+7+11+13＝34 → 224 ms
-    ok("delay 總數=224 ms（reset 34＋2×95；item delay 0 唔加預設）",
-       g_delay_ms_total == 224);
+    // 兩輪＝190；reset 3+7+11+13＝34；黑色首幀後 settle 20 → 244 ms
+    ok("delay 總數=244 ms（reset 34＋2×95＋黑幀 settle 20；item delay 0 唔加預設）",
+       g_delay_ms_total == 244);
     ok("init_repeat=2：SLPOUT／DISPON／0xB0／inv 各 2 次",
        count_cmd(0x11) == 2 && count_cmd(0x29) == 2 &&
        count_cmd(0xB0) == 2 && count_cmd(0x20) == 2);
@@ -485,9 +485,10 @@ static void test_init_v2_fixture(void)
     ok("install TESTPANEL variant=2", install_panel(NC_TFT_LINK_SPI, "TESTPANEL", 1,
                                                     true, -1, -1, -1, 2) == ESP_OK);
     ok("init OK（variant=2）", nc_tft_init() == ESP_OK);
-    // 每輪多 layer1 0xC0(20) + layer2 0xC1(20)＝135；兩輪 270；reset 34 → 304 ms
-    ok("delay 總數=304 ms（2 層 variants 都跑、repeat 2）",
-       g_delay_ms_total == 304);
+    // 每輪多 layer1 0xC0(20) + layer2 0xC1(20)＝135；兩輪 270；reset 34；
+    // 黑色首幀後 settle 20 → 324 ms
+    ok("delay 總數=324 ms（2 層 variants 都跑、repeat 2＋黑幀 settle 20）",
+       g_delay_ms_total == 324);
     ok("layer1 0xC0 同 layer2 0xC1 各 2 次", count_cmd(0xC0) == 2 && count_cmd(0xC1) == 2);
     const int i0 = index_cmd(0xC0);
     const int i1 = index_cmd(0xC1);

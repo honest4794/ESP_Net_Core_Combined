@@ -4200,6 +4200,32 @@ static void cfg_fat_hash_sync(void)
     }
 }
 
+// 2026-12-20：舊 mp_Net-Core 的 PIN.list 將 tft_bl 寫 initial=0，boot 最早期就叫
+// PIN 驅動拉低。新 hardware layer 的 TFT.GPIO.bl 唔經 PIN.list；如果等到
+// render_task on_start 的 nc_tft_install 才第一次設 output，開機最初幾秒 BL 可能
+// 浮高／保持上一輪電平，背光就會喺 init 前即刻亮。呢個 helper 用同一原則：
+// 一讀到 pin 就將輸出 latch 寫 0，再開 output；app_main 先用 build-time 預設做一次，
+// nc_cfg_boot() 讀到實際 hardware.json 後再做一次。
+// 現時 ports/TFT 全部 9 個 descriptor 都係 backlight_active=1（active-high）；
+// 若日後有 active-low panel，要先把 polarity 放入 config 才能做呢個最早關燈。
+static void tft_backlight_early_off(const nc_hardware_cfg_t *hw)
+{
+    if (hw == NULL || !hw->tft.enable || hw->tft.bl < 0 || hw->tft.bl > 48) {
+        return;
+    }
+    const int pin = hw->tft.bl;
+    (void)gpio_set_level((gpio_num_t)pin, 0);   // 先寫 latch，先唔好開 output
+    const gpio_config_t io = {
+        .pin_bit_mask = (1ULL << pin),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    (void)gpio_config(&io);
+    (void)gpio_set_level((gpio_num_t)pin, 0);
+}
+
 // 開機階段：storage+cfg
 static esp_err_t ph_storage(void)
 {
@@ -4223,6 +4249,7 @@ static esp_err_t ph_storage(void)
         const int64_t t0 = esp_timer_get_time();
         (void)nc_cfg_boot();    // 永遠成功：最差 = 全部用預設
         s_cfg_parse_us = (uint32_t)(esp_timer_get_time() - t0);
+        tft_backlight_early_off(nc_cfg_hardware());
     }
     {
         const int64_t t0 = esp_timer_get_time();
@@ -5174,6 +5201,10 @@ void app_main(void)
         prev = now;
     }
 #endif
+
+    // 讀 config 之前先用 build-time wiring 的預設 TFT BL pin 做最早關背光；
+    // config load 後 ph_storage 會再用實際 hardware.json 一次（見 helper）。
+    tft_backlight_early_off(nc_cfg_defaults_hardware());
 
     // 只計「真係早死」（panic／中斷 WDT／任務 WDT／WDT／brownout）的 reset。
     // 以前每 boot 都 ++，結果 lab 連環 reboot（OTA、改 config、量測）三次就誤入

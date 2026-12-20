@@ -25669,3 +25669,16 @@ records CRC。原本 §7.781 嘅限制不變。
 - **上板**：OTA `ac9f93ff424b…`／`ota-20261220-231618`（2,246,960 B，44.04s）；`fw=34ac76f6-dirty`／app `8ca18a7d`／idf v6.1.1。Boot 後 `display.draws=22`、`px=230,400`＝3×320×240（20 個黑 band＋2 頁 UI）、`bright=100`、`pwm=1`、`ui.page=launcher`、`ui.focus=0`、`ui.errors=0`、`fail=0`、`flush_fail=0`、`pipe.pages_done=2`。
 - **備註**：USB CDC 重連前嘅早期 boot log 收唔到（WebMaster 重連時已過）；次序由 code path＋host test 驗，裝置 counters 對得上黑幀已寫入。
 - **測試**：host **46/46**、WebMaster **412 passed／1 skipped**、`tft_test` **132/132**、`ui_spec` 8 pages 0 error。
+
+### 7.845 2026-12-20（7.844 補強：最早關 BL＋黑幀後 20ms settle）
+
+- **用家 feedback**：7.844 後仍然太早亮燈，數據未完全寫入就已見光；開機第一刻亦已經亮背光。
+- **根因**：
+  1. 舊 `mp_Net-Core` 的 `PIN.list` 有 `tft_bl`（GPIO10, `initial:0`），`init_pin` 最早會將 output latch 寫0、拉低；新 hardware layer 的 `TFT.GPIO.bl` 唔經 PIN.list，直到 render_task 的 `nc_tft_install()` 才第一次設 output。開機最初幾秒 pin 可能浮高／保留上一輪 high，所以最早一刻已經亮。
+  2. 最後一 band 雖已 `spi_device_get_trans_result` 等完（CPU 端 DMA 完成），但 panel 掃描 GRAM 需一個 frame；7.844 寫完最後 band 即開 BL，會短暫見到未完成／舊畫面。
+- **修正**：
+  - main 新 `tft_backlight_early_off()`：`app_main` 一入先用 build-time `nc_cfg_defaults_hardware()` 的 TFT BL pin，**先 gpio_set_level(0) 寫 output latch，再 gpio_config output**（pull-down）；`nc_cfg_boot()` 後再用實際 `hardware.json` 套一次。等同舊 `PIN initial=0` 最早熄燈原則。註：現時 9 個 panel descriptor 全部 `backlight_active=1`；active-low 要將來把 polarity 放入 config 才可 safe early。
+  - `nc_tft_init()`：`tft_clear_black()` 成功後 `delay_ms(20)`（ST7789 60Hz ≈16.7ms；對齊舊 `st7789_init` DISPON 後 20ms）才 return；`nc_display_backend_boot()` 之後才 `nc_tft_backlight(true)`。
+  - `tft_test` delay 總數預期 224／304 → **244／324**（含 settle 20ms）。
+- **上板**：OTA `e7a6d814f2b6…`／`ota-20261220-232530`（2,247,120 B，43.97s）；`fw=06f9ca2d-dirty`／app `c92917f3`／idf v6.1.1；Boot 後 `draws=22`、`px=230400`（20 黑 band＋2 UI 頁）、`bright=100`、`errors=0`、`fail=0`。
+- **測試**：host **46/46**、`tft_test` **132/132**、WebMaster **412 passed／1 skipped**、`ui_spec` 8 pages。

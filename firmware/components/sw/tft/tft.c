@@ -500,6 +500,10 @@ esp_err_t nc_tft_init(void)
         ESP_LOGE(TAG, "%s", s_r.last_err);
         return black_e;
     }
+    // 等 panel 真係掃到一幀黑色先好開背光（ST7789 60Hz 約 16.7ms；
+    // 對齊舊 mp_LVGL st7789_init 嘅 DISPON 後 20ms）。唔好寫完最後一 band
+    // 同一刻就開燈，否則 panel 仲可能顯示上一幀／未完成同步。
+    delay_ms(20);
     ESP_LOGI(TAG, "init 完成：variant %u（層 1..%u）、invert %u、repeat %u、delay %u ms、UI %ux%u",
              (unsigned)s_r.init_variant, (unsigned)s_r.init_variant,
              (unsigned)s_r.invert, (unsigned)s_r.panel.init_repeat,
