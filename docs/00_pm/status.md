@@ -25467,3 +25467,14 @@ records CRC。原本 §7.781 嘅限制不變。
   - RGB／APA `fw/*.json` 刪 `lab_index_total_txt`；`lab_index_txt` dx=-20→0；`syncLabDoc` 刪 total block。目標 rows 保留 LED 長度 600／300。
   - HTML 三頁刪 `h-total` span／CSS；script `?v=20261220j→k`；wasm 無改。
 - **測試**：PWM／LED tests 改為 assert `pca_channel_total_txt`／`lab_index_total_txt` 唔存在、HTML 冇 `h-total`／`/ 16`；`test_lvgl_studio` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright screenshot 三頁 initial（PWM 16 置中、RGB 000 / APA 000 置中）無 overlap；未 build／未 OTA。
+
+### 7.826 2026-12-20（PWM channel：只在選取時由 00 開始，其餘時間 16＝全部）
+
+- **用家要求**：PWM 也從零開始；只在選取 channel 時由 00 開始，其他時間當全選。
+- **改（`79-lvgl.js` pca flow）**：
+  - 初始／未編輯／目標或 output 編輯時仍係 `channel=16`（全部、16 點全亮）。
+  - `simPreConfirm` confirm `pca_channel_txt` 入 channel 編輯時先設 `s.channel = 0`（唔用 16，直接 00 開始）。
+  - channel 編輯中 `pcaStepChannel` 一圈維持 00..15→16；`simPreConfirm`／`simPreBack` 退出 channel 編輯即 `s.channel = 16`（返全選）。
+  - `clearSimPageEdits()` 換頁前若 PWM 係 channel 編輯中，也把 channel 回復 16。
+  - 冇改 JSON／HTML layout；script `?v=20261220l`；wasm 無改。
+- **驗證**：Playwright PWM：初始 16（16 點亮）→ confirm channel 即 00（只亮 dot0）→ 右轉 01 → confirm 退出即 16（全點亮）→ 再入編輯再見 00；無 pageerror。test_lvgl_studio **17 passed**（加 static assert：channel=0、退出 channel 回復16、clear page 回復16）、WebMaster **410 passed／1 skipped**、host **46/46**；未 build／OTA。

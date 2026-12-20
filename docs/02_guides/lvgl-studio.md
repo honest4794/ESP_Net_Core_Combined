@@ -193,7 +193,9 @@ web_tools/ui_design/targets/<項目>/
     細分隔線；16 點索引 x=30+8i、y=118（選中 amber／其餘灰）；focus wrapper
     `pca_channel_txt` x4,y22,w176,h124；底 output 2048 / 4095＋bar；amber badge。
     **冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始 **16＝全部**（16 點全亮、
-    大字置中），旋轉一圈 16→00..15→16；單選只亮所選點。
+    大字置中）。**只在 confirm 入 channel 編輯時先設 00 開始**，編輯中一圈
+    00..15→16；confirm／back 退出編輯或換頁即返 16＝全部，其他時間都當全選。
+    單選只亮所選點。
     掃描中按鈕轉「掃描中...」、badge「掃描中」。
     **已丟低**舊頁 online `●○`、同步、IO/pins 全行、白晶片、DIP／die 全部。
   - `pixel_lab_rgb`／`apa` 也套 PWM H **雙卡**版型：左卡 104×168（x12,y42）＝`目標`

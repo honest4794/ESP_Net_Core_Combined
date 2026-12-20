@@ -582,6 +582,10 @@ def test_renderdock_pwm_visual_details():
     assert "s.channel > 16" in pwm_js
     assert "i), 16]" in pwm_js
     assert "Array.from({ length: 16 }" in pwm_js
+    # 只在 channel 編輯時由 00 開始；退出編輯／換頁即返 16＝全部。
+    assert 's.channel = 0;' in js
+    assert 'if (s.edit === "channel") s.channel = 16;' in js
+    assert 'if (ps && ps.edit === "channel") ps.channel = 16;' in js
 
 
 def test_renderdock_led_pages_h_style():

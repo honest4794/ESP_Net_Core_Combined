@@ -359,6 +359,8 @@ window.LvglStudio = (function () {
   }
   // 換頁（包括返回主頁）＝所有頁面層 editing 收返起；唔好帶去下一頁。
   function clearSimPageEdits() {
+    const ps = LV.simFlows.pixel_lab_pca;
+    if (ps && ps.edit === "channel") ps.channel = 16;
     for (const s of Object.values(LV.simFlows)) {
       if (s && typeof s === "object" && "edit" in s) s.edit = null;
     }
@@ -589,7 +591,8 @@ window.LvglStudio = (function () {
   // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
   // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
   // 2026-12-20 v9（方案 H）：選中 channel 大字＋16 點索引；唔再顯示中央
-  // 亮度圖／百分比，底部 output bar 照舊。channel 00..15＋16＝全部（初始 16）。
+  // 亮度圖／百分比，底部 output bar 照舊。channel 00..15＋16＝全部（初始 16）；
+  // 平時當全部，只有 confirm 入 channel 編輯時由 00 開始，退出即返 16＝全部。
   const PCA_BAR_W = 164;
   let pcaScanTimer = 0;
   function pcaFlow() {
@@ -2395,6 +2398,7 @@ window.LvglStudio = (function () {
     if (LV.pageId === "pixel_lab_pca") {
       const s = pcaFlow();
       if (s.edit) {
+        if (s.edit === "channel") s.channel = 16;
         s.edit = null;
         s.status = "運行中";
       } else if (id === "pca_targets") {
@@ -2402,6 +2406,7 @@ window.LvglStudio = (function () {
         s.status = "調整中";
       } else if (id === "pca_channel_txt") {
         s.edit = "channel";
+        s.channel = 0;                 // 只在選取 channel 時由 00 開始
         s.status = "調整中";
       } else if (id === "pca_output_txt") {
         s.edit = "output";
@@ -2450,6 +2455,7 @@ window.LvglStudio = (function () {
     if (LV.pageId === "pixel_lab_pca") {
       const s = pcaFlow();
       if (!s.edit) return false;
+      if (s.edit === "channel") s.channel = 16;
       s.edit = null;
       s.status = "運行中";
       syncPcaDoc();
