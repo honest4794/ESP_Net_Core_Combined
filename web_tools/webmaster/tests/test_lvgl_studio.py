@@ -803,3 +803,16 @@ def test_renderdock_led_pages_h_style():
     assert 'id === "lab_targets"' in js
     assert "lab_index_total_txt" not in lab_js
     assert "lab_breath_pct" not in lab_js
+
+
+def test_firmware_focus_navigation_clamps_at_list_edges():
+    """頂端再向上、底端再向下要停住；唔可以 wrap 去另一端扮方向反轉。"""
+    repo = Path(__file__).resolve().parents[3]
+    src = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+           "nc_ui_spec.c").read_text(encoding="utf-8")
+    start = src.index("void nc_ui_focus_next(int delta)")
+    end = src.index("static const char *find_widget_id", start)
+    fn = src[start:end]
+    assert "% s_nnav" not in fn, "focus_next 仍然 wrap 去另一端"
+    assert "if (next < 0)" in fn and "next = 0;" in fn
+    assert "next = s_nnav - 1;" in fn

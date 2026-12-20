@@ -3178,10 +3178,19 @@ void nc_ui_focus_next(int delta)
     if (s_nnav <= 0) {
         return;
     }
-    s_nav_focus = (s_nav_focus + delta) % s_nnav;
-    if (s_nav_focus < 0) {
-        s_nav_focus += s_nnav;
+    // 用家要求：上／下到列表邊界要停住，唔可以由最頂 wrap 去最底。
+    // （2026-12-20：focus 0 收到 -1 會跳去第 6 行並 scroll_y 0→124，睇落似
+    //「方向反轉」；中間緩衝／decoder 本身冇反轉，UI 呢度 clamp 就夠。）
+    int next = s_nav_focus + delta;
+    if (next < 0) {
+        next = 0;
+    } else if (next >= s_nnav) {
+        next = s_nnav - 1;
     }
+    if (next == s_nav_focus) {
+        return;
+    }
+    s_nav_focus = next;
     focus_apply();
 }
 

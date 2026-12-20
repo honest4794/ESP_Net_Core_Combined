@@ -566,8 +566,8 @@ python3 tools/cache_admin.py /cache/tft.ncst                      # 離線睇 NC
   · **超出「範圍」點算？分三層**：
     ① 硬件：PCNT 有 ±32000 上限，但 overflow 補償後對外係**單調位置（唔會歸零／跳）**；
     ② driver：`pos` 係 int32 累計、無界（理論上 ~2^31 counts ≈ 5.4 億格才需要理）；
-    ③ UI：真正嘅範圍語意由 UI 決定 —— focus／list 用 `% n` **環形捲動**
-    （`nc_ui_focus_next`，捲到最尾會返最頭並 scroll into view）、slider edit
+    ③ UI：真正嘅範圍語意由 UI 決定 —— focus／list **clamp 喺首尾**
+    （`nc_ui_focus_next`，最頂再上／最底再落都停住並 scroll into view）、slider edit
     **clamp** 0–100、CP 亮度 **clamp** 0–31、CP 模式輪 `% n` 環形。
     只有 reboot／driver reinstall（install 時 `memset`）會將 `pos` 歸零；冇 NC4 reset
     指令，虛擬注入只係加／減 delta。所以「重設」唔係處理超界嘅手段，範圍由 widget 決定。

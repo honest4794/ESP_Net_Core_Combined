@@ -25615,6 +25615,8 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.840 2026-12-20（真正原因：`SPIRAM_MALLOC_ALWAYSINTERNAL=0` 把 PCNT driver struct 搬入 PSRAM；用家之前嘅懷疑正確）
 
+> **同晚 22:48 最終覆核（§7.841）**：用家自行調整線材後，同一最新 firmware 即時恢復雙向正常；真正 root cause 係線材／接觸，`threshold0`／PSRAM 說法撤回。
+
 - **用家**：encoder「之前一直非常穩定，更新後才這樣；有時得有時唔得，要轉大格才突然轉向」。之前 §7.838／§7.839 嘅 scroll 餘數解釋不足；§7.839 已 `git revert`（`be622a11`），方向殘餘 reset 已剔走。
 - **真正 regression**：本輪為 ESP-NOW 而加 `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0`（原本 board default 512）。IDF PCNT driver `pulse_cnt.c` 用 `heap_caps_calloc(..., PCNT_MEM_ALLOC_CAPS)`，而 `PCNT_MEM_ALLOC_CAPS` 在 `CONFIG_PCNT_ISR_IRAM_SAFE=n` 時係 `MALLOC_CAP_DEFAULT` → threshold=0 會將 `pcnt_unit_t`／`pcnt_chan_t` 放 PSRAM。PCNT 係 hardware count＋`accum_count` watch ISR；driver struct 落外部 RAM 之後方向／邊界個別事件唔穩（同之前 12-14 `PCNT_ISR_IRAM_SAFE=n`＋threshold512 全內部嘅已驗狀態唔同）。
 - **修正（保留 ESP-NOW 所需 internal headroom）**：`ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults` 加 **`CONFIG_PCNT_ISR_IRAM_SAFE=y`**：`PCNT_MEM_ALLOC_CAPS` 變 `INTERNAL|8BIT`，unit／channel／watch ISR 全部留 internal（driver code 亦 IRAM-safe）；其餘 `ALWAYSINTERNAL=0` 繼續供 LVGL／WiFi。**冇改** hardware.json：ENC 仍 phases4／steps4／filter1000／invert=false。
@@ -25622,3 +25624,14 @@ records CRC。原本 §7.781 嘅限制不變。
 - **真機即時證據（新 OTA 後、未再 reboot）**：`display.input` 同一 session 出現真硬體 `ENC delta=+1 pos=1` → **`-1 pos=0` → `-1 pos=-1` → `-1 pos=-2` → `-1 pos=-3`** → `+1 -2 → +1 -1 → +1 0` → **`-1 -1 → -1 -2 → -1 -3`**；`virt=0`。`input {en:1,src:pcnt,cnt:-20,edges:54,pos:-5}`、`focus` 由0向上移到2、scroll_y20，launcher errors0。→ 方向反轉／連續上下滾動都正常（唔再係之前全部 +1）。
 - **診斷欄**：`display.input` 新 `rpos`/`rneg`（raw PCNT 正/負 count 總和；soft=0）——今次 `rpos17 rneg37` 直接證明負方向 raw 有到。保留 `display.ui.scroll_y` 與 ESP-NOW diag。
 - **Build/OTA**：`ef96b51a…`／`ota-20261220-213109`；host 全部通過；footer `h_int≈39.6K`。未 push。
+
+### 7.841 2026-12-20（頁面／中間緩衝「方向反轉」：focus 0 再 −1 wrap 去 6；`nc_ui_focus_next` 改 clamp）
+
+- **用家**：日常係經中間緩衝（頁面 `0x1401 HW_CTL`）操作；透過頁面操作見到方向反轉，懷疑係關鍵。
+- **重現**：頁面同一個 `/api/lvgl/hw` 路徑送 `enc_delta ±1`：`+1` → focus 0→1→2→3（scroll 0→0→20→64）；`−1` → 3→2→1→0（scroll 64→23→0→0）；再 `−1` → **0→6（row_settings），scroll 0→124**。decoder／中間緩衝冇反轉；係 `nc_ui_focus_next()` 用 `% s_nnav`，0−1 wrap 去最後一行，睇落好似向上變向下。
+- **修正**：`nc_ui_focus_next()` 改 clamp（`next<0→0`、`next>=s_nnav→s_nnav-1`；邊界不再重畫）；`docs/02_guides/driver-config.md` 同步。`test_lvgl_studio.py` 加源碼回歸閘。
+- **真機**（fw `0540d4bf-dirty`／app `3de30d99`／idf=v6.1.1）：`+1`×3→focus3；`−1`×4 →2→1→0→0（頂部再上停 0、scroll0）；由 6 連續 `−1` →5→4→3→2→1→0，再 `−1` 仍 0（scroll 124→126→108→64→20→0→0）；`+1`×10 →最多6，再 `+1` 仍6（scroll124）；`errors=0`。OTA `0fec2f890051…`（2,244,768 B，43.71s／`ota-20261220-223209`）。
+- **測試**：host **46/46**、WebMaster **411 passed／1 skipped**、`test_lvgl_studio` 18、`ui_spec` 8 pages 0 error。
+- **調線前實體 PCNT A/B**：現版、昨晚 `46835aae`、PCNT 前 `06a48205`、最初 PCNT `f8aa85d`、最後 ISR 版 `7c4a1c0c` 都係單向（filter_ns 1000→12000、phases 4→2→1 都唔通）；強制 `s.hw=false`（1 kHz software）曾一次 focus 2→1→0、scroll 20→6→0。舊 build 亦未能重現雙向平順。
+- **真正 root cause（22:48，用家自行調整線材後）**：同一版最新 firmware（`src=pcnt`）立即雙向正常：順時針 `cnt 0→16`、`rpos 16→32`、`pos 0→4`、`focus 0→4`、`scroll 0→108`；逆時針 `cnt 16→−8`、`rneg 16→40`、`pos 4→−2`、`focus 4→0`、`scroll 108→0`；`errors=0`。→ 之前全部 build 嘅單向現象係線材／接點問題，非 PCNT 解碼、非 GPIO 被搶用、亦非今日更新。
+- **架構現況**：`trigger_task` 仍係 48 行 scaffold（100 ms heartbeat，冇 GPIO source／queue／rule）；encoder 仍由 `lvgl_task` 安裝 `drv_enc` 並 `take_delta()`。此次冇搬 owner。
