@@ -69,7 +69,7 @@
         "children": [
           {
             "type": "label",
-            "text": "待機",
+            "text": "未連",
             "font": "zh_s",
             "color": "0x3DDC97",
             "align": "center",
@@ -80,7 +80,7 @@
       },
       {
         "type": "label",
-        "text": "WS2812 · 16 × 600 · 3 路線",
+        "text": "WS2812",
         "x": 12,
         "y": 25,
         "font": "zh_s",
@@ -146,7 +146,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "GPIO 1",
+                    "text": "—",
                     "id": "lab_tgt_0_txt",
                     "x": 8,
                     "y": 6,
@@ -155,7 +155,7 @@
                   },
                   {
                     "type": "label",
-                    "text": "600",
+                    "text": "—",
                     "id": "lab_tgt_0_len",
                     "x": 68,
                     "y": 6,
@@ -182,7 +182,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "GPIO 2",
+                    "text": "—",
                     "id": "lab_tgt_1_txt",
                     "x": 8,
                     "y": 6,
@@ -191,7 +191,7 @@
                   },
                   {
                     "type": "label",
-                    "text": "600",
+                    "text": "—",
                     "id": "lab_tgt_1_len",
                     "x": 68,
                     "y": 6,
@@ -218,7 +218,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "GPIO 3",
+                    "text": "—",
                     "id": "lab_tgt_2_txt",
                     "x": 8,
                     "y": 6,
@@ -227,7 +227,7 @@
                   },
                   {
                     "type": "label",
-                    "text": "600",
+                    "text": "—",
                     "id": "lab_tgt_2_len",
                     "x": 68,
                     "y": 6,
@@ -320,7 +320,7 @@
           },
           {
             "type": "label",
-            "text": "000",
+            "text": "—",
             "id": "lab_index_txt",
             "align": "center",
             "dy": -26,

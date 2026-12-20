@@ -540,6 +540,25 @@ def test_renderdock_simulator_flow_wiring():
     assert "lv_obj_set_scrollable(o, scroll_ok);" in csrc
     assert "lv_obj_set_scroll_dir(o, LV_DIR_VER);" in csrc
 
+    # 2026-12-20：firmware 不可以用設計稿 sample value 當真實資料。
+    fw_pages = repo / "firmware" / "components" / "ui" / "lvgl" / "pages"
+    fw_remote = json.loads((fw_pages / "remote.json").read_text(encoding="utf-8"))
+    assert "remote_cid_txt" in json.dumps(fw_remote) and "remote_mac_txt" in json.dumps(fw_remote)
+    fw_settings = json.loads((fw_pages / "settings.json").read_text(encoding="utf-8"))
+    assert "state:node.master" in json.dumps(fw_settings)
+    fw_bindings = json.loads((repo / "firmware/components/ui/lvgl/bindings.json").read_text())
+    assert "node.master" in fw_bindings["keys"]
+    for page in ("now_setting", "remote", "pixel_lab_pca", "pixel_lab_rgb", "pixel_lab_apa"):
+        txt = (fw_pages / f"{page}.json").read_text(encoding="utf-8")
+        for sample in ("node·0012", "node·1401", "node·5960", "Sweet Rain", "Aurora",
+                       "0x40", "0x41", "0x70 廣播", "-48 dBm", "-61 dBm",
+                       "16 × 600", "16 × 300", "192.168.1.83"):
+            assert sample not in txt, f"firmware {page} 仲有設計稿 sample {sample!r}"
+    assert "未連" in (fw_pages / "now_setting.json").read_text(encoding="utf-8")
+    assert "flow_data_available" in csrc
+    assert "flow_data_available(\"now.available\")" in csrc
+    assert "flow_data_available(\"remote.available\")" in csrc
+
 
 def test_renderdock_pwm_visual_details():
     """PWM：channel 大字 00..16（16＝全部，初始 16）；已拿走中央亮度圖、百分比、

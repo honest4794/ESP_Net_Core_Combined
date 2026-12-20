@@ -68,6 +68,12 @@
       "sample": "0",
       "desc": "已啟用 link 數"
     },
+    "node.master": {
+      "type": "str",
+      "source": "NVS node/master_cid（0x1016 配對）",
+      "sample": "—",
+      "desc": "Master cID（未配對 = —）"
+    },
     "ui.page": {
       "type": "str",
       "source": "UI runtime 當前 page id",

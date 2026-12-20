@@ -19,6 +19,7 @@
 #include "esp_mac.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "nvs.h"
 #include "nc_cfg.h"
 #include "nc_ui_pages_gen.h"
 #include "nc_ui_registry.h"
@@ -172,6 +173,20 @@ static bool key_str(const char *key, char *out, size_t cap)
         snprintf(out, cap, "%u", (unsigned)s_pixel_bright);
         return true;
     }
+    if (strcmp(key, "node.master") == 0) {
+        uint16_t master = 0xFFFF;
+        nvs_handle_t h;
+        if (nvs_open("node", NVS_READONLY, &h) == ESP_OK) {
+            (void)nvs_get_u16(h, "master_cid", &master);
+            nvs_close(h);
+        }
+        if (master == 0xFFFF || master == 0) {
+            snprintf(out, cap, "—");
+        } else {
+            snprintf(out, cap, "0x%04X", (unsigned)master);
+        }
+        return true;
+    }
     const nc_system_cfg_t *sys = nc_cfg_system();
     if (strcmp(key, "net.links") == 0) {
         snprintf(out, cap, "%u", sys ? (unsigned)sys->n_links : 0u);
@@ -219,7 +234,7 @@ bool nc_ui_key_bool(const char *key, bool *out)
 static const char *const k_keys[] = {
     "sys.fw", "sys.idf", "sys.heap", "sys.uptime", "sys.frame_ms",
     "dev.id", "dev.mac",
-    "net.wifi.enable", "net.wifi.ssid", "net.hostname", "net.links",
+    "net.wifi.enable", "net.wifi.ssid", "net.hostname", "net.links", "node.master",
     "ui.page", "ui.pages.count", "ui.categories.count", "ui.category.title", "disp.brightness",
     "pixel.brightness",
     "pixel.available", "now.available", "pca.available", "remote.available",

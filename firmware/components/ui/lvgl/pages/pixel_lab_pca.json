@@ -70,7 +70,7 @@
         "children": [
           {
             "type": "label",
-            "text": "待機",
+            "text": "未連",
             "id": "pca_status_txt",
             "align": "center",
             "font": "zh_s",
@@ -80,7 +80,7 @@
       },
       {
         "type": "label",
-        "text": "PCA9685 · 16 通道 · I2C",
+        "text": "PCA9685",
         "x": 12,
         "y": 23,
         "font": "zh_s",
@@ -149,7 +149,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "0x40",
+                    "text": "—",
                     "id": "pca_tgt_0_txt",
                     "x": 8,
                     "y": 6,
@@ -180,7 +180,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "0x41",
+                    "text": "—",
                     "id": "pca_tgt_1_txt",
                     "x": 8,
                     "y": 6,
@@ -211,7 +211,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": "0x70 廣播",
+                    "text": "—",
                     "id": "pca_tgt_2_txt",
                     "x": 8,
                     "y": 6,
@@ -303,7 +303,7 @@
           },
           {
             "type": "label",
-            "text": "16",
+            "text": "—",
             "id": "pca_channel_val",
             "align": "center",
             "dx": 0,

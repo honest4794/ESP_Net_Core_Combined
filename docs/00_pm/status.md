@@ -25526,3 +25526,16 @@ records CRC。原本 §7.781 嘅限制不變。
   - `nx_ui_spec.h` 加 `nc_ui_flow_wifi_sync`；`act_wifi_toggle` 呼叫。`baseline` 重生。
 - **未補**（另外舊 settings 有但 RenderDock 新版設計冇）：`切換主題`／`OSD 顯示`／`返回`按鈕；舊 launcher 嘅 dynamic `ui.pages` rows 現為固定 7 行（count 已重新 bind）。如需 100% parity 可以再補。
 - **驗證**：`ui_spec check` PASS 8 頁；`test_lvgl_studio` **17 passed**（加 regression assertions：home scroll／count bind、timer ids、settings binds/固件IDF、C scroll lines）；WebMaster **410 passed／1 skipped**；host **46/46**；fresh incremental build 成功（1.6 MB），OTA `af1a3730…`、`ota-20261220-184750` 成功；真機 `launcher` 7 widgets/9 → 8 頁都載入 errors0；pixel_controller widgets 42→46（timer 4 fields）、settings widgets 4→8（new cards）。未 push。
+
+### 7.832 2026-12-20（UI 不再用設計稿 sample default；由 config／state／掃描結果提供，冇資料 =「—」／「未連」）
+
+- **用家**：仲有很多預設值；應該根據我們的 config／系統來設定，而不是 UI 自己有一套預設。追問後用家揀：**全部頁面**都由 config／state／掃描結果提供；冇資料就「—」／「未接」。
+- **實作（真機 firmware pages；design target 的 sample 只留作設計預覽，唔再入 firmware runtime）**：
+  - `settings`：`Master`→`Master cID`，新 binding **`node.master`**：讀 NVS `node/master_cid`（`0x1016` 配對，未配對=`—`）；hostname／Wi-Fi SSID／dev.id／dev.mac／固件／IDF 已有 binding，所有 bind 文字初始改 `—`，由 state 填。
+  - `remote`：`cID`／`MAC` labels 加 `remote_cid_txt`／`remote_mac_txt`，由 `dev.id`／`dev.mac` 即時出（唔用 0x9830 sample）；`remote.available` 而家 0 → count `未連`，節點／目標／模式／狀態 = `—`／空白；flow gate。
+  - `now_setting`：`now.available` 0 → badge `未連`、enable／channel／encrypt／可選／已選／節點 = `—`；flow gate（UI flow state 保留但冇 backend 唔扮數據）。
+  - `pixel_lab_pca/rgb/apa`：`pca.available`／`pixel.available` =0 → `未連`，targets／長度／index／channel = `—`，subtitle 只留型號名（唔再寫 16×600／3 路線／0x40…）。
+  - `pixel_controller` 的 bound／cp-updated 初始文字（mode/bright/timer）= `—`；runtime 用 mode catalog/state。`grep` 確認 firmware pages 唔再有 `node·0012/1401/5960`、`Sweet Rain/Aurora`、`0x40/41/70`、`-48/-61 dBm`、`16×600/300`、`192.168.1.83` sample。
+  - `bindings.json` 加 `node.master`；`nc_ui_data.c` 實作 NVS 讀取（nvs_open("node")+master_cid），未配對回 `—`。
+- **設計 target 未改**（`web_tools/ui_design/targets/renderdock-glass/fw` / HTML 仍係設計稿 sample；要保留 visuals test）。真機 firmware snapshot 已同 sample 分開；以後 copy target 要記得 re-apply。
+- **驗證**：`ui_spec check` PASS；`test_lvgl_studio` 17 passed（加 asserts：firmware pages 冇 sample、remote cid/mac IDs、node.master bind、flow gates）；WebMaster **410 passed／1 skipped**；host **46/46**；build OK；OTA `9f80eceb…` `ota-20261220-190014`；8 頁 errors0（launcher 7/x9→全部 8 頁都 load）。未 push。

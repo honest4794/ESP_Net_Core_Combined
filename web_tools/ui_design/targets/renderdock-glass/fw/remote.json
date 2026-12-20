@@ -269,7 +269,8 @@
             "x": 8,
             "y": 18,
             "font": "zh_s",
-            "color": "0x9FDCFF"
+            "color": "0x9FDCFF",
+            "id": "remote_cid_txt"
           },
           {
             "type": "label",
@@ -277,7 +278,8 @@
             "x": 8,
             "y": 32,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "remote_mac_txt"
           },
           {
             "type": "label",

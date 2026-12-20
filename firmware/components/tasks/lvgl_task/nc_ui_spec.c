@@ -3158,7 +3158,7 @@ static const char *find_widget_id(const lv_obj_t *o)
 // 對齊 79-lvgl.js 的 nowFlow／remoteFlow：
 //   第一層 focus block → confirm 入 edit（channel／opt／sel／node list）
 //   → 旋鈕改 → confirm 或 back 出。動作字串由 nc_ui_data.c 的 act_* 轉入。
-//   狀態留在 C 記憶體（同模擬器一樣跨頁保留）；真正 radio／NC4 backend 仍未接。
+//   狀態留在 C 記憶體（同模擬器一樣跨頁保留）；真正 radio／NC4 backend 仍未連。
 enum { FLOW_EDIT_NONE = 0, FLOW_EDIT_NOW_CHANNEL = 1, FLOW_EDIT_NOW_OPT = 2,
        FLOW_EDIT_NOW_SEL = 3, FLOW_EDIT_REMOTE_NODES = 4 };
 static const char *const FLOW_NOW_IDS[3] = { "0012", "1401", "5960" };
@@ -3208,9 +3208,39 @@ static void flow_border(const char *id, uint32_t rgb, int width, int opa)
     lv_obj_set_style_border_opa(o, (lv_opa_t)opa, 0);
 }
 
+static bool flow_data_available(const char *key)
+{
+    bool on = false;
+    return nc_ui_key_bool(key, &on) && on;
+}
+
 static void flow_now_sync(void)
 {
     char buf[16];
+    if (!flow_data_available("now.available")) {
+        flow_text("now_badge_txt", "未連");
+        flow_text_color("now_badge_txt", 0x8B95A8u);
+        flow_text("now_enable_val", "—");
+        flow_text_color("now_enable_val", 0x8B95A8u);
+        flow_text("now_channel_val", "—");
+        flow_text("now_encrypt_val", "—");
+        flow_text_color("now_encrypt_val", 0x8B95A8u);
+        flow_text("now_opt_count", "可選 —");
+        flow_text("now_sel_count", "已選 —");
+        for (int i = 0; i < 3; i++) {
+            char id[20];
+            snprintf(id, sizeof id, "opt_lbl_%d", i);
+            flow_text(id, "—");
+            flow_text_color(id, 0x8B95A8u);
+            snprintf(id, sizeof id, "opt_row_%d", i);
+            flow_bg(id, 0x3DDC97u, 0);
+        }
+        flow_text("sel_nodes_txt", "—");
+        flow_text_color("sel_nodes_txt", 0x8B95A8u);
+        return;
+    }
+    flow_text("now_badge_txt", s_now.enable ? "射頻 ON" : "射頻 OFF");
+    flow_text_color("now_badge_txt", s_now.enable ? 0x3DDC97u : 0x8B95A8u);
     flow_text("now_enable_val", s_now.enable ? "ON" : "OFF");
     flow_text_color("now_enable_val", s_now.enable ? 0x3DDC97u : 0x8B95A8u);
     snprintf(buf, sizeof buf, "%d", s_now.channel);
@@ -3250,6 +3280,34 @@ static void flow_now_sync(void)
 
 static void flow_remote_sync(void)
 {
+    // 身份永遠跟實際 dev.id／MAC；節點／模式未有 backend 時唔顯示設計稿 sample。
+    char id[32], mac[32], line[72];
+    if (nc_ui_key_str("dev.id", id, sizeof id)) {
+        snprintf(line, sizeof line, "cID %s", id);
+        flow_text("remote_cid_txt", line);
+    }
+    if (nc_ui_key_str("dev.mac", mac, sizeof mac)) {
+        snprintf(line, sizeof line, "MAC %s", mac);
+        flow_text("remote_mac_txt", line);
+    }
+    if (!flow_data_available("remote.available")) {
+        flow_text("remote_count_txt", "未連");
+        for (int i = 0; i < 3; i++) {
+            char txtid[32], stid[32], row[20];
+            snprintf(txtid, sizeof txtid, "remote_node_%d_txt", i);
+            flow_text(txtid, "—");
+            flow_text_color(txtid, 0x8B95A8u);
+            snprintf(stid, sizeof stid, "remote_node_%d_status", i);
+            flow_text(stid, "");
+            snprintf(row, sizeof row, "node_%d", i);
+            flow_bg(row, 0x42C2FFu, 0);
+            flow_border(row, 0x42C2FFu, 0, 0);
+        }
+        flow_text("remote_target_txt", "目標 —");
+        flow_text("remote_mode_0", "—");
+        flow_text("remote_mode_1", "—");
+        return;
+    }
     for (int i = 0; i < 3; i++) {
         const bool sel = (i == s_remote_sel);
         const bool bound = s_remote_bound[i];
@@ -3267,7 +3325,6 @@ static void flow_remote_sync(void)
     snprintf(buf, sizeof buf, "目標 node·%s", FLOW_REMOTE_IDS[s_remote_sel]);
     flow_text("remote_target_txt", buf);
 }
-
 static void flow_sync_current(void)
 {
     if (strcmp(s_page_id, "now_setting") == 0) {
@@ -3430,7 +3487,7 @@ bool nc_ui_flow_action(const char *action, const char *arg)
                 if (s_now.sel_sel > s_now.n_peers) s_now.sel_sel = s_now.n_peers;
             }
         } else if (strcmp(action, "now.apply") == 0) {
-            ESP_LOGI(TAG, "flow now.apply：%d 個 peer（UI 狀態；ESP-NOW backend 未接）", s_now.n_peers);
+            ESP_LOGI(TAG, "flow now.apply：%d 個 peer（UI 狀態；ESP-NOW backend 未連）", s_now.n_peers);
         } else if (strcmp(action, "now.clear") == 0) {
             s_now.n_peers = 0;
             s_now.opt_sel = -1;
@@ -3460,7 +3517,7 @@ bool nc_ui_flow_action(const char *action, const char *arg)
         } else if (strcmp(action, "remote.unbind") == 0) {
             s_remote_bound[s_remote_sel] = false;
         } else if (strcmp(action, "remote.fetch_list") == 0 || strcmp(action, "remote.fetch_details") == 0) {
-            ESP_LOGI(TAG, "flow %s：UI 狀態（remote backend 未接）", action);
+            ESP_LOGI(TAG, "flow %s：UI 狀態（remote backend 未連）", action);
             return true;
         } else {
             return false;

@@ -24,17 +24,17 @@
     "theme.json": "9315a2fc904490a8ac2c9eb2739abd952f4bea977e9638b427e5f5456ced067b",
     "icons.json": "1fabb5e576888b06d25d707a7f084b5d3fda7290d89bd234577aa0647e9903b0",
     "actions.json": "1de78860edf787fb669fc0ef965eb13db4e2b6fb35a4770a6957e26b6803f12d",
-    "bindings.json": "9a12cb9a153815a27778676a4e43300f266d88409abf9ba6547d89760dc794bf",
+    "bindings.json": "31f9849696a822880a236b37980c3e4b847ea626d9ee4780397d97b577f7b842",
     "osd.json": "96b024d8125c049291a1de8afd000b90a7ce7fdf00cf6169d858b1370d5e3738",
     "theme_dark.json": "fe33709f5db592104184d095e87e5474ae9a6226ea1c1d91fff5a96ca9a52811",
     "pages/launcher.json": "1552bedd09746a4516ee93c9b741275483781e9211a21cf68bd06f7780ab509c",
-    "pages/now_setting.json": "339f00e0b86955d181a2e0b6bbfda084cbf2eb28d679d0aea6050f1ebb1fc9ea",
-    "pages/pixel_controller.json": "b4189fce0fdcfc11ca19f97296e27e6734ffc31710890ea80ca74f046070e68c",
-    "pages/pixel_lab_apa.json": "616cedd3f0be114c6d896133bd64c5ac626c48c5c462f7b82a45f97fd5dfb320",
-    "pages/pixel_lab_pca.json": "fa92aeb43ff63f3f14888e3086892f8293ed136e632cd98028a415f8a1d923ea",
-    "pages/pixel_lab_rgb.json": "c2edb07a586d3f1445c596812f00f6e2ed32a672e20ef92084f75ad9a9ec004f",
-    "pages/remote.json": "6b1f94442bf5ea1e8bb04eb1e79cfd7a237b85161ba874c90dc38d7855305c85",
-    "pages/settings.json": "4549ae0f55945bd7f2f1aee63326d7ca977bbcdf93307090047693df35ee46f0"
+    "pages/now_setting.json": "18b80e300bc4e27fbe01e6ed9f278fdb386c7af92fe781d8ed6dd0ec6f1e8960",
+    "pages/pixel_controller.json": "0b43aa47b3e8fba0167ddc8d954fe0c4e40d01523b787848d84147fc77683604",
+    "pages/pixel_lab_apa.json": "b4b69bc03b8e45c5018c2173b48fa821736301da70140feb66098ad47dc5e1e3",
+    "pages/pixel_lab_pca.json": "15e7ac6482c04fc6e1e489a25f2027cde0c5faeea899162a5c14d9e231de528a",
+    "pages/pixel_lab_rgb.json": "a7b3a67d69db576ef569b21d575ad008f5aacfd0abaaa062f95cebee639f0c46",
+    "pages/remote.json": "16e3f07a39d20e072c66dc9dd96e9bd585e43d4bf87a6d4e98e8ce6247de5ff5",
+    "pages/settings.json": "7804ef82899bda416a4b38717729c59e5fce8564bae78baf9e6c4d43f2a35b47"
   },
   "fonts": {
     "zh": {

@@ -179,7 +179,7 @@
         "children": [
           {
             "type": "label",
-            "text": "Master",
+            "text": "Master cID",
             "x": 8,
             "y": 3,
             "font": "zh_s",
@@ -187,11 +187,14 @@
           },
           {
             "type": "label",
-            "text": "192.168.1.83:9000",
+            "text": "—",
             "x": 8,
             "y": 16,
             "font": "zh",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "bind": {
+              "text": "state:node.master"
+            }
           }
         ]
       },

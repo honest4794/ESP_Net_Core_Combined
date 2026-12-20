@@ -69,7 +69,7 @@
         "children": [
           {
             "type": "label",
-            "text": "3 節點",
+            "text": "未連",
             "font": "zh_s",
             "color": "0x42C2FF",
             "align": "center",
@@ -123,7 +123,7 @@
             "children": [
               {
                 "type": "label",
-                "text": "node·0012",
+                "text": "—",
                 "x": 8,
                 "y": 4,
                 "font": "zh_s",
@@ -132,7 +132,7 @@
               },
               {
                 "type": "label",
-                "text": "已綁",
+                "text": "",
                 "x": 100,
                 "y": 4,
                 "font": "zh_s",
@@ -163,7 +163,7 @@
             "children": [
               {
                 "type": "label",
-                "text": "node·1401",
+                "text": "—",
                 "x": 8,
                 "y": 4,
                 "font": "zh_s",
@@ -203,7 +203,7 @@
             "children": [
               {
                 "type": "label",
-                "text": "node·5960",
+                "text": "—",
                 "x": 8,
                 "y": 4,
                 "font": "zh_s",
@@ -265,23 +265,25 @@
           },
           {
             "type": "label",
-            "text": "cID 0x9830",
+            "text": "—",
             "x": 8,
             "y": 18,
             "font": "zh_s",
-            "color": "0x9FDCFF"
+            "color": "0x9FDCFF",
+            "id": "remote_cid_txt"
           },
           {
             "type": "label",
-            "text": "MAC 68:EE:8F:41:98:30",
+            "text": "—",
             "x": 8,
             "y": 32,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "remote_mac_txt"
           },
           {
             "type": "label",
-            "text": "目標 node·0012",
+            "text": "目標 —",
             "x": 8,
             "y": 46,
             "font": "zh_s",
@@ -320,7 +322,7 @@
           },
           {
             "type": "label",
-            "text": "Sweet Rain  16×600",
+            "text": "—",
             "x": 8,
             "y": 20,
             "font": "zh_s",
@@ -329,7 +331,7 @@
           },
           {
             "type": "label",
-            "text": "Aurora  16×300",
+            "text": "—",
             "x": 8,
             "y": 36,
             "font": "zh_s",
