@@ -640,10 +640,8 @@ window.LvglStudio = (function () {
     n = fwNodeById(doc, "pca_channel_val");
     if (n) {
       n.text = String(s.channel).padStart(2, "0");
-      n.dx = isAll ? 0 : -10;
+      n.dx = 0;                            // 上限唔顯示；大字直接置中
     }
-    n = fwNodeById(doc, "pca_channel_total_txt");
-    if (n) n.text = isAll ? "" : "/ 16";
     n = fwNodeById(doc, "pca_output_val");
     if (n) n.text = `${s.output} / 4095`;
     n = fwNodeById(doc, "pca_bar_fill");
@@ -731,8 +729,6 @@ window.LvglStudio = (function () {
     if (n) {
       n.text = String(s.index).padStart(3, "0");
     }
-    n = fwNodeById(doc, "lab_index_total_txt");
-    if (n) n.text = len ? `/ ${len}` : "";
     n = fwNodeById(doc, "lab_breath_fill");
     if (n) n.w = Math.round(LAB_BAR_W * s.base / 100);
     n = fwNodeById(doc, "lab_sel_fill");

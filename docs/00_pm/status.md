@@ -25458,3 +25458,12 @@ records CRC。原本 §7.781 嘅限制不變。
   - `labFlow.index` 預設 **0**；驗證按 `LAB_TARGETS[target].len`；`labStepIndex` 一圈 0..len-1（唔再 include 16）；`labStepTarget` 換 target 後 clamp。`LAB_TARGETS` 改 `{name,len}`（RGB 3×600、APA 2×300）；`syncLabDoc` 更新 `000`／`/600`／pos fill；`LAB_BAR_W=72` 不變。
   - HTML 鏡像（目標 row 加 `.tlen`；`000`、`/ 600`；`.pos-track`；移除 `.h-rail`）；script `?v=20261220j`；wasm 不變（index c）。
 - **測試**：`test_renderdock_led_pages_h_style` 更新（GPIO/SPI labels＋長度、3 位 index、dx/dy、`/600`、pos track、冇 dot／冇 16 全部、HTML 鏡像、JS `len: 600/300`）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB GPIO 1→2、index `000`→`001` /600、APA SPI0→1 /300、套用 bars、無 pageerror；未 build firmware／未 OTA。
+
+### 7.825 2026-12-20（RenderDock：選擇大字唔再顯示上限；上限已在目標 row）
+
+- **用家要求**：「衝突重疊了；選擇那邊不用顯示上限，目標已經顯示了；PWM 那邊也一樣」→ 刪掉 PWM 嘅 `/ 16`、RGB／APA 嘅 `/ 600`／`/ 300`；大字置中，唔再同小字爭位。
+- **改**：
+  - PWM `fw/pixel_lab_pca.json` 刪 `pca_channel_total_txt`；`pca_channel_val` dx 永遠 0（原本單選 -10／全部 0）；`syncPcaDoc` 刪 total text block。
+  - RGB／APA `fw/*.json` 刪 `lab_index_total_txt`；`lab_index_txt` dx=-20→0；`syncLabDoc` 刪 total block。目標 rows 保留 LED 長度 600／300。
+  - HTML 三頁刪 `h-total` span／CSS；script `?v=20261220j→k`；wasm 無改。
+- **測試**：PWM／LED tests 改為 assert `pca_channel_total_txt`／`lab_index_total_txt` 唔存在、HTML 冇 `h-total`／`/ 16`；`test_lvgl_studio` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright screenshot 三頁 initial（PWM 16 置中、RGB 000 / APA 000 置中）無 overlap；未 build／未 OTA。

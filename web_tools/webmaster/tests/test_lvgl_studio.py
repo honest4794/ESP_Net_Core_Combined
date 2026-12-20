@@ -536,9 +536,7 @@ def test_renderdock_pwm_visual_details():
     assert by_id["pca_channel_val"]["text"] == "16"
     assert by_id["pca_channel_val"]["align"] == "center"
     assert (by_id["pca_channel_val"]["dx"], by_id["pca_channel_val"]["dy"]) == (0, -26)
-    total = by_id["pca_channel_total_txt"]
-    assert total["text"] == "" and total["font"] == "zh_s"
-    assert (total["dx"], total["dy"]) == (32, -13)
+    assert "pca_channel_total_txt" not in by_id, "上限唔顯示，目標／索引自己已經有"
     # 16 點索引：x=30+8i、y=118；初始 16＝全部，16 點全亮。
     for i in range(16):
         dot = by_id[f"pca_dot_{i}"]
@@ -567,13 +565,13 @@ def test_renderdock_pwm_visual_details():
     # HTML 設計稿要鏡返同一結構（right preview 同 left wasm 對得上）。
     html = (root / "pages" / "pixel_lab_pca.html").read_text(encoding="utf-8")
     for token in ("選中通道", "0x40", "0x41", "0x70 廣播", "I2C0",
-                  "h-read", "h-num", "h-total", "h-rail", "/ 16", "2048 / 4095"):
+                  "h-read", "h-num", "h-rail", "2048 / 4095"):
         assert token in html, f"pixel_lab_pca.html 缺少 {token!r}"
+    assert "h-total" not in html and "/ 16" not in html
     assert ">50%<" not in html
     assert html.count('<b class="on"></b>') == 16
     assert html.count('<b></b>') == 0
     assert '<span class="h-num mono">16</span>' in html
-    assert 'class="h-total mono" hidden' in html
 
     # 用家 2026-12-20：16 代表全部（初始 16），唔用文字 ALL。
     js = (repo / "web_tools" / "webmaster" / "static" / "js" /
@@ -622,10 +620,8 @@ def test_renderdock_led_pages_h_style():
                 by_id["lab_panel"]["w"], by_id["lab_panel"]["h"]) == (124, 42, 184, 168)
         idx = by_id["lab_index_txt"]
         assert idx["font"] == "numXL" and idx["text"] == "000"
-        assert idx["align"] == "center" and (idx["dx"], idx["dy"]) == (-20, -26)
-        total = by_id["lab_index_total_txt"]
-        assert total["text"] == f"/ {length}"
-        assert (total["dx"], total["dy"]) == (45, -13)
+        assert idx["align"] == "center" and (idx["dx"], idx["dy"]) == (0, -26)
+        assert "lab_index_total_txt" not in by_id, "上限只喺目標 row 顯示"
         assert (by_id["idx_box"]["x"], by_id["idx_box"]["y"],
                 by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (128, 64, 176, 124)
         assert "lab_dot_0" not in by_id, "16 點係 PWM channel，RGB/APA 長度唔係固定 16"
@@ -647,9 +643,8 @@ def test_renderdock_led_pages_h_style():
                       "class=\"track\"", "data-nav"):
             assert token in html, f"{page}.html 缺少 {token!r}"
         assert all(t in html for t in targets)
-        assert f">/ {length}<" in html
         assert '<span class="h-num mono">000</span>' in html
-        assert "h-rail" not in html
+        assert "h-rail" not in html and "h-total" not in html
         assert html.count('class="track"') == 2
         assert html.count('<b class="on"></b>') == 0
 
@@ -662,5 +657,5 @@ def test_renderdock_led_pages_h_style():
     assert "labStepTarget" in lab_js and "lab_pos_fill" in lab_js
     assert "lab_dot_" not in lab_js
     assert 'id === "lab_targets"' in js
-    assert "lab_index_total_txt" in lab_js
+    assert "lab_index_total_txt" not in lab_js
     assert "lab_breath_pct" not in lab_js

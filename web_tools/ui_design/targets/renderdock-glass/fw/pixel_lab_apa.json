@@ -290,17 +290,7 @@
             "dy": -26,
             "font": "numXL",
             "color": "0xB18CFF",
-            "dx": -20
-          },
-          {
-            "type": "label",
-            "text": "/ 300",
-            "id": "lab_index_total_txt",
-            "align": "center",
-            "dx": 45,
-            "dy": -13,
-            "font": "zh_s",
-            "color": "0x8B95A8"
+            "dx": 0
           },
           {
             "type": "obj",

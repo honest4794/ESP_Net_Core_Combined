@@ -312,16 +312,6 @@
             "color": "0xF0B35A"
           },
           {
-            "type": "label",
-            "text": "",
-            "id": "pca_channel_total_txt",
-            "align": "center",
-            "dx": 32,
-            "dy": -13,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
             "type": "obj",
             "x": 16,
             "y": 100,
