@@ -25672,6 +25672,8 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.845 2026-12-20（7.844 補強：最早關 BL＋黑幀後 20ms settle）
 
+> **§7.847 更新：下面「20ms settle」係我自行加、已按用家「明文禁止等待時間」指示撤回；本節保留為歷史記錄。**
+
 - **用家 feedback**：7.844 後仍然太早亮燈，數據未完全寫入就已見光；開機第一刻亦已經亮背光。
 - **根因**：
   1. 舊 `mp_Net-Core` 的 `PIN.list` 有 `tft_bl`（GPIO10, `initial:0`），`init_pin` 最早會將 output latch 寫0、拉低；新 hardware layer 的 `TFT.GPIO.bl` 唔經 PIN.list，直到 render_task 的 `nc_tft_install()` 才第一次設 output。開機最初幾秒 pin 可能浮高／保留上一輪 high，所以最早一刻已經亮。
@@ -25694,3 +25696,13 @@ records CRC。原本 §7.781 嘅限制不變。
   4. 新 regression gate：`test_firmware_boot_never_publishes_lvgl_default_white_screen()`。
 - **上板**：OTA `af297972f97d…`／`ota-20261220-234249`（2,247,312 B，44.01s）；`fw=98ea8aad-dirty`／app `0907cffd`／idf v6.1.1。Boot 後 **`draws=21`、`px=153,600`、`pipe.pages_done=1`、`puts=1`**（之前 22／230,400／2；即係白空 screen 冇再送）、`ui.page=launcher`、`ui.errors=0`、`fail=0`。
 - **測試**：host **46/46**、WebMaster **413 passed／1 skipped**、`test_lvgl_studio` **20**、`ui_spec` 8 pages 0 error。
+
+### 7.847 2026-12-20（撤回 20ms wait；通電第一白／PWM 初值調查）
+
+- **用家指正**：呢度**明文禁止加等待時間**；我喺 7.845 加嘅 `delay_ms(20)` 係自行加嘅固定等待，**已撤回**。`nc_tft_init()` 唔再 sleep；`tft_test` delay 期望 244／324 恢復 **224／304**。
+- **保留（唔係加時間猜）**：panel descriptor 原有 reset／init delay（舊已有）；`nc_tft_submit()` 每個 band 以 `spi_device_get_trans_result()` 等 SPI DMA 真正完成（完成條件，唔係 `delay`）。
+- **通電第一白**：
+  - `tft_backlight_early_off()` 已放喺 `app_main` 第一段（早過 NVS／storage／task）；**CPU 未執行 app_main 之前，software 冇機會設 GPIO**。ESP32-S3 reset 後 GPIO 係 high-Z，BL pin 靠外部 pull-up／pull-down 決定。要解決通電嗰一下，最可靠係 **BLK 對 GND（active-high）加 pull-down 電阻**；或者做 **2nd-stage bootloader hook**（要 compile-time 帶 TFT BL pin；ROM 階段仍會先過，但可早過 app_main）。
+  - **PWM 初始化唔係來源**：`nc_tft_ctrl_gpio_create()` 先 `gpio_out_init(pin_bl, off)`；`ledc_channel_config()`（IDF v6.1）係先 set duty=0／update duty／bind timer，最後才 `_ledc_set_pin()` 將 GPIO route 去 LEDC。未 route 前 pin 一直由我們拉低；LEDC 冇「通電默認輸出 level」可設（GPIO reset 前唔存在 peripheral clock／route）。所以能修嘅只係軟件啟動之後嘅 pin 初值（已做），唔能夠覆蓋 app_main 之前嘅 ROM／bootloader 時間。
+- **未做**：bootloader hook（會改 build；需要 compile-time 帶 pin 的方案）。如要由呢一步再縮短最早白時間，或接受硬件 pull-down，請講。
+- **上板（撤回 wait 後）**：OTA `3c4eb5e6e706…`／`ota-20261220-234937`（2,247,296 B，44.02s）、`fw=d1b61fb3-dirty`／app `f92e5b9f`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、`errors=0`、`fail=0`。Host **46/46**、`tft_test` **132/132**。

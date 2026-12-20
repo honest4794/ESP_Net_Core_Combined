@@ -158,8 +158,8 @@ nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
   所以 UI／input 一定係最後先接手。init／黑幀失敗會回 error（唔會開燈）。
   另為避免「開機第一刻已亮」：`main` 的 `tft_backlight_early_off()` 在 `app_main` 最前
   用 build-time TFT BL pin 先寫 latch0 再開 output（等於舊 `PIN.list tft_bl initial:0`），
-  config load 後用實際 hardware.json 再套一次；黑幀最後一 band 後等 **20 ms** 讓 panel
-  掃到 frame，才由 backend 開背光。
+  config load 後用實際 hardware.json 再套一次；黑幀每個 band 都以 `spi_device_get_trans_result`
+  同步確認送完，唔加固定休眠時間（2026-12-20 用家明文禁止；早前加嘅 20ms 已撤回）。
   LVGL 啟動第一個 tick 只用嚟配置 draw buffer 的預設空 screen（白色）亦要 discard：
   PARTIAL／FULL `flush_cb` 都會喺 `s_ui_pending` 時唔送 job，等起始頁 build 完先送
   第一張正式 UI；否則黑色 boot frame 之後會閃一頁白。
