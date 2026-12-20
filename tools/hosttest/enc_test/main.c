@@ -78,6 +78,17 @@ int main(void)
         }
         ok("不變量：output×4＋餘數 == 輸入總和",
            sum_out * 4 + acc == sum_in);
+        // 方向反轉：快速轉完剩 3 count 餘數，反轉第一個 detent 要即刻 -1，
+        // 唔可以食咗成格先去到 -1（2026-12-20 用家：「要轉大格才突然轉向」）。
+        int dir = 1; acc = 3;
+        ok("反轉：+3 餘數後 -4 即 -1（唔食格）",
+           nc_enc_steps_div_dir(-4, &acc, 4, &dir) == -1 && acc == 0 && dir == -1);
+        ok("反轉後同方向繼續：再 -3 → 0（餘數 -3）",
+           nc_enc_steps_div_dir(-3, &acc, 4, &dir) == 0 && acc == -3);
+        ok("反轉後補 -1 → -1", nc_enc_steps_div_dir(-1, &acc, 4, &dir) == -1 && acc == 0);
+        dir = -1; acc = -3;
+        ok("反向同理：-3 餘數後 +4 即 +1",
+           nc_enc_steps_div_dir(4, &acc, 4, &dir) == 1 && acc == 0 && dir == 1);
     }
 
     printf("—— %d/%d\n", checks - fails, checks);

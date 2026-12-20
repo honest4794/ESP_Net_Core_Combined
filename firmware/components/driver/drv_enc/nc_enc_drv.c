@@ -60,6 +60,7 @@ typedef struct {
     bool     hw;                    // true = PCNT 硬件解碼
     atomic_int last_counts;         // PCNT 累計 count（take_delta 寫、status 讀）
     int      acc;                   // steps 除數餘數（軟件／硬件共用）
+    int      acc_dir;               // 上一次 raw 方向（+1／-1；反轉時清舊餘數）
     atomic_int       last;          // (A<<1)|B（軟件 fallback 用）
     atomic_int       delta;         // raw 累積（軟件 fallback；未套 invert／steps）
     atomic_bool      confirm_hit;
@@ -401,7 +402,7 @@ int nc_enc_drv_take_delta(void)
         raw = atomic_exchange(&s.delta, 0);
     }
 
-    const int out = nc_enc_steps_div(raw, &s.acc, (int)s.steps);
+    const int out = nc_enc_steps_div_dir(raw, &s.acc, (int)s.steps, &s.acc_dir);
     const int virt = atomic_exchange(&s.virt_delta, 0);
     const int total = (s.invert ? -out : out) + virt;
     if (total != 0) {
