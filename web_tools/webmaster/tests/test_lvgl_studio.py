@@ -622,6 +622,11 @@ def test_renderdock_simulator_flow_wiring():
             stack.extend(n.get("children") or [])
         else:
             raise AssertionError(label)
+    # 4 位數自動由 Montserrat48 轉 28，5 位 22、6+ 16；唔靠 placeholder 加長。
+    assert "static void flow_numxl_fit" in csrc
+    assert "if (n == 4) f = &lv_font_montserrat_28;" in csrc
+    assert "else if (n == 5) f = &lv_font_montserrat_22;" in csrc
+    assert "flow_numxl_fit(id);" in csrc
 
 
 def test_renderdock_pwm_visual_details():

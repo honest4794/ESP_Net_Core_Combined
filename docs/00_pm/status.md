@@ -25580,3 +25580,12 @@ records CRC。原本 §7.781 嘅限制不變。
   - 改 `pca_channel_val` = **`--`**；rgb／apa `lab_index_txt` = **`---`**；pixel_controller initial `mode_count="0"`、mode 名 empty、`bright_val="--"`、`timer_val="--:--"`（runtime 之後照 state／mode catalog 填）。
   - **`tools/ui_spec.py` 加 numeric font coverage**：theme `fonts` 角色（numS/numM/numL/numXL）由 `firmware/managed_components/lvgl__lvgl/src/font/lv_font_montserrat_<size>.c` 的 glyph comment 讀 coverage，同 bin 字型一齊檢查；所以以後缺字在 build 前 FAIL。`ui_spec check` firmware 8 頁 PASS、工具 ui_design 12 頁 PASS。
 - **驗證**：`test_lvgl_studio` 17 passed（加 asserts：三個 icon 色＋tile/border、pca channel `--`、rgb/apa index `---`）；WebMaster **410／1 skip**、host **46/46**；build OK、OTA `9c87fe1b…`／`ota-20261220-200212`（1,714,976 B）；boot launcher focus0 errors0 widgets10。未 push。
+
+### 7.836 2026-12-20（`--`／`---` 唔係上限：PCA channel／LED index 自動支援到四位以上）
+
+- **用家**：見到 `pca_channel_val` 兩橫（`--`）同 `lab_index_txt` 三橫（`---`）；上限可能上千，確保支援，唔需要為 placeholder 加長，數字變成四位數時識得切換。
+- **實作**：`nc_ui_spec.c` 新 `flow_numxl_fit(id)`，只作用 `pca_channel_val`／`lab_index_txt`（numXL 48px）：
+  - len ≤3 → Montserrat48；len=4 → **Montserrat28**；len=5 → 22；len≥6 → 16；`flow_text()` 每次改字都 auto-fit，因此由 999→1000 會即時縮 font，唔會頂爆／疊鄰卡。
+  - placeholder 維持 `--`／`---` 唔加長；`flow_lab_unavailable_sync` 用 `flow_text` 設 placeholder（順便行 auto-fit）。
+  - 注意：只換字型；實際 channel／index 仍然未有 backend 值，未初始化顯示 — 或與設計 placeholders 不變。
+- **驗證**：ui_spec PASS；`test_lvgl_studio` 17 passed（加 asserts flow_numxl_fit／font 28／22）；build OK、OTA `317e6cf9…`／`ota-20261220-200634`（1,715,232 B）；boot focus0 `row_pixel_controller` errors0。WebMaster 410／1 skipped、host 46/46（見 log）。未 push。

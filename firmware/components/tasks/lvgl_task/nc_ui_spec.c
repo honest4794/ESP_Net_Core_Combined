@@ -3191,11 +3191,29 @@ static struct {
 static int s_remote_sel = 0;
 static bool s_remote_bound[3] = { true, false, false };
 
+// pca_channel_val／lab_index_txt 係 numXL（Montserrat48）大字：
+// 3 位內沿用 48，4 位轉 28，5 位以上轉 22／16，避免「四位數」頂爆／疊去旁邊卡。
+// 只換 font，唔改 placeholder 長度（--／--- 只係未初始化，唔係上限）。
+static void flow_numxl_fit(const char *id)
+{
+    if (strcmp(id, "pca_channel_val") != 0 && strcmp(id, "lab_index_txt") != 0) return;
+    lv_obj_t *o = find_widget(id);
+    if (o == NULL || !lv_obj_check_type(o, &lv_label_class)) return;
+    const char *t = lv_label_get_text(o);
+    const size_t n = (t != NULL) ? strlen(t) : 0;
+    const lv_font_t *f = &lv_font_montserrat_48;
+    if (n == 4) f = &lv_font_montserrat_28;
+    else if (n == 5) f = &lv_font_montserrat_22;
+    else if (n >= 6) f = &lv_font_montserrat_16;
+    lv_obj_set_style_text_font(o, f, 0);
+}
+
 static void flow_text(const char *id, const char *text)
 {
     lv_obj_t *o = find_widget(id);
     if (o != NULL && lv_obj_check_type(o, &lv_label_class)) {
         lv_label_set_text(o, text);
+        flow_numxl_fit(id);
     }
 }
 
@@ -3241,11 +3259,13 @@ static void flow_lab_unavailable_sync(void)
 {
     if (strcmp(s_page_id, "pixel_lab_pca") == 0) {
         if (flow_data_available("pca.available")) return; // backend 有資料時才顯示實際 rows
+        flow_text("pca_channel_val", "--");
         for (int i = 0; i < 3; i++) {
             char id[20]; snprintf(id, sizeof id, "tgt_%d", i); flow_show(id, false);
         }
     } else if (strcmp(s_page_id, "pixel_lab_rgb") == 0 || strcmp(s_page_id, "pixel_lab_apa") == 0) {
         if (flow_data_available("pixel.available")) return;
+        flow_text("lab_index_txt", "---");
         const int n = (strcmp(s_page_id, "pixel_lab_apa") == 0) ? 2 : 3;
         for (int i = 0; i < n; i++) {
             char id[20]; snprintf(id, sizeof id, "lab_tgt_%d", i); flow_show(id, false);
