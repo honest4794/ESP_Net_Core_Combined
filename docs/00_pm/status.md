@@ -25487,3 +25487,9 @@ records CRC。原本 §7.781 嘅限制不變。
   - RGB／APA：JSON／HTML／JS 刪 `lab_pos_track`、`lab_pos_fill`、`.pos-track` 同 update；保留大字 index、目標長度、最底 `呼吸`／`選中` 72×4 bars。3 頁都冇 16 點／進度條作為選中提示；大字仍係 index。
   - `index.html` script `?v=20261220m`；wasm 無改。`test_lvgl_studio.py` 更新 PWM nav、PWM 底部 bars／冇 dot／冇 output、LED 頁冇 pos track；count 仍 17。
 - **驗證**：Playwright PWM 初始 16（無點）→ confirm channel 00 → 右轉 01，兩條 bar 42／100 → exit 16；focus 1/3→2/3；RGB／APA 初始冇進度條、底部兩 bar；無 pageerror。WebMaster **410 passed／1 skipped**、host **46/46**；未 build／未 OTA。
+
+### 7.828 2026-12-20（三頁底部 呼吸／選中 兩條升高 12px）
+
+- **用家要求**：「現在有空間，把那兩個放高一點，有點太低了」→ 把 `呼吸`／`選中` labels＋bars 一齊升高。
+- **改（三頁）**：footer labels y147→**135**；bars y161→**149**（72×4、x12／100）；focus wrapper `pca_channel_txt`／`idx_box` h124→**110**（ring 尾在 labels 上方，唔會包住 footer）。PWM 同 RGB／APA 都一致；JSON＋HTML 同步。JS／wasm 不變，script 仍 `?v=20261220m`。
+- **驗證**：test_lvgl_studio **17 passed**（幾何 assert 更新）、WebMaster **410 passed／1 skipped**、host **46/46**；Playwright screenshot 三頁 footer 已升、無重疊；未 build／未 OTA。

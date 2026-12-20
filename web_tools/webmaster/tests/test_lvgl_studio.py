@@ -526,7 +526,7 @@ def test_renderdock_pwm_visual_details():
 
     # Focus 框包住大字讀數、分隔線、16 點索引。
     fan = by_id["pca_channel_txt"]
-    assert (fan["x"], fan["y"], fan["w"], fan["h"]) == (4, 22, 176, 124)
+    assert (fan["x"], fan["y"], fan["w"], fan["h"]) == (4, 22, 176, 110)
     assert fan["type"] == "obj" and not (fan.get("children") or [])
     assert "pca_die" not in by_id
     assert "pca_pct_val" not in by_id
@@ -538,11 +538,11 @@ def test_renderdock_pwm_visual_details():
     assert "pca_channel_total_txt" not in by_id, "上限唔顯示，目標／索引自己已經有"
     assert not any(i.startswith("pca_dot_") for i in by_id), "16 點唔要"
     assert "pca_output_txt" not in by_id, "output 唔要，最底只用呼吸／選中兩條 bar"
-    # 呼吸／選中 bar：同 RGB／APA 一樣 72×4、x=12／100、y=161、w 初始 0（no %）。
+    # 呼吸／選中 bar：同 RGB／APA 一樣 72×4、x=12／100、y=149、w 初始 0（no %）。
     assert (by_id["pca_breath_bar"]["x"], by_id["pca_breath_bar"]["y"],
-            by_id["pca_breath_bar"]["w"], by_id["pca_breath_bar"]["h"]) == (12, 161, 72, 4)
+            by_id["pca_breath_bar"]["w"], by_id["pca_breath_bar"]["h"]) == (12, 149, 72, 4)
     assert (by_id["pca_sel_bar"]["x"], by_id["pca_sel_bar"]["y"],
-            by_id["pca_sel_bar"]["w"], by_id["pca_sel_bar"]["h"]) == (100, 161, 72, 4)
+            by_id["pca_sel_bar"]["w"], by_id["pca_sel_bar"]["h"]) == (100, 149, 72, 4)
     assert by_id["pca_breath_fill"]["w"] == 0 and by_id["pca_sel_fill"]["w"] == 0
     assert by_id["pca_breath_fill"]["style"]["bg"] == "0xD97706"
     assert by_id["pca_sel_fill"]["style"]["bg"] == "0xD97706"
@@ -632,7 +632,7 @@ def test_renderdock_led_pages_h_style():
         assert idx["align"] == "center" and (idx["dx"], idx["dy"]) == (0, -26)
         assert "lab_index_total_txt" not in by_id, "上限只喺目標 row 顯示"
         assert (by_id["idx_box"]["x"], by_id["idx_box"]["y"],
-                by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (128, 64, 176, 124)
+                by_id["idx_box"]["w"], by_id["idx_box"]["h"]) == (128, 64, 176, 110)
         assert "lab_dot_0" not in by_id, "16 點係 PWM channel，RGB/APA 長度唔係固定 16"
         assert "lab_pos_track" not in by_id and "lab_pos_fill" not in by_id, "進度條唔要"
         assert by_id["lab_io_txt"]["text"] == "IO —"
@@ -642,7 +642,7 @@ def test_renderdock_led_pages_h_style():
         assert by_id["lab_breath_fill"]["w"] == 0 and by_id["lab_sel_fill"]["w"] == 0
         assert "lab_breath_pct" not in by_id and "lab_sel_pct" not in by_id
         assert by_id["breath_bar"]["w"] == 72 and by_id["sel_bar"]["w"] == 72
-        assert by_id["breath_bar"]["y"] == 161 and by_id["sel_bar"]["y"] == 161
+        assert by_id["breath_bar"]["y"] == 149 and by_id["sel_bar"]["y"] == 149
 
         html = (root / "pages" / f"{page}.html").read_text(encoding="utf-8")
         for token in ("目標", "套用", "選取 INDEX", "h-read", "h-num",

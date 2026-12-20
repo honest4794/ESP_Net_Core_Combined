@@ -190,9 +190,9 @@ web_tools/ui_design/targets/<項目>/
     版面係簡潔雙卡：左卡 target（`0x40`→`0x41`→`0x70 廣播`）＋底部掃描；
     右卡係 **方案 H：選中 channel 大字**：header `選中通道`＋`I2C0`；48px
     `numXL` `00`..`16`（16＝全部，初始 16；dx=0、dy=-26；**上限唔顯示**）；y=100
-    細分隔線；focus wrapper `pca_channel_txt` x4,y22,w176,h124。
+    細分隔線；focus wrapper `pca_channel_txt` x4,y22,w176,h110。
     **已拿走 16 點索引同 output 2048/4095**；底部只用 `呼吸`／`選中` 兩條
-    72×4 bar（x12／x100、y161；`pca_breath_fill`／`pca_sel_fill`），無 %；
+    72×4 bar（x12／x100、labels y135、bars y149；`pca_breath_fill`／`pca_sel_fill`），無 %；
     amber badge。**冇中央亮度圖、冇 %、冇腳位／die**；`channel` 初始 **16＝全部**（大字置中）。
     **只在 confirm 入 channel 編輯時先設 00 開始**，編輯中一圈 00..15→16；
     confirm／back 退出編輯或換頁即返 16＝全部，其他時間都當全選。
@@ -204,7 +204,7 @@ web_tools/ui_design/targets/<項目>/
     右卡 184×168（x124,y42）＝accent rail、`選取 INDEX`／`IO —`、48px `numXL`
     3 位數 index（初始 `000`，範圍 0..len-1；dx=0、dy=-26；**上限唔顯示**）；
     y100 分隔線；**已拿走 16 點／進度條 `lab_pos_track`**。focus `idx_box` x128,y64,
-    w176,h124。底部 `呼吸`／`選中` 兩條 72×4 bar（x12／x100、y161），無 %；
+    w176,h110。底部 `呼吸`／`選中` 兩條 72×4 bar（x12／x100、labels y135、bars y149），無 %；
     RGB accent `0x3DDC97`、APA `0xB18CFF`。`nav`＝`lab_targets`／`idx_box`／`lab_apply`；
     三頁同樣兩段式：confirm 入 `目標`／index 先旋鈕改，confirm／back 收返第一層；
     confirm `套用` 才 `lab.commit`。index 一圈 0..len-1（冇 16＝全部、冇固定 16 點）。
