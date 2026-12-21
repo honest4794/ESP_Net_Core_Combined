@@ -26418,6 +26418,16 @@ records CRC。原本 §7.781 嘅限制不變。
   `const uint32_t now = (uint32_t)esp_timer_get_time() / 1000u;`
   係**先截 32-bit µs 再 /1000**（唔係先除）：`now` 每 2^32 µs＝**4294.967 s（71 min 35 s）**就跳返 0，但 `next` 仍然係 ~4,294,967；`(int32_t)(next-now)` 依然係正 → `vTaskDelay(pdMS_TO_TICKS(4294967))`。醒來後 now 加返 ≈4294972（mod P）＝ next 追唔上：每次 loop 嘅差值都仲係約 4294972 ms → **再 sleep 71.6 分鐘，無限重複**。UI 就係咁「過咗 71 分鐘就死」；之前 7.2h 後才睇到係因為每次只蠕動一格。
   - 歷史：此句由 `e4d797d0`（12-09）引入。**舊 CP（84fff8a9-dirty／app e43d43e9）與新 HEAD（e7751c50-dirty）都有** → 新版本冇修復；同一個 bug，唔係新改動引入／更嚴重。全 firmware `grep` 只有呢一句係先 cast 32-bit µs 再除。
-- **修**：改 `const uint32_t now = tick_ms();`（`tick_ms()` 早已存在＝`(uint32_t)(esp_timer_get_time() / 1000)`，先 64-bit 除；49.7 日 wrap 由 `(int32_t)(next-now)` 正常處理）。加 regression gate `test_lvgl_display_loop_ms_clock_does_not_truncate_microseconds_first`。
+- **修**：改 `const uint32_t now = tick_ms();`（再見 §7.875 保險）（`tick_ms()` 早已存在＝`(uint32_t)(esp_timer_get_time() / 1000)`，先 64-bit 除；49.7 日 wrap 由 `(int32_t)(next-now)` 正常處理）。加 regression gate `test_lvgl_display_loop_ms_clock_does_not_truncate_microseconds_first`。
 - **上板**：build CP（HEAD+fix）image **2,253,440 B**、sha256 `36a85237e27ea5c5ef38b98040d4584c58cbba35ac9a557090a6b449b605b04e`；OTA 39.27s（ota-20261221-201421）；`fw=e7751c50-dirty`、**app=5db4d65b**、idf v6.1.1。OTA 後 factory reset → 已重做 now.scan → pick0→target17、bound1、peers2；remote.fetch_list/details → n=3 names 齊（rgb_breath160／rainbow256／white_breath160）。
 - **驗證**：OTA 後 up=74s：lv_n 10547→10951（2 秒 +404）、`it_avg_us=5992`（唔再 53 ms）、errors0、page launcher；`net` links ESPNOW txq4 txrun1。`test_lvgl_studio` **23 passed**。**未等足 72 分鐘自然到 wrap 再確認**（結論由現場 GDB 數值＋算術吻合得出）。
+
+### 7.875 2026-12-21（§7.874 保險：現在 wrap 點 next 一齊 reset＋任何反常 due 都唔准 vTaskDelay 大過一個 period）
+
+- **用家指正**：§7.874 只係將 wrap 由 71.58 分鐘推到 49.7 日，「只是延遲問題」；應該喺 wrap 點一齊 reset next，再加保險。
+- **改動（`display_loop`）**：
+  1. **保險 1 — wrap 對時**：新 state `prev_now`／`have_prev_now`。每圈 `now = tick_ms()` 後，若 `(int32_t)(now - prev_now) < 0`（uint32 毫秒 49.7 日 wrap、或時間向後跳）→ `next = now`，並 LOGW（now wrap）；再更新 prev_now。即係 now 返 0 嗰一刻 schedule 一齊重設，唔會用舊 next 撞新 now。
+  2. **保險 2 — absurd wait clamp**：`next += DISP_PERIOD_MS(5)` 之後 `due=(int32_t)(next-now)`；若 `due > DISP_PERIOD_MS`（正常最多等一個 period），LOGW＋`next=now; due=0` → 落 else `vTaskDelay(1)`。任何 wrap／跳錶／爛 next 都唔可能再叫出 4,294,887 ms 嘅 vTaskDelay（單次最多等 5 ms）。之前 §7.874 嘅 71.58 分鐘 bug 就算落返嚟都會被這道保險截住。
+  - regression test 多 3 個 source gate：wrap 對時 expression、`due > DISP_PERIOD_MS`、`vTaskDelay(pdMS_TO_TICKS(due))`。`test_lvgl_studio` 23 passed。
+- **上板**：CP build 2,253,712 B、sha256 `332db1ca3a68d9d324bc8f7d235c3957a14cae7a9b65a97b1b4c2c38bc982ed2`、OTA 44.22s（ota-20261221-202352）→ `fw=71eb37e8-dirty`、**app=6741364c**。OTA 後 factory reset 重做：scan peers1、target17、bound1；fetch list/details n3 names 齊。
+- **驗證**：up=40s：lv_n 4010→4415（2s +405）、errors0、page launcher；it_avg_us 7836（開機短暫，慢慢會落返 ~5ms）。**未等 49.7 日 natural wrap**；wrap 路徑以 algebra＋source gate 證，實機只驗正常運行。

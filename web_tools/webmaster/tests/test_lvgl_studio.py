@@ -919,4 +919,8 @@ def test_lvgl_display_loop_ms_clock_does_not_truncate_microseconds_first():
     assert "const uint32_t now = (uint32_t)esp_timer_get_time() / 1000" not in src, "先截 32-bit µs 再做除法（71.58 分鐘 wrap）"
     dl = src[src.index("static void display_loop(void *arg)"):src.index("// ── 生產者 ↔ render 的頁交接")]
     assert "const uint32_t now = tick_ms();" in dl
-    assert "vTaskDelay(pdMS_TO_TICKS(next - now))" in dl
+    # 除 49.7 日 wrap 外，再加兩道保險：wrap 對時（now 向後跳 → next=now）＋
+    # 反常 due > 一個 period 一律重設，唔准 vTaskDelay 幾百萬 ms。
+    assert "if (have_prev_now && (int32_t)(now - prev_now) < 0)" in dl
+    assert "due > (int32_t)DISP_PERIOD_MS" in dl
+    assert "vTaskDelay(pdMS_TO_TICKS(due));" in dl

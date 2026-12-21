@@ -935,6 +935,8 @@ static void display_loop(void *arg)
 {
     (void)arg;
     uint32_t next = 0;
+    uint32_t prev_now = 0;
+    bool have_prev_now = false;
     while (!nc_task_exit_requested()) {
         if (!s_started) {
             vTaskDelay(pdMS_TO_TICKS(100));
@@ -962,6 +964,16 @@ static void display_loop(void *arg)
         // xTicksToDelay=4294887、next=4297282、now≈2395 證實）。
         // tick_ms() 係 `(uint32_t)(esp_timer_get_time() / 1000)`（先 64-bit 除）。
         const uint32_t now = tick_ms();
+        // 保險 1（wrap 對時）：now 係 uint32 毫秒，49.7 日 wrap 一次。見到
+        // now 向後跳（(int32_t) 差值 < 0）就將 next 同 now 一齊重設，唔讓
+        // 舊 next 撞上已 wrap 嘅 now 造成超大差值。
+        if (have_prev_now && (int32_t)(now - prev_now) < 0) {
+            ESP_LOGW(TAG, "display：now wrap／向後跳（%u → %u）→ next 一齊重設",
+                     (unsigned)prev_now, (unsigned)now);
+            next = now;
+        }
+        prev_now = now;
+        have_prev_now = true;
         // 唔再因為 pipeline 未 drain 而 skip lv_timer_handler()：
         // LVGL 的動畫 timer 同 render 同一個 call，skip 會令動畫計時停頓、
         // 之後一次過跳幾步（用家見到「跳過餘下渲染」）。幼邊框已經大幅減少
@@ -1092,8 +1104,18 @@ static void display_loop(void *arg)
             next = now;
         }
         next += DISP_PERIOD_MS;
-        if ((int32_t)(next - now) > 0) {
-            vTaskDelay(pdMS_TO_TICKS(next - now));
+        int32_t due = (int32_t)(next - now);
+        // 保險 2（absurd wait clamp）：正常一個 period 最多等 DISP_PERIOD_MS；
+        // 凡 due 超過一個 period（時間跳、wrap 對唔上、next 怪值）都唔准
+        // vTaskDelay 幾百萬 ms → 放棄 catch-up，下圈由 now 重新對時。
+        if (due > (int32_t)DISP_PERIOD_MS) {
+            ESP_LOGW(TAG, "display：不正常 due=%ld ms → 重設 next（now=%u）",
+                     (long)due, (unsigned)now);
+            next = now;
+            due = 0;
+        }
+        if (due > 0) {
+            vTaskDelay(pdMS_TO_TICKS(due));
         } else {
             next = now;
             vTaskDelay(1);
