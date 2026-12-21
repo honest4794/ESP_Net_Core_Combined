@@ -26165,3 +26165,28 @@ records CRC。原本 §7.781 嘅限制不變。
   （payload 5,630），`/api/ncbin` effect_registry valid；JSON 已冇 `output` 欄位；
   counts `{effects:3,value_generators:7}`，effect entry 只有 `name/source/description/params`；
   generator list 有 `tri_now`。COM11 connected，paint/effect/lvgl 等 tasks 正常。未 push。
+
+### 7.866 2026-12-21（板上 live 示範：`tri_bar` effect，先設 pixel_n/spacing/speed 再 map 配對 64 px）
+
+- **用家要求**：在板上建立一個示範看看。因為 normal release 冇 NCM（`.nce` 不可用），
+  示範用統一 Effect 分類下嘅 JSON 實作（`tri_now` generator）。
+- **已寫入板上**（normal release ModeTest 0x1c1a60，COM11 connected）：
+  - `/pixel/effects/effects.json`：486 B，`effects[0] = {"id":101,"name":"tri_bar",
+    "pixel_n":192,"program":[{"type":"tri_now","F":10,"l_max":4095,"l_lim":0,
+    "phi":0,"end_Time":256}],"step":1,"spacing":4,"offset":0,"speed":1,"reverse":false}`。
+    `pixel_n=192` = 64px × RGB（3 values/px）；`spacing=4` 令 64 顆 LED 鋪開接近一個三角波週期。
+  - `/pixel/map/led64.json`（210 B）：mapping `led64` group `full` 全部 64 像素
+    (`type:ws2812`, `slice ":"`)。
+  - `/pixel/modes/tri_bar.json`（240 B）：mode id=41，mapping led64，map
+    `led64.full → tri_bar, write:"rgb"`。
+  - `/pixel/registry.json`（71 B）：`auto_play:true`, `list:["tri_bar"]`。
+  - 檔案 copy 在 `.devtmp/board_demo/`（含 README，不納入 git）。
+- **真機驗證**：file scan reload 後 log：`pixel 樹：effects=1 maps=1 modes=1 list=1`、
+  `reload 完成：mode=tri_bar auto_play=1`、mode mirror token=1 mode=0x0129 step=0/256；
+  `/api/status modes={src:1,n:1}`。`0xF06B SHOWFRAME` 回 `px:64, mode:"tri_bar",
+  seq` 遞增（一秒 +394 frames）、hex RGBW frame 有值；R[0..15] =
+  `51,75,99,123,147,171,195,219,243,243,219,195,171,147,123,99`（先升後降三角形）；
+  隔一秒 frame 內容改變（動畫）。
+- **限制**：CP-F ModeTest 的 LED backend 係 **mock**（只計數、唔推實體腳），所以冇實體
+  燈可睇；frame 要經 `0xF06B`／WebMaster 睇。呢個 demo 係 JSON 實作，不是 `.nce`
+  buffer module；`.nce` 実機 run 仍受 NCM/tests 映像問題未解（上節）。未 push。
