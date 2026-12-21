@@ -433,6 +433,19 @@ int main(void)
        tasks.tasks[1].aff[0] && !tasks.tasks[1].aff[1] &&
        tasks.tasks[1].has_prio && tasks.tasks[1].prio == 6);
 
+    printf("[13b] tasks watchdog：optional tri-state\n");
+    ts = parse_tasks(
+        "{\"version\":1,\"tasks\":["
+        "{\"name\":\"a\",\"affinity\":[1,0],\"watchdog\":true},"
+        "{\"name\":\"b\",\"affinity\":[1,0],\"watchdog\":false},"
+        "{\"name\":\"c\",\"affinity\":[1,0]},"
+        "{\"name\":\"d\",\"affinity\":[1,0],\"watchdog\":1}"
+        "]}", &tasks);
+    ok("watchdog true", tasks.n_tasks == 4 && tasks.tasks[0].has_watchdog && tasks.tasks[0].watchdog);
+    ok("watchdog false", tasks.tasks[1].has_watchdog && !tasks.tasks[1].watchdog);
+    ok("watchdog 冇寫 → has=false（跟 loop 預設）", !tasks.tasks[2].has_watchdog);
+    ok("watchdog 非 bool → invalid，has=false", ts.invalid > 0 && !tasks.tasks[3].has_watchdog);
+
     printf("[14] tasks 空 → 全部用固件宣告\n");
     ts = parse_tasks("{\"version\":1,\"tasks\":[]}", &tasks);
     ok("n_tasks=0", tasks.n_tasks == 0);

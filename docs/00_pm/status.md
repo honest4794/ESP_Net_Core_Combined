@@ -26468,3 +26468,20 @@ records CRC。原本 §7.781 嘅限制不變。
   - WASM `nce_render(frame_id, time_us)` / `nc_tick(seq,time_us)` 的 `time_us` 係 uint32 µs（71.58 分鐘 wrap）— ABI 決定，唔可單方面加寬。已在 `docs/03_notes/ncm-contract.md` 註明 guest 要差值；現有 module 未見絕對比較。
   - `nc_sched_task` 由 `int64 t0_us` 算 elapsed → cast uint32 ms；一個 schedule 要連續跑 49.7 日才會撞頂（正常用完即止）— 可接受，未改。
 - **測試**：加 `test_time_wrap_audit_fixed_absolute_time_comparisons` source gate；host 全過、WebMaster **420 passed／1 skipped**、`test_lvgl_studio` **25**。**此三處未 OTA 上 CP**（CP 現行運行唔走 pipe paint / net selftest；下一次 OTA 會帶）。
+
+### 7.878 2026-12-21（`tasks.json` 加 `"watchdog"`：每 task 可覆寫 Task WDT 登記策略）
+
+- **用家**：將 watchdog 登記做成「核心任務」分類策略；在任務表加一個參數，讓用家自己改（主要係 task manager 下的 NORMAL 任務）。
+- **新參數**：`tasks.json` task 條目可選 `"watchdog": true|false`（optional；**唔寫 = 跟 loop firmware 預設 `.watchdog`**）。
+  - `true` = 該 task **所有** enabled loop 訂閱 ESP Task WDT（5s、panic；同 §7.876 同一條路）
+  - `false` = 該 task 全部 loop 唔訂閱（即使 firmware default 開）
+  - 只影響 NORMAL／EFFECT 租戶（同 level/aff/prio 一樣）；**SYSTEM 任務（nc4/trigger）唔讀 tasks.json，仍跟 firmware source 預設**。task-level 一粒 flag 套落該 task 全部 loop。
+  - ⚠ 有合法 >5s 阻塞嘅 loop（如 paint 的 layout build）唔好填 true，否則 TWDT 誤報重開。
+- **實作**：`nc_task_cfg_t` + `has_watchdog/watchdog`（parse bool，型別錯→invalid 當冇寫）；`tm_slot_t.cfg_watchdog_seen/cfg_watchdog`；`load_cfg` 讀（SYSTEM skip）；`prepare_loops` → `rt->watchdog = seen ? cfg : def->watchdog`；trampoline 由 `d->watchdog` 改讀 `rt->watchdog`；`nc_task_json` loop JSON 加 `"wd":0/1`。`nc_task_beat()`/add/delete 同 §7.876。
+- **CP `tasks.json`**：`lvgl_task`、`render_task` 加 `"watchdog": true`＋comment（device seed 已見）。`trigger_task` 係 SYSTEM → tasks.json 條目只係鏡像 (watchdog=def)，不能改。
+- **驗證**：
+  - host `cfgstruct_test` 新增 `[13b]`：`watchdog:true`、`watchdog:false`、冇寫 → has=false、非 bool → invalid；全 host 過。
+  - CP build **2,254,832 B**、sha256 `4e69d8adb8346b6c84c6a378c3fccd7cd7ed7a58955b5db71c6ba4b1fe56f032`、OTA 44.07s（ota-20261221-205253）→ **fw=1cc53e46-dirty**、**app=a6cf24ca**。
+  - serial boot log：`tm: cfg render_task task level=4 affinity=(0,1) prio=6 watchdog=1 config`、`cfg lvgl_task ... watchdog=1 config`、`cfg nc4 core ... watchdog=def`、`cfg trigger_task ... watchdog=def`、`cfg schedule_task ... watchdog=def config`。→ config 真係套用；`/config/tasks.json` 讀返有 `watchdog:true`。
+  - 重做 scan → peers1 bound1 target17、fetch list/details n3。
+  - `test_lvgl_studio` **26**；host 全過；WebMaster **421 passed／1 skipped**。

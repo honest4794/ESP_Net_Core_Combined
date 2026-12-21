@@ -965,3 +965,24 @@ def test_time_wrap_audit_fixed_absolute_time_comparisons():
     assert "(int32_t)((uint32_t)(esp_timer_get_time() / 1000) - s_burn_until_us) >= 0" in stats
     assert "(TickType_t)(xTaskGetTickCount() - start) < timeout_ticks" in net
     assert "int32_t lat_d = (int32_t)(t_now_us - s_eff_frame.t_pub_us)" in paint
+
+
+def test_task_json_watchdog_field_overrides_loop_default():
+    """tasks.json 的 per-task `watchdog` 可改：有寫跟 config，冇寫跟 loop 固件預設。"""
+    repo = Path(__file__).resolve().parents[3]
+    cfg_types = (repo / "firmware" / "components" / "sys" / "config" /
+                 "include" / "nc_cfg_types.h").read_text(encoding="utf-8")
+    cfg_load = (repo / "firmware" / "components" / "sys" / "config" /
+                "nc_cfg_load.c").read_text(encoding="utf-8")
+    task_c = (repo / "firmware" / "components" / "sys" / "task" /
+              "nc_task.c").read_text(encoding="utf-8")
+    tloop = (repo / "firmware" / "components" / "sys" / "task" /
+             "nc_task_loop.c").read_text(encoding="utf-8")
+    assert "bool   has_watchdog;" in cfg_types and "bool   watchdog;" in cfg_types
+    assert 'item(it, "watchdog")' in cfg_load
+    assert "s->cfg_watchdog_seen = t->has_watchdog;" in task_c
+    assert "rt->watchdog = s->cfg_watchdog_seen ? s->cfg_watchdog : d->watchdog;" in task_c
+    assert "if (rt->watchdog) {" in tloop
+    tj = (repo / "ports" / "project" / "S3" / "ESP32-S3-Control-Panel-F" /
+          "data" / "config" / "tasks.json").read_text(encoding="utf-8")
+    assert '"watchdog": true' in tj

@@ -479,6 +479,8 @@ typedef struct {
     bool   aff[2];       // [core0, core1]
     bool   has_prio;     // false = config 冇寫 prio → 用 loop 宣告值
     uint8_t prio;        // FreeRTOS 優先級（1..NC_CFG_TASK_PRIO_MAX = 1..6）
+    bool   has_watchdog; // false = config 冇寫 → 跟 loop 固件預設 (.watchdog)
+    bool   watchdog;     // true = 呢個 task 的所有 loop 都訂閱 ESP Task WDT
 } nc_task_cfg_t;
 
 typedef struct {

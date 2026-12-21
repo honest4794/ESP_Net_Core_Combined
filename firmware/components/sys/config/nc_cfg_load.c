@@ -1575,6 +1575,18 @@ esp_err_t nc_cfg_apply_tasks(const cJSON *root, nc_tasks_cfg_t *out, nc_cfg_stat
             st->invalid++;      // 型別錯／超範圍 → 當冇寫
         }
 
+        // watchdog（可選）：true/false 可覆寫 firmware 的 loop watchdog 預設。
+        // 唔寫 → has_watchdog=false，用 loop 自己的 `.watchdog`（back-compat）。
+        const cJSON *wd = item(it, "watchdog");
+        if (wd == NULL) {
+            st->defaulted++;
+        } else if (cJSON_IsBool(wd)) {
+            t.has_watchdog = true;
+            t.watchdog = cJSON_IsTrue(wd);
+        } else {
+            st->invalid++;      // 型別錯 → 當冇寫
+        }
+
         const cJSON *af = item(it, "affinity");
         if (af == NULL) {
             st->defaulted++;        // 未設定 = (0,0) = 唔跑

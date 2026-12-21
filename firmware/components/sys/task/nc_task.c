@@ -58,6 +58,8 @@ typedef struct {
     int  start_err;            // 啟動失敗的原因（ESP 錯誤碼；0 = 冇失敗）
     int  cfg_aff[2];           // [core0, core1]；-1 = 沒寫
     int  cfg_prio;             // prio 覆寫；-1 = 沒寫（用 loop 宣告）
+    bool cfg_watchdog_seen;    // tasks.json 有冇寫 "watchdog"
+    bool cfg_watchdog;         // true = 呢個 task 全部 loop 開 Task WDT
 } tm_slot_t;
 
 // ── 對外提供 ──
@@ -537,6 +539,8 @@ static void load_cfg(void)
         // 租戶：用戶未設定 = (0,0) = 唔跑。核心：-1 = 唔受 config 管（照 C 宣告）。
         s->cfg_aff[0] = s->cfg_aff[1] = (s->def->kind == NC_TASK_SYSTEM) ? -1 : 0;
         s->cfg_prio = -1;
+        s->cfg_watchdog_seen = false;
+        s->cfg_watchdog = false;
 
         // 核心（房東）不受租約約束：SYSTEM 任務永遠照 C 宣告跑，config 管不到它。
         if (s->def->kind == NC_TASK_SYSTEM) {
@@ -572,6 +576,9 @@ static void load_cfg(void)
             s->cfg_aff[0] = t->aff[0] ? 1 : 0;
             s->cfg_aff[1] = t->aff[1] ? 1 : 0;
             s->cfg_prio = t->has_prio ? (int)t->prio : -1;
+            // watchdog 係 optional：冇寫 = 跟 loop 的固件預設（d->watchdog）。
+            s->cfg_watchdog_seen = t->has_watchdog;
+            s->cfg_watchdog = t->watchdog;
         }
     }
 
@@ -583,10 +590,18 @@ static void load_cfg(void)
         } else {
             snprintf(prio_txt, sizeof(prio_txt), "%d", s->cfg_prio);
         }
-        ESP_LOGI(TAG, "cfg %-10s %s level=%2d affinity=(%d,%d) prio=%s%s",
+        char wd_txt[16];
+        if (s->def->kind == NC_TASK_SYSTEM) {
+            snprintf(wd_txt, sizeof(wd_txt), "def");
+        } else if (!s->cfg_watchdog_seen) {
+            snprintf(wd_txt, sizeof(wd_txt), "def");
+        } else {
+            snprintf(wd_txt, sizeof(wd_txt), "%d", s->cfg_watchdog ? 1 : 0);
+        }
+        ESP_LOGI(TAG, "cfg %-10s %s level=%2d affinity=(%d,%d) prio=%s watchdog=%s%s",
                  s->name, s->def->kind == NC_TASK_SYSTEM ? "core  " : "task  ",
                  s->cfg_level, s->cfg_aff[0], s->cfg_aff[1],
-                 prio_txt, s->cfg_seen ? " config" : "");
+                 prio_txt, wd_txt, s->cfg_seen ? " config" : "");
     }
 }
 
@@ -787,6 +802,9 @@ static void prepare_loops(tm_slot_t *s)
         rt->kind = (uint8_t)s->def->kind;   // 優先級治理用
         rt->enabled = true;
         rt->prio_override = (s->cfg_prio >= 0) ? s->cfg_prio : -1;
+        // watchdog 有效值：tasks.json 有寫就跟它（對 NORMAL 任務），否則跟 loop
+        // 的固件預設。SYSTEM 任務 load_cfg 唔讀 config（seen=false）→ 照源頭。
+        rt->watchdog = s->cfg_watchdog_seen ? s->cfg_watchdog : d->watchdog;
         // 完全照宣告，但核數才是硬體事實：藍圖／config 都只是「要求」。
         // 收斂在這裡（而不是在每個 xTaskCreatePinnedToCore），單核板上寫 core1
         // 只會得到一行警告，唔會在 FreeRTOS 裡 assert → reboot loop。
@@ -1167,12 +1185,12 @@ size_t nc_task_json(char *buf, size_t cap)
             const nc_task_loop_t *d = rt->def;
             off = jappend(buf, cap, off,
                           "%s{\"name\":\"%s\",\"core\":%d,\"layer\":%d,\"prio\":%d,"
-                          "\"period_ms\":%u,\"running\":%d,\"enabled\":%d,\"b\":%u}",
+                          "\"period_ms\":%u,\"running\":%d,\"enabled\":%d,\"b\":%u,\"wd\":%d}",
                           k ? "," : "", d->name ? d->name : "?", rt->core, d->layer,
                           (rt->prio_override >= 0) ? rt->prio_override : (int)d->prio,
                           (unsigned)d->period_ms,
                           rt->started ? 1 : 0, rt->enabled ? 1 : 0,
-                          (unsigned)rt->beats);
+                          (unsigned)rt->beats, rt->watchdog ? 1 : 0);
         }
         off = jappend(buf, cap, off, "]}");
     }

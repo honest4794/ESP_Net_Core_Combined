@@ -58,7 +58,7 @@ static void trampoline(void *arg)
     // 計時器任務：IDF 內建；冇 reset = panic → boot 返正常。
     // 注意：trampoline 每輪都會 reset（短 fn + period 的 loop 靠呢度）；
     // for(;;) 長 loop 就要自己 call nc_task_beat()（見下面）。
-    if (d->watchdog) {
+    if (rt->watchdog) {
         const esp_err_t we = esp_task_wdt_add(NULL);
         if (we == ESP_OK) rt->wd_subscribed = true;
         else ESP_LOGW(TAG, "loop [%s] esp_task_wdt_add：%s", d->name, esp_err_to_name(we));

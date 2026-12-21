@@ -6,14 +6,15 @@
     "2026-12-09 實測分核（docs/03_notes/cpu-profile-20261209.md）：lvgl_task→core0、render_task→core1。",
     "render_task 擁有面板 boot／stage／submit（display-only build 只跑 lcd_out）；lvgl_task 只生產頁面。",
     "⚠ render_task 一定要寫：缺席會被 firmware 自動補 level=-1 → 冇人 boot 面板（2026-12-10 全新 CP-F 實測 display.en=0）。",
-    "缺席的租戶會自動補 level -1＋[0,0]（on_start 照跑、loop 唔開）。"
+    "缺席的租戶會自動補 level -1＋[0,0]（on_start 照跑、loop 唔開）。",
+    "watchdog（可選）：true=呢個 task 全部 loop 訂閱 ESP Task WDT（5s，要 nc_task_beat）；false=唔監；唔寫=跟 loop 固件預設。有合法 >5s 阻塞嘅 loop 唔好開 true。"
   ],
   "tasks": [
     {
-      "name": "lvgl_task","level": 4,"affinity": [1,0],"prio": 5
+      "name": "lvgl_task","level": 4,"affinity": [1,0],"prio": 5,"watchdog": true
     },
     {
-      "name": "render_task","level": 4,"affinity": [0,1],"prio": 6
+      "name": "render_task","level": 4,"affinity": [0,1],"prio": 6,"watchdog": true
     }
   ]
 }

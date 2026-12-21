@@ -13,6 +13,7 @@ typedef struct {
     bool started;
     bool exited;
     bool enabled;
+    bool watchdog;                // 有效 flag（tasks.json override 或 loop 預設）
     bool wd_subscribed;           // trampoline 已 esp_task_wdt_add（watchdog flag）
     volatile bool exit_req;
     // 心跳：每跑一輪 ++。管理器唔做統計、唔開計時器，只係一個遞增的計數；

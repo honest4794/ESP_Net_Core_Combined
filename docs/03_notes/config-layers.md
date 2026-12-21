@@ -124,7 +124,7 @@ CDC／MSC／log 三樣都冇人要 → 連 TinyUSB 都唔裝。以前缺名會�
 | `system.json` 的 `nc4.links` | **Channels**（或保留 links） | 邏輯通道：NC4 over USB／UART／TCP／WS… | ✅ |
 | `system.json` 的 `nc4.routes` | **Routes** | 幀去 decodeN／轉發 | ✅ |
 | `network.json` | **Connectivity**（不是 Interface） | WiFi STA/AP、hostname、credentials | ✅ |
-| `tasks.json` | Tasks | 任務 level／affinity／prio（1–6，可選） | ✅ |
+| `tasks.json` | Tasks | 任務 level／affinity／prio（1–6，可選）／`watchdog`（bool，可選） | ✅ |
 
 > **`system.json` 的 `links[].rx` 正常唔需要寫**：固件預設已是量測最優
 > （[net-results §6](net-results-2026-11-15.md)）。只有換線路參數／RAM 壓力／
@@ -247,7 +247,7 @@ ports/
 | `driver.json` | driver 層 | **build 時**嵌入；**runtime B02 讀 FAT**（`apply_devices()`，最高權威；只有 LED 段生效） | 缺檔／壞檔 → 回 build-time 預設；冇 LED 段 → render 用 Kconfig |
 | `system.json` | 系統層（main） | **硬體起來之後**（分配要看實際硬體） | 只啟動硬體實際支援的通道 |
 | `network.json` | 網路層 | ETH/WiFi 起來前 | 用內建 IP 或 DHCP |
-| `tasks.json` | 任務管理器 | 任務登記前 | level／affinity；`prio`（1–6，可選）覆寫 loop 宣告值；`level=-1`=停用 |
+| `tasks.json` | 任務管理器 | 任務登記前 | level／affinity；`prio`（1–6，可選）覆寫 loop 宣告值；`level=-1`=停用；`watchdog`（bool，可選）覆寫該 task 的 Task WDT 預設（唔寫=跟 loop 預設） |
 | `resources.json` | ncm / 資源表 | 掃描之後、載入之前 | 用固件預設（空表） |
 | `pixel/`（目錄） | ncm | 掃描 `pixel/effects/` | 不啟用效果 |
 
