@@ -26687,3 +26687,31 @@ records CRC。原本 §7.781 嘅限制不變。
     snapshot seq 1200→1409→1471，波位置 [4,7]→[11,1]→[4,7]（移動＋反彈）✅
 - 同時：`SHOWFRAME_PX_MAX` 512→**4096**（snapshot 16 KB PSRAM）令 0xF06B slice 可以讀到
   全 64×64 畫面（每 slice ≤256 px）；非 slice 大幀仍然 err big。
+
+### 7.887 2026-12-22（追查：I80 仍然有兩條路（esp_lcd／direct）——之前「完全離開 esp_lcd」嘅決議未完成）
+
+- 用家：之前已捨棄 esp_lcd 路，轉向自寫（自家 LCD_CAM）同時兼顧屏幕＋LED 嘅驅動，
+  為何而家仍有兩條路？
+- **查證：仍然有兩條**。`driver/drv_i80/CMakeLists.txt`：`CONFIG_NETCORE_PIXEL_I80_DIRECT=y`
+  → `nc_i80_drv_direct.c`；否則 → `nc_i80_drv.c`（esp_lcd）。`Kconfig` 的
+  `NETCORE_PIXEL_I80_DIRECT` **default n**（冇改）。
+  - 板級 defaults：`Generic-16IO`／`Generic-PSRAM`／`Generic-NoPSRAM` 有 DIRECT=y；
+    **`Matrix`／`Zero` 冇設 → 仍用 esp_lcd**；`SuperMini-LED-Textkit` project 只設
+    I80=y（冇 DIRECT）→ 仍 esp_lcd。CP-F bench sdkconfig 亦 I80=y／DIRECT unset（但實際用 RMT）。
+  - `CMakeLists` 的 `PRIV_REQUIRES esp_lcd …` 亦無條件。
+- **決議記錄**：§7.464（2026-11-30 用戶指正「我哋最後自己寫了 drv_i80，應該完全離開
+  esp_lcd」）——當時**只刪咗 lab 0xF030 esp_lcd I80 test**（commit 9df21377），production
+  仍然兩個 implementation（該節自己都寫「有兩個實作…fallback」）。更早 §7.255（11-26）
+  寫「**直驅唔取代 esp_lcd**：LCD 面板（要 DC／CS／cmd phase／多 device）繼續用 esp_lcd」。
+- **點解未清到**：2026-12-06 Display R2 的 I80 面板 backend（`sw/tft/tft_bus_i80.c`）全部靠
+  `nc_i80_drv_tx_param()`（cmd phase＋params，同步）同 `tx_param` 做 CASET/RASET/init；
+  而 **direct 版 `nc_i80_drv_tx_param()` 係 `return false`**，`nc_tft_bus_i80_install()`
+  直情 `#if DIRECT → ESP_ERR_NOT_SUPPORTED` → **I80 屏幕只可以用 esp_lcd 路**。所以
+  「同一個自寫驅動同時兼顧屏幕＋LED」其實**未實現**，esp_lcd 被面板拉返住。
+- 未完成＝三件事：① 只清 lab test，兩個 production 實作冇刪；② direct 未做 tx_param／
+  顯示面板（DC/CS/multi-device）；③ 舊板冇轉 DIRECT＋Kconfig default 仍 n。
+- 要完成移除（建議順序）：① direct 實作 `nc_i80_drv_tx_param`（cmd phase＋params，
+  可 copy params 入空槽經現有 submit_cmd 路徑）＋ `tft_bus_i80` 解 DIRECT gate；
+  ② Kconfig `I80_DIRECT` default y（或刪 option 直接只編 direct）；刪 `nc_i80_drv.c`；
+  ③ `Matrix`／`Zero` 等 sdkconfig.defaults 開 DIRECT；④ CMake 移除 esp_lcd 依賴；
+  ⑤ host `i80_backend_test` 覆 direct／build 對照。
