@@ -1542,10 +1542,13 @@ void nc_file_scan_tick(void)
                 if (s->depth < SCAN_DEPTH_MAX) {
                     DIR *nd = opendir(s->ch_full);
                     if (nd == NULL) {
-                        ESP_LOGW(TAG, "FILE_SCAN：opendir(%s) 失敗（errno=%d）→ scan error",
+                        // 2026-12-22：stat 話係目錄但 opendir 失敗（FAT 壞 entry／怪名）→
+                        // 以前會 scan error → 整個 scan 失敗 → NCMANIF 永遠缺失 → 每 30 s
+                        // 重掃風暴（busy 300–400 ms，effect tick 超支）。跳過呢個 entry 繼續，
+                        // 其餘檔案照建 manifest；唔好為一個壞目錄卡死全盤索引。
+                        ESP_LOGW(TAG, "FILE_SCAN：opendir(%s) 失敗（errno=%d）→ 跳過此目錄（壞 entry）",
                                  s->ch_full, errno);
-                        s->scan_err = true;
-                        break;
+                        continue;
                     }
                     (void)snprintf(s->full[s->depth], sizeof(s->full[0]), "%s", s->ch_full);
                     (void)snprintf(s->rel[s->depth], sizeof(s->rel[0]), "%s", s->ch_rel);

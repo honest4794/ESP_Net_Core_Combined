@@ -26770,3 +26770,47 @@ records CRC。原本 §7.781 嘅限制不變。
   pong16_effects、**bad0 strikes0**、us 1024、max_us 205678（boot spike 只記數字）；
   30 s 後 pub=1853、bad0、us 1015。slice：seq 1098→1209→1252→1294、波
   (5,0)→(2,11)→(8,4)→(10,1) 有動 ✅。
+
+### 7.890 2026-12-22（圓形波 `bounce_effects`（width／height 參數）；10×16＝160 LED 驗收（>64 冇 fill）；切換模式冇系統 fill 查證；FILE_SCAN 壞目錄 skip）
+
+**1) 新 NCE：`modules/effects/bounce_effects/`（build → `modules/out/bounce_effects.nce` 1996 B）**
+- OUT region 768 B（≤256 px × 3）；extras：**`width`** 2..64 def 16、**`height`** 2..64 def 10、
+  `ball_r` 1..8 def 2、`ball_speed` 1..16 def 4（步距 120000/speed µs）。
+- 畫面：深藍底 (2,5,14)；**圓形波** dx²+dy²≤r²（核心 (255,252,235)、外圈暖黃 (255,176,48)）；
+  波心喺 W×H 邊界內來回彈（撞牆反方向）。W×H 上限 256 px；r≤(min(W,H)−1)/2。
+- **重要踩坑**：`nc_init` 係喺 host 寫 params block **之前** 叫（NC init 睇到全 0）→ 舊 pong16
+  喺 init 讀 `ball_speed`→實際 clamped 1（120 ms）。bounce 改做 **每 tick `$load_params`**：
+  讀 slots 6..9、clamp、若 W/H 變 → 置中並回 (vx,vy)=(1,1)；實時改參數有效。
+- 「闊幾多長几多」＝ `width`／`height`（pixel_n 要對：W×H×3）。16×10 → pixel_n 480。
+
+**2) 10×16（160 px）驗收 — 同時驗 bounce＋「64 LED 問題」**
+- runtime：`map matrix10x16`（group full sel `0:160`，用 16×16 鏈頭 160 粒＝16 闊×10 高）、
+  `LED_WS2812 {bus rmt 0, px 160, order GRB}`、hardware RMT gpio3；modes：
+  `bounce10x16` id57（W16 H10 r2 speed4 pixel_n480）、`bounce10x16_b` id58（r3 speed8）；
+  registry list=[57,58]。
+- 0xF079：px 160、mode bounce10x16；rmt `px160 bytes480 dma1 slots3 submitted=done 573 gap_drop0 busy_drop46`。
+- 0xF06B slice [0,160) 一張讀完 160 px：5×5 圓波（13 粒亮）置中彈跳；3 張 seq 有動；
+  切 58 後 29 粒亮（r=3）。
+- **>64 結論**：160 px＝160×24＝**3840 symbols**；ping-pong 1000 → 3840 % 1000 = 840 ≠ 0 →
+  唔中「啱啱填滿」edge；實測 160 粒全部正常（只有波亮、其餘係乾淨背景）→ 之前 64 px 嘅
+  fill 問題**唔會**影響 >64 嘅數目。
+- 切換模式（0x3105 no_ack id58）：**冇系統級黑／白 fill**——code 查過 paint 換場路徑
+  （`content_apply_mode`／`content_swap_next`／fallback）冇任何 clear/fill；實測過場
+  每 30–60 ms 採 snapshot 45 張：頭 0.47 s 保持舊格（舊波 13 粒）→ 之後直接新 effect
+  （29 粒），**冇 black（0 粒）／white（160 粒）**。切換成本 = build 693 µs + cache write
+  428697 µs（≈0.43 s，期間 keep 最後一格跟住跳新波）→ 或者就係「閃一下」嘅來源；
+  想更順要 prebuild next（auto_play playlist 已會）。同時期 FILE_SCAN 風暴（下面）令
+  tick 超支 20–133 ms 都可能會俾人錯覺「閃」。
+
+**3) FILE_SCAN 30 秒風暴（用戶 log 465149–466000 嗰段）**
+- 現象（每 ~30 s）：`NCMANIF 缺失（/data/cache/manifest.ncst）→ 自動 scan 重建` →
+  `FILE_SCAN：opendir(/data/cache/<亂碼>.???) 失敗（errno=2）→ scan error` →
+  `索引 reconcile 未成功：30000 ms 後再試` → `FILE_SCAN 失敗…保留舊 manifest`；
+  scan 期間 busy 200–400 ms、effect tick 超支 20–133 ms、strike 1..2/8。
+- 成因：`/data/cache` 有個 FAT entry `stat` 話係目錄但 `opendir` 失敗（壞 entry；名非 UTF-8），
+  FILE_SCAN 遇到就整個 scan 失敗 → manifest 永遠寫唔到 → 每 30 s 重試。
+- 修（`nc_file_action.c`）：opendir 失敗（stat 話目錄）→ **跳過嗰個目錄 continue**，唔好
+  整個 scan failed（log 改「→ 跳過此目錄（壞 entry）」）；其餘檔案照建 manifest。
+- 之後 flash（/data 重新 seed 清走壞 entry）→ `FILE_SCAN 完成：18 個檔，manifest 已寫入`；
+  FILE_QUERY manifest exists=1 size=2918；boot 110 s 內冇再見 scan 風暴；
+  bounce `bad0 strikes0 us 538`。
