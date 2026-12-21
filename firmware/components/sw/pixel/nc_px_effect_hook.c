@@ -36,3 +36,15 @@ nc_px_effect_params_fn_t nc_px_effect_params_hook(void)
 {
     return s_params;
 }
+
+static nc_px_registry_lookup_fn_t s_registry_lookup;
+
+void nc_px_effect_set_registry_lookup_hook(nc_px_registry_lookup_fn_t fn)
+{
+    s_registry_lookup = fn;
+}
+
+nc_px_registry_lookup_fn_t nc_px_effect_registry_lookup_hook(void)
+{
+    return s_registry_lookup;
+}

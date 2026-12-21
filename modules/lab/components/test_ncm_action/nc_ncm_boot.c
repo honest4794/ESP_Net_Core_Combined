@@ -30,6 +30,7 @@
 #if defined(CONFIG_NETCORE_PIXEL) && CONFIG_NETCORE_PIXEL
 #include "nc_px_nce.h"
 #include "nc_px_catalog.h"
+#include "nc_px_registry.h"
 #include "nc_px_asset.h"
 #endif
 #if CONFIG_NETCORE_CONTENT
@@ -214,6 +215,10 @@ static int ncm_declare(nc_task_res_t *out, int max)
 static void ncm_load_tasks(void);    // post-start（任務管理器）叫：掃/載入 .nct
 static void ncm_effect_tick(void);   // 效果器每圈叫（見下面定義）
 static void ncm_effect_load(void);   // 效果器 loop 開始前叫一次：ncm 掃/載入 .nce
+#if defined(CONFIG_NETCORE_PIXEL) && CONFIG_NETCORE_PIXEL
+static bool cat_lookup(const char *name, nc_px_cat_head_t *head,
+                       nc_px_cat_param_t *param, uint8_t cap);
+#endif
 #endif
 
 static void ncm_boot(void)
@@ -306,6 +311,9 @@ static esp_err_t ncm_on_start(const nc_task_res_view_t *res, int n)
     nc_px_effect_set_tick_hook(ncm_effect_tick);
     nc_px_effect_set_load_hook(ncm_effect_load);
     nc_px_effect_set_params_hook(ncm_params);   // mode params → 效果 params block
+#if defined(CONFIG_NETCORE_PIXEL) && CONFIG_NETCORE_PIXEL
+    nc_px_effect_set_registry_lookup_hook(cat_lookup); // paint reload 都可有 .nce schema
+#endif
 #endif
     (void)nc_task_post_register(ncm_post_start);
     // ⚠ 契約：nc_status 的 provider 只回「值」，key 由 status_add 補。
@@ -416,13 +424,16 @@ static bool catalog_update(void)
         ESP_LOGI(TAG, "目錄：FAT 唔喺 APP（%s）→ 跳過", nc_store_mode_name());
         return true;
     }
-    char dir[96];
-    const int k = snprintf(dir, sizeof(dir), "%s/pixel/effects", base);
-    if (k < 0 || (size_t)k >= sizeof(dir)) {
+    char rpath[96];
+    const int k = snprintf(rpath, sizeof(rpath), "%s/cache/effect_registry.ncst", base);
+    if (k < 0 || (size_t)k >= sizeof(rpath)) {
         return true;
     }
-    const esp_err_t e = nc_px_catalog_write(dir, cat_lookup);
-    ESP_LOGI(TAG, "目錄：assets=%d → %s", nc_px_asset_count(), esp_err_to_name(e));
+    // 用家定案：/cache/effect_registry.ncst 係掃描完（effects＋algorithms＋.nce 自述）
+    // 之後更新嘅簡易說明書（cache）；NCM 載入完提供 .nce param schema 後再寫完整版。
+    const esp_err_t e = nc_px_registry_write_scan(rpath, cat_lookup);
+    ESP_LOGI(TAG, "registry（含 .nce schema）：assets=%d → %s",
+             nc_px_asset_count(), esp_err_to_name(e));
     return true;
 }
 #endif

@@ -64,7 +64,9 @@ function _ncBinParamTable(params) {
     tr.appendChild(_el("td", "mono", p.min ?? "—"));
     tr.appendChild(_el("td", "mono", p.max ?? "—"));
     tr.appendChild(_el("td", "mono",
-      p.default === undefined ? "—" : String(p.default)));
+      p.default === undefined
+        ? (p.def === undefined ? "—" : String(p.def))
+        : String(p.default)));
     tr.appendChild(_el("td", "", p.required ? "是" : "否"));
     t.appendChild(tr);
   }
@@ -95,11 +97,14 @@ function _ncBinRenderEffectRegistry(box, c) {
   const doc = c.registry || {};
   const effects = doc.effects || [];
   const gens = doc.value_generators || [];
+  const assetsObj = doc.assets && typeof doc.assets === "object" ? doc.assets : {};
+  const assets = Array.isArray(assetsObj.effects) ? assetsObj.effects : [];
   box.appendChild(_el("p", "ncm-desc",
-    "Capability registry：靜態註冊表，列出 firmware 實作嘅 types 同每個要輸入嘅參數 schema；唔係已載入資產，亦唔係 live values。"));
+    "開機掃描完成後更新嘅簡易說明書／cache：列出已實作 types、已掃描效果，以及每個要輸入嘅參數 schema；唔係 live values。"));
   const counts = _el("div", "ncm-head");
   counts.appendChild(_ncBinBadge(`效果 types：${effects.length}`, "ok"));
   counts.appendChild(_ncBinBadge(`數值產生器 types：${gens.length}`, "ok"));
+  counts.appendChild(_ncBinBadge(`已掃描 assets：${assets.length}`, "ok"));
   counts.appendChild(_ncBinBadge(
     `NCRED ver ${c.header?.ver ?? "?"}・payload ${c.header?.payload_len ?? c.file?.size ?? "?"} B`));
   box.appendChild(counts);
@@ -116,6 +121,32 @@ function _ncBinRenderEffectRegistry(box, c) {
     "數值產生器 = program[].type 用嘅算法，輸出一個 12-bit 值；唔係效果。"));
   for (const g of gens) {
     box.appendChild(_ncBinRegistryCard(g, "generator"));
+  }
+
+  box.appendChild(_el("div", "ncm-label", `掃描 assets（JSON effect／.nce）· ${assets.length} 個`));
+  box.appendChild(_el("p", "ncm-desc",
+    "開機掃描效果／.nce 後填入；.nce 的 params 由模組自述 schema 提供，JSON effect 的 program 係內部實作細節。"));
+  for (const a of assets) {
+    const card = _el("details");
+    card.open = true;
+    const px = a.pixel_n !== undefined ? a.pixel_n : a.px;
+    const head = `${a.name || "?"} · ${a.kind || "?"}${a.ok === false ? " · 未就緒" : ""}` +
+      (px !== undefined ? ` · ${px} values` : "");
+    card.appendChild(_el("summary", "mono", head));
+    const keys = Array.isArray(a.keys) ? a.keys : [];
+    if (keys.length) {
+      card.appendChild(_el("p", "ncm-desc", "keys: " + keys.join(", ")));
+    }
+    if (Array.isArray(a.program) && a.program.length) {
+      card.appendChild(_el("pre", "ncm-desc", JSON.stringify(a.program, null, 2)));
+    }
+    const ps = a.params || [];
+    if (ps.length) {
+      card.appendChild(_ncBinParamTable(ps));
+    } else {
+      card.appendChild(_el("p", "ncm-desc", "（冇 params／未取得 .nce 自述）"));
+    }
+    box.appendChild(card);
   }
 }
 

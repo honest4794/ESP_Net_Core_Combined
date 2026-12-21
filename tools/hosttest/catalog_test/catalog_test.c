@@ -200,6 +200,32 @@ int main(void)
           "registry 唔再分 value_stream／buffer，effect 只有單一分類");
     free(reg);
 
+    // 掃描後 registry：types＋實際 assets（.nce 自述 params 由 lookup 提供）。
+    const char *scanp = DIR "/effect_registry_scan.ncst";
+    (void)remove(scanp);
+    check(nc_px_registry_write_scan(scanp, lookup) == ESP_OK,
+          "掃描後 registry 寫入（assets + NCE schema）");
+    uint8_t *sp = NULL;
+    size_t splen = 0;
+    check(nc_cache_load(scanp, NULL, false, &sp, &splen, NULL) == ESP_OK && sp != NULL,
+          "掃描後 registry NCRED load OK");
+    if (sp != NULL) {
+        char *sj = (char *)malloc(splen + 1);
+        if (sj != NULL) {
+            memcpy(sj, sp, splen);
+            sj[splen] = '\0';
+        }
+        check(sj != NULL && strstr(sj, "\"assets\":") != NULL,
+              "掃描後 registry 有 assets runtime 目錄");
+        check(sj != NULL && strstr(sj, "\"assets\": 3") != NULL,
+              "counts.assets = 已掃描效果數");
+        check(sj != NULL && strstr(sj, "\"name\": \"rainbow_effects\"") != NULL &&
+              strstr(sj, "\"key\": \"hue\"") != NULL,
+              "掃描後 registry 收錄 .nce self-described params");
+        free(sj);
+        free(sp);
+    }
+
     write_all(DIR "/effects.json", k_json);
     check(nc_px_catalog_write(DIR, lookup) == ESP_OK, "catalog_write 成功");
     char *t1 = read_all(DIR "/effects.json");

@@ -211,6 +211,11 @@ static char *cat_build(nc_px_cat_lookup_t get)
     return b.p;
 }
 
+char *nc_px_catalog_build(nc_px_cat_lookup_t get)
+{
+    return cat_build(get);
+}
+
 // ───────────────────────── ② 文字併入（純函式）─────────────────────────
 
 static bool is_ws(char c)

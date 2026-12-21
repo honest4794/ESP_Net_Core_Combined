@@ -6,10 +6,12 @@
 #include "nc_px_registry.h"
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
+#include "nc_px_asset.h"
 #include "nc_cache.h"          // NCRED：32 B header（magic/version/len/CRC）＋payload buffer
 
 static const char *TAG = "px_reg";
@@ -21,7 +23,7 @@ static const char k_registry_json[] =
     "{\n"
     "  \"version\": 1,\n"
     "  \"type\": \"effect_capability_registry\",\n"
-    "  \"_comment\": \"Static catalogue of implemented effect types and value generators with parameter schemas. NOT loaded assets or live values.\",\n"
+    "  \"_comment\": \"Boot-scan manual/cache: implemented types + current scanned assets with input parameter schemas. Rebuilt when scan completes; not live values.\",\n"
     "  \"counts\": {\"effects\": 3, \"value_generators\": 7},\n"
     "  \"effects\": [\n"
     "    {\n"
@@ -137,24 +139,30 @@ const char *nc_px_registry_json(void)
     return k_registry_json;
 }
 
+static esp_err_t nc_px_registry_write_payload(const char *path, const char *json, size_t len);
+
 esp_err_t nc_px_registry_write(const char *path)
+{
+    return nc_px_registry_write_payload(path, k_registry_json, strlen(k_registry_json));
+}
+
+static esp_err_t nc_px_registry_write_payload(const char *path, const char *json, size_t len)
 {
     if (path == NULL || path[0] == '\0') {
         return ESP_ERR_INVALID_ARG;
     }
-    const size_t len = strlen(k_registry_json);
     // 用 cache subsystem 的 NCRED buffer 格式：32 B header（magic/version/codec/
     // payload_len/payload_crc/hdr_crc）＋ JSON UTF-8 payload。唔再係 raw .json 檔。
     uint8_t *old = NULL;
     size_t old_len = 0;
     if (nc_cache_load(path, NULL, false, &old, &old_len, NULL) == ESP_OK) {
-        const bool same = (old_len == len && memcmp(old, k_registry_json, len) == 0);
+        const bool same = (old_len == len && memcmp(old, json, len) == 0);
         free(old);
         if (same) {
             return ESP_OK;
         }
     }
-    const esp_err_t e = nc_cache_save(path, NULL, k_registry_json, len);
+    const esp_err_t e = nc_cache_save(path, NULL, json, len);
     if (e == ESP_OK) {
         ESP_LOGI(TAG, "effect registry NCRED 已更新 %s（header %u B + payload %u B）",
                  path, (unsigned)NC_CACHE_HDR_BYTES, (unsigned)len);
@@ -162,5 +170,88 @@ esp_err_t nc_px_registry_write(const char *path)
         ESP_LOGW(TAG, "effect registry NCRED 寫入失敗 %s（%s）", path,
                  esp_err_to_name(e));
     }
+    return e;
+}
+
+char *nc_px_registry_json_with_assets(const char *assets_json, uint32_t assets_n)
+{
+    if (assets_json == NULL) {
+        return NULL;
+    }
+    static const char k_counts[] =
+        "\"counts\": {\"effects\": 3, \"value_generators\": 7}";
+    const char *counts_at = strstr(k_registry_json, k_counts);
+    if (counts_at == NULL) {
+        return NULL;
+    }
+    const size_t base_len = strlen(k_registry_json);
+    size_t close = base_len;
+    while (close > 0 &&
+           (k_registry_json[close - 1] == '\n' || k_registry_json[close - 1] == '\r' ||
+            k_registry_json[close - 1] == ' ' || k_registry_json[close - 1] == '\t')) {
+        close--;
+    }
+    if (close == 0 || k_registry_json[close - 1] != '}') {
+        return NULL;
+    }
+    close--;
+    size_t insert_at = close;
+    while (insert_at > 0 &&
+           (k_registry_json[insert_at - 1] == '\n' || k_registry_json[insert_at - 1] == '\r' ||
+            k_registry_json[insert_at - 1] == ' ' || k_registry_json[insert_at - 1] == '\t')) {
+        insert_at--;
+    }
+    char counts[128];
+    const int counts_len = snprintf(
+        counts, sizeof(counts),
+        "\"counts\": {\"effects\": 3, \"value_generators\": 7, \"assets\": %u}",
+        (unsigned)assets_n);
+    if (counts_len <= 0 || (size_t)counts_len >= sizeof(counts)) {
+        return NULL;
+    }
+    const size_t prefix = (size_t)(counts_at - k_registry_json);
+    const size_t old_counts_len = strlen(k_counts);
+    static const char k_assets_head[] = ",\n  \"assets\": ";
+    const size_t assets_len = strlen(assets_json);
+    const size_t out_len = base_len - old_counts_len + (size_t)counts_len +
+                           sizeof(k_assets_head) - 1 + assets_len;
+    char *out = (char *)malloc(out_len + 1);
+    if (out == NULL) {
+        return NULL;
+    }
+    size_t off = 0;
+    memcpy(out + off, k_registry_json, prefix);
+    off += prefix;
+    memcpy(out + off, counts, (size_t)counts_len);
+    off += (size_t)counts_len;
+    memcpy(out + off, k_registry_json + prefix + old_counts_len,
+           insert_at - (prefix + old_counts_len));
+    off += insert_at - (prefix + old_counts_len);
+    memcpy(out + off, k_assets_head, sizeof(k_assets_head) - 1);
+    off += sizeof(k_assets_head) - 1;
+    memcpy(out + off, assets_json, assets_len);
+    off += assets_len;
+    memcpy(out + off, k_registry_json + insert_at, base_len - insert_at);
+    off += base_len - insert_at;
+    out[off] = '\0';
+    return out;
+}
+
+esp_err_t nc_px_registry_write_scan(const char *path, nc_px_cat_lookup_t get)
+{
+    if (path == NULL || path[0] == '\0') {
+        return ESP_ERR_INVALID_ARG;
+    }
+    char *assets = nc_px_catalog_build(get);
+    if (assets == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    char *json = nc_px_registry_json_with_assets(assets, (uint32_t)nc_px_asset_count());
+    free(assets);
+    if (json == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    const esp_err_t e = nc_px_registry_write_payload(path, json, strlen(json));
+    free(json);
     return e;
 }

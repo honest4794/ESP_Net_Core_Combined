@@ -26341,3 +26341,41 @@ records CRC。原本 §7.781 嘅限制不變。
   `mode=mixed_demo px=64 seq` 遞增。上載 demo 途中 WebMaster file API 間歇 400
   （SD DMA `allocate_dma_buf` 不足／block_too_big）經 reboot＋retry 後六個 demo 檔
   全部成功，最後用 0xF06D id43 切回 mixed_demo。未 push。
+
+### 7.872 2026-12-21（effect_registry = 開機掃描後更新嘅說明書／cache；新增 3 個 NCE）
+
+- **用家定義**：`/cache/effect_registry.ncst` 唔係固定靜態表 —— 要跟開機掃描 effects／
+  algorithms／`.nce` 一樣，掃完後更新；用途係簡易說明書（知道可輸入乜 params）＋
+  rebuildable cache。
+- **實作**：
+  - `nc_px_catalog_build(get)` 公開 runtime assets JSON（原 `cat_build`）；
+  - `nc_px_registry_json_with_assets(assets_json,n)`：static types＋value_generators schema
+    後加 `"assets": {...}`，`counts` 加 `"assets":N`；`nc_px_registry_write_scan(path,get)`
+    經 NCRED 寫入（內容同上次一樣唔重寫）。舊 `nc_px_registry_write()` 保留 static-only
+    作 host 對照。
+  - paint task 每次 reload 掃完四層先寫 registry（用已登記的 lookup hook）；
+    NCM `catalog_update()` 改為寫 registry（唔再改 effects.json catalog），並在
+    `ncm_on_start` 登記 `nc_px_effect_set_registry_lookup_hook(cat_lookup)`；之後每次
+    reload 都可以帶 `.nce` self-described params。
+  - WebMaster `ncbin.py`/`86-ncbin.js` 顯示 `assets`（JSON effect、.nce 同 param 表；
+    `.nce` 的 `def` 亦顯示）；index cache-bust `20261221a5`。
+  - host `catalog_test` 加 scanned registry：assets/counts、NCE hue schema；`run_all.sh`
+    全通過；WebMaster test_ncbin 34 passed。
+- **板上（normal release，最終 OTA sha `95674ebb…4f15`／1,846,080 B）**：
+  上載 demo 後實讀 `/cache/effect_registry.ncst` 7,277 B（payload 7,245 B），
+  `counts={effects:3,value_generators:7,assets:3}`，`assets.effects` = tri_bar／
+  wave_score／mixed_demo（kind=json）；正常 release 冇 NCM，所以未見 `.nce` schema。
+  0xF06B live `mixed_demo px64 seq=1575`；modes3，demo files 齊。
+- **建立 NCE tests**：新增 modules/effects `solid64_effects`（extras r/g/b）、
+  `bar64_effects`（width/level＋standard reverse）、`checker64_effects`（cell/level），
+  各 64 px、ABI2、自述 schema；用 wasmtime `wat2wasm` 組裝 WAT、`ncm_build` 包成
+  `.nce` 成功。用 wasmtime host 直接執行三個 WASM（設 region offsets、params）驗 output：
+  solid=(12,34,200) 全 64 px；bar reverse＋width16 令 px48–63=200 其餘0；
+  checker cell8 level180 → 每 8px 交替 180/0 — 全部 exact。
+- **板上 NCE run 未成功（blocked）**：tests image（ids0,3,4）配 NCM 載入 `.nce` 後
+  出現 crash/reset，未取得可重現穩定路徑。Capture backtrace（addr2line）：曾見
+  `cached_vals` line448（讀 s_wave[i]）同另一次 `abort` in `nc_px_name_dict_load`
+  fread lock / `names_load`（content_reload）；推測同 NCM/WAMR 載入後 reload /
+  memory 有關，未定論。tests ModeTest 同 no-display Bench 都中；已刪 Bench project。
+  最後已 OTA 回上述 normal release，demo 正常（`mixed_demo`）。NCE board output
+  未 claim 通過；下一步要 debug tests-image crash 再上板驗真效果。

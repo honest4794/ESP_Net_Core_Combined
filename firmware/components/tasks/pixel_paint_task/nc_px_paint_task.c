@@ -84,7 +84,7 @@
 
 static const char *TAG = "px_paint";
 
-// 寫靜態 capability registry（3 effect types＋6 value generators＋參數 schema）。
+// 寫掃描後 registry（types／generators 類型 schema＋已掃描 runtime assets）。
 // 用 cache subsystem 的 NCRED buffer 格式（.ncst）：32 B header＋JSON payload。
 // （以前嘅 runtime asset snapshot /cache/effects.json 已退役，唔再寫。）
 static void effect_registry_write(void)
@@ -96,7 +96,8 @@ static void effect_registry_write(void)
     char rpath[96];
     const int rn = snprintf(rpath, sizeof(rpath), "%s/cache/effect_registry.ncst", base);
     if (rn > 0 && (size_t)rn < sizeof(rpath)) {
-        if (nc_px_registry_write(rpath) == ESP_OK) {
+        // paint 掃完四層之後寫；如果 NCM 已註冊 lookup，今次 reload 已經有 .nce schema。
+        if (nc_px_registry_write_scan(rpath, nc_px_effect_registry_lookup_hook()) == ESP_OK) {
             nc_cache_tbl_note_file("/cache/effect_registry.ncst");
         } else {
             ESP_LOGW(TAG, "effect registry 寫入失敗：%s", rpath);

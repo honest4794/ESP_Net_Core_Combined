@@ -13,6 +13,8 @@
 
 #include <stdint.h>
 
+#include "nc_px_catalog.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -33,6 +35,13 @@ nc_px_effect_load_fn_t nc_px_effect_load_hook(void);
 typedef void (*nc_px_effect_params_fn_t)(const char *effect, const char *key, uint32_t value);
 void nc_px_effect_set_params_hook(nc_px_effect_params_fn_t fn);
 nc_px_effect_params_fn_t nc_px_effect_params_hook(void);
+
+// 效果 registry 嘅 .nce 參數 schema lookup（NCM on_start 註冊）。paint 每次 reload
+// 寫 registry 時用佢，確保「掃描完」嘅說明書有任何 reload 都包含 .nce params；
+// 冇 NCM 時回 NULL（只有 JSON effects 資產）。
+typedef nc_px_cat_lookup_t nc_px_registry_lookup_fn_t;
+void nc_px_effect_set_registry_lookup_hook(nc_px_registry_lookup_fn_t fn);
+nc_px_registry_lookup_fn_t nc_px_effect_registry_lookup_hook(void);
 
 #ifdef __cplusplus
 }

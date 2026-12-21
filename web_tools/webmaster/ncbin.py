@@ -691,12 +691,14 @@ def _ncbin_param_text(p: dict[str, Any]) -> str:
 
 
 def _parse_effect_registry_ncred(out: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
-    """NCRED ver 1，payload = effect_capability_registry JSON（唔係 UI pages）。"""
+    """NCRED ver 1，payload = effect registry JSON（types schema＋掃描 assets；唔係 UI pages）。"""
     out["kind"] = "effect_registry"
-    out["identity"] = "效果 capability registry（NCRED buffer；靜態 types＋參數 schema）"
+    out["identity"] = "效果說明書／快取（NCRED buffer；掃描後更新 types＋assets＋參數 schema）"
     out["rebuildable"] = True
     effects = doc.get("effects") if isinstance(doc.get("effects"), list) else []
     gens = doc.get("value_generators") if isinstance(doc.get("value_generators"), list) else []
+    assets_doc = doc.get("assets") if isinstance(doc.get("assets"), dict) else {}
+    assets = assets_doc.get("effects") if isinstance(assets_doc.get("effects"), list) else []
     records: list[dict[str, Any]] = []
     for e in effects:
         if not isinstance(e, dict):
@@ -736,13 +738,18 @@ def _parse_effect_registry_ncred(out: dict[str, Any], doc: dict[str, Any]) -> di
         out["errors"].append(
             f"counts 唔夾：effects {counts.get('effects')} vs {len(effects)}；"
             f"value_generators {counts.get('value_generators')} vs {len(gens)}")
+    if "assets" in counts and counts.get("assets") != len(assets):
+        out["errors"].append(
+            f"counts.assets 唔夾：{counts.get('assets')} vs assets {len(assets)}")
     out["header"].update({
         "registry_version": doc.get("version"),
         "registry_type": doc.get("type"),
         "counts": counts,
         "count": len(records),
+        "assets": len(assets),
     })
     out["registry"] = doc
+    out["assets"] = assets
     out["records"] = records
     out["valid"] = not out["errors"]
     return out

@@ -62,6 +62,10 @@ typedef bool (*nc_px_cat_lookup_t)(const char *name, nc_px_cat_head_t *head,
 // 其他 = 讀／寫／併入失敗（呼叫端只 log，唔好令開機失敗）。
 esp_err_t nc_px_catalog_write(const char *dir, nc_px_cat_lookup_t get);
 
+// 生成 runtime assets 目錄 JSON（同上面寫入 effects.json "catalog" 嘅值一樣）；
+// caller free；NULL = OOM。俾 effect_registry 合併做「簡易說明書」。
+char *nc_px_catalog_build(nc_px_cat_lookup_t get);
+
 // 純函式（host 測試直接叫）：把目錄文字 cat（JSON 值，例如 {"version":1,...}）
 // 併入 effects.json 文字。*changed = false 代表已有完全相同內容（*out = NULL）。
 // 成功時 *out = malloc 的新文字（caller free）。
