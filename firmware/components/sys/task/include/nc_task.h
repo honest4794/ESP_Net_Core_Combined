@@ -220,6 +220,11 @@ void nc_task_stop_all(void);
 // attach：檢查 → 登記 → on_start → 直接開 loop。
 // 記憶體：plan 已 commit，runtime 任務請留空 mem[]；要用記憶體就從父層 arena 切。
 esp_err_t nc_task_attach(const nc_task_t *task);
+// Runtime .nct：帶入 tasks.json 已解密嘅租約值（level／affinity／prio）。
+// aff 兩個 bit 必須 0/1 而且唔可以 (1,1)（[0,0] = 已登記但唔開 loop）。
+// 之前 runtime slot 由 insert_slot() 清 0 → cfg_aff=(0,0) → prepare_loops() 永遠
+// enabled=false；呢個入口就係將 module 真正嘅任務設定帶入 slot。
+esp_err_t nc_task_attach_cfg(const nc_task_t *task, int level, int aff0, int aff1, int prio);
 esp_err_t nc_task_detach(const char *name);
 
 // ── 單一任務控制（管理器代管）──

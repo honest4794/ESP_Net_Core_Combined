@@ -55,3 +55,19 @@
 3. `nc_plugin`：open 流程加 declare → bind 兩步；arena 由 `nc_buf` 切。
 4. `nc_px_nce`：改由 region 表拿 out 指標（唔再固定 `NC_PLUGIN_FB_OFF`）。
 5. 文件：`ncm-format.md`、動畫 `nct-nce-flow.html` 第 ③④ 步。
+
+## 6. 2026-12-21 實作現況（同上面設計嘅差異）
+
+- **緩衝唔係由 host arena 直接切出嚟交畀 guest**：host 係由 WAMR 配置 guest 嘅
+  linear memory（requested pages；大塊由 PSRAM allocator 出），`nc_plugin_v2_layout()`
+  將 declare 嘅 region 排入呢塊 guest memory 嘅 `+160..`。host 同 guest 用同一個
+  linear memory pointer；OUT region 嘅 pointer 由 `nc_plugin_region_ptr()`／
+  `nc_mod_region_ptr()` 攞。`nc_mod_t::params` 等都係指向 guest memory，lifetime = plugin。
+- 每段 region 只係 guest memory 入面平坦 array（最多 8 段、align 要 2 的次方、預設 16）；
+  host 會驗證方向、長度、offset 唔越界。**IN/OUT 只係契約，不是硬體保護**——guest 用
+  wasm store 仍然可以寫成段自己 linear memory 任何位；host 只讀自己 consumer 用嘅 OUT。
+- `.nce`：第一個 OUT region = pixel frame；`nc_mod_set_param()` 寫 params IN region；
+  `ncm_nce_publish()` 有實際 consumer。`.nct`：tick 可寫 OUT；`status ncm` 嘅 `modules[].out`
+  顯示頭 8 B hex 作診斷，`nc_mod_region_ptr()` 為 host API；暫時未有 pixel／跨 task 消費者。
+- API 白名單 = `env` imports 7 個（print／print_i32／print2／now_us／gpio_read／write／toggle）；
+  meta requires/provides 只係 load gate，未有 `nc_cap_*` capability registry。

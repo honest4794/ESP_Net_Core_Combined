@@ -86,6 +86,9 @@
    `trigger_task`（SYSTEM、`is_task`）寫 C 宣告鏡像（level 2／[1,0]／prio 6，config 改唔到）。
    `nc_task_attach()` 會自動 `nc_task_sync_cfg()`；`tm_slot_t.cfg_listed` 記住 snapshot 已有／
    今次已補，同一次開機重複 sync 唔會再寫。`nc_mod_merge_cfg()` 只讀 config，唔自己 append。
+   **Runtime `.nct`** 用 `nc_task_attach_cfg(task, level, aff0, aff1, prio)`：喺
+   `start_slot()` 之前寫入 slot 嘅租約；`[0,0]` 照 attach 但 `enabled=0`，`[1,1]` 拒絕。
+   `.nct` loop period = `nc_mod_period_ms()`（10 ms，host 政策；v2 冇 fps）。
 3. **`declare_one()`**：把 `mem[]` 和 `declare()` 的結果合併（上限 8 項），逐項
    `nc_plan_declare({service=任務名, name, level, cls, bytes, align})`。
    - 宣告失敗（重名）→ 印 `ESP_LOGE`，這一項不算，**其他項照宣告**。

@@ -135,22 +135,36 @@
 /data/tasks/*.nct           kind = task（任務）
 ```
 
-`.nct` / `.nce` 自帶：檔頭（wasm / aot + target）、manifest v2（kind / abi / mem / stack / core 建議；
-fps / px / mem / budget / 指令）。掃到之後 **NCM 引擎**：`nc_mod_load()` → 驗證 →
-從 arena 切記憶體 → `nc_task_attach()` 登記成 runtime 任務。
+`.nct` / `.nce` 自帶：檔頭（wasm / aot + target）、manifest v2（kind / abi / mem / stack / core 建議）。
+`px`、`fps`、`prio`、`layer` 唔再喺 v2 manifest；排程（`level`／`affinity`／`prio`）由
+`tasks.json` 派。掃到之後：`nc_mod_probe` → `nc_mod_merge_cfg`（讀 tasks.json）→
+`nc_mod_load_cfg` → header／manifest／CRC 驗證 → 由 ncm arena 攞 payload →
+`nc_plugin_open_v2`（WAMR instantiate → `nc_declare` → `nc_bind` → `nc_init`）→
+`attach_module` → `nc_task_attach_cfg(task, level, aff0, aff1, prio)`。
 
-> ⚠️ **執行引擎（WAMR）未接**：現階段 `.nct` / `.nce` 只做到「掃到、驗證、登記」，
-> `loops = []`，payload 未會跑。
+**真正運行（2026-12-21 已修）**：
 
-**NCM 引擎的兩個限制（現況）**：
-
-| 限制 | 意思 | 影響 |
-|---|---|---|
-| 同時只有 **一個 live 模組** | `s_live` 是單一 static 指標；`nc_mod_select()` 換場，舊的兩幀後 retire | 不能兩個模組同時輸出 |
-| render loop **寫死 core 1** | `NC_MOD_TASK_CORE 1`（`main.c`）、`nc_mod_set_task_placement(1, 3)`；manifest 宣告別的核會被拒（`core = -1` 除外） | 模組不能選核；要跑兩核得先拆成「每核一個 renderer 實例」 |
-
-> 名詞：**NCM 引擎**（載入器，房東）≠ **pixel 渲染器**（把 framebuffer 送出去，租戶）。
-> 兩者現在擠在同一個 `ncm` 任務裡，見 [naming.md](naming.md) §5。
+- runtime slot 一定要喺 `start_slot()` 之前收到 config 嘅 `level`／`affinity`／`prio`。
+  舊 `insert_slot()` memset 後 `cfg_aff=(0,0)` → `prepare_loops()` 將 loop 永久 `enabled=0`；
+  而家 `nc_task_attach_cfg()` 帶入，`[0,0]` 仍然 attach 但唔跑、`[1,1]` 拒絕。
+- `.nct` loop 係任務管理器嘅 loop，host 政策週期 **10 ms**（`nc_mod_period_ms()`；v2 冇 fps）。
+  `[1,0]`／`[0,1]` 揀核；`level>=0` + 一個 core 先會 tick。
+- 新掃到嘅 `.nct`：merge 用 `decl.layer`（v2 = 3）、`aff=[0,0]`、prio=manifest／3 去 attach，
+  所以第一次開機「已登記、唔跑、state=STARTED」；`nc_task_sync_cfg()` 補
+  `level:-1／[0,0]／loop 預設 prio` template。用家改 `level>=0` 同一個 one-hot affinity 再開機
+  就會真正 RUNNING。`trigger_task` 係唯一 is_task SYSTEM（照 C 宣告鏡像，config 唔套用）。
+- `nc_plugin_tick_v2()` 同 v1 一樣會 check `nc_plugin_paused()`（OTA 期間唔入 WAMR）。
+- ABI v2 介面：`nc_declare`／`nc_bind`／`nc_init`／`nc_tick(seq,time_us)`／可選 `nc_param`。
+  緩衝 = guest 自己 linear memory 入面嘅 region：最多 8 段、由 `+160` 起 16 B 對齊；
+  `dir`／`align`／`name_id`／`bytes` 由 guest 宣告，host 排 offset 寫返表（放唔落 → 明示拒絕）。
+  host 用 `nc_plugin_region_ptr()`／`nc_mod_region_ptr()` 讀 OUT region；`.nce` 有 pixel
+  frame／params 消費者；`.nct` 目前 status 有 `out`（頭 8 B hex）診斷讀，未有其他跨 task consumer。
+- API = wasm `env` 白名單 import（沒有動態 API registry）：`nc_print`、`nc_print_i32`、`nc_print2`、
+  `nc_now_us`、`nc_gpio_read`、`nc_gpio_write`、`nc_gpio_toggle`。`meta.requires` 只係
+  `nc_res_check()` 嘅 load 前檢查，唔係授權或 bind。
+- **建置 gate**：`NC_ENABLE_TESTS=OFF` 嘅 release 完全冇 `ncm`／`plugin`／WAMR；
+  只係 S3 tests build 有（`--no-project --tests` 嘅輕量 CP-F 映像已用嚟實測，heap 足夠）；
+  full-display CP-F tests build 目前 internal RAM 太緊。WAMR 只收 wasm，AOT 未接。
 
 ---
 
@@ -167,9 +181,11 @@ fps / px / mem / budget / 指令）。掃到之後 **NCM 引擎**：`nc_mod_load
 
 ---
 
-## 7. 未做
+## 7. 未做／限制（2026-12-21）
 
-1. WAMR 執行引擎（`.nct` / `.nce` 目前只登記不執行）
-2. manifest 加 `name`（現在名字仍來自檔名）
-3. `.nct` / `.nce` 任務的 `level` 預設應由 manifest 的 `layer` 決定（現在寫死 `5`，`layer` 只驗不用）
-4. `system.json` 的 `routes` 補寫（設計已定，未實作）
+1. AOT 未接：WAMR backend 只收 wasm（container 會擋錯 target，但 open 會拒絕 AOT）。
+2. `.nct` 嘅 OUT region 未有正式跨 task／NC4 消費者；目前只有 `status ncm` 嘅 `out`
+   診斷讀同 host C API `nc_mod_region_ptr()`。`.nce` 已經有 pixel consumer。
+3. `release` 依 2026-11-28 用家決定繼續唔編 `ncm`／WAMR；要跑 `.nct` 用 `--tests` build。
+4. `meta.requires`／`provides` 只做 load gate；未有 capability provider／動態 API registry。
+5. system.json 的 `routes` 補寫（設計已定，未實作）。

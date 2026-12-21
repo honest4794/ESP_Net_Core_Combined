@@ -94,6 +94,11 @@ bool nc_mod_decl(const nc_mod_t *ncm, nc_mod_decl_t *out);
 // 按名查已載入模組的宣告（state／stack／core 診斷用）
 bool nc_mod_decl_of(const char *name, nc_mod_decl_t *out);
 bool nc_mod_cmd_at(const nc_mod_t *ncm, int i, uint16_t *cmd);
+// ABI v2 緩衝：讀模組第 n 個 OUT region（按 guest declare 次序；0 起）。
+// 指標住 guest linear memory，有效期同 plugin；host 消費者（task／effect）用呢個
+// 讀模組寫好嘅 output。非 v2／未綁定／冇咁多個 → error。
+esp_err_t nc_mod_region_ptr(const char *name, int n,
+                            const uint8_t **ptr, uint32_t *bytes);
 
 // ── 掃描階段：只讀檔頭 + manifest，不碰 payload / arena ──
 // 這是「先掃描、再讀 tasks.json、合併、最後啟動」的那個掃描。
@@ -118,7 +123,8 @@ typedef struct {
     nc_mod_probe_t probe;
     int            level;      // 合併後：-1 = 停用
     int            aff[2];     // 合併後：[core0, core1]
-    bool           enabled;    // level >= 0 && (aff[0] || aff[1])
+    int            prio;       // 合併後：1..6（config 冇寫 = manifest／3）
+    bool           enabled;    // level >= 0（level>=0 但 affinity 00 = attach、loop disabled）
 } nc_mod_entry_t;
 
 typedef struct {
@@ -148,6 +154,9 @@ size_t nc_mod_arena_bytes(const nc_mod_scan_t *scan);
 
 // 指定 level 的載入（nc_mod_load 是 level=5 的包裝）。
 esp_err_t nc_mod_load_ex(const char *path, int level);
+// 開機 `.nct` 路徑：帶入已合併嘅 tasks.json 租約（level／affinity／prio）。
+// aff0/aff1 只准 0/1 且唔准同時 1；level=-1 唔應該叫（load_all 已 skip）。
+esp_err_t nc_mod_load_cfg(const char *path, int level, int aff0, int aff1, uint32_t prio);
 
 // ── task ──
 void nc_mod_task(void *arg);          // FreeRTOS 迴圈（host 測試不編）

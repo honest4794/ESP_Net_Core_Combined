@@ -954,9 +954,14 @@ void nc_task_stop_all(void)
 
 // ───────────────────────── runtime（效果任務）─────────────────────────
 
-esp_err_t nc_task_attach(const nc_task_t *task)
+static esp_err_t attach_common(const nc_task_t *task, bool set_cfg,
+                               int level, int aff0, int aff1, int prio)
 {
     if (task == NULL || !nc_task_kind_is_runtime(task->kind)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (set_cfg && (aff0 < 0 || aff0 > 1 || aff1 < 0 || aff1 > 1 || (aff0 && aff1) ||
+                    level < -1 || prio < 1 || prio > NC_CFG_TASK_PRIO_MAX)) {
         return ESP_ERR_INVALID_ARG;
     }
     if (task->mem != NULL && task->nmem > 0) {
@@ -970,6 +975,14 @@ esp_err_t nc_task_attach(const nc_task_t *task)
     tm_slot_t *s = find_slot(task->name);
 
     s->nclaims = (task->claims != NULL) ? task->nclaims : 0;
+    if (set_cfg) {
+        // insert_slot() memset 咗成個 slot；一定要喺 start_slot()／prepare_loops()
+        // 之前寫入租約，否則 cfg_aff=(0,0) 會被當成「唔准跑任何核」→ loop disabled。
+        s->cfg_level = level;
+        s->cfg_aff[0] = aff0 ? 1 : 0;
+        s->cfg_aff[1] = aff1 ? 1 : 0;
+        s->cfg_prio = prio;
+    }
 
     const esp_err_t se = start_slot(s, true);
     if (se != ESP_OK) {
@@ -979,6 +992,16 @@ esp_err_t nc_task_attach(const nc_task_t *task)
     // .nct 掃描／attach 之後即時補入 tasks.json（只加不改；已有條目唔會重複）。
     (void)nc_task_sync_cfg();
     return ESP_OK;
+}
+
+esp_err_t nc_task_attach(const nc_task_t *task)
+{
+    return attach_common(task, false, 0, 0, 0, 0);
+}
+
+esp_err_t nc_task_attach_cfg(const nc_task_t *task, int level, int aff0, int aff1, int prio)
+{
+    return attach_common(task, true, level, aff0, aff1, prio);
 }
 
 esp_err_t nc_task_detach(const char *name)

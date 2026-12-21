@@ -17,6 +17,9 @@
 #include "esp_rom_crc.h"
 #include "mod_host.h"          // mod_host_now_us()
 #define mod_now_us() mod_host_now_us()
+#ifndef NC_CFG_TASK_PRIO_MAX
+#define NC_CFG_TASK_PRIO_MAX 6  // host build: nc_cfg_types.h not in include path; keep in sync
+#endif
 #else
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -107,6 +110,8 @@ struct nc_mod {
     uint32_t mem_bytes;
     uint32_t px;
     int      level;            // 合併後的 level（-1 = 停用；attach 時用）
+    int      run_aff[2];       // tasks.json 解析後嘅 affinity（runtime .nct）
+    uint32_t run_prio;         // tasks.json 解析後嘅 prio（runtime .nct）
     uint16_t flags;
     uint8_t  fmt;              // NC_MOD_FMT_WASM / NC_MOD_FMT_AOT
     nc_plugin_t plugin;        // 插件工具的實例把手（NULL = 冇開／冇引擎）
@@ -467,10 +472,11 @@ static esp_err_t attach_module(nc_mod_t *slot)
         .arg = slot,
         .stack = slot->decl.stack ? slot->decl.stack : 6144,
         // prio 跟 manifest 宣告（原本設計）；冇寫就跟舊行為 3。
-        .prio = (slot->decl.prio > 0) ? (uint32_t)slot->decl.prio : 3u,
+        .prio = (slot->run_prio > 0) ? slot->run_prio
+                                    : (slot->decl.prio > 0 ? (uint32_t)slot->decl.prio : 3u),
         .core = s_task_core,
         .layer = slot->level,
-        .period_ms = 0,                       // 唔設節奏：模組自己決定內部執行
+        .period_ms = nc_mod_period_ms(),       // host 政策：v2 冇 fps，固定 10 ms tick
     };
     slot->task = (nc_task_t){
         .name = slot->name,
@@ -485,7 +491,13 @@ static esp_err_t attach_module(nc_mod_t *slot)
         .on_start = NULL,
         .on_stop = NULL,
     };
-    const esp_err_t e = nc_task_attach(&slot->task);
+    // 一定要帶 tasks.json 嘅 level／affinity／prio：insert_slot() memset 之後
+    // cfg_aff=(0,0) 會令 prepare_loops() 永久 enabled=false，.nct 只 register 唔 tick。
+    const esp_err_t e = (slot->run_prio >= 1 && slot->run_prio <= NC_CFG_TASK_PRIO_MAX)
+                            ? nc_task_attach_cfg(&slot->task, slot->level,
+                                                slot->run_aff[0], slot->run_aff[1],
+                                                (int)slot->run_prio)
+                            : ESP_ERR_INVALID_ARG;
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "%s：登記任務失敗 %s", slot->name, esp_err_to_name(e));
         return e;
@@ -550,12 +562,17 @@ static esp_err_t validate_header(const nc_ncm_hdr_t *hdr, const char *name)
     return ESP_OK;
 }
 
-esp_err_t nc_mod_load_ex(const char *path, int level)
+static esp_err_t load_ex_full(const char *path, int level, int aff0, int aff1,
+                              uint32_t prio)
 {
     if (s_arena == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
     if (path == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if ((aff0 != 0 && aff0 != 1) || (aff1 != 0 && aff1 != 1) || (aff0 && aff1) ||
+        prio < 1 || prio > NC_CFG_TASK_PRIO_MAX) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -607,6 +624,9 @@ esp_err_t nc_mod_load_ex(const char *path, int level)
 
     // ── manifest：模組自我宣告（類型 / 核心 / 記憶體 / 節奏）──
     memset(slot, 0, sizeof(*slot));
+    slot->run_aff[0] = aff0;
+    slot->run_aff[1] = aff1;
+    slot->run_prio = prio;
     snprintf(slot->name, sizeof(slot->name), "%s", name);
     snprintf(slot->path, sizeof(slot->path), "%s", path);
     const esp_err_t merr = read_manifest(f, &hdr, path, &slot->decl, slot->cmds,
@@ -784,6 +804,18 @@ esp_err_t nc_mod_load_ex(const char *path, int level)
         nc_mod_select(name);                // 第一個「跑得動」的自動上線
     }
     return ESP_OK;
+}
+
+esp_err_t nc_mod_load_ex(const char *path, int level)
+{
+    // Legacy／直接載入冇 tasks.json 租約：沿用舊行為（affinity [0,0] = 已登記、
+    // 但唔開 loop）。正常開機掃描嘅 .nct 走 nc_mod_load_cfg()。
+    return load_ex_full(path, level, 0, 0, 3);
+}
+
+esp_err_t nc_mod_load_cfg(const char *path, int level, int aff0, int aff1, uint32_t prio)
+{
+    return load_ex_full(path, level, aff0 ? 1 : 0, aff1 ? 1 : 0, prio);
 }
 
 // 舊介面：level 固定 5（模組在一般任務之後）。
@@ -993,6 +1025,7 @@ int nc_mod_merge_cfg(nc_mod_scan_t *scan)
     int merged = 0;
     for (int i = 0; i < scan->count; i++) {
         nc_mod_entry_t *e = &scan->entries[i];
+        e->prio = (e->probe.decl.prio > 0) ? e->probe.decl.prio : 3;
         // `.nce` 唔係任務管理器嘅任務：唔可以寫入 tasks.json，亦唔讀租戶 level／affinity。
         if (e->probe.decl.kind == NC_NCD_KIND_EFFECT) {
             continue;
@@ -1007,6 +1040,10 @@ int nc_mod_merge_cfg(nc_mod_scan_t *scan)
                                                        : e->probe.decl.layer;
                     e->aff[0] = cfg->tasks[k].aff[0] ? 1 : 0;
                     e->aff[1] = cfg->tasks[k].aff[1] ? 1 : 0;
+                    if (cfg->tasks[k].has_prio && cfg->tasks[k].prio >= 1 &&
+                        cfg->tasks[k].prio <= NC_CFG_TASK_PRIO_MAX) {
+                        e->prio = cfg->tasks[k].prio;
+                    }
                     seen = true;
                     break;
                 }
@@ -1049,7 +1086,9 @@ int nc_mod_load_all(const nc_mod_scan_t *scan)
             ESP_LOGW(TAG, "跳過 %s：%s", e->probe.name, why);
             continue;
         }
-        if (nc_mod_load_ex(e->path, (e->level >= 0) ? e->level : 5) == ESP_OK) {
+        if (nc_mod_load_cfg(e->path, (e->level >= 0) ? e->level : 5,
+                            e->aff[0] ? 1 : 0, e->aff[1] ? 1 : 0,
+                            (uint32_t)e->prio) == ESP_OK) {
             ok++;
         }
     }
@@ -1610,7 +1649,7 @@ size_t nc_mod_info_json(char *buf, size_t cap)
                         "\"us\":%u,\"max_us\":%u,\"cyc\":%u,\"max_cyc\":%u,"
                         "\"p\":[%u,%u,%u,%u,%u,%u],"
                         "\"np\":%u,\"mask\":%u,"
-                        "\"attached\":%d}",
+                        "\"attached\":%d",
                         first ? "" : ",", m->name,
                         m->fmt == NC_MOD_FMT_AOT ? "aot" : "wasm",
                         (unsigned)m->payload_size, m->ok ? 1 : 0,
@@ -1631,6 +1670,26 @@ size_t nc_mod_info_json(char *buf, size_t cap)
                         (unsigned)(m->params ? m->params[NC_MOD_PARAMS_OFFSET] : 0),
                         (unsigned)m->n_extra, (unsigned)m->pmask,
                         m->attached ? 1 : 0);
+        // v2 OUT region 第一段（頭 8 B hex）：task 嘅 buffer 真係有寫入時，
+        // status 睇得到（例：plugin_v2_task_lab 嘅 seq／time／0xAA／count）。
+        // 只係診斷讀，唔郁資料所有權。
+        if (d.kind == NC_NCD_KIND_TASK && m->ok && m->plugin != NULL && off + 48 < cap) {
+            const uint8_t *op = NULL;
+            uint32_t on = 0;
+            if (nc_plugin_region_ptr(m->plugin, 0, &op, &on) == ESP_OK && op != NULL) {
+                const uint32_t take = (on < 8u) ? on : 8u;
+                off = mod_append(buf, cap, off, ",\"out\":\"");
+                for (uint32_t b = 0; b < take; b++) {
+                    off = mod_append(buf, cap, off, "%02x", op[b]);
+                }
+                off = mod_append(buf, cap, off, "\"");
+            }
+        }
+        if (off + 2 >= cap) {
+            cut = true;
+            break;
+        }
+        off = mod_append(buf, cap, off, "}");
         first = false;
     }
     if (cut) {
@@ -1649,6 +1708,19 @@ size_t nc_mod_info_json(char *buf, size_t cap)
 }
 
 // ── 生命週期 ──
+esp_err_t nc_mod_region_ptr(const char *name, int n,
+                            const uint8_t **ptr, uint32_t *bytes)
+{
+    nc_mod_t *m = find_mod(name);
+    if (m == NULL || !m->used) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (!m->ok || m->plugin == NULL) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    return nc_plugin_region_ptr(m->plugin, n, ptr, bytes);
+}
+
 bool nc_mod_decl_of(const char *name, nc_mod_decl_t *out)
 {
     nc_mod_t *m = find_mod(name);

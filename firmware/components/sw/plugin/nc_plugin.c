@@ -432,6 +432,11 @@ esp_err_t nc_plugin_tick_v2(nc_plugin_t p, uint32_t seq, uint32_t time_us)
     if (!nc_plugin_ready() || p == NULL || s_be->call == NULL || !v2_is_tracked(p)) {
         return ESP_ERR_INVALID_STATE;
     }
+    // v2 之前行 call() 直接叫 guest，繞過 engine_step() 嘅 OTA pause 閘；
+    // 同 v1 一樣，flash erase／write 期間要跳過 WAMR tick。
+    if (nc_plugin_paused()) {
+        return ESP_OK;
+    }
     uint32_t argv[2] = {seq, time_us};
     uint32_t ret = 0;
     const esp_err_t err = s_be->call(p, NC_MOD_V2_EXPORT_TICK, 2, argv, &ret);

@@ -231,7 +231,10 @@ static void ncm_boot(void)
         s_loaded = 0;
         for (int i = 0; s_scan != NULL && i < s_scan->count; i++) {
             const nc_mod_entry_t *e = &s_scan->entries[i];
-            const esp_err_t le = nc_mod_load_ex(e->path, (e->level >= 0) ? e->level : 5);
+            const esp_err_t le = nc_mod_load_cfg(e->path,
+                                                (e->level >= 0) ? e->level : 5,
+                                                e->aff[0] ? 1 : 0, e->aff[1] ? 1 : 0,
+                                                (uint32_t)e->prio);
             if (le == ESP_OK) {
                 s_loaded++;
             } else {

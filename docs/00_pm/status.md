@@ -25834,3 +25834,51 @@ records CRC。原本 §7.781 嘅限制不變。
   （1,835,248 B／0x1c00f0）。`tools/board.py check` 仍有既有無關 error（CP-F project
   sdkconfig 的 `SPIRAM_MALLOC_ALWAYSINTERNAL`）。上板狀態：OTA 完成後已連線、manifest
   20 檔、全部 JSON 無需格式化、tasks.json 7 條正確；未 push。
+
+### 7.852 2026-12-21（`.nct` runtime 由骨架接至可運行：tasks.json 租約→loop、10 ms tick、OTA pause、OUT buffer 讀回）
+
+- **用家問**：`.nct` 能否正常合法運作？點申請 API／用緩衝？係完整構件定空殼？
+  查完：容器／WAMR／ABI v2／region 係真嘅，但 runtime attach 多個 P0 未接；今次逐個修。
+- **P0-1 修正：runtime slot 嘅 config 被 memset 成 `{0,0}`**：
+  `insert_slot()` memset → `prepare_loops()` 見 `cfg_aff=(0,0)` → `rt->enabled=false`；
+  `.nct` 只會 register/start，永遠唔 tick（`state=STARTED`、`us=0`）。新增
+  `nc_task_attach_cfg(task, level, aff0, aff1, prio)`：喺 `start_slot()` 前寫入
+  `cfg_level`／`cfg_aff[0..1]`／`cfg_prio`；`[0,0]` 照 attach 但 loop 唔開、
+  `[1,1]`／prio 出界 → `INVALID_ARG` 且不留表。舊 `nc_task_attach()` 保持原行為。
+- **P0-2 修正：`.nct` 嘅 tasks.json 租約真正入到 module loop**：
+  `nc_mod_entry_t` 加 `prio`；`nc_mod_merge_cfg()` 讀 `level`／`affinity`／`prio`
+  （config 冇 prio 就用 manifest／3）。新增 `nc_mod_load_cfg(path, level, aff0, aff1, prio)`；
+  `nc_mod_load_all()` 同 non-CONTENT `nc_ncm_boot` 用佢；`attach_module()` 攞
+  `run_aff`／`run_prio` 並呼叫 `nc_task_attach_cfg()`。`nc_mod_load_ex()` 舊 direct API
+  保留但係 aff=(0,0)（唔開 loop）——正常開機唔用佢。
+- **P0-3 修正：ABI v2 tick 繞過 OTA pause**：
+  `nc_plugin_tick_v2()` 加 `if (nc_plugin_paused()) return ESP_OK;`（同 v1 `engine_step()`
+  一樣）；`pluginUnified_test` 加 paused → 唔叫 guest、unpause → 叫一次。
+- **P0-4 修正：`.nct` loop 冇節奏（tight busy loop）**：
+  `attach_module()` `period_ms = nc_mod_period_ms()` = **10 ms**（v2 冇 fps；host 政策）。
+  trampoline 每 10 ms 叫 `module_loop()` → `slot_tick()`；唔再 `period=0` + taskYIELD 空轉。
+- **Buffer readback（新 host API）**：`nc_mod_region_ptr(name, out_index, &ptr, &bytes)`
+  包 `nc_plugin_region_ptr()`；`nc_mod_info_json()` 對 task modules 加 `"out"`（第一個
+  OUT region 頭 8 B hex，僅診斷；唔改資料所有權）。ABI v2 regions = guest 自己
+  linear memory（`+160..`、最多 8 段、16 B 對齊），唔係 host 派 buffer；`.nce` 有 pixel
+  frame／params consumer，`.nct` 暫時得 status readback（未有跨 task／NC4 consumer）。
+- **API 現況（照實寫）**：guest `env` import 白名單 7 個：`nc_print`、`nc_print_i32`、
+  `nc_print2`、`nc_now_us`、`nc_gpio_read`、`nc_gpio_write`、`nc_gpio_toggle`；冇動態
+  API registry、冇 malloc／host buffer／NC4 send。`meta.requires`／`provides` 只係
+  `nc_res_check()` 嘅 load 前 gate，唔會授權或 bind API。新增能力＝加 NativeSymbol＋ABI。
+- **建置／上板驗證**：release 仍照 2026-11-28 定案唔編 `ncm`／WAMR（`NC_ENABLE_TESTS=OFF`）。
+  - full-display ModeTest `--tests`（1,964,464 B／0x1df9b0）上 CP-F 後 h_int 只 979 B →
+    早期死／boot guard 安全模式，唔適合做 `.nct` 實測。
+  - 改用同板輕量 **`--no-project --tests`**（0xdf660，915,040 B，冇 display）→ OTA 成功，
+    sys fw `72685080-dirty`、app `6cb86fd1`、rst=3、h_int **175,455**／h_dma **167,667**。
+    上傳 `plugin_v2_task_lab.nct`（292 B）到 `/data/tasks/`；第一次開機自動補
+    tasks.json `plugin_v2_task_lab` = level -1／[0,0]／prio 3；當時 state=1、us=0、
+    out=`00000000`（已 attach 未 tick）。改 tasks.json → level 3／affinity [1,0]／prio 3
+    再開機：`0x1005` 顯示 level 3、aff [1,0]、started 1、loops 1；status ncm module =
+    state **2 (RUNNING)**、us 77 µs、bad=0、strikes=0；`modules[0].out` 三次讀到
+    `29dcaa29` → `e5d5aae5` → `8824aa88`（seq/time 低 byte＋固定 0xAA＋count）→
+    **真 tick＋真 OUT region 寫入**。之後已 OTA 還原 release ModeTest：app `adcf95f8`、
+    fw `72685080-dirty`、h_int 9,279／h_dma 1,491、manifest 20、tasks.json 7 條正常。
+- **驗證**：`tools/hosttest/run_all.sh` **46/46**；`task_test` 加 attach_cfg（core/prio/
+  level 入 loop、[0,0] disabled、[1,1] 拒）；`pluginUnified_test` 加 v2 pause；mod_test 綠。
+  未 push。

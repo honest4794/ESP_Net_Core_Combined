@@ -410,6 +410,35 @@ int main(void)
         CHECK(nc_task_detach("fire26") == ESP_OK, "detach effect");
     }
 
+    case_begin("runtime attach_cfg：tasks.json 嘅 level／affinity／prio 真正帶入 loop");
+    {
+        nc_task_reset();
+        cfg_stub_clear();
+        CHECK(nc_task_attach_cfg(&s_mod_tenant, 1, 1, 0, 2) == ESP_OK,
+              "attach_cfg tenant core0");
+        nc_task_json(json, sizeof(json));
+        CHECK(json_has(json, "tenant", "\"level\":1"), "level=1 由 cfg 帶入");
+        CHECK(json_has(json, "tenant", "\"core\":0"), "core=0 由 affinity 帶入");
+        CHECK(json_has(json, "tenant", "\"enabled\":1"), "loop enabled=1（唔再 0,0 永關）");
+        CHECK(json_has(json, "tenant", "\"prio\":2"), "prio=2 由 cfg 帶入");
+        CHECK(cfg_stub_appended_count() == 1,
+              "第一開機仍補 tenant template（實際 %d）", cfg_stub_appended_count());
+        CHECK(nc_task_detach("tenant") == ESP_OK, "detach tenant");
+
+        nc_task_reset();
+        cfg_stub_clear();
+        CHECK(nc_task_attach_cfg(&s_mod_tenant, 1, 0, 0, 2) == ESP_OK,
+              "[0,0] 仍可 attach（已登記）");
+        nc_task_json(json, sizeof(json));
+        CHECK(json_has(json, "tenant", "\"enabled\":0"), "[0,0] → loop enabled=0");
+        CHECK(nc_task_detach("tenant") == ESP_OK, "detach tenant");
+
+        nc_task_reset();
+        CHECK(nc_task_attach_cfg(&s_mod_tenant, 1, 1, 1, 2) == ESP_ERR_INVALID_ARG,
+              "[1,1] 被拒");
+        CHECK(nc_task_count() == 0, "被拒之後不留在表");
+    }
+
     printf("\n%s（%d 個失敗）\n", s_fail ? "FAILED" : "ALL PASS", s_fail);
     return s_fail ? 1 : 0;
 }

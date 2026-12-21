@@ -41,6 +41,8 @@ static uint32_t s_reg0_bytes = 64;
 static uint32_t s_reg1_bytes = 256;
 static uint32_t s_bind_ret;
 static int s_closed;
+static bool s_pause_test;
+static bool pause_cb(void) { return s_pause_test; }
 
 static void put_region(int i, uint8_t dir, uint8_t align, uint16_t name, uint32_t bytes)
 {
@@ -269,6 +271,15 @@ int main(void)
         CHECK(fb_bytes == 256 && fb == s_guest + 224, "ptr=guest+224、bytes=256");
         CHECK(nc_plugin_region_ptr(p, 1, &fb, &fb_bytes) == ESP_ERR_NOT_SUPPORTED,
               "第二個 OUT region 唔存在 → NOT_SUPPORTED");
+        // v2 曾繞過 pause：OTA 期間照叫 guest；tick_v2 必須同 v1 一齊停。
+        nc_plugin_set_pause_check(pause_cb);
+        s_pause_test = true;
+        CHECK(nc_plugin_tick_v2(p, 99, 1234) == ESP_OK, "paused tick 直接 OK（跳過）");
+        CHECK(s_ncalls == 4, "paused → 唔叫 guest nc_tick");
+        s_pause_test = false;
+        CHECK(nc_plugin_tick_v2(p, 5, 1234) == ESP_OK, "unpause → tick");
+        CHECK(s_ncalls == 5, "unpause → 叫咗 nc_tick");
+        nc_plugin_set_pause_check(NULL);
         nc_plugin_close(p);
         CHECK(s_closed == 1, "close 一次");
         CHECK(nc_plugin_tick_v2(p, 6, 1) != ESP_OK, "close 之後 tick 失敗");
