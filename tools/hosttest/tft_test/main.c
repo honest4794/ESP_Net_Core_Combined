@@ -228,8 +228,10 @@ static void test_install_and_init(void)
     ok("RASET 全屏 0..239", raset != NULL && raset->n == 4 &&
                             raset->data[2] == 0x00 && raset->data[3] == 0xEF);
     ok("RST pin13 最後 high", g_gpio_level[13] == 1);
-    ok("BL 已開（PWM 100% 或 GPIO active）",
-       nc_tft_pwm_backlight() ? g_ledc_duty == 1023 : g_gpio_level[10] == 1);
+    ok("init 完成後背光仍然 OFF（先黑屏）",
+       nc_tft_pwm_backlight() ? g_ledc_duty == 0 : g_gpio_level[10] == 0);
+    ok("init 成功已寫全屏黑色（draws>0／pixels=view 面積）",
+       nc_tft_draws() > 0 && nc_tft_pixels() == 320u * 240u);
     ok("有 RST／BL GPIO 動作", g_gpio_sets >= 4);
     ok("delay 有做（≥270 ms）", g_delay_ms_total >= 270);
 
@@ -237,13 +239,13 @@ static void test_install_and_init(void)
     ok("背光 PWM 後端可用", nc_tft_pwm_backlight());
     ok("LEDC timer／channel 有配置", g_ledc_timer_cfg >= 1 && g_ledc_channel_cfg >= 1);
     ok("預設亮度 100%", nc_tft_brightness() == 100);
-    ok("set_brightness(40)", nc_tft_set_brightness(40) == ESP_OK &&
-                             nc_tft_brightness() == 40 &&
-                             g_ledc_duty == (40u * 1023u) / 100u);
+    ok("熄燈時 set_brightness(40) → 唔會漏光",
+       nc_tft_set_brightness(40) == ESP_OK && nc_tft_brightness() == 40 &&
+       g_ledc_duty == 0);
+    ok("backlight(true) → 40%", nc_tft_backlight(true) == ESP_OK &&
+                              g_ledc_duty == (40u * 1023u) / 100u);
     ok("backlight(false) → duty 0", nc_tft_backlight(false) == ESP_OK &&
                                     g_ledc_duty == 0);
-    ok("backlight(true) → 回到 40%", nc_tft_backlight(true) == ESP_OK &&
-                                     g_ledc_duty == (40u * 1023u) / 100u);
 }
 
 static void test_mode_overrides(void)
@@ -292,6 +294,8 @@ static void test_submit(void)
     reset();
     ok("install", install(1, true, -1, -1, -1, -1) == ESP_OK);
     ok("init", nc_tft_init() == ESP_OK);
+    const uint32_t d0 = nc_tft_draws();
+    const uint32_t p0 = nc_tft_pixels();
     reset();
 
     // stage 已經轉好 BE；renderer 要原封不動送出。
@@ -308,7 +312,8 @@ static void test_submit(void)
     ok("RAMWR 0x2C＋8 B", pix != NULL && pix->cmd == 0x2C && pix->bytes == 8);
     ok("buffer 原封不動（唔 swap）", pix != NULL && pix->px[0] == 0x34 &&
        pix->px[1] == 0x12 && pix->px[2] == 0x78 && pix->px[3] == 0x56);
-    ok("draws=1／pixels=4", nc_tft_draws() == 1 && nc_tft_pixels() == 4);
+    ok("submit 加一次 draw／4 px", nc_tft_draws() == d0 + 1 &&
+                                   nc_tft_pixels() == p0 + 4);
     ok("fail=0", nc_tft_fail() == 0);
     ok("越界 window 會被拒",
        submit_frame(319, 239, 2, 2, NC_TFT_FMT_RGB565_BE, px) != ESP_OK);
@@ -357,6 +362,8 @@ static void test_i80(void)
     ok("madctl=0x00", nc_tft_madctl() == 0x00);
     ok("qspi=false（I80 唔係 QSPI）", !nc_tft_qspi());
     ok("init OK", nc_tft_init() == ESP_OK);
+    const uint32_t d0 = nc_tft_draws();
+    const uint32_t p0 = nc_tft_pixels();
     ok("SWRESET 0x01", find_cmd(0x01) != NULL);
     ok("SLPOUT 0x11", find_cmd(0x11) != NULL);
     const rec_t *mad = find_cmd(0x36);
@@ -380,7 +387,8 @@ static void test_i80(void)
     ok("RAMWR 0x2C＋4 B、buffer 原封不動",
        pix != NULL && pix->cmd == 0x2C && pix->bytes == 4 &&
        pix->px[0] == 0xCD && pix->px[1] == 0xAB);
-    ok("draws／pixels 統計", nc_tft_draws() == 1 && nc_tft_pixels() == 2);
+    ok("submit 加一次 draw／2 px", nc_tft_draws() == d0 + 1 &&
+                                  nc_tft_pixels() == p0 + 2);
     nc_tft_uninstall();
 }
 

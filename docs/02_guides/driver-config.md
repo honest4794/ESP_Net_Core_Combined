@@ -444,7 +444,9 @@ python3 tools/panel_use.py --port <PORT> --profile ST7789_slow
 ### build gate：`project.json "display": true`
 
 只有 `display:true` 的 project 會 fetch／編 LVGL（`-DNC_DISPLAY=ON`）；其他 project 完全唔見。
-project `sdkconfig.defaults` 有 LVGL pool／refresh 兩個選項（見 project 檔註解）。
+Display build 的公共 LVGL 設定（pool／refresh／font／memfs／LV_OS／draw unit／
+main task stack）在 `firmware/sdkconfig.display.defaults`，`NC_DISPLAY=ON` 時
+自動追加；project `sdkconfig.defaults` 只留 pixel／content 等能力覆寫。
 
 ### 驗證
 
@@ -531,8 +533,11 @@ python3 tools/cache_admin.py /cache/tft.ncst                      # 離線睇 NC
      MicroPython fork `mp_Make-Tools/lib/micropython/ports/esp32/modules/machine.py`。
   2. **軟件輪詢 fallback**（冇 PCNT 或 PCNT 開唔到）：1 kHz task 讀 A/B ＋
      `nc_enc_decode_step()` 4-state 表。**會漏格，開機 `ESP_LOGE` 大聲講**（唔靜默降級）。
-  按鈕（confirm／back）兩條路一樣：display loop 每 tick polling，700 ms 長按。
-- API：`nc_enc_drv_take_delta/confirm/back`；診斷 `nc_enc_drv_hw()/counts()/phases()`。
+  按鈕（confirm／back）由 `trigger_task` 每 5 ms polling，700 ms 長按。
+- API 分界（2026-12-20 起）：hardware owner `trigger_task` 用
+  `nc_enc_drv_take_hw_delta()`／`nc_enc_drv_poll_hw()`；UI `lvgl_task` 只 consume
+  `nc_enc_drv_take_ui_delta()`／`take_confirm()`／`take_back()`／`take_home()`；
+  診斷 `nc_enc_drv_hw()/counts()/phases()`。
 - UI 映射（display_task）：轉→`nc_ui_adjust(±1)`（非 edit 態＝focus 移動）、
   confirm→`nc_ui_confirm()`、back→`nc_ui_exit()`（= page.back）、長按 back→Home。
   `status display.input` 有 `en/src/cnt/phases/edges/presses/longs/virt/raw/pos`：
@@ -540,32 +545,39 @@ python3 tools/cache_admin.py /cache/tft.ncst                      # 離線睇 NC
   `pos` = 累計 detent 步數。每次有 delta 會 log `ENC delta=%+d pos=%d`，對齊舊
   ControlPanelTask 的 `enc_pos`／`[CP] enc_delta`（2026-12-08）。
 - 原 `PIN.list` 的 `encC`／`btn` 已搬入 `ENC.GPIO`（避免兩層 claim 同一腳）。
-- **資料流（LVGL 唔會直接碰硬件）**：
+- **資料流（LVGL 唔會直接碰硬件；2026-12-20 起 trigger_task 做 owner，經 nctx 中間緩衝）**：
 
   ```text
   A/B(GPIO41/42) ──► PCNT 硬件正交計數（4x、filter 1 µs、accum_count+watch ±32000）
-                          │ pcnt_unit_get_count()
+                          │ trigger_task 5 ms: take_hw_delta()／poll_hw()
                           ▼
-                  drv_enc「中間記錄」◄── nc_enc_drv_inject_*（NC4 0x1401／WebMaster／dev ui.rotate）
-                          │ take_delta()／take_confirm()／take_back()／poll(長按)（consume 後清零）
+               nc4_bus_local_send(0x1401 HW_CTL) → nctx（4×256 中間緩衝）→ decode0
                           ▼
-                  lvgl_task display loop（DISP_PERIOD_MS=5 ms）
+               hw_action（enc_delta／VBTN／enc_home）→ nc_enc_drv_inject_*
+                          ▼
+               lvgl_task display loop（DISP_PERIOD_MS=5 ms）: take_ui_delta()／
+                 take_confirm()／take_back()／take_home()
                           │ nc_ui_adjust(±1)／nc_ui_confirm()／nc_ui_exit()／nc_ui_home()
                           ▼
                   LVGL 語意層（focus／slider edit／CP 模式輪）→ invalidate → 重繪
   ```
 
-  · 真硬件同網頁／NC4 注入**寫入同一組記錄**（`virt_delta`／`confirm_hit`／`back_hit`），
-    UI 分唔到；`status display.input.virt` 只係帳面用（例如今次上板靠 `virt=0` 證明係手轉）。
-  · `take_delta()` 係「讀硬件 count 再減上次快照」，唔係逐個 event queue；UI 慢幾拍都唔會漏步
-    （只會合併成一個較大的 delta，loop 用 `while` 逐格餵 `nc_ui_adjust`）。
+  · 真硬件經 trigger_task → nctx/hw_action 後，同網頁／NC4 注入**入同一 UI event queue**
+    （`virt_delta`／`confirm_hit`／`back_hit`／`home_hit`），UI 分唔到。
+    `status display.input.virt` 而家係「經 buffer 注入」累計（包括 trigger 轉發嘅 hardware），
+    唔再係「virtual vs 手轉」嘅證據。
+  · `take_hw_delta()` 係 trigger_task 讀硬件 count 再減上次快照；UI 的 `take_ui_delta()`
+    讀 buffer 返嚟嘅 queue。UI 慢幾拍只會合併成較大 delta，loop 用 `while` 逐格餵
+    `nc_ui_adjust`。nctx 滿時 trigger_task 留住 pending 下 loop 重試，唔靜默丟。
+  · `trigger_task` core0，同 nctx 的 decode0 同核（`nc4_bus_local_send` kick 唔可以跨核；
+    上板 `net.bus[nctx].remote=0`）。按鍵短按用 0x1401 VBTN；長按 back 用新 label `enc_home`。
   · `pos`＝累計 detent 步數（UI 已 consume 的），`edges`＝`|count|` 絕對活動量（含機械彈跳），
     兩者語義唔同。
   · **超出「範圍」點算？分三層**：
     ① 硬件：PCNT 有 ±32000 上限，但 overflow 補償後對外係**單調位置（唔會歸零／跳）**；
     ② driver：`pos` 係 int32 累計、無界（理論上 ~2^31 counts ≈ 5.4 億格才需要理）；
-    ③ UI：真正嘅範圍語意由 UI 決定 —— focus／list 用 `% n` **環形捲動**
-    （`nc_ui_focus_next`，捲到最尾會返最頭並 scroll into view）、slider edit
+    ③ UI：真正嘅範圍語意由 UI 決定 —— focus／list **clamp 喺首尾**
+    （`nc_ui_focus_next`，最頂再上／最底再落都停住並 scroll into view）、slider edit
     **clamp** 0–100、CP 亮度 **clamp** 0–31、CP 模式輪 `% n` 環形。
     只有 reboot／driver reinstall（install 時 `memset`）會將 `pos` 歸零；冇 NC4 reset
     指令，虛擬注入只係加／減 delta。所以「重設」唔係處理超界嘅手段，範圍由 widget 決定。

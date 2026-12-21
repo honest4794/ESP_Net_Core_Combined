@@ -24,21 +24,24 @@
 | 旋鈕 | A=41／B=42、confirm=9、back=8；**PCNT 硬件正交解碼**（phases=4／steps=4／filter 1 µs，2026-12-14）＋software fallback＋長按 700 ms |
 | 顯示路徑 | LVGL flush → tile ring（3 格）→ stage 鏈 → `display_renderer` → SPI |
 
-## 2. 11 頁（`firmware/components/ui/lvgl/pages/`，全部可 FAT 熱載入）
+## 2. 10 頁（`firmware/components/ui/lvgl/pages/`，全部可 FAT 熱載入）
+
+> 2026-12-18 用家定案：`control_panel`（控制面板）併入 `pixel_controller`（Pixel 控制、category pixel）；
+> `category` 刪除；**`launcher`（主頁／網頁叫 home）保留** → **12→10 頁**（launcher＋pixel 4／network 3／system 2）。
+> `ui.json.start=launcher`。見 status §7.802–§7.803。
 
 | # | page id | 標題 | 內容／資料 |
 |---|---|---|---|
-| 0 | `launcher` | 首頁 | `ui.pages` list 自動生成（加頁自動出現；list 可滾動） |
-| 1 | `settings` | 系統設定 | Wi-Fi switch、hostname／fw／IDF／MAC、切換主題、OSD 顯示 |
-| 2 | `control_panel` | 控制面板 | 亮度 slider（真 LEDC PWM＋NVS）、節拍／開機／heap |
-| 3 | `pixel_controller` | Pixel 控制 | `pixel.modes` list（子系統未編，誠實標示） |
-| 4 | `pixel_lab_rgb` | PixelLab RGB | 設計版／未啟用 |
-| 5 | `pixel_lab_apa` | PixelLab APA | 設計版／未啟用 |
-| 6 | `pixel_lab_pca` | PixelLab PWM | 設計版／未啟用 |
-| 7 | `now_setting` | ESP-NOW 設定 | 設計版／未啟用 |
-| 8 | `remote` | 遠端遙控 | 設計版；link 數由 `net.links` 顯示 |
-| 9 | `ports` | 線路／路由 | **真 config**：`nc4.links`＋`nc4.routes` list |
-| 10 | `system` | 系統狀態 | **即時 chart**：free heap 歷史＋節拍／開機秒 |
+| 0 | `launcher` | 控制台（主頁／home） | `ui.pages` list 自動生成（hidden，唔計自己）；9 行可選 |
+| 1 | `pixel_controller` | Pixel 控制 | 原 control_panel 兩層操作：模式輪／亮度／計時卡（46 widgets） |
+| 2 | `pixel_lab_rgb` | PixelLab RGB | 設計版／未啟用 |
+| 3 | `pixel_lab_apa` | PixelLab APA | 設計版／未啟用 |
+| 4 | `pixel_lab_pca` | PixelLab PWM | 設計版／未啟用 |
+| 5 | `now_setting` | ESP-NOW 設定 | 設計版／未啟用 |
+| 6 | `remote` | 遠端遙控 | 設計版；link 數由 `net.links` 顯示 |
+| 7 | `ports` | 線路／路由 | **真 config**：`nc4.links`＋`nc4.routes` list |
+| 8 | `settings` | 系統設定 | Wi-Fi switch、hostname／fw／IDF／MAC、切換主題、OSD 顯示 |
+| 9 | `system` | 系統狀態 | **即時 chart**：free heap 歷史＋節拍／開機秒 |
 
 ## 3. Widget／binding 能力
 

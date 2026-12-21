@@ -133,6 +133,12 @@ static const lv_font_t *font_of(const char *role)
     if (strcmp(role, "icon") == 0) return font_icon;
     /* 同 JS canvas 一致：numS 用 12 px 細字，其餘數字用 16 px（真機 .bin 有 ASCII）。 */
     if (strcmp(role, "numS") == 0) return font_zh_s ? font_zh_s : font_zh;
+#if defined(LV_FONT_MONTSERRAT_22) && LV_FONT_MONTSERRAT_22
+    if (strcmp(role, "numL") == 0) return &lv_font_montserrat_22;
+#endif
+#if defined(LV_FONT_MONTSERRAT_48) && LV_FONT_MONTSERRAT_48
+    if (strcmp(role, "numXL") == 0) return &lv_font_montserrat_48;
+#endif
     return font_zh;
 }
 
@@ -980,6 +986,21 @@ SIM_API void sim_back(void)
 {
     if (s_generic) generic_back();
     else control_back();
+}
+
+/* WebMaster 的 JS flow 控制「區塊 → 入去調整」兩層操作：
+ * 焦點框由真 LVGL 畫，但非 slider 的 item 冇 s_edit；JS 入／出 editing
+ * 時叫呢個 export，令框由綠轉琥珀（或者退出時還原），而唔使改 nav 結構。
+ * 只影響通用 interpreter 的焦點框，唔會改任何 value 或 postMessage。 */
+SIM_API void sim_set_edit(int on)
+{
+    if (!s_generic || s_nav_n <= 0) return;
+    s_edit = on ? 1 : 0;
+    if (s_nav_idx < 0) s_nav_idx = 0;
+    if (s_nav_idx >= s_nav_n) s_nav_idx = s_nav_n - 1;
+    lv_obj_t *o = s_nav[s_nav_idx];
+    scroll_into_view(o);
+    place_frame_around(o, s_edit != 0, true);
 }
 
 SIM_API int sim_debug(void)

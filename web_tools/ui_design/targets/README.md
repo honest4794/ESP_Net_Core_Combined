@@ -45,23 +45,32 @@ WebMaster「LVGL」view 的左右兩邊都跟住**同一個設計項目**：
   `fw.nav` 列定 focus 次序；`on_press` 的 action 會 `postMessage` 返 WebMaster
   （`page.enter`＝換頁／左右一齊切＋寫 URL；其他 action＝JS toast／狀態）。
   復現頁仍只可以寫 wasm 畫得到的類型（`obj`／`label`／`slider`／`bar`）。
-- **scroll 容器＋focus 色**：`obj` 加 `"scroll": true`＝可捲 viewport（子座標係內容
-  座標；wasm 會 clip＋跟 focus 自動捲）。doc 頂層 `"focus_color": "0x3DDC97"` 指定
-  選定框顏色（唔寫＝theme primary）。
+- **scroll 容器**：`obj` 加 `"scroll": true`＝可捲 viewport（子座標係內容
+  座標；wasm 會 clip＋跟 focus 自動捲）。
+- **分層操作**：`nav` 只列第一層「區塊」（清單容器、數值區、掣）。可編輯區塊
+  confirm 入第二層（wasm `sim_set_edit` 將焦點框轉琥珀），旋鈕改值／搬清單游標，
+  再 confirm 或 back 收返第一層；第一層 back 才返上一頁。`79-lvgl.js` 有
+  `now_setting`／`remote`／`pixel_lab_pca` 三組 flow；RGB／APA 跟舊 `SimplePage`
+  係轉動即套用。詳見 `docs/02_guides/lvgl-studio.md` §3.2。
 
 ## 寫復現 JSON 的四個硬限制（用真 LVGL wasm 就要知）
 
 1. **顏色只認 hex**：`"bg": "0x07080C"`（可 8 位帶 alpha `0xRRGGBBAA`）。`wasm` 唔會
    resolve theme token（`"bg"`／`"text"`），寫 token 會變成默認色。
 2. **字型只有兩級中文**：`zh`＝`zh_hant_16.bin`（cmap 1213）、`zh_s`＝`zh_hant_12.bin`
-   （**只有 221 個字**）；數字用 `numS/numM/numL/numXL`（montserrat）。`zh_s` 冇的字
+   （**只有 224 個字**）；數字用 `numS/numM/numL/numXL`（montserrat）。`zh_s` 冇的字
    （例如「連續競價」「時鐘」「手動順序」）要改用 `zh`，或者會畫空白。
+   目前 wasm 的 `numS`＝12px；`numL`＝22px；`numXL`＝48px Montserrat（要 build 開
+   `LV_FONT_MONTSERRAT_22`／`_48`，冇開 fallback `zh`；只限 ASCII）。PWM H 版的
+   選中 channel 大字就是用 `numXL`。
 3. **真 LVGL wasm 只建 `obj`／`label`／`slider`／`bar`**（＋`scroll` 容器）：
    `list`／`switch`／`chart`／`icon` 唔會出現喺真 LVGL 模擬器（右邊 HTML 設計仍可
    見到）。復現稿想模擬器完整重現就要用呢四類砌（例如用 obj＋label 砌行）。
-4. `control_panel` 頁係**專用 harness**（輪式模式／亮度／焦點框）；其他頁係通用
-   interpreter（`doc.nav` focus、`on_press` action、scroll）。舊 ashare 稿用 0×0
-   離屏 `mode_card` 收細殘留焦點框嘅做法，喺新 interpreter 已冇需要，但留住無害。
+4. `pixel_controller`（wasm 內部舊名 `control_panel`）係**專用 harness**（輪式模式／
+   亮度／焦點框）；WebMaster 會寫一份 `control_panel.json` 別名再載入，唔使重 build
+   wasm。其他頁係通用 interpreter（`doc.nav` focus、`on_press` action、scroll）。
+   設定／ESP-NOW／remote／PixelLab 嘅操作流程 handler 住 `79-lvgl.js`，只影響左邊
+   模擬器、唔寫 firmware。
 
 ## 寫稿與版本
 

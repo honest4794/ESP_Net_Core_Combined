@@ -19,7 +19,9 @@
 #include "esp_mac.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "nvs.h"
 #include "nc_cfg.h"
+#include "nc4_espnow.h"
 #include "nc_ui_pages_gen.h"
 #include "nc_ui_registry.h"
 #include "nc_clock.h"
@@ -172,6 +174,20 @@ static bool key_str(const char *key, char *out, size_t cap)
         snprintf(out, cap, "%u", (unsigned)s_pixel_bright);
         return true;
     }
+    if (strcmp(key, "node.master") == 0) {
+        uint16_t master = 0xFFFF;
+        nvs_handle_t h;
+        if (nvs_open("node", NVS_READONLY, &h) == ESP_OK) {
+            (void)nvs_get_u16(h, "master_cid", &master);
+            nvs_close(h);
+        }
+        if (master == 0xFFFF || master == 0) {
+            snprintf(out, cap, "—");
+        } else {
+            snprintf(out, cap, "0x%04X", (unsigned)master);
+        }
+        return true;
+    }
     const nc_system_cfg_t *sys = nc_cfg_system();
     if (strcmp(key, "net.links") == 0) {
         snprintf(out, cap, "%u", sys ? (unsigned)sys->n_links : 0u);
@@ -179,8 +195,16 @@ static bool key_str(const char *key, char *out, size_t cap)
     }
     // 本 project（Control-Panel-F 正式項目）未編 pixel／ESP-NOW／PCA9685 子系統；
     // 頁面可以老實顯示「未啟用」，唔會造假數據。
-    if (strcmp(key, "pixel.available") == 0 || strcmp(key, "now.available") == 0 ||
-        strcmp(key, "pca.available") == 0 || strcmp(key, "remote.available") == 0) {
+    if (strcmp(key, "remote.available") == 0) {
+        snprintf(out, cap, "%d", nc4_espnow_ready() ? 1 : 0);
+        return true;
+    }
+    if (strcmp(key, "now.available") == 0) {
+        // ESP-NOW 設定頁：module 起咗就有真狀態（enabled/channel/peers）可讀。
+        snprintf(out, cap, "%d", nc4_espnow_ready() ? 1 : 0);
+        return true;
+    }
+    if (strcmp(key, "pixel.available") == 0 || strcmp(key, "pca.available") == 0) {
         snprintf(out, cap, "0");
         return true;
     }
@@ -219,7 +243,7 @@ bool nc_ui_key_bool(const char *key, bool *out)
 static const char *const k_keys[] = {
     "sys.fw", "sys.idf", "sys.heap", "sys.uptime", "sys.frame_ms",
     "dev.id", "dev.mac",
-    "net.wifi.enable", "net.wifi.ssid", "net.hostname", "net.links",
+    "net.wifi.enable", "net.wifi.ssid", "net.hostname", "net.links", "node.master",
     "ui.page", "ui.pages.count", "ui.categories.count", "ui.category.title", "disp.brightness",
     "pixel.brightness",
     "pixel.available", "now.available", "pca.available", "remote.available",
@@ -417,6 +441,7 @@ static void act_wifi_toggle(const char *arg)
     s_wifi_override = true;
     s_wifi_enable = s_wifi_enable ? 0 : 1;
     s_events++;
+    nc_ui_flow_wifi_sync();
     ESP_LOGI(TAG, "action wifi.toggle → %d（示範；本 project 冇編 Wi-Fi，只改 UI 值）",
              s_wifi_enable);
 }
@@ -646,6 +671,139 @@ static void act_page_back(const char *arg)
     }
 }
 
+static void act_flow_now_toggle_enable(const char *arg)
+{
+    if (!nc_ui_flow_action("now.toggle_enable", arg)) {
+        ESP_LOGW(TAG, "action now.toggle_enable：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_channel_step(const char *arg)
+{
+    if (!nc_ui_flow_action("now.channel_step", arg)) {
+        ESP_LOGW(TAG, "action now.channel_step：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_toggle_encrypt(const char *arg)
+{
+    if (!nc_ui_flow_action("now.toggle_encrypt", arg)) {
+        ESP_LOGW(TAG, "action now.toggle_encrypt：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_pick_opt(const char *arg)
+{
+    if (!nc_ui_flow_action("now.pick_opt", arg)) {
+        ESP_LOGW(TAG, "action now.pick_opt：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_select_ff(const char *arg)
+{
+    if (!nc_ui_flow_action("now.select_ff", arg)) {
+        ESP_LOGW(TAG, "action now.select_ff：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_scan(const char *arg)
+{
+    if (!nc_ui_flow_action("now.scan", arg)) {
+        ESP_LOGW(TAG, "action now.scan：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_add(const char *arg)
+{
+    if (!nc_ui_flow_action("now.add", arg)) {
+        ESP_LOGW(TAG, "action now.add：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_remove(const char *arg)
+{
+    if (!nc_ui_flow_action("now.remove", arg)) {
+        ESP_LOGW(TAG, "action now.remove：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_apply(const char *arg)
+{
+    if (!nc_ui_flow_action("now.apply", arg)) {
+        ESP_LOGW(TAG, "action now.apply：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_now_clear(const char *arg)
+{
+    if (!nc_ui_flow_action("now.clear", arg)) {
+        ESP_LOGW(TAG, "action now.clear：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_pick(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.pick", arg)) {
+        ESP_LOGW(TAG, "action remote.pick：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_scan(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.scan", arg)) {
+        ESP_LOGW(TAG, "action remote.scan：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_bind(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.bind", arg)) {
+        ESP_LOGW(TAG, "action remote.bind：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_unbind(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.unbind", arg)) {
+        ESP_LOGW(TAG, "action remote.unbind：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_fetch_list(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.fetch_list", arg)) {
+        ESP_LOGW(TAG, "action remote.fetch_list：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_remote_fetch_details(const char *arg)
+{
+    if (!nc_ui_flow_action("remote.fetch_details", arg)) {
+        ESP_LOGW(TAG, "action remote.fetch_details：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_pca_pick(const char *arg)
+{
+    if (!nc_ui_flow_action("pca.pick", arg)) {
+        ESP_LOGW(TAG, "action pca.pick：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_pca_scan(const char *arg)
+{
+    if (!nc_ui_flow_action("pca.scan", arg)) {
+        ESP_LOGW(TAG, "action pca.scan：UI flow 未接（介面保留）");
+    }
+}
+
+static void act_flow_lab_commit(const char *arg)
+{
+    if (!nc_ui_flow_action("lab.commit", arg)) {
+        ESP_LOGW(TAG, "action lab.commit：UI flow 未接（介面保留）");
+    }
+}
+
 static const ui_action_t k_actions[] = {
     { "wifi.toggle", act_wifi_toggle },
     { "ui.reload",   act_ui_reload },
@@ -668,6 +826,25 @@ static const ui_action_t k_actions[] = {
     { "ui.back",     act_ui_back },
     { "brightness.set", act_brightness_set },
     { "pixel.brightness.set", act_pixel_brightness_set },
+    { "now.toggle_enable", act_flow_now_toggle_enable },
+    { "now.channel_step", act_flow_now_channel_step },
+    { "now.toggle_encrypt", act_flow_now_toggle_encrypt },
+    { "now.pick_opt", act_flow_now_pick_opt },
+    { "now.select_ff", act_flow_now_select_ff },
+    { "now.scan", act_flow_now_scan },
+    { "now.add", act_flow_now_add },
+    { "now.remove", act_flow_now_remove },
+    { "now.apply", act_flow_now_apply },
+    { "now.clear", act_flow_now_clear },
+    { "remote.pick", act_flow_remote_pick },
+    { "remote.scan", act_flow_remote_scan },
+    { "remote.bind", act_flow_remote_bind },
+    { "remote.unbind", act_flow_remote_unbind },
+    { "remote.fetch_list", act_flow_remote_fetch_list },
+    { "remote.fetch_details", act_flow_remote_fetch_details },
+    { "pca.pick", act_flow_pca_pick },
+    { "pca.scan", act_flow_pca_scan },
+    { "lab.commit", act_flow_lab_commit },
 };
 
 int nc_ui_action_find(const char *name)

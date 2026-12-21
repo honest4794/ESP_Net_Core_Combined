@@ -1,14 +1,15 @@
 # 真 LVGL WebAssembly 模擬器（左 pane）
 
-`web_tools/webmaster/static/wasm/lvgl/` 係 build 產物（`index_20261209e.{html,js,wasm,data}`），
+`web_tools/webmaster/static/wasm/lvgl/` 係 build 產物（`index_20261220c.{html,js,wasm,data}`），
 由 **LVGL v9.6.0** ＋ 官方 `lvgl/lv_web_emscripten` 的 CMake 結構 ＋ 本目錄的
-`sim_main.c`／`CMakeLists.txt`／`shell.html` 編成（emsdk **7.0.4**、LVGL 9.6）。
+`sim_main.c`／`CMakeLists.txt`／`shell.html` 編成（2026-12-20 用本機 emsdk **7.0.3** 的
+`emcc` 重建；之前記錄用 7.0.4；LVGL 9.6）。
 
-> **本機 build 沙盒**：Windows 當時用嘅 emsdk 7.0.4／`lv_web`／`emcache`／log 全部喺
-> **`web_tools/wasm/wb/`**（gitignored，~2.4 GB；唔參與 runtime、唔入 build）。
-> 2026-12-17 由 repo 根 `wb/` 搬入嚟（工具嘅嘢收喺工具入面）；入面嘅 `build_sim.bat`／
-> `rebuild_sim.bat` 已經改咗路徑。如果唔重建 wasm，可以成個 `wb/` 刪走；
-> 要重建就照下面「重建」步驟 fresh install 亦得。
+> **2026-12-20 重建環境**：`~/emsdk`（emcc 7.0.3）＋ lv_web_emscripten 的 CMake 結構
+> ＋ repo 內 `firmware/managed_components/lvgl__lvgl`（9.6.0）；build dir／`EM_CACHE`／
+> `lv_conf.h` 住 `.devtmp/wasm_rebuild/`（gitignored，唔入 commit）。`EM_CACHE` 要指去
+> 可寫目錄（否則 emscripten cache 喺 `~/emsdk` 會 permission denied）。之前嘅
+> `web_tools/wasm/wb/` 已唔存在；要重建可以照下面 fresh install 亦得。
 
 ## 現況（2026-12-09 重寫）
 
@@ -20,6 +21,12 @@
     會自動捲（`lv_obj_set_y`）。主頁 7 行選單就係咁。
   - **focus 由 `doc.nav` 次序決定**；焦點框係 `lv_layer_top()` 上嘅綠色（編輯中琥珀）
     圓角框。`sim_debug()` 回 `(bright<<8)|edit`。
+  - **分層操作（2026-12-20）**：通用 interpreter 仍負責 focus／scroll／on_press；
+    non-slider 的「入區塊／清單 editing」由 `79-lvgl.js` 的 flow state machine +
+    `sim_set_edit(1/0)` export 控制琥珀框。`now_setting` 兩張表、`remote` 節點清單、
+    `pixel_lab_pca` 的目標／通道／輸出區都有第一層（區塊）→ confirm 入第二層（琥珀框）
+    → 旋鈕改 → confirm/back 收返第一層；`pixel_controller` 仍用 control harness。
+    RGB／APA 依舊 `SimplePage` 保留「轉動即套用」；confirm 只係冪等確認（唔再 +1）。
   - 確認／返回唔再由 wasm 自己換頁：`on_press` 的 action 用
     `postMessage({type:'dsh-lvgl', kind:'action', action, arg})` 交給 WebMaster；
     `kind:'focus'` 就上報焦點 index/count/id（footer 用）。
@@ -30,6 +37,8 @@
       （history 上一頁）。
   - **control_panel 頁保留舊 harness**：輪式模式（上下行、綠點、1/4、roll 動畫）、
     亮度 slider＋31 格 segments、兩段式確認／返回（同 firmware 操作一致）。
+    `pixel_controller` 改名後由 `79-lvgl.js` 的 `WASM_HARNESS_ALIAS` 寫一份
+    `control_panel.json` 別名載入；未重 build wasm 前唔好拆走呢個映射。
   - 其他頁全部有真 LVGL 焦點／scroll／四操作，唔再係靜態畫面。
 - **動畫**：焦點框呼吸光環（border opacity 140↔255、700 ms 來回）＋換焦點
   260 ms ease-out-back 滑動；control_panel 模式輪 190 ms roll（前／中／後 label＋
@@ -56,7 +65,7 @@
 ## 重建（macOS／Linux／Windows 都可以）
 
 ```bash
-# 1) emsdk（2026-12 用 7.0.4）
+# 1) emsdk（2026-12 用 7.0.3／7.0.4 都得；今次用 7.0.3）
 git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 cd ~/emsdk && ./emsdk install latest && ./emsdk activate latest && source ./emsdk_env.sh
 
@@ -70,12 +79,14 @@ cp <repo>/web_tools/wasm/shell.html .
 cp <repo>/web_tools/wasm/sim_main.c .
 cp <repo>/web_tools/wasm/cJSON.c <repo>/web_tools/wasm/cJSON.h .
 
-# 3) lv_conf.h：由 LVGL 9.6 的 lv_conf_template.h 複製，改 5 個 define
+# 3) lv_conf.h：由 LVGL 9.6 的 lv_conf_template.h 複製，改下面幾個 define
 #    #if 0 → #if 1（啟用內容）
 #    LV_MEM_SIZE 262144
 #    LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888
 #    LV_USE_SDL 1
 #    LV_USE_FS_MEMFS 1 ＋ LV_FS_MEMFS_LETTER 65（'A'）← 必須！
+#    LV_FONT_MONTSERRAT_22 1 ← 22px 數字（`font:"numL"`；冇開就 fallback zh）
+#    LV_FONT_MONTSERRAT_48 1 ← PWM H 版選中 channel 大字（`font:"numXL"`；冇開就 fallback zh）
 #    （LV_USE_LOG／LOTTIE／VECTOR_GRAPHIC／THORVG 保持 0；不用 thorvg target）
 #    ⚠️ 少了 MEMFS，lv_binfont_create_ex(buffer) 會直接 return NULL，
 #       中文會全部變方格（LVGL fallback font 冇 CJK）；見下面「已知陷阱」。
@@ -92,17 +103,21 @@ emcmake cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release \
   -DLV_FETCH_DEPENDENCIES=OFF
 cmake --build build -j4
 
-# 6) 版本化輸出（CMake OUTPUT_NAME 已經係 index_20261209e）→ 複製去 WebMaster
-cp build/index_20261209e.{html,js,wasm,data} <repo>/web_tools/webmaster/static/wasm/lvgl/
+# 6) 版本化輸出（CMake OUTPUT_NAME 已經係 index_20261220c）→ 複製去 WebMaster
+cp build/index_20261220c.{html,js,wasm,data} <repo>/web_tools/webmaster/static/wasm/lvgl/
 ```
 
+- 2026-12-20 實際 build：`emcmake cmake -S . -B build -G Ninja`（macOS）；
+  如 link 時 emscripten cache 唔可寫，先 `export EM_CACHE=<repo>/.devtmp/emcache`。
+  2026-12-20 PWM H rebuild 後 `.data` 183,141 B／`.js` 185,024 B／`.wasm` 1,239,759 B
+  （再開 M48 後 +85,767 B；wasm sha256 `99124d7…`）。
 - **檔名一定要版本化**（`index_<date><rev>.*`）＋同步改
   `static/js/79-lvgl.js` 的 `WASM_SRC`、`static/index.html` 的 script version；
   瀏覽器 cache 舊 js 配新 wasm 會 abort（症狀：左 pane 空白）。
 - 改了 export 清單（`EXPORTED_FUNCTIONS`）或 `EXPORTED_RUNTIME_METHODS` 要同步
   `CMakeLists.txt`：WebMaster 需要 `ccall`、`cwrap`、`UTF8ToString`、
   `FS_createDataFile`、`FS_createPath`、`FS_unlink` 同
-  `_sim_load_page/_sim_rotary/_sim_confirm/_sim_back/_sim_debug`（另有
+  `_sim_load_page/_sim_rotary/_sim_confirm/_sim_back/_sim_set_edit/_sim_debug`（另有
   `_sim_frame_info` 同 `_sim_font_info` 做除錯：回報焦點框座標／nav 狀態／
   字型載入同字形覆蓋，WebMaster 正常操作唔用）。
 - 真 LVGL **只建** `obj`／`label`／`slider`／`bar`；`list`／`switch`／`chart`／

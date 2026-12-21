@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · PixelLab APA</title>
+<style>
+  .target .tlen{font-size:9px;color:#8b95a8;margin-left:auto}
+  html,body{margin:0;width:320px;height:240px;overflow:hidden}
+  *{box-sizing:border-box}
+  body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#07080c;color:#e9eef7}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+  .glass{background:#121722cc;border:1px solid #ffffff14;border-radius:12px;box-shadow:0 10px 26px -16px #000}
+  .abs{position:absolute}
+  .bg{position:absolute;inset:0;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c}
+  .title{position:absolute;left:12px;top:3px;font-size:14.5px;font-weight:700}
+  .badge{position:absolute;left:256px;top:4px;width:52px;height:20px;border-radius:10px;display:grid;place-items:center;font-size:8.5px;color:#b18cff;background:#b18cff29;border:1px solid #b18cff66}
+  .subtitle{position:absolute;left:12px;top:23px;font-size:8.5px;color:#8b95a8}
+  .left{position:absolute;left:12px;top:42px;width:104px;height:168px}
+  .right{position:absolute;left:124px;top:42px;width:184px;height:168px}
+  .rail{position:absolute;left:0;top:2px;width:3px;height:164px;border-radius:2px;background:#b18cff;opacity:.67}
+  .cap{position:absolute;left:8px;top:5px;font-size:9px;color:#8b95a8}
+  .cap2{position:absolute;left:10px;top:5px;font-size:9px;color:#8b95a8}
+  .io{position:absolute;left:150px;top:5px;font-size:9px;color:#8b95a8}
+  .targets{position:absolute;left:4px;top:24px;width:96px;display:flex;flex-direction:column;gap:4px}
+  .target{height:28px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-size:10.5px;white-space:nowrap;color:#e9eef7}
+  .target.on{background:#b18cff33;border:1px solid #b18cff99;color:#b18cff}
+  .apply{position:absolute;left:6px;top:132px;width:92px;height:28px;border:1px solid #b18cff66;border-radius:10px;background:#b18cff1a;color:#b18cff;font-size:14px;display:grid;place-items:center}
+  .h-read{position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center;align-items:baseline;gap:8px}
+  .h-num{font-size:48px;line-height:56px;font-weight:700;color:#b18cff;letter-spacing:-2px}
+  .h-rule{position:absolute;left:16px;top:100px;width:152px;height:1px;background:#ffffff12}
+  .bar-lab{position:absolute;top:135px;font-size:9px;color:#8b95a8}
+  .track{position:absolute;top:149px;width:72px;height:4px;border-radius:2px;background:#1f242c;overflow:hidden}
+  .track i{display:block;height:100%;width:0%;border-radius:2px;background:#b18cff}
+</style></head><body>
+<div class="bg"></div>
+<div class="title">PixelLab APA</div>
+<div class="badge">待機</div>
+<div class="subtitle mono">APA102 · 16 × 300 · 2 路線</div>
+<div class="glass left">
+  <div class="cap">目標</div>
+  <div data-nav class="targets"><div class="target on mono">SPI0<span class="tlen mono">300</span></div><div class="target mono">SPI1<span class="tlen mono">300</span></div></div>
+  <div data-nav class="apply">套用</div>
+</div>
+<div class="glass right">
+  <div class="rail"></div>
+  <div class="cap2">選取 INDEX</div><div class="io">IO —</div>
+  <div class="h-read"><span class="h-num mono">000</span></div>
+  <div class="h-rule"></div>
+  <div data-nav class="abs" style="left:4px;top:22px;width:176px;height:110px"></div>
+  <div class="bar-lab" style="left:12px">呼吸</div>
+  <div class="bar-lab" style="left:100px">選中</div>
+  <div class="track" style="left:12px"><i></i></div>
+  <div class="track" style="left:100px"><i></i></div>
+</div>
+</body></html>

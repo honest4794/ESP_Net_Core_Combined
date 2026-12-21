@@ -16,6 +16,7 @@
 
 static const char *TAG = "nc4_bus";
 static nc4_bus_handle_t s_local_bus;
+static nc4_bus_handle_t s_outbound_bus;
 
 #define DEFAULT_READ_CHUNK      256
 #define DEFAULT_BUDGET_PER_PASS 8
@@ -292,6 +293,11 @@ void nc4_bus_set_local(nc4_bus_handle_t bus)
     s_local_bus = bus;
 }
 
+void nc4_bus_set_outbound(nc4_bus_handle_t bus)
+{
+    s_outbound_bus = bus;
+}
+
 // UI／action 的本機指令入口：pack 成 NC4 幀 → nctx bus（PUSH）。
 // 只做 transport，不執行 handler；實際 decode 喺 bus 所屬核。
 esp_err_t nc4_bus_local_send(uint16_t cmd, const uint8_t *payload, size_t len)
@@ -310,6 +316,32 @@ esp_err_t nc4_bus_local_send(uint16_t cmd, const uint8_t *payload, size_t len)
     const esp_err_t e = nc4_bus_push(s_local_bus, frame, (size_t)n);
     if (e == ESP_OK) {
         nc4_bus_kick(s_local_bus);
+    }
+    return e;
+}
+
+// 本機→外：同 local_send 一樣 pack 幀，但 addr 由 caller 定（peer cid）。
+// route（outbound）決定出口；無 route／唔夠 buffer → 明示 error（唔靜靜丟）。
+esp_err_t nc4_bus_outbound_send(uint16_t addr, uint16_t cmd,
+                                const uint8_t *payload, size_t len)
+{
+    if (s_outbound_bus == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (len > 256) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    if (addr == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    uint8_t frame[300];
+    const int n = nc4_pack_into(frame, sizeof(frame), cmd, addr, payload, len);
+    if (n <= 0) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    const esp_err_t e = nc4_bus_push(s_outbound_bus, frame, (size_t)n);
+    if (e == ESP_OK) {
+        nc4_bus_kick(s_outbound_bus);
     }
     return e;
 }

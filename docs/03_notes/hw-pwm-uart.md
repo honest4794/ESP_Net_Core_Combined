@@ -42,7 +42,7 @@
 
 - `main.c` 的 `gpio_boot()` 在 B05 讀 `nc_cfg_hardware()->pin[]`，逐支 `gpio_config`，
   設 output initial 或 input pull（B05 跑喺 main task，唔使另開 owner task）。
-- 舊 `hw_gpio` 嘅 snapshot／`0xF036 HW_SNAP` 已移除；`trigger_task` 第一版唔會讀 GPIO。
+- 舊 `hw_gpio` 嘅 snapshot／`0xF036 HW_SNAP` 已移除；2026-12-20 起 `trigger_task` 讀 ENC GPIO 作為第一個 input source（經 nctx 0x1401），未做通用 rule table／其他 GPIO source。
 - 已被 SD／PWM／UART claim 的腳位會拒絕（`nc_hw_pin_claimed_by_other`）。
 
 ### PWM（LEDC）

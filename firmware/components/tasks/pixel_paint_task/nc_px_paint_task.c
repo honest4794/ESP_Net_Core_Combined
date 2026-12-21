@@ -1853,6 +1853,14 @@ static void content_loop(void *arg)
                 nc_content_apply_done(ok, (uint16_t)s_plan_gen, s_content.steps_total);
                 if (!ok) {
                     content_set_fallback("plan 冇有效 job");
+                } else {
+                    // 開機路徑 content_start_pipeline() 一早 set paint_ready=true；
+                    // 但 auto-reload（upload 完 / tree 變）成功 apply 之後從來冇
+                    // set 返。若開機嗰輪 layout 失敗（paint_ready=false），之後
+                    // reload 成功 → nc_content_tick 仍然 forever early-return：
+                    // 唔處理 0x3105 pending、唔處理圈尾 → 0x3103 卡 elapsed=total。
+                    // 成功 apply 就代表 ring/canvas+plan ready；設返 true。
+                    nc_content_note_paint_ready(true);
                 }
             } else if (req.kind == NC_CONTENT_REQ_RESTART) {
                 content_restart_current();

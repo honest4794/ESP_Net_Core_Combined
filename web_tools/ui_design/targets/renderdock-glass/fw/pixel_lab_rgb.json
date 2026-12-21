@@ -1,0 +1,452 @@
+{
+  "_comment": "PixelLab RGB（RenderDock glass＝PWM H 版型＋目標）— 左卡目標用總線：GPIO 1／GPIO 2／GPIO 3（LED 長度 600）；右卡 INDEX 000.. 為該總線 LED 位置、/ 600 並有位置軌；底部呼吸／選中 bars，無 %。",
+  "version": 1,
+  "focus_color": "0x3DDC97",
+  "meta": {
+    "id": "pixel_lab_rgb",
+    "title": "PixelLab RGB",
+    "icon": "lightbulb",
+    "desc": "WS2812 實驗",
+    "order": 3,
+    "accent": "0x3DDC97"
+  },
+  "root": {
+    "type": "screen",
+    "style": {
+      "bg": "0x07080C"
+    },
+    "children": [
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x4B3A7D",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 55,
+          "border": 0
+        }
+      },
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x1F7A63",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 40,
+          "border": 0
+        }
+      },
+      {
+        "type": "label",
+        "text": "PixelLab RGB",
+        "x": 12,
+        "y": 5,
+        "font": "zh",
+        "color": "0xE9EEF7"
+      },
+      {
+        "type": "obj",
+        "x": 256,
+        "y": 5,
+        "w": 52,
+        "h": 20,
+        "style": {
+          "bg": "0x3DDC97",
+          "opa": 20,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0x3DDC97",
+          "border_opa": 60
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "待機",
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "align": "center",
+            "id": "lab_status_txt"
+          }
+        ],
+        "id": "lab_badge"
+      },
+      {
+        "type": "label",
+        "text": "WS2812 · 16 × 600 · 3 路線",
+        "x": 12,
+        "y": 25,
+        "font": "zh_s",
+        "color": "0x8B95A8"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 42,
+        "w": 104,
+        "h": 168,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "id": "lab_left_card",
+        "children": [
+          {
+            "type": "label",
+            "text": "目標",
+            "x": 8,
+            "y": 5,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "x": 4,
+            "y": 24,
+            "w": 96,
+            "h": 92,
+            "style": {
+              "bg": "0x000000",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "id": "lab_targets",
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 96,
+                "h": 28,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 20,
+                  "radius": 8,
+                  "border": 1,
+                  "border_color": "0x3DDC97",
+                  "border_opa": 60
+                },
+                "id": "lab_tgt_0",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "GPIO 1",
+                    "id": "lab_tgt_0_txt",
+                    "x": 8,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x3DDC97"
+                  },
+                  {
+                    "type": "label",
+                    "text": "600",
+                    "id": "lab_tgt_0_len",
+                    "x": 68,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x8B95A8"
+                  }
+                ]
+              },
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 32,
+                "w": 96,
+                "h": 28,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 0,
+                  "radius": 8,
+                  "border": 0,
+                  "border_color": "0x3DDC97",
+                  "border_opa": 60
+                },
+                "id": "lab_tgt_1",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "GPIO 2",
+                    "id": "lab_tgt_1_txt",
+                    "x": 8,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0xE9EEF7"
+                  },
+                  {
+                    "type": "label",
+                    "text": "600",
+                    "id": "lab_tgt_1_len",
+                    "x": 68,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x8B95A8"
+                  }
+                ]
+              },
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 64,
+                "w": 96,
+                "h": 28,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 0,
+                  "radius": 8,
+                  "border": 0,
+                  "border_color": "0x3DDC97",
+                  "border_opa": 60
+                },
+                "id": "lab_tgt_2",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "GPIO 3",
+                    "id": "lab_tgt_2_txt",
+                    "x": 8,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0xE9EEF7"
+                  },
+                  {
+                    "type": "label",
+                    "text": "600",
+                    "id": "lab_tgt_2_len",
+                    "x": 68,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0x8B95A8"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 6,
+            "y": 132,
+            "w": 92,
+            "h": 28,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 10,
+              "radius": 10,
+              "border": 1,
+              "border_color": "0x3DDC97",
+              "border_opa": 40
+            },
+            "id": "lab_apply",
+            "on_press": "lab.commit",
+            "children": [
+              {
+                "type": "label",
+                "text": "套用",
+                "id": "lab_apply_lbl",
+                "align": "center",
+                "font": "zh",
+                "color": "0x3DDC97"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "x": 124,
+        "y": 42,
+        "w": 184,
+        "h": 168,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "id": "lab_panel",
+        "children": [
+          {
+            "type": "obj",
+            "x": 0,
+            "y": 2,
+            "w": 3,
+            "h": 164,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 160,
+              "radius": 2,
+              "border": 0
+            }
+          },
+          {
+            "type": "label",
+            "text": "選取 INDEX",
+            "id": "lab_caption_txt",
+            "x": 10,
+            "y": 5,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "IO —",
+            "id": "lab_io_txt",
+            "x": 150,
+            "y": 5,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "000",
+            "id": "lab_index_txt",
+            "align": "center",
+            "dy": -26,
+            "font": "numXL",
+            "color": "0x3DDC97",
+            "dx": 0
+          },
+          {
+            "type": "obj",
+            "x": 16,
+            "y": 100,
+            "w": 152,
+            "h": 1,
+            "style": {
+              "bg": "0xFFFFFF",
+              "opa": 12,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "label",
+            "text": "呼吸",
+            "x": 12,
+            "y": 135,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "選中",
+            "x": 100,
+            "y": 135,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "x": 12,
+            "y": 149,
+            "w": 72,
+            "h": 4,
+            "style": {
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
+              "border": 0
+            },
+            "id": "breath_bar",
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 4,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "lab_breath_fill"
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 100,
+            "y": 149,
+            "w": 72,
+            "h": 4,
+            "style": {
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
+              "border": 0
+            },
+            "id": "sel_bar",
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 4,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                },
+                "id": "lab_sel_fill"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "id": "idx_box",
+        "x": 128,
+        "y": 64,
+        "w": 176,
+        "h": 110,
+        "style": {
+          "bg": "0xFFFFFF",
+          "opa": 0,
+          "border": 0
+        },
+        "on_press": "lab.commit"
+      }
+    ]
+  },
+  "nav": [
+    {
+      "id": "lab_targets",
+      "kind": "row"
+    },
+    {
+      "id": "idx_box",
+      "kind": "row"
+    },
+    {
+      "id": "lab_apply",
+      "kind": "row"
+    }
+  ]
+}

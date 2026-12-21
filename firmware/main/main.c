@@ -95,6 +95,7 @@
 #include "nc4_link.h"
 #include "nc4_defer.h"
 #include "nc4_discovery.h"
+#include "nc4_espnow.h"
 #include "nc4_line_net.h"
 #include "nc_net_lines.h"
 #include "nc_net_raw.h"
@@ -3401,6 +3402,18 @@ static void nc4_discovery_announce(void)
     ESP_LOGI(TAG, "📣 開機公告：cid=0x%04X → %d 條 link（唔等回覆）", (unsigned)s_cid, sent);
 }
 
+// 0x100E IDENTIFY_RSP（主控側）：記 cid＋MAC，畀 remote UI scan 之後有節點清單。
+static void on_identify_rsp(nc4_ctx_t *ctx, const nc4_frame_t *f)
+{
+    (void)ctx;
+    nc4_disc_node_t n;
+    if (!nc4_disc_parse_rsp(f->data, f->len, &n)) return;
+    nc4_espnow_note_identify_rsp(&n, NULL);
+    ESP_LOGI(TAG, "IDENTIFY_RSP：cid=0x%04X role=%u mac=%02X:%02X:%02X:%02X:%02X:%02X",
+             (unsigned)n.cid, (unsigned)n.role,
+             n.mac[0], n.mac[1], n.mac[2], n.mac[3], n.mac[4], n.mac[5]);
+}
+
 typedef struct {
     uint16_t cmd;
     nc4_handler_t fn;
@@ -3414,6 +3427,7 @@ static const nc_action_t s_core_actions[] = {
     { NC4_CMD_SYS_TASK_QUERY,    on_sys_task_query,    "core" },
     { NC4_CMD_SLAVE_ANNOUNCE,    on_slave_announce,    "core" },
     { NC4_CMD_IDENTIFY_REQ,      on_identify_req,      "core" },
+    { NC4_CMD_IDENTIFY_RSP,      on_identify_rsp,      "core" },
 };
 
 // 廣播政策例外（預設 DROP）：只有呢兩條可以喺 FF 下做嘢；
@@ -3421,6 +3435,7 @@ static const nc_action_t s_core_actions[] = {
 static const nc_bcast_rule_t s_core_bcast_rules[] = {
     { NC4_CMD_SLAVE_ANNOUNCE, NC_ACT_BCAST_EXEC_SILENT },
     { NC4_CMD_IDENTIFY_REQ,   NC_ACT_BCAST_REPLY },
+    { NC4_CMD_IDENTIFY_RSP,   NC_ACT_BCAST_EXEC_SILENT },
 };
 NC_ACTION_BCAST_DEF(s_core_bcast_rules);
 
@@ -3582,7 +3597,15 @@ static int router_from_cfg(nc4_route_t *out, int max)
             outs[n_out++] = s;
         }
         if (core == NC4_ROUTE_NONE) {
-            continue;   // 只轉發／丟棄 → 本地冇人要解（forward-only 尚未支援，見 routing.md）
+            // `outbound` 係部機自己產生、要送去外面嘅幀 —— 佢冇 decodeN 都應該
+            // 保留（「本機 → 外」唔需要本地 decoder）。core 只係 router 表的
+            // 欄位，畀 nc4_bus cfg 知 producer 喺邊個核（同 nctx 一樣 = 0）：
+            // outbound 的 entry 只有 link 出口，唔會叫 decoder 做嘢。
+            if (strcmp(row->in, "outbound") == 0 && n_out > 0) {
+                core = nc_core_clamp(0);
+            } else {
+                continue;   // 其他 forward-only 尚未支援，見 routing.md
+            }
         }
         // 名字已喺 struct 裡面（壽命 = 程式執行期），但仍抄入 router 自己的 pool：
         // router 的介面契約是「唔借 caller 的字串」。
@@ -3697,6 +3720,7 @@ static void link_apply_echo(void)
 // 全部沿用，唔會變成第二套規則。
 // 冇 nctx 路由列 = 冇人路由本機幀（連 bus 都唔建，0 B）。
 static nc4_bus_handle_t s_nctx_bus;
+static nc4_bus_handle_t s_outbound_bus;
 
 static nc4_bus_handle_t nctx_bus_setup(void)
 {
@@ -3722,6 +3746,36 @@ static nc4_bus_handle_t nctx_bus_setup(void)
         return NULL;
     }
     ESP_LOGI(TAG, "本機來源 nctx：decode%d、4 槽 × 256 B", core);
+    return h;
+}
+
+// 本機 → 外（routing.md §2.1）。同 nctx 分開：nctx 係「本機 → 自己」，
+// outbound 先用 caller 指定的 addr（peer cid）＋ route 表嘅 link 出口。
+// 以前 outbound 只有一列空 out（冇 transport）—— 而家 ESPNOW 係第一條用佢嘅線。
+static nc4_bus_handle_t outbound_bus_setup(void)
+{
+    const int line_core = nc4_router_core("outbound");
+    if (line_core == NC4_ROUTE_NONE) {
+        ESP_LOGI(TAG, "本機外送 outbound：routes[] 冇 outbound 列 → 唔建立");
+        return NULL;
+    }
+    const int core = decoder_core(nc_core_clamp(line_core));
+    const nc4_bus_cfg_t cfg = {
+        .name = "outbound",
+        .mode = NC4_BUS_PUSH,
+        .core = core,
+        .send = NULL,             // 對方回覆走返佢自己的來源（ESPNOW parser）
+        .rx_ring_size = 256,
+        .rx_slots = 4,
+        .max_frame = 256,
+    };
+    nc4_bus_handle_t h = (nc4_bus_handle_t)0;
+    const esp_err_t e = nc4_bus_add(decoder_for_core(core), &cfg, &h);
+    if (e != ESP_OK) {
+        ESP_LOGE(TAG, "本機外送 outbound 建立失敗：%s", esp_err_to_name(e));
+        return NULL;
+    }
+    ESP_LOGI(TAG, "本機外送 outbound：decode%d、4 槽 × 256 B", core);
     return h;
 }
 
@@ -4185,6 +4239,32 @@ static void cfg_fat_hash_sync(void)
     }
 }
 
+// 2026-12-20：舊 mp_Net-Core 的 PIN.list 將 tft_bl 寫 initial=0，boot 最早期就叫
+// PIN 驅動拉低。新 hardware layer 的 TFT.GPIO.bl 唔經 PIN.list；如果等到
+// render_task on_start 的 nc_tft_install 才第一次設 output，開機最初幾秒 BL 可能
+// 浮高／保持上一輪電平，背光就會喺 init 前即刻亮。呢個 helper 用同一原則：
+// 一讀到 pin 就將輸出 latch 寫 0，再開 output；app_main 先用 build-time 預設做一次，
+// nc_cfg_boot() 讀到實際 hardware.json 後再做一次。
+// 現時 ports/TFT 全部 9 個 descriptor 都係 backlight_active=1（active-high）；
+// 若日後有 active-low panel，要先把 polarity 放入 config 才能做呢個最早關燈。
+static void tft_backlight_early_off(const nc_hardware_cfg_t *hw)
+{
+    if (hw == NULL || !hw->tft.enable || hw->tft.bl < 0 || hw->tft.bl > 48) {
+        return;
+    }
+    const int pin = hw->tft.bl;
+    (void)gpio_set_level((gpio_num_t)pin, 0);   // 先寫 latch，先唔好開 output
+    const gpio_config_t io = {
+        .pin_bit_mask = (1ULL << pin),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    (void)gpio_config(&io);
+    (void)gpio_set_level((gpio_num_t)pin, 0);
+}
+
 // 開機階段：storage+cfg
 static esp_err_t ph_storage(void)
 {
@@ -4208,6 +4288,7 @@ static esp_err_t ph_storage(void)
         const int64_t t0 = esp_timer_get_time();
         (void)nc_cfg_boot();    // 永遠成功：最差 = 全部用預設
         s_cfg_parse_us = (uint32_t)(esp_timer_get_time() - t0);
+        tft_backlight_early_off(nc_cfg_hardware());
     }
     {
         const int64_t t0 = esp_timer_get_time();
@@ -5055,6 +5136,15 @@ static esp_err_t ph_channels(void)
         }
 #endif
         ESP_LOGI(TAG, "NC4 通道: %s", esp_err_to_name(berr));
+        // ESP-NOW 要喺 nc_task_boot() 之前初始化：WiFi 要一段連續 internal RAM。
+        // 等 lvgl_loop 起咗先 call，heap 得 ~63K（largest < WiFi 要求）→ ESP_ERR_NO_MEM。
+        // 而且要喺 link_audit()／link_apply_fwd_staging() 之前：佢登記 "ESPNOW"
+        // link 之後，outbound → ESPNOW 的轉寄出口才存在（router 的 route 早就 set）。
+        {
+            const esp_err_t nerr = nc4_espnow_boot(s_decoder[0]);
+            ESP_LOGW(TAG, "ESP-NOW boot：%s%s", esp_err_to_name(nerr),
+                     nc4_espnow_ready() ? "（ready）" : "");
+        }
         link_audit();     // routes[].out 的 link 名逐個對出口（未建立 → 開機就講）
         // 轉寄 staging 要在 echo 之前：staging 用 4 格（放得落完整幀），echo 只會
         // 沿用已存在的 queue（唔會縮返做 2 格）。反過來就會令轉寄出口只有 2 格。
@@ -5068,7 +5158,10 @@ static esp_err_t ph_channels(void)
             (void)nc_schedule_bind_bus(s_nctx_bus);
             nc4_bus_set_local(s_nctx_bus);
         }
-
+        s_outbound_bus = outbound_bus_setup();
+        if (s_outbound_bus != NULL) {
+            nc4_bus_set_outbound(s_outbound_bus);
+        }
         // 任務已經由各模組在 start 時登記（decode0/1、ncm、log）；
         // 這裡只負責「依 layer 啟動」，不再手動 xTaskCreate 任何 loop。
         nc_task_boot();
@@ -5152,6 +5245,10 @@ void app_main(void)
         prev = now;
     }
 #endif
+
+    // 讀 config 之前先用 build-time wiring 的預設 TFT BL pin 做最早關背光；
+    // config load 後 ph_storage 會再用實際 hardware.json 一次（見 helper）。
+    tft_backlight_early_off(nc_cfg_defaults_hardware());
 
     // 只計「真係早死」（panic／中斷 WDT／任務 WDT／WDT／brownout）的 reset。
     // 以前每 boot 都 ++，結果 lab 連環 reboot（OTA、改 config、量測）三次就誤入

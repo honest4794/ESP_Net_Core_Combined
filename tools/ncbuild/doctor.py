@@ -39,8 +39,7 @@ def _sdkconfig_freshness(cfg: dict) -> Check:
     except ValueError:
         shown = root
     sdkconfigs = sorted(root.glob("*/sdkconfig")) if root.exists() else []
-    legacy = env.FIRMWARE / "sdkconfig"
-    if not sdkconfigs and not legacy.exists():
+    if not sdkconfigs:
         return Check("sdkconfig", OK, f"還沒有（第一次 build 會在 {shown}/ 產生）")
     # 只有 hardware 層有 build 設定；project 層唔參與 build。
     # 每塊板的 build dir 只同**自己的** defaults 比（<chip>_<board>）：
@@ -62,10 +61,17 @@ def _sdkconfig_freshness(cfg: dict) -> Check:
         return Check("sdkconfig", WARN,
                      f"{len(stale)} 個 build 的 sdkconfig 比**自己的** defaults 舊",
                      "改了不會生效：make.py build <board> --fresh（或 make.py clean）")
-    if legacy.exists():
-        return Check("sdkconfig", WARN, "舊 firmware/sdkconfig 仍在",
-                     "新版每個 build dir 有自己的 sdkconfig；make.py clean 會清掉舊檔")
     return Check("sdkconfig", OK, f"與 defaults 同步（{len(sdkconfigs)} 個 build）")
+
+
+def _legacy_build_residue() -> Check:
+    residue = env.legacy_build_residue()
+    if not residue:
+        return Check("舊建置殘留", OK, "沒有")
+    shown = "、".join(str(p.relative_to(env.ROOT)) for p in residue[:4])
+    more = f" 等 {len(residue)} 項" if len(residue) > 4 else ""
+    return Check("舊建置殘留", WARN, shown + more,
+                 "舊版 sdkconfig／build 可能帶住另一個 target；make.py clean 會清")
 
 
 def _pixel_ring_budget(cfg: dict) -> Check:
@@ -182,6 +188,7 @@ def run_checks(cfg: dict, board_query: str | None = None, quick: bool = False) -
 
     # 9) sdkconfig 新鮮度
     checks.append(_sdkconfig_freshness(cfg))
+    checks.append(_legacy_build_residue())
 
     # 9b) 環（i80.prd）放唔放得落 internal：唔夠就會「0 幀 + 7/7 少幾條」
     checks.append(_pixel_ring_budget(cfg))

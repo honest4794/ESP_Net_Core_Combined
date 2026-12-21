@@ -20,6 +20,7 @@
 //   · 面板未 boot／config 未 enable → on_start 回 INVALID_STATE，任務唔會開 loop
 //     （明示，唔會靜默用半死狀態跑）。
 #include <stdio.h>
+#include "nc4_espnow.h"
 #include <string.h>
 
 #include "esp_err.h"
@@ -242,6 +243,12 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 #if NC_LVGL_FULL_MODE
     // FULL：LVGL 已經畫好整頁（px_map = LVGL 的單一 draw buffer）。
     // 交出去前一定要 copy 入 job slot：render 讀上一頁時，LVGL 可能已經畫下一頁。
+    if (s_ui_pending) {
+        // 起始頁未 build：呢個係 LVGL 預設空 screen 的首次 render，只用嚟
+        // 配置 draw buffer；唔好送落屏（否則 boot 黑幀後閃一頁白）。
+        lv_display_flush_ready(disp);
+        return;
+    }
     const int32_t vw = (int32_t)nc_tft_view_width();
     const int32_t vh = (int32_t)nc_tft_view_height();
     s_flush_calls++;
@@ -703,7 +710,7 @@ uint32_t nc_display_osd_generation(void)
 }
 
 // 起始頁（nc_ui_load）：刻意等 display_loop 跑起才做。
-// 原因見 display_start 的說明：重頁（control_panel ~24 KB）要等 loop task 全部
+// 原因見 display_start 的說明：重頁（pixel_controller ~24 KB）要等 loop task 全部
 // 建立之後才有人食得住；喺 on_start 建頁會令 lcd_encode／lvgl_loop 起唔到。
 static void ui_build_page(void)
 {
@@ -735,19 +742,11 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     }
 
     // ── 旋鈕輸入（ENC；hardware.enc[0]）──
+    // 2026-12-20 起 trigger_task 係 hardware owner：佢安裝 drv_enc 並經 nctx
+    // 0x1401 → hw_action；lvgl_task 只 consume 經緩衝回來嘅 take_ui_* events。
     const nc_hardware_cfg_t *hw = nc_cfg_hardware();
     if (hw != NULL && hw->n_enc > 0) {
-        const nc_enc_cfg_t *e = &hw->enc[0];
-        nc_enc_drv_cfg_t ec = {
-            .a = e->a, .b = e->b, .confirm = e->confirm, .back = e->back,
-            .invert = e->invert, .steps = e->steps,
-            .phases = e->phases, .filter_ns = e->filter_ns,
-        };
-        if (nc_enc_drv_install(&ec) == ESP_OK) {
-            s_enc_on = true;
-        } else {
-            ESP_LOGE(TAG, "旋鈕 install 失敗 → UI 暫時冇實體輸入（可用 /ui/start dev 檔）");
-        }
+        ESP_LOGI(TAG, "ENC 由 trigger_task 管理（nctx → 0x1401 → hw_action）");
     } else {
         ESP_LOGW(TAG, "hardware.json 冇 ENC 段 → UI 冇旋鈕輸入");
     }
@@ -826,6 +825,14 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
 #endif
     lv_display_set_flush_cb(s_disp, flush_cb);
+    // LVGL 第一個 lv_timer_handler() 會 render 預設空 screen（default theme 係
+    // 白色），用嚟配置 draw buffer；下面會 discard 呢個 frame。為免任何路徑
+    // 意外送出白底，screen 一建立就先明確設成黑底（build_page 之後會按 page
+    // 的 root.style.bg 覆寫）。
+    if (lv_screen_active() != NULL) {
+        lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, 0);
+    }
 
     // 頁 ring（第一次開機建立；重啟時重用，避免同 render 的 lcd_out 搶所有權）。
     if (s_job_q == NULL) {
@@ -865,7 +872,7 @@ static esp_err_t display_start(const nc_task_res_view_t *res, int nres)
     //   ① nc_ui_init()：LVGL／字型／theme／registry 掃描 —— 留在 on_start。
     //      佢嘅臨時 buffer 喺 on_start 返回前已釋放，唔會同之後的 loop task 爭。
     //   ② nc_ui_load()：真正建起始頁 —— 延後到 loop 第一次 tick。
-    //      control_panel 這類重頁要 ~24 KB；如果喺 on_start 建，之後的 lcd_encode
+    //      pixel_controller 這類重頁要 ~24 KB；如果喺 on_start 建，之後的 lcd_encode
     //      （stack 4 KB）／lvgl_loop（stack 6 KB）就起唔到 → 開機黑屏。
     //      runtime 跳去同一頁冇事，正正因為嗰陣 loop task 已經存在。
     const bool ui_ready = nc_ui_init();
@@ -891,10 +898,8 @@ static void display_stop(void)
         lv_deinit();
         s_disp = NULL;
     }
-    if (s_enc_on) {
-        nc_enc_drv_uninstall();
-        s_enc_on = false;
-    }
+    // Encoder hardware 由 trigger_task 擁有；UI stop 唔 uninstall 佢。
+    s_enc_on = false;
     if (s_osd_tl != NULL) {
         lv_obj_delete(s_osd_tl);
         s_osd_tl = NULL;
@@ -939,8 +944,10 @@ static void display_loop(void *arg)
         if (s_ui_pending) {
             // 第一個 tick 先讓 LVGL 用空畫面跑一次：draw buffer／scratch 這類
             // 「第一次 render 才配置」的記憶體就位，第二個 tick 才建起始頁。
-            // 否則建頁同 LVGL 首次配置撞在同一個 tick，重頁（control_panel）就會
+            // 否則建頁同 LVGL 首次配置撞在同一個 tick，重頁（pixel_controller）就會
             // 令 heap 見底（2026-12-10 實測 h_int 191 B、檔案操作全失敗）。
+            // 注意：呢個空 screen 只係用嚟配置，唔可以送落屏（下面會 discard），
+            // 否則 boot 黑色首幀之後會閃一頁 LVGL 預設白畫面。
             if (++s_ui_delay >= 2) {
                 s_ui_pending = false;
                 ui_build_page();
@@ -965,7 +972,17 @@ static void display_loop(void *arg)
         // PARTIAL 繪完：pack dirty 矩形入 slot，交 render；唔等完成（double buffer）。
         // 兩個 slot 都喺 render 手 → 保留 dirty，下圈併入更大矩形（背壓，唔掉頁）。
 #if !NC_LVGL_FULL_MODE
-        if (s_page_dirty && s_started) {
+        if (s_page_dirty && s_started && s_ui_pending) {
+            // 起始頁未 build：呢一幀只係 LVGL 預設空 screen 的首次 render
+            // （用嚟配置 draw buffer）。千萬唔好交落屏；清 dirty，保留
+            // s_force_full_band（build_page 後第一張正式頁會 full flush）。
+            portENTER_CRITICAL(&s_band_mux);
+            s_page_dirty = false;
+            s_dirty_x1 = (int32_t)nc_tft_view_width();
+            s_dirty_y1 = (int32_t)nc_tft_view_height();
+            s_dirty_x2 = -1; s_dirty_y2 = -1;
+            portEXIT_CRITICAL(&s_band_mux);
+        } else if (s_page_dirty && s_started) {
             const int32_t vw = (int32_t)nc_tft_view_width();
             const int32_t vh = (int32_t)nc_tft_view_height();
             const int si = page_claim_slot();
@@ -1012,8 +1029,9 @@ static void display_loop(void *arg)
             s_tick_us_last = dt; s_tick_us_sum += dt; s_tick_n++;
         }
         const int64_t ad0 = esp_timer_get_time();
+        s_enc_on = nc_enc_drv_ready();
         if (s_enc_on) {
-            int d = nc_enc_drv_take_delta();
+            int d = nc_enc_drv_take_ui_delta();
             if (d != 0) {
                 // 每次旋鈕／注入都留一行：同舊專案 `[CP] enc_delta=±1 pos=N` 對齊，
                 // UI 究竟食咗幾多步、而家累計位置係幾多，log 直接答。
@@ -1033,9 +1051,8 @@ static void display_loop(void *arg)
             if (nc_enc_drv_take_back()) {
                 (void)nc_ui_exit();
             }
-            const uint8_t lng = nc_enc_drv_poll(now);
-            if ((lng & NC_ENC_LONG_BACK) != 0) {
-                (void)nc_ui_home();       // 長按返回鍵 = 回 Home
+            if (nc_enc_drv_take_home()) {
+                (void)nc_ui_home();       // 長按返回鍵 = 回 Home（經 nctx 0x1401）
             }
         }
         {
@@ -1303,7 +1320,7 @@ size_t nc_display_status_json(char *buf, size_t cap)
         // input.src = 解碼來源（pcnt／sw）；cnt = PCNT 累計 count（sw 回 -1）；
         // phases = 實際生效倍率（sw 回 0）。edges 係「已 consume 的 count 總量」。
         "\"input\":{\"en\":%d,\"src\":\"%s\",\"cnt\":%d,\"phases\":%u,"
-        "\"edges\":%u,\"presses\":%u,\"longs\":%u,\"virt\":%u,\"raw\":%d,\"pos\":%d},"
+        "\"edges\":%u,\"rpos\":%u,\"rneg\":%u,\"presses\":%u,\"longs\":%u,\"virt\":%u,\"raw\":%d,\"pos\":%d},"
         "\"mode\":{\"steps\":%u,\"total\":%u,\"ms\":%u,\"elapsed_ms\":%u,\"total_ms\":%u,\"remaining_ms\":%u,\"on_end\":%u,\"state\":%u},"
         "\"pipe\":{\"en\":%d,\"slots\":%u,\"lines\":%u,\"stages\":\"%s\",\"payload\":%u,\"puts\":%u,\"cons\":%u,"
         "\"pages_done\":%u,\"drops\":%u,\"waits\":%u,\"fill\":%u,"
@@ -1312,7 +1329,8 @@ size_t nc_display_status_json(char *buf, size_t cap)
         "\"job\":{\"seq\":%u,\"x\":%u,\"y\":%u,\"w\":%u,\"h\":%u,\"bytes\":%u,\"ready\":%u}},"
         "\"ui\":{\"spec\":%d,\"src\":\"%s\",\"page\":\"%s\",\"theme\":\"%s\","
         "\"theme_mode\":\"%s\",\"font\":\"%s/%s\",\"pages\":%d,\"nav\":%d,"
-        "\"history\":%d,\"widgets\":%d,"
+        "\"history\":%d,\"scroll_y\":%d,\"focus\":%d,\"editing\":%d,\"focus_id\":\"%s\",\"widgets\":%d,"
+        "\"espnow\":{\"ready\":%d,\"stage\":%d,\"err\":%d,\"enabled\":%d,\"ch\":%d,\"enc\":%d,\"peers\":%d,\"bound\":%d,\"target\":%u},"
         "\"bind\":%d,\"reloads\":%u,\"errors\":%u,\"events\":%u,"
         "\"selftest_pages\":%u,\"selftest_fails\":%u,\"selftest_left\":%u,"
         "\"selftest_themes\":%u,\"selftest_fonts\":%u,"
@@ -1335,8 +1353,8 @@ size_t nc_display_status_json(char *buf, size_t cap)
         s_enc_on ? 1 : 0,
         s_enc_on ? (nc_enc_drv_hw() ? "pcnt" : "sw") : "off",
         nc_enc_drv_counts(), (unsigned)nc_enc_drv_phases(),
-        (unsigned)nc_enc_drv_edges(), (unsigned)nc_enc_drv_presses(),
-        (unsigned)nc_enc_drv_longs(), (unsigned)nc_enc_drv_virtual(),
+        (unsigned)nc_enc_drv_edges(), (unsigned)nc_enc_drv_raw_pos(), (unsigned)nc_enc_drv_raw_neg(),
+        (unsigned)nc_enc_drv_presses(), (unsigned)nc_enc_drv_longs(), (unsigned)nc_enc_drv_virtual(),
         nc_enc_drv_raw(), (int)nc_enc_drv_steps(),
         (unsigned)m_steps, (unsigned)m_total, (unsigned)m_ms,
         (unsigned)m_elapsed_ms, (unsigned)m_total_ms, (unsigned)m_remaining_ms,
@@ -1356,8 +1374,14 @@ size_t nc_display_status_json(char *buf, size_t cap)
         s_ui_spec ? ust.page_id : "-", s_ui_spec ? ust.theme : "-",
         s_ui_spec ? ust.theme_mode : "-",
         s_ui_spec ? ust.font_zh : "-", s_ui_spec ? ust.font_icon : "-",
-        ust.pages, ust.nav, ust.history,
-        ust.widgets, ust.bindings, (unsigned)ust.reloads, (unsigned)ust.errors,
+        ust.pages, ust.nav, ust.history, nc_ui_scroll_y(),
+        ust.focus, ust.editing ? 1 : 0, ust.focus_id,
+        ust.widgets,
+        nc4_espnow_ready() ? 1 : 0, nc4_espnow_stage(), nc4_espnow_last_error(),
+        nc4_espnow_enabled() ? 1 : 0, nc4_espnow_channel(),
+        nc4_espnow_encrypt_on() ? 1 : 0, nc4_espnow_peer_count(),
+        nc4_espnow_bound_count(), (unsigned)nc4_espnow_target(),
+        ust.bindings, (unsigned)ust.reloads, (unsigned)ust.errors,
         (unsigned)nc_ui_data_events(), (unsigned)ust.selftest_pages,
         (unsigned)ust.selftest_fails, (unsigned)ust.selftest_left,
         (unsigned)ust.selftest_themes, (unsigned)ust.selftest_fonts,

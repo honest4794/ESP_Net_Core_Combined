@@ -1,0 +1,435 @@
+{
+  "_comment": "PixelLab PWM（RenderDock glass H 版）— 大字 selected channel 00..16（16＝全部，初始 16）、分隔線；已拿走 16 點索引／output，只用底部 呼吸／選中 兩條 bar；無 50% 讀數、無中央亮度圖。第一層 3 區：pca_targets／pca_channel_txt／pca_scan。",
+  "version": 1,
+  "focus_color": "0x3DDC97",
+  "meta": {
+    "id": "pixel_lab_pca",
+    "title": "PixelLab PWM",
+    "icon": "gauge",
+    "desc": "PCA9685 16 通道",
+    "order": 2,
+    "accent": "0xD97706"
+  },
+  "root": {
+    "type": "screen",
+    "style": {
+      "bg": "0x07080C"
+    },
+    "children": [
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x4B3A7D",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 55,
+          "border": 0
+        }
+      },
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x1F7A63",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 40,
+          "border": 0
+        }
+      },
+      {
+        "type": "label",
+        "text": "PixelLab PWM",
+        "x": 12,
+        "y": 4,
+        "font": "zh",
+        "color": "0xE9EEF7"
+      },
+      {
+        "type": "obj",
+        "x": 256,
+        "y": 4,
+        "w": 52,
+        "h": 20,
+        "style": {
+          "bg": "0xD97706",
+          "opa": 18,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xD97706",
+          "border_opa": 40
+        },
+        "id": "pca_badge",
+        "children": [
+          {
+            "type": "label",
+            "text": "待機",
+            "id": "pca_status_txt",
+            "align": "center",
+            "font": "zh_s",
+            "color": "0xD97706"
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "PCA9685 · 16 通道 · I2C",
+        "x": 12,
+        "y": 23,
+        "font": "zh_s",
+        "color": "0x8B95A8"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 42,
+        "w": 104,
+        "h": 168,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "目標",
+            "x": 8,
+            "y": 5,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "x": 4,
+            "y": 24,
+            "w": 96,
+            "h": 92,
+            "style": {
+              "bg": "0x000000",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "id": "pca_targets",
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 96,
+                "h": 28,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 20,
+                  "radius": 8,
+                  "border": 1,
+                  "border_color": "0xD97706",
+                  "border_opa": 60
+                },
+                "id": "tgt_0",
+                "on_press": {
+                  "action": "pca.pick",
+                  "arg": "0"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "0x40",
+                    "id": "pca_tgt_0_txt",
+                    "x": 8,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0xF0B35A"
+                  }
+                ]
+              },
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 32,
+                "w": 96,
+                "h": 28,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 0,
+                  "radius": 8,
+                  "border": 0,
+                  "border_color": "0xD97706",
+                  "border_opa": 60
+                },
+                "id": "tgt_1",
+                "on_press": {
+                  "action": "pca.pick",
+                  "arg": "1"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "0x41",
+                    "id": "pca_tgt_1_txt",
+                    "x": 8,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0xE9EEF7"
+                  }
+                ]
+              },
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 64,
+                "w": 96,
+                "h": 28,
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 0,
+                  "radius": 8,
+                  "border": 0,
+                  "border_color": "0xD97706",
+                  "border_opa": 60
+                },
+                "id": "tgt_2",
+                "on_press": {
+                  "action": "pca.pick",
+                  "arg": "2"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "0x70 廣播",
+                    "id": "pca_tgt_2_txt",
+                    "x": 8,
+                    "y": 6,
+                    "font": "zh_s",
+                    "color": "0xE9EEF7"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 6,
+            "y": 132,
+            "w": 92,
+            "h": 28,
+            "style": {
+              "bg": "0xD97706",
+              "opa": 10,
+              "radius": 10,
+              "border": 1,
+              "border_color": "0xD97706",
+              "border_opa": 40
+            },
+            "id": "pca_scan",
+            "on_press": "pca.scan",
+            "children": [
+              {
+                "type": "label",
+                "text": "掃描",
+                "align": "center",
+                "font": "zh",
+                "color": "0xF0B35A",
+                "id": "pca_scan_lbl"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "obj",
+        "x": 124,
+        "y": 42,
+        "w": 184,
+        "h": 168,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "obj",
+            "x": 0,
+            "y": 2,
+            "w": 3,
+            "h": 164,
+            "style": {
+              "bg": "0xD97706",
+              "opa": 160,
+              "radius": 2,
+              "border": 0
+            }
+          },
+          {
+            "type": "label",
+            "text": "選中通道",
+            "id": "pca_caption_txt",
+            "x": 10,
+            "y": 5,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "I2C0",
+            "id": "pca_io_txt",
+            "x": 150,
+            "y": 5,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "16",
+            "id": "pca_channel_val",
+            "align": "center",
+            "dx": 0,
+            "dy": -26,
+            "font": "numXL",
+            "color": "0xF0B35A"
+          },
+          {
+            "type": "obj",
+            "x": 16,
+            "y": 100,
+            "w": 152,
+            "h": 1,
+            "style": {
+              "bg": "0xFFFFFF",
+              "opa": 12,
+              "radius": 0,
+              "border": 0
+            }
+          },
+          {
+            "type": "obj",
+            "x": 4,
+            "y": 22,
+            "w": 176,
+            "h": 110,
+            "style": {
+              "bg": "0x000000",
+              "opa": 0,
+              "radius": 12,
+              "border": 0
+            },
+            "id": "pca_channel_txt"
+          },
+          {
+            "type": "label",
+            "text": "呼吸",
+            "x": 12,
+            "y": 135,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "選中",
+            "x": 100,
+            "y": 135,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "obj",
+            "x": 12,
+            "y": 149,
+            "w": 72,
+            "h": 4,
+            "id": "pca_breath_bar",
+            "style": {
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
+              "border": 0
+            },
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 4,
+                "id": "pca_breath_fill",
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                }
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 100,
+            "y": 149,
+            "w": 72,
+            "h": 4,
+            "id": "pca_sel_bar",
+            "style": {
+              "bg": "0x1F242C",
+              "opa": 255,
+              "radius": 2,
+              "border": 0
+            },
+            "children": [
+              {
+                "type": "obj",
+                "x": 0,
+                "y": 0,
+                "w": 0,
+                "h": 4,
+                "id": "pca_sel_fill",
+                "style": {
+                  "bg": "0xD97706",
+                  "opa": 255,
+                  "radius": 2,
+                  "border": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "nav": [
+    {
+      "id": "pca_targets",
+      "kind": "row"
+    },
+    {
+      "id": "pca_channel_txt",
+      "kind": "row"
+    },
+    {
+      "id": "pca_scan",
+      "kind": "row"
+    }
+  ]
+}

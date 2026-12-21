@@ -34,10 +34,24 @@ from ui_fontbin import BinFont  # noqa: E402
 DEFAULT_UI_DIR = ROOT / "firmware" / "components" / "ui" / "lvgl"
 
 WIDGET_TYPES = {"screen", "obj", "label", "icon", "switch", "slider", "bar", "arc", "button", "list", "chart"}
-NAV_KINDS = {"info", "switch", "enum", "slider", "button", "list"}
+NAV_KINDS = {"info", "switch", "enum", "slider", "button", "list", "row"}
 BIND_RE = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)+$")
 STATE_RE = re.compile(r"^state:([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)$")
 HEX_COLOR_RE = re.compile(r"^0x[0-9A-Fa-f]{6}$")
+_MONT_CHARS: dict[int, set[int] | None] = {}
+
+
+def montserrat_chars(size: int) -> set[int] | None:
+    """LVGL 內建 Montserrat N 嘅 glyph 覆蓋（theme 數字角色用，唔係 .bin）。"""
+    if size in _MONT_CHARS:
+        return _MONT_CHARS[size]
+    path = (ROOT / "firmware" / "managed_components" / "lvgl__lvgl" / "src" /
+            "font" / f"lv_font_montserrat_{size}.c")
+    chars = None
+    if path.exists():
+        chars = {int(x, 16) for x in re.findall(r"/\* U\+([0-9A-Fa-f]+)", path.read_text(encoding="utf-8"))}
+    _MONT_CHARS[size] = chars
+    return chars
 
 
 class Report:
@@ -333,7 +347,8 @@ class UiDesign:
         node_ids: set[str] = set()
         texts: list[tuple[str, str]] = []  # (text, role)
 
-        def walk(node, pw: int, ph: int, path: str, depth: int) -> None:
+        def walk(node, pw: int, ph: int, path: str, depth: int,
+                 allow_overflow: bool = False) -> None:
             if not isinstance(node, dict):
                 rep.err(path, "node 不是物件")
                 return
@@ -479,7 +494,9 @@ class UiDesign:
             # 幾何越界 + label 爆框
             w = node.get("w")
             h = node.get("h")
-            if is_int(w) and is_int(h):
+            # 可滾動容器嘅子項可以延伸出容器（設計稿用 scroll:true 做清單）；
+            # 0×0 嘅離屏裝飾（例如 home mode_card 漸層）唔算可見內容。
+            if is_int(w) and is_int(h) and not allow_overflow and not (w == 0 and h == 0):
                 if x < 0 or y < 0:
                     rep.err(path, f"位置 x={x} y={y} 超出父容器")
                 if x + w > pw or y + h > ph:
@@ -493,22 +510,34 @@ class UiDesign:
 
             for child in node.get("children") or []:
                 walk(child, w if is_int(w) else pw, h if is_int(h) else ph,
-                     f"{path}/{child.get('id') or child.get('type')}", depth + 1)
+                     f"{path}/{child.get('id') or child.get('type')}", depth + 1,
+                     allow_overflow or node.get("scroll") is True)
 
         for i, child in enumerate(root.get("children") or []):
             walk(child, W or 320, H or 240,
                  f"root/{child.get('id') or child.get('type')}", 0)
 
-        # 覆蓋率：所有 label 文字（bin 字型角色）
+        # 覆蓋率：所有 label 文字。bin 字型看 BinFont；theme 數字角色看 LVGL Montserrat C。
         for txt, role in texts:
-            if not txt or role not in self.fonts:
+            if not txt:
                 continue
-            font = self.fonts[role]
-            for ch in txt:
-                if ch in ("\n",):
-                    continue
-                if not font.has_char(ch):
-                    rep.err(where, f"字型 {role} 缺字 U+{ord(ch):04X} {ch!r}（會變方塊）")
+            if role in self.fonts:
+                font = self.fonts[role]
+                for ch in txt:
+                    if ch in ("\n",):
+                        continue
+                    if not font.has_char(ch):
+                        rep.err(where, f"字型 {role} 缺字 U+{ord(ch):04X} {ch!r}（會變方塊）")
+            elif role in (self.theme.get("fonts") or {}):
+                size = self.theme["fonts"][role]
+                if isinstance(size, int) and not isinstance(size, bool):
+                    chars = montserrat_chars(size)
+                    if chars is not None:
+                        for ch in txt:
+                            if ch in ("\n",):
+                                continue
+                            if ord(ch) not in chars:
+                                rep.err(where, f"字型 {role}（Montserrat {size}）缺字 U+{ord(ch):04X} {ch!r}（會變方塊）")
         # icon 覆蓋率
         icon_font = self.fonts.get("icon")
         if icon_font:

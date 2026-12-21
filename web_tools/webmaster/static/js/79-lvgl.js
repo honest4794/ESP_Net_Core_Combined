@@ -22,10 +22,14 @@
 window.LvglStudio = (function () {
   // 版本印記：頁面貼 link 去錯頁／renderer 行為同 docs 唔一致時，先用
   // console 睇 `window.__lvglStudioRev` 對唔對得上（瀏覽器 cache 舊 js 會扮新）。
-  window.__lvglStudioRev = "2026-12-09h";
+  window.__lvglStudioRev = "2026-12-20c";
   const W = 320, H = 240, SCALE = 2;      // 模擬器邏輯尺寸；canvas backing = 2×
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
+  // 真 LVGL wasm 仍然用舊頁名 control_panel 揀專用 harness（輪式模式＋亮度）。
+  // 設計頁改名 pixel_controller 之後，復現要寫一份 control_panel.json 別名再載入；
+  // 否則會跌入通用 interpreter，模式輪同亮度變成純裝飾。wasm 重建前保留此映射。
+  const WASM_HARNESS_ALIAS = { pixel_controller: "control_panel" };
 
   // view 私有狀態（唔好同 00-core 的全域 state 撞名）
   const LV = {
@@ -35,6 +39,9 @@ window.LvglStudio = (function () {
     pages: new Map(),
     pageId: null,
     history: [],
+    historyFocus: [],         // 同 history 對齊：每層返回時要還原嘅焦點 index
+    restoreFocus: null,       // {id,index}：等 wasm 載入完先 rotate 返去
+    restoreEdit: false,       // refresh 後仲要還原「調整中」琥珀框
     focus: 0,
     edit: false,
     themeMode: "light",
@@ -70,6 +77,7 @@ window.LvglStudio = (function () {
     // ── 項目自己的 LVGL 復現：一個項目＝一套 HTML 設計 ＋ 一套復現 ──
     // pages: Map<頁面id, {id,title,meta,doc}>；bind: {HTML分頁id: 復現頁id}
     fw: { start: null, bind: {}, pages: new Map(), summary: null },
+    simFlows: {},             // 模擬器操作流程狀態（只生存於本頁，唔寫 firmware）
     cmHtml: null,            // HTML CodeMirror
     autosaveTimer: null,
   };
@@ -309,7 +317,8 @@ window.LvglStudio = (function () {
     if (LV.edit) { LV.edit = false; render(); return; }
     if (!LV.history.length) return;
     const prev = LV.history.pop();
-    showSimPage(prev, { syncRight: true, resetHistory: false });
+    const prevFocus = LV.historyFocus.length ? LV.historyFocus.pop() : 0;
+    showSimPage(prev, { syncRight: true, resetHistory: false, restoreFocus: prevFocus });
   }
   function goHome() {
     const homeFw = fwIdOf(LV.target?.home) || LV.fw.start;
@@ -318,12 +327,449 @@ window.LvglStudio = (function () {
       return;
     }
     LV.history = [];
+    LV.historyFocus = [];
     LV.focus = 0;
     LV.pageId = LV.design.start || LV.design.pages[0]?.id;
     const sel = $("#lvglPageSel");
     if (sel) sel.value = LV.pageId;
     syncEditor();
     render();
+  }
+
+  // ── 模擬操作流程（只影響左邊真 LVGL 復現，唔改 firmware／唔寫盤）──────
+  // 部分頁面嘅按鈕會改 JSON 節點（例如 Wi-Fi ON→OFF）再重載入 wasm；
+  // 焦點 index 同頁面一致，所以先記住再 rotate 返原位。
+  function wrapIndex(v, n) { return n > 0 ? ((v % n) + n) % n : 0; }
+  // 焦點 id 以 wasm postMessage 為準；reload 後訊息未到就用同一份 doc 的
+  // nav[0] 做後備（新頁一定由 0 開始），避免 confirm 掉返 wasm 的 on_press。
+  function currentSimFocusId() {
+    if (LV.wasmFocus?.id) return String(LV.wasmFocus.id);
+    const nav = pageDoc()?.nav || [];
+    const i = LV.wasmFocus ? (Number(LV.wasmFocus.index) || 0) : 0;
+    return nav[i]?.id ? String(nav[i].id) : "";
+  }
+  // 依家邊個 JS flow 喺「第二層（調整／揀清單）」；control_panel harness
+  // 自己有 wasm s_edit，唔會行呢個 helper。
+  function currentEditKind() {
+    if (LV.pageId === "now_setting") return nowFlow().edit;
+    if (LV.pageId === "remote") return remoteFlow().edit;
+    if (LV.pageId === "pixel_lab_pca") return pcaFlow().edit;
+    if (LAB_PAGES.includes(LV.pageId)) return labFlow(LV.pageId).edit;
+    return null;
+  }
+  // 換頁（包括返回主頁）＝所有頁面層 editing 收返起；唔好帶去下一頁。
+  function clearSimPageEdits() {
+    const ps = LV.simFlows.pixel_lab_pca;
+    if (ps && ps.edit === "channel") ps.channel = 16;
+    for (const s of Object.values(LV.simFlows)) {
+      if (s && typeof s === "object" && "edit" in s) s.edit = null;
+    }
+    LV.restoreEdit = false;
+  }
+  // non-slider 的 item 冇 wasm s_edit；由 JS 通知 wasm 轉琥珀框／還原綠框。
+  function wasmSetEdit(on) {
+    return wasmCall("sim_set_edit", [on ? 1 : 0], ["number"]);
+  }
+  function refreshFwSim() {
+    const id = LV.pageId;
+    if (!id || !isWasm() || !LV.fw.pages.has(id)) return;
+    const idx = LV.wasmFocus ? (Number(LV.wasmFocus.index) || 0) : 0;
+    fwInjectSig = "";              // 強制把改過嘅 doc 重寫入 MEMFS
+    // 唔清 wasmFocus：這一步只係重畫同一頁、同一個 focus。保留住佢，
+    // 連續操作（例如快速轉兩格）先唔會因為 focus 訊息未到而跌返 nav[0]。
+    LV.restoreFocus = { id, index: idx };
+    LV.restoreEdit = !!currentEditKind();
+    fwLoadIntoSim(id);
+  }
+  function fwNodeById(doc, id) {
+    if (!doc || !doc.root) return null;
+    const stack = [doc.root];
+    while (stack.length) {
+      const n = stack.pop();
+      if (!n || typeof n !== "object") continue;
+      if (n.id === id) return n;
+      if (Array.isArray(n.children)) stack.push(...n.children);
+    }
+    return null;
+  }
+  function syncSettingsWifiDoc() {
+    const doc = LV.fw.pages.get("settings")?.doc;
+    if (!doc) return;
+    const on = !!LV.wifi;
+    const badge = fwNodeById(doc, "wifi_badge");
+    if (badge?.style) {
+      badge.style.bg = on ? "0x3DDC97" : "0x8B95A8";
+      badge.style.border_color = on ? "0x3DDC97" : "0x8B95A8";
+    }
+    const badgeTxt = fwNodeById(doc, "wifi_badge_txt");
+    if (badgeTxt) {
+      badgeTxt.text = on ? "Wi-Fi ON" : "Wi-Fi OFF";
+      badgeTxt.color = on ? "0x3DDC97" : "0x8B95A8";
+    }
+    const stateTxt = fwNodeById(doc, "wifi_sw_txt");
+    if (stateTxt) {
+      stateTxt.text = on ? "ON" : "OFF";
+      stateTxt.color = on ? "0x3DDC97" : "0x8B95A8";
+    }
+  }
+
+  // ESP-NOW 設定模擬：啟用／頻道／加密、可選 ↔ 已選。全部只改客戶端
+  // 復現 JSON；節點 id 同位置固定，所以更新後 focus index 唔會跳。
+  const NOW_OPTS = [
+    { id: "0012", text: "node·0012", status: "-48 dBm" },
+    { id: "1401", text: "node·1401", status: "-61 dBm" },
+    { id: "5960", text: "node·5960", status: "未連" },
+  ];
+  function nowFlow() {
+    let s = LV.simFlows.now_setting;
+    if (!s) {
+      s = LV.simFlows.now_setting = {
+        optSel: -1, selSel: 0, peers: ["0012"], enable: true, channel: 6,
+        encrypt: false, edit: null,
+      };
+    }
+    return s;
+  }
+  function syncNowSettingDoc() {
+    const doc = LV.fw.pages.get("now_setting")?.doc;
+    if (!doc) return;
+    const s = nowFlow();
+    const onColor = "0x3DDC97", offColor = "0x8B95A8";
+    let n = fwNodeById(doc, "now_enable_val");
+    if (n) { n.text = s.enable ? "ON" : "OFF"; n.color = s.enable ? onColor : offColor; }
+    n = fwNodeById(doc, "now_channel_val");
+    if (n) n.text = String(s.channel);
+    n = fwNodeById(doc, "now_encrypt_val");
+    if (n) { n.text = s.encrypt ? "ON" : "OFF"; n.color = s.encrypt ? onColor : offColor; }
+    for (let i = 0; i < NOW_OPTS.length; i++) {
+      n = fwNodeById(doc, `opt_lbl_${i}`);
+      if (n) {
+        // 唔加前綴：node 名同右邊 dBm 只隔幾 px，加 › 會撞字；用主題綠標示選中。
+        n.text = NOW_OPTS[i].text;
+        n.color = s.optSel === i ? onColor : "0xE9EEF7";
+      }
+      n = fwNodeById(doc, `opt_row_${i}`);
+      if (n?.style) {
+        n.style.bg = onColor;
+        n.style.opa = s.optSel === i ? 14 : 0;
+      }
+    }
+    n = fwNodeById(doc, "now_sel_count");
+    if (n) n.text = `已選 (${s.peers.length}/19)`;
+    // 「已選」係兩張表之一：[FF] + peers。selSel=0 係 FF，1..N 係 peer。
+    // FF 列只係 highlight 底色；peer 係同一個 label 嘅多行，游標用 › 標示。
+    if (s.selSel < 0) s.selSel = 0;
+    if (s.selSel > s.peers.length) s.selSel = s.peers.length;
+    const selFf = fwNodeById(doc, "sel_ff");
+    if (selFf?.style) selFf.style.opa = s.selSel === 0 ? 16 : 0;
+    n = fwNodeById(doc, "sel_ff_txt");
+    if (n) n.color = s.selSel === 0 ? onColor : offColor;
+    n = fwNodeById(doc, "sel_ff_tag");
+    if (n) n.color = s.selSel === 0 ? onColor : offColor;
+    n = fwNodeById(doc, "sel_nodes_txt");
+    if (n) {
+      const lines = s.peers.map((id, i) =>
+        `${s.selSel === i + 1 ? "› " : "  "}node·${id}`);
+      n.text = lines.length ? lines.join("\n") : "—";
+      n.color = s.selSel > 0 ? onColor : "0xE9EEF7";
+    }
+  }
+  function runNowSettingAction(action, arg) {
+    if (!String(action || "").startsWith("now.")) return false;
+    const s = nowFlow();
+    if (action === "now.toggle_enable") s.enable = !s.enable;
+    else if (action === "now.toggle_encrypt") s.encrypt = !s.encrypt;
+    else if (action === "now.channel_step") s.channel = wrapIndex(s.channel, 13) + 1;
+    else if (action === "now.pick_opt") {
+      s.optSel = wrapIndex(Number(arg) || 0, NOW_OPTS.length);
+    } else if (action === "now.select_ff") {
+      s.selSel = 0;
+      s.optSel = -1;
+    }
+    else if (action === "now.scan") {
+      if (s.optSel < 0) s.optSel = 0;
+      toast(`掃描完成：${NOW_OPTS.length} 個可選節點`, "ok", 2600);
+    } else if (action === "now.add") {
+      const p = NOW_OPTS[s.optSel];
+      if (!p) { toast("先揀可選清單嘅一個節點", "warn", 2600); return true; }
+      if (s.peers.includes(p.id)) { toast(`${p.text} 已經喺已選清單`, "warn", 2400); return true; }
+      s.peers.push(p.id);
+      s.selSel = s.peers.length;           // 游標去新加入嗰列（FF 後面）
+    } else if (action === "now.remove") {
+      // 移除對象係「已選」清單嘅游標（舊頁語意），唔係左邊可選列。
+      if (s.selSel <= 0 || !s.peers.length) {
+        toast("先喺已選清單揀一個節點（FF 廣播不可移除）", "warn", 2600);
+        return true;
+      }
+      const ri = s.selSel - 1;
+      if (ri < 0 || ri >= s.peers.length) {
+        toast("已選清單冇呢一列", "warn", 2400);
+        return true;
+      }
+      s.peers.splice(ri, 1);
+      s.selSel = Math.max(0, Math.min(s.selSel, s.peers.length));
+    } else if (action === "now.apply") {
+      toast(`已套用 ${s.peers.length} 個 peer（FF 廣播常駐）`, "ok", 3000);
+      return true;
+    } else if (action === "now.clear") {
+      s.peers = [];
+      s.optSel = -1;
+      s.selSel = 0;
+    } else return false;
+    syncNowSettingDoc();
+    refreshFwSim();
+    return true;
+  }
+
+  // 遠端遙控模擬：第一層 = 節點清單（一個區塊）＋ 5 粒掣；清單入面
+  // confirm 先入 editing，旋鈕先至喺 node_0..2 之間搬（舊 remote.py 一樣）。
+  const REMOTE_NODES = ["0012", "1401", "5960"];
+  function remoteFlow() {
+    let s = LV.simFlows.remote;
+    if (!s) s = LV.simFlows.remote = {
+      selected: "0012", bound: ["0012"], edit: null,
+    };
+    return s;
+  }
+  function syncRemoteDoc() {
+    const doc = LV.fw.pages.get("remote")?.doc;
+    if (!doc) return;
+    const s = remoteFlow();
+    for (let i = 0; i < REMOTE_NODES.length; i++) {
+      const id = REMOTE_NODES[i];
+      const row = fwNodeById(doc, `node_${i}`);
+      const isSel = s.selected === id;
+      const isBound = s.bound.includes(id);
+      if (row?.style) {
+        row.style.bg = "0x42C2FF";
+        row.style.opa = isSel ? 18 : 0;
+        row.style.border = isSel ? 1 : 0;
+        row.style.border_color = "0x42C2FF";
+        row.style.border_opa = 50;
+      }
+      const txt = fwNodeById(doc, `remote_node_${i}_txt`);
+      if (txt) txt.color = isSel ? "0x9FDCFF" : (isBound ? "0x3DDC97" : "0xE9EEF7");
+      const status = fwNodeById(doc, `remote_node_${i}_status`);
+      if (status) {
+        status.text = isBound ? "已綁" : "";
+        status.color = "0x3DDC97";
+      }
+    }
+    const target = fwNodeById(doc, "remote_target_txt");
+    if (target) target.text = s.selected ? `目標 node·${s.selected}` : "目標 —";
+  }
+  function runRemoteAction(action, arg) {
+    if (!String(action || "").startsWith("remote.")) return false;
+    const s = remoteFlow();
+    if (action === "remote.pick") {
+      if (!REMOTE_NODES.includes(arg)) return true;
+      s.selected = arg;
+    } else if (action === "remote.scan") {
+      toast(`掃描完成：${REMOTE_NODES.length} 個節點`, "ok", 2600);
+      return true;
+    } else if (action === "remote.bind") {
+      if (!s.selected) { toast("先揀一個節點", "warn", 2400); return true; }
+      if (!s.bound.includes(s.selected)) s.bound.push(s.selected);
+      toast(`已綁定 node·${s.selected}`, "ok", 2200);
+    } else if (action === "remote.unbind") {
+      if (!s.selected) { toast("先揀一個節點", "warn", 2400); return true; }
+      if (!s.bound.includes(s.selected)) { toast(`node·${s.selected} 未綁定`, "warn", 2200); return true; }
+      s.bound = s.bound.filter((id) => id !== s.selected);
+      toast(`已解除 node·${s.selected}`, "ok", 2200);
+    } else if (action === "remote.fetch_list") {
+      toast("已取得 node 清單：2 個模式", "ok", 2600);
+      return true;
+    } else if (action === "remote.fetch_details") {
+      toast(`已取得 node·${s.selected || "—"} 細節`, "ok", 2600);
+      return true;
+    } else return false;
+    syncRemoteDoc();
+    refreshFwSim();
+    return true;
+  }
+
+  // PixelLab PWM 模擬：第一層 = 目標區／通道區／輸出區／掃描；confirm 入區
+  // 之後先由旋鈕改（綠框轉琥珀），再 confirm／back 收返第一層。
+  // 2026-12-20 v9（方案 H）：選中 channel 大字＋16 點索引；唔再顯示中央
+  // 亮度圖／百分比。channel 00..15＋16＝全部（初始 16）；
+  // 平時當全部，只有 confirm 入 channel 編輯時由 00 開始，退出即返 16＝全部。
+  // 2026-12-20 v10：拿走 16 點／output，底部改用呼吸／選中兩條 bar（同 RGB／APA）。
+  const PCA_BAR_W = 72;
+  let pcaScanTimer = 0;
+  function pcaFlow() {
+    let s = LV.simFlows.pixel_lab_pca;
+    if (!s) s = LV.simFlows.pixel_lab_pca = {
+      target: 0, channel: 16, base: 0, sel: 0, scanned: false, scanning: false,
+      status: "待機", edit: null,
+    };
+    if (!Number.isInteger(s.channel) || s.channel < 0 || s.channel > 16) s.channel = 16;
+    return s;
+  }
+  function pcaStepChannel(dir) {
+    const s = pcaFlow();
+    const seq = [...Array.from({ length: 16 }, (_, i) => i), 16];
+    const pos = Math.max(0, seq.indexOf(s.channel));
+    s.channel = seq[wrapIndex(pos + dir, seq.length)];
+    s.status = s.edit ? "調整中" : "運行中";
+    s.base = 42;
+    s.sel = 100;
+    syncPcaDoc();
+    refreshFwSim();
+  }
+  function syncPcaDoc() {
+    const doc = LV.fw.pages.get("pixel_lab_pca")?.doc;
+    if (!doc) return;
+    const s = pcaFlow();
+    for (let i = 0; i < 3; i++) {
+      const row = fwNodeById(doc, `tgt_${i}`);
+      const sel = s.target === i;
+      if (row?.style) {
+        row.style.bg = "0xD97706";
+        row.style.opa = sel ? 20 : 0;
+        row.style.border = sel ? 1 : 0;
+        row.style.border_color = "0xD97706";
+        row.style.border_opa = 60;
+      }
+      const txt = fwNodeById(doc, `pca_tgt_${i}_txt`);
+      if (txt) txt.color = sel ? "0xF0B35A" : "0xE9EEF7";
+    }
+    let n = fwNodeById(doc, "pca_io_txt");
+    if (n) n.text = "I2C0";
+    n = fwNodeById(doc, "pca_channel_val");
+    if (n) {
+      n.text = String(s.channel).padStart(2, "0");
+      n.dx = 0;                            // 上限唔顯示；大字直接置中
+    }
+    n = fwNodeById(doc, "pca_breath_fill");
+    if (n) n.w = Math.round(PCA_BAR_W * s.base / 100);
+    n = fwNodeById(doc, "pca_sel_fill");
+    if (n) n.w = Math.round(PCA_BAR_W * s.sel / 100);
+    // 狀態 badge 跟原稿：amber pill；只換字（待機／調整中／運行中／掃描中）。
+    n = fwNodeById(doc, "pca_status_txt");
+    if (n) {
+      n.text = s.scanning ? "掃描中" : s.status;
+    }
+    n = fwNodeById(doc, "pca_scan_lbl");
+    if (n) n.text = s.scanning ? "掃描中..." : "掃描";
+
+  }
+  function runPcaAction(action, arg) {
+    if (!String(action || "").startsWith("pca.")) return false;
+    const s = pcaFlow();
+    if (action === "pca.pick") {
+      s.target = Math.max(0, Math.min(2, Number(arg) || 0));
+      s.status = "運行中";
+    } else if (action === "pca.channel_step") {
+      pcaStepChannel(Number(arg) >= 0 ? 1 : -1);
+      return true;
+    } else if (action === "pca.scan") {
+      s.scanned = true;
+      s.scanning = true;
+      s.status = "運行中";
+      syncPcaDoc();
+      refreshFwSim();
+      toast("掃描中...", "ok", 700);
+      clearTimeout(pcaScanTimer);
+      pcaScanTimer = setTimeout(() => {
+        s.scanning = false;
+        syncPcaDoc();                 // 即使已換頁，都保持 fw doc 唔好殘留「掃描中...」
+        if (LV.pageId === "pixel_lab_pca") {
+          refreshFwSim();
+          toast("I2C 掃描完成：3 個目標", "ok", 2600);
+        }
+      }, 700);
+      return true;
+    } else return false;
+    syncPcaDoc();
+    refreshFwSim();
+    return true;
+  }
+
+  // PixelLab RGB／APA 模擬：target 用總線代表（RGB GPIO×3／APA SPI×2）；
+  // 選中 index 係該總線嘅 LED 位置（RGB 600／APA 300 len），唔係固定 16。
+  // 一有操作就轉「運行中」並顯示示範呼吸／選中值（舊頁資料由 PixelLabTask 餵）。
+  const LAB_PAGES = ["pixel_lab_rgb", "pixel_lab_apa"];
+  const LAB_ACCENTS = { pixel_lab_rgb: "0x3DDC97", pixel_lab_apa: "0xB18CFF" };
+  const LAB_TARGETS = {
+    pixel_lab_rgb: [{ name: "GPIO 1", len: 600 }, { name: "GPIO 2", len: 600 },
+                    { name: "GPIO 3", len: 600 }],
+    pixel_lab_apa: [{ name: "SPI0", len: 300 }, { name: "SPI1", len: 300 }],
+  };
+  const LAB_BAR_W = 72;
+  function labFlow(pageId) {
+    let s = LV.simFlows[pageId];
+    if (!s) s = LV.simFlows[pageId] = {
+      target: 0, index: 0, status: "待機", base: 0, sel: 0, edit: null,
+    };
+    const ts = LAB_TARGETS[pageId] || [];
+    if (!Number.isInteger(s.target) || s.target < 0 || s.target >= ts.length) s.target = 0;
+    const len = ts.length ? ts[s.target].len : 0;
+    if (!Number.isInteger(s.index) || s.index < 0 || s.index >= len) s.index = 0;
+    return s;
+  }
+  function syncLabDoc(pageId) {
+    const doc = LV.fw.pages.get(pageId)?.doc;
+    if (!doc) return;
+    const s = labFlow(pageId);
+    let n = fwNodeById(doc, "lab_status_txt");
+    if (n) n.text = s.status;
+    n = fwNodeById(doc, "lab_index_txt");
+    if (n) {
+      n.text = String(s.index).padStart(3, "0");
+    }
+    n = fwNodeById(doc, "lab_breath_fill");
+    if (n) n.w = Math.round(LAB_BAR_W * s.base / 100);
+    n = fwNodeById(doc, "lab_sel_fill");
+    if (n) n.w = Math.round(LAB_BAR_W * s.sel / 100);
+    const accent = LAB_ACCENTS[pageId] || "0x3DDC97";
+    const targets = LAB_TARGETS[pageId] || [];
+    for (let i = 0; i < targets.length; i++) {
+      const row = fwNodeById(doc, `lab_tgt_${i}`);
+      const sel = i === s.target;
+      if (row?.style) {
+        row.style.bg = accent;
+        row.style.opa = sel ? 20 : 0;
+        row.style.border = sel ? 1 : 0;
+        row.style.border_color = accent;
+        row.style.border_opa = 60;
+      }
+      const txt = fwNodeById(doc, `lab_tgt_${i}_txt`);
+      if (txt) txt.color = sel ? accent : "0xE9EEF7";
+    }
+  }
+  function labStepTarget(pageId, delta) {
+    const s = labFlow(pageId);
+    const count = (LAB_TARGETS[pageId] || []).length;
+    if (!count) return;
+    s.target = wrapIndex(s.target + delta, count);
+    const len = LAB_TARGETS[pageId][s.target].len;
+    if (s.index >= len) s.index = 0;
+    s.status = s.edit ? "調整中" : "運行中";
+    syncLabDoc(pageId);
+    refreshFwSim();
+  }
+  function labStepIndex(pageId, delta) {
+    const s = labFlow(pageId);
+    const len = (LAB_TARGETS[pageId] || [])[s.target]?.len || 0;
+    if (!len) return;
+    s.index = wrapIndex(s.index + delta, len);
+    s.status = s.edit ? "調整中" : "運行中";
+    s.base = 42;
+    s.sel = 100;
+    syncLabDoc(pageId);
+    refreshFwSim();
+  }
+  function runLabAction(action, arg) {
+    if (!LAB_PAGES.includes(LV.pageId)) return false;
+    if (action === "lab.commit") {
+      // 舊 SimplePage：索引轉嗰刻已套用；confirm 只係再確認同一個 index，
+      // 唔可以再 +1（之前 confirm 同 rot+ 一樣，係 bug）。
+      labStepIndex(LV.pageId, 0);
+      return true;
+    }
+    if (action !== "lab.index_step") return false;
+    labStepIndex(LV.pageId, Number(arg) >= 0 ? 1 : -1);
+    return true;
   }
   function runAction(spec, itemId) {
     const a = normAction(spec, itemId);
@@ -352,8 +798,18 @@ window.LvglStudio = (function () {
         break;
       }
       case "osd.toggle": LV.osd = !LV.osd; toast(`模擬 OSD ${LV.osd ? "ON" : "OFF"}`); break;
-      case "wifi.toggle": LV.wifi = !LV.wifi; render(); break;
-      default: toast(`模擬：${a.action}${a.arg ? " [" + a.arg + "]" : ""}`);
+      case "wifi.toggle":
+        LV.wifi = !LV.wifi;
+        syncSettingsWifiDoc();
+        render();
+        refreshFwSim();
+        break;
+      default:
+        if (runNowSettingAction(a.action, a.arg)) break;
+        if (runRemoteAction(a.action, a.arg)) break;
+        if (runPcaAction(a.action, a.arg)) break;
+        if (runLabAction(a.action, a.arg)) break;
+        toast(`模擬：${a.action}${a.arg ? " [" + a.arg + "]" : ""}`);
     }
   }
   function activateFocused() {
@@ -901,6 +1357,7 @@ window.LvglStudio = (function () {
       LV.themeMode = design.themeMode || "light";
       $("#lvglThemeSel").value = LV.themeMode;
       LV.history = [];
+      LV.historyFocus = [];
       LV.focus = 0;
       LV.edit = false;
       LV.pageId = LV.design.start;
@@ -998,7 +1455,6 @@ window.LvglStudio = (function () {
       if (LV.cm) setTimeout(() => LV.cm.refresh(), 0);
     } else {
       ensureHtmlEditor();
-      ensureTargets();
       const pvPane = $("#lvglPreviewPane"), edPane = $("#lvglEditPane");
       if (pvPane) pvPane.classList.toggle("hidden", LV.mode !== "preview");
       if (edPane) edPane.classList.toggle("hidden", LV.mode !== "edit");
@@ -1282,7 +1738,8 @@ window.LvglStudio = (function () {
   // 左邊模擬器換去某一頁復現（JS canvas 同真 LVGL wasm 跟同一份 JSON）。
   // opts.pushHistory＝由模擬器內部導覽入頁（保留返回歷史）；預設換頁／換項目
   // 係 resetHistory。opts.syncRight＝右邊 HTML 設計目標跟去同一頁。
-  function showSimPage(fwId, { pushHistory = false, syncRight = false, resetHistory = true } = {}) {
+  function showSimPage(fwId, { pushHistory = false, syncRight = false, resetHistory = true,
+                               restoreFocus = null } = {}) {
     const box = $("#lvglNoFw");
     if (!fwId || !LV.fw.pages.has(fwId)) {
       LV.pageId = null;
@@ -1325,16 +1782,24 @@ window.LvglStudio = (function () {
     if (box) box.classList.add("hidden");
     // 導覽歷史：入新頁時把「而家嗰頁」推入去；普通換頁就清空。
     const prev = LV.pageId;
+    if (prev && prev !== fwId) clearSimPageEdits();   // 舊頁 editing 唔帶去新頁
     if (pushHistory) {
-      if (prev && prev !== fwId) LV.history.push(prev);
+      if (prev && prev !== fwId) {
+        LV.history.push(prev);
+        // 記低離開時嘅焦點：返回呢頁時要還原去同一項，唔好次次跳返第一項
+        LV.historyFocus.push(LV.wasmFocus ? (Number(LV.wasmFocus.index) || 0) : 0);
+      }
     } else if (resetHistory) {
       LV.history = [];
+      LV.historyFocus = [];
     }
     LV.simPageMissing = false;
     LV.pageId = fwId;
     LV.scrollY = new Map();               // 換頁＝新 content，捲動位置重設
     LV.wasmFocus = null;                  // 新頁等 wasm 報焦點
     LV.focus = 0;
+    LV.restoreFocus = restoreFocus != null ? { id: fwId, index: Number(restoreFocus) || 0 } : null;
+    LV.restoreEdit = false;
     LV.edit = false;
     refreshPageSelect();                  // 下拉永遠反映「呢個項目」的復現頁
     const sel = $("#lvglPageSel");
@@ -1407,9 +1872,10 @@ window.LvglStudio = (function () {
     if (location.hash !== want) history.replaceState(null, "", want);
   }
 
-  // 開 view／reload 之後：跟網址（唔得就上次個項目）揀返項目同分頁
-  async function applyDeepLink() {
-    const q = lvglHash();
+  // 開 view／reload 之後：跟網址（唔得就上次個項目）揀返項目同分頁。
+  // q 可由 caller 傳入：onShow 喺 ensureTargets() 之前已 capture 低個 hash，
+  // 因為 selectTarget() 會 setLvglHash() 寫返 p=home，會蓋走初始深層連結嘅 p。
+  async function applyDeepLink(q = lvglHash()) {
     const want = resolveSlug(q.get("t"))
       || resolveSlug(localStorage.getItem(LVGL_TARGET_KEY));
     if (want && (!LV.target || LV.target.slug !== want)) {
@@ -1827,13 +2293,183 @@ window.LvglStudio = (function () {
     return null;
   }
 
+  // 第二層（已經 confirm 入咗區塊／清單）時，旋鈕只調值／搬清單游標，
+  // 唔交 wasm 移 focus；第一層就 fallback wasm 嘅一般 focus 移動。
+  // 每次改完都 refreshFwSim()（保 focus 同琥珀框），因為真 LVGL 係由 doc 重畫。
+  function simSpecialRotary(delta) {
+    const id = currentSimFocusId();
+    if (LV.pageId === "now_setting") {
+      const s = nowFlow();
+      if (s.edit === "channel") {
+        s.channel = wrapIndex(s.channel + delta - 1, 13) + 1;
+      } else if (s.edit === "opt") {
+        s.optSel = wrapIndex(s.optSel + delta, NOW_OPTS.length);
+      } else if (s.edit === "sel") {
+        s.selSel = wrapIndex(s.selSel + delta, s.peers.length + 1);
+      } else return false;
+      syncNowSettingDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LV.pageId === "remote") {
+      const s = remoteFlow();
+      if (s.edit !== "nodes") return false;
+      const cur = Math.max(0, REMOTE_NODES.indexOf(s.selected));
+      s.selected = REMOTE_NODES[wrapIndex(cur + delta, REMOTE_NODES.length)];
+      syncRemoteDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LV.pageId === "pixel_lab_pca") {
+      const s = pcaFlow();
+      if (s.edit === "targets") {
+        s.target = wrapIndex(s.target + delta, 3);
+        s.status = "調整中";
+        syncPcaDoc();
+        refreshFwSim();
+        return true;
+      }
+      if (s.edit === "channel") { pcaStepChannel(delta); return true; }
+      return false;
+    }
+    if (LAB_PAGES.includes(LV.pageId)) {
+      const s = labFlow(LV.pageId);
+      if (s.edit === "targets") { labStepTarget(LV.pageId, delta); return true; }
+      if (s.edit === "index") { labStepIndex(LV.pageId, delta); return true; }
+      return false;
+    }
+    return false;
+  }
+  // 第一層 confirm：可編輯區塊／清單 → 入第二層（amber）；第二層 confirm 收工。
+  // switch／button／掃描唔攔截，交返 wasm 的 on_press action。
+  function simPreConfirm() {
+    const id = currentSimFocusId();
+    if (LV.pageId === "now_setting") {
+      const s = nowFlow();
+      if (s.edit) {
+        s.edit = null;
+        syncNowSettingDoc();
+        refreshFwSim();
+        return true;
+      }
+      if (id === "now_channel") {
+        s.edit = "channel";
+      } else if (id === "now_opt_panel") {
+        s.edit = "opt";
+        if (s.optSel < 0) s.optSel = 0;
+      } else if (id === "now_sel_panel") {
+        s.edit = "sel";
+        s.selSel = Math.max(0, Math.min(s.selSel, s.peers.length));
+      } else return false;
+      syncNowSettingDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LV.pageId === "remote") {
+      const s = remoteFlow();
+      if (s.edit) {
+        s.edit = null;
+        refreshFwSim();
+        return true;
+      }
+      if (id !== "remote_node_list") return false;
+      s.edit = "nodes";
+      refreshFwSim();
+      return true;
+    }
+    if (LV.pageId === "pixel_lab_pca") {
+      const s = pcaFlow();
+      if (s.edit) {
+        if (s.edit === "channel") s.channel = 16;
+        s.edit = null;
+        s.status = "運行中";
+      } else if (id === "pca_targets") {
+        s.edit = "targets";
+        s.status = "調整中";
+      } else if (id === "pca_channel_txt") {
+        s.edit = "channel";
+        s.channel = 0;                 // 只在選取 channel 時由 00 開始
+        s.status = "調整中";
+      } else return false;
+      syncPcaDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LAB_PAGES.includes(LV.pageId)) {
+      const s = labFlow(LV.pageId);
+      if (s.edit) {
+        s.edit = null;
+        s.status = "運行中";
+        syncLabDoc(LV.pageId);
+        refreshFwSim();
+        return true;
+      }
+      if (id === "lab_targets") s.edit = "targets";
+      else if (id === "idx_box") s.edit = "index";
+      else return false;
+      s.status = "調整中";
+      syncLabDoc(LV.pageId);
+      refreshFwSim();
+      return true;
+    }
+    return false;
+  }
+  // back 喺第二層 = 退出調整（舊 nav.exit()：唔 rollback 已改值）；第一層交 goBack()。
+  function simPreBack() {
+    if (LV.pageId === "now_setting") {
+      const s = nowFlow();
+      if (!s.edit) return false;
+      s.edit = null;
+      syncNowSettingDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LV.pageId === "remote") {
+      const s = remoteFlow();
+      if (!s.edit) return false;
+      s.edit = null;
+      refreshFwSim();
+      return true;
+    }
+    if (LV.pageId === "pixel_lab_pca") {
+      const s = pcaFlow();
+      if (!s.edit) return false;
+      if (s.edit === "channel") s.channel = 16;
+      s.edit = null;
+      s.status = "運行中";
+      syncPcaDoc();
+      refreshFwSim();
+      return true;
+    }
+    if (LAB_PAGES.includes(LV.pageId)) {
+      const s = labFlow(LV.pageId);
+      if (!s.edit) return false;
+      s.edit = null;
+      s.status = "運行中";
+      syncLabDoc(LV.pageId);
+      refreshFwSim();
+      return true;
+    }
+    return false;
+  }
+
   // 左邊四個操作（按鈕同鍵盤共用同一個入口）——**全部入真 LVGL wasm**。
   // 「返回」喺唔係調整中時當成換頁（返 history 上一頁），唔可以俾 sim_back 食咗。
   function simOp(op) {
-    if (op === "rot-") { wasmCall("sim_rotary", [-1], ["number"]); return; }
-    if (op === "rot+") { wasmCall("sim_rotary", [1], ["number"]); return; }
-    if (op === "confirm") { wasmCall("sim_confirm"); return; }
+    if (op === "rot-") {
+      if (simSpecialRotary(-1)) return;
+      wasmCall("sim_rotary", [-1], ["number"]); return;
+    }
+    if (op === "rot+") {
+      if (simSpecialRotary(1)) return;
+      wasmCall("sim_rotary", [1], ["number"]); return;
+    }
+    if (op === "confirm") {
+      if (simPreConfirm()) return;
+      wasmCall("sim_confirm"); return;
+    }
     if (op === "back") {
+      if (simPreBack()) return;
       const st = wasmHarnessState();
       if (st !== null && (st & 1)) { wasmCall("sim_back"); return; }
       goBack();
@@ -1847,6 +2483,8 @@ window.LvglStudio = (function () {
   // 重新編譯 wasm，所以每個項目都可以有自己一套真實復現。
   async function loadFw(slug) {
     LV.fw = { start: null, bind: {}, pages: new Map(), summary: null };
+    LV.simFlows = {};           // 復現重讀＝模擬流程狀態也重新開始
+    LV.wifi = true;             // 同 settings.json 預設一致
     if (!slug) return LV.fw;
     try {
       const j = await api(`/api/lvgl/targets/${encodeURIComponent(slug)}/fw`);
@@ -1931,6 +2569,12 @@ window.LvglStudio = (function () {
       }
       if (r.fallback) logLine(`LVGL：${id} 用後備檔名 ${r.id} 入 wasm（preloaded 檔刪唔走）`, "warn");
       map.set(id, r.id);
+      const alias = WASM_HARNESS_ALIAS[id];
+      if (alias) {
+        const a = wasmFsWrite(M, dir, `${alias}.json`, json);
+        if (a.ok) map.set(id, a.id);
+        else errToast(`復現頁 ${id} 寫入 ${alias} 失敗`, a.err);
+      }
     }
     fwInjectSig = sig;
     fwInjectMap = map;
@@ -1946,13 +2590,23 @@ window.LvglStudio = (function () {
     }
     const realId = map.get(fwId);
     if (!realId) return;                   // 該頁寫唔入（已警告過一次）
-    if (wasmCall("sim_load_page", [realId], ["string"])) return;
+    if (wasmCall("sim_load_page", [realId], ["string"])) {
+      const wantEdit = !!LV.restoreEdit;
+      LV.restoreEdit = false;
+      const rf = LV.restoreFocus;
+      if (rf && rf.id === fwId) {
+        LV.restoreFocus = null;
+        if (rf.index > 0) wasmCall("sim_rotary", [rf.index], ["number"]);
+        if (wantEdit) wasmSetEdit(true);  // reload 會清 s_edit；焦點還原後補返琥珀框
+      }
+      return;
+    }
     if ((tries || 0) < 24) setTimeout(() => fwLoadIntoSim(fwId, (tries || 0) + 1), 250);
   }
 
   // 真 LVGL wasm build（2026-12-09：通用 interpreter——所有復現頁都有
   // focus／scroll／四操作；唔再係控制面板專用 harness）。
-  const WASM_SRC = "/static/wasm/lvgl/index_20261209e.html?w=320&h=240";
+  const WASM_SRC = "/static/wasm/lvgl/index_20261220c.html?w=320&h=240";
 
   // 左 pane 只有真 LVGL：第一次叫就載入 iframe，之後換頁只叫 sim_load_page。
   function showWasm() {
@@ -2181,6 +2835,7 @@ window.LvglStudio = (function () {
     if (!LV.fw.pages.has(LV.pageId)) LV.pageId = j.start || j.pages[0]?.id;
     LV.themeMode = "light";
     LV.history = [];
+    LV.historyFocus = [];
     LV.focus = 0;
     LV.edit = false;
     LV.rowOverrides.clear();
@@ -2248,13 +2903,14 @@ window.LvglStudio = (function () {
   }
 
   async function onShow() {
+    const deep = lvglHash();   // capture 先：ensureTargets→selectTarget 會改寫 hash
     await boot();
     // 入 view 時 layout 先有尺寸：再 fit 一次 + CodeMirror refresh
     fitCanvas();
     // 網址（#lvgl?t=…&p=…）任何右邊模式都要跟：URL 係「我們而家做邊個項目／
     // 邊頁」的唯一來源。之前 JSON 模式會跳過，貼 link 入去會去錯頁。
     await ensureTargets();
-    await applyDeepLink();
+    await applyDeepLink(deep);
     if (LV.mode === "json") {
       if (LV.cm) setTimeout(() => LV.cm.refresh(), 0);
     } else {

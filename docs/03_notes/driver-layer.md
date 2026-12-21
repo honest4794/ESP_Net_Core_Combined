@@ -62,7 +62,7 @@
 | 組件 | 狀態 | 內容 |
 |---|---|---|
 | `driver/drv_uart` | ✅ 已抽 | 原生 API：`nc_uart_drv_install/read/write/send` |
-| `driver/drv_enc` | ✅ **2026-12-14 PCNT** | 旋轉編碼器 A/B：**PCNT 硬件正交解碼**（`phases` 1/2/4、`filter_ns`、`steps` 除數；`accum_count`＋watch point ±32000 做 IDF overflow 補償）＋無 PCNT 時 1 kHz 軟件輪詢 fallback；confirm／back 按鈕 polling＋700 ms 長按；虛擬注入同 API 不變（`nc_enc_drv_take_delta/confirm/back`） |
+| `driver/drv_enc` | ✅ **2026-12-14 PCNT；2026-12-20 分 hardware／UI API** | 旋轉編碼器 A/B：**PCNT 硬件正交解碼**（`phases` 1/2/4、`filter_ns`、`steps` 除數；`accum_count`＋watch point ±32000 做 IDF overflow 補償）＋無 PCNT 時 1 kHz 軟件輪詢 fallback；trigger_task hardware owner（`take_hw_delta/poll_hw`），UI 只 `take_ui_delta/confirm/back/home`；按鍵 700 ms 長按經 `enc_home` |
 | `bus/bus_core` | ✅ **已建（2026-11-10）** | `nc_bus_t` ＋ ops 表 ＋ 統一 API ＋ `nc_bus_native()` |
 | `bus/bus_uart` | ✅ 已建、**未接線** | UART adapter（`nc_bus_uart_open`），main 仍然直接用 drv |
 | `bus/bus_net` | ⚠️ 暫放 | TCP／WS／UDP／HTTP（原 `sys/transport`）；下一步應改成 socket 線的 adapter |

@@ -1,0 +1,586 @@
+{
+  "_comment": "ESP-NOW 設定（RenderDock）—舊 now_setting 功能：啟用／頻道／加密；可選 ↔ 已選（19）兩張表；掃描／加入／移除／套用／清除。",
+  "version": 1,
+  "focus_color": "0x3DDC97",
+  "meta": {
+    "id": "now_setting",
+    "title": "ESP-NOW 設定",
+    "icon": "sensors",
+    "desc": "頻道 · 節點",
+    "order": 6,
+    "accent": "0x3DDC97"
+  },
+  "root": {
+    "type": "screen",
+    "style": {
+      "bg": "0x07080C"
+    },
+    "children": [
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x4B3A7D",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 55,
+          "border": 0
+        }
+      },
+      {
+        "type": "obj",
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 240,
+        "style": {
+          "bg": "0x1F7A63",
+          "bg2": "0x07080C",
+          "grad": "ver",
+          "opa": 40,
+          "border": 0
+        }
+      },
+      {
+        "type": "label",
+        "text": "ESP-NOW 設定",
+        "x": 12,
+        "y": 5,
+        "font": "zh",
+        "color": "0xE9EEF7"
+      },
+      {
+        "type": "obj",
+        "x": 218,
+        "y": 5,
+        "w": 90,
+        "h": 20,
+        "style": {
+          "bg": "0x3DDC97",
+          "opa": 20,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0x3DDC97",
+          "border_opa": 60
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "射頻 ON",
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "align": "center",
+            "id": "now_badge_txt"
+          }
+        ],
+        "id": "now_badge"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 29,
+        "w": 94,
+        "h": 30,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "啟用",
+            "x": 8,
+            "y": 2,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "ON",
+            "x": 8,
+            "y": 15,
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "id": "now_enable_val"
+          }
+        ],
+        "id": "now_enable",
+        "on_press": "now.toggle_enable"
+      },
+      {
+        "type": "obj",
+        "x": 110,
+        "y": 29,
+        "w": 98,
+        "h": 30,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "頻道",
+            "x": 8,
+            "y": 2,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "6",
+            "x": 8,
+            "y": 15,
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "id": "now_channel_val"
+          }
+        ],
+        "id": "now_channel",
+        "on_press": "now.channel_step"
+      },
+      {
+        "type": "obj",
+        "x": 212,
+        "y": 29,
+        "w": 96,
+        "h": 30,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "加密",
+            "x": 8,
+            "y": 2,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "OFF",
+            "x": 8,
+            "y": 15,
+            "font": "zh_s",
+            "color": "0x8B95A8",
+            "id": "now_encrypt_val"
+          }
+        ],
+        "id": "now_encrypt",
+        "on_press": "now.toggle_encrypt"
+      },
+      {
+        "type": "label",
+        "text": "可選 (3)",
+        "x": 12,
+        "y": 64,
+        "font": "zh_s",
+        "color": "0x8B95A8",
+        "id": "now_opt_count"
+      },
+      {
+        "type": "label",
+        "text": "已選 (1/19)",
+        "x": 166,
+        "y": 64,
+        "font": "zh_s",
+        "color": "0x8B95A8",
+        "id": "now_sel_count"
+      },
+      {
+        "type": "obj",
+        "x": 12,
+        "y": 80,
+        "w": 146,
+        "h": 102,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "obj",
+            "id": "opt_row_0",
+            "x": 4,
+            "y": 4,
+            "w": 136,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "0"
+            }
+          },
+          {
+            "type": "obj",
+            "id": "opt_row_1",
+            "x": 4,
+            "y": 30,
+            "w": 136,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "1"
+            }
+          },
+          {
+            "type": "obj",
+            "id": "opt_row_2",
+            "x": 4,
+            "y": 56,
+            "w": 136,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 0,
+              "radius": 8,
+              "border": 0
+            },
+            "on_press": {
+              "action": "now.pick_opt",
+              "arg": "2"
+            }
+          },
+          {
+            "type": "label",
+            "text": "node·0012",
+            "x": 10,
+            "y": 6,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "id": "opt_lbl_0"
+          },
+          {
+            "type": "label",
+            "text": "-48 dBm",
+            "x": 88,
+            "y": 6,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "node·1401",
+            "x": 10,
+            "y": 32,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "id": "opt_lbl_1"
+          },
+          {
+            "type": "label",
+            "text": "-61 dBm",
+            "x": 88,
+            "y": 32,
+            "font": "zh_s",
+            "color": "0x8B95A8"
+          },
+          {
+            "type": "label",
+            "text": "node·5960",
+            "x": 10,
+            "y": 58,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "id": "opt_lbl_2"
+          },
+          {
+            "type": "label",
+            "text": "未連",
+            "x": 104,
+            "y": 58,
+            "font": "zh_s",
+            "color": "0x5F6B7F"
+          }
+        ],
+        "id": "now_opt_panel"
+      },
+      {
+        "type": "obj",
+        "x": 164,
+        "y": 80,
+        "w": 144,
+        "h": 102,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "obj",
+            "x": 6,
+            "y": 2,
+            "w": 132,
+            "h": 24,
+            "style": {
+              "bg": "0x3DDC97",
+              "opa": 16,
+              "radius": 8,
+              "border": 0
+            },
+            "id": "sel_ff",
+            "children": [
+              {
+                "type": "label",
+                "text": "FF  廣播",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "sel_ff_txt"
+              },
+              {
+                "type": "label",
+                "text": "預設",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "sel_ff_tag"
+              }
+            ],
+            "on_press": "now.select_ff"
+          },
+          {
+            "type": "label",
+            "text": "node·0012",
+            "x": 10,
+            "y": 32,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "id": "sel_nodes_txt"
+          }
+        ],
+        "id": "now_sel_panel"
+      },
+      {
+        "type": "obj",
+        "x": 20,
+        "y": 188,
+        "w": 58,
+        "h": 20,
+        "style": {
+          "bg": "0x3DDC97",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0x3DDC97",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "掃描",
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "align": "center"
+          }
+        ],
+        "id": "btn_0",
+        "on_press": "now.scan"
+      },
+      {
+        "type": "obj",
+        "x": 82,
+        "y": 188,
+        "w": 42,
+        "h": 20,
+        "style": {
+          "bg": "0xE9EEF7",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE9EEF7",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "加入",
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "align": "center"
+          }
+        ],
+        "id": "btn_1",
+        "on_press": "now.add"
+      },
+      {
+        "type": "obj",
+        "x": 128,
+        "y": 188,
+        "w": 42,
+        "h": 20,
+        "style": {
+          "bg": "0xE9EEF7",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE9EEF7",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "移除",
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "align": "center"
+          }
+        ],
+        "id": "btn_2",
+        "on_press": "now.remove"
+      },
+      {
+        "type": "obj",
+        "x": 174,
+        "y": 188,
+        "w": 44,
+        "h": 20,
+        "style": {
+          "bg": "0x3DDC97",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0x3DDC97",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "套用",
+            "font": "zh_s",
+            "color": "0x3DDC97",
+            "align": "center"
+          }
+        ],
+        "id": "btn_3",
+        "on_press": "now.apply"
+      },
+      {
+        "type": "obj",
+        "x": 222,
+        "y": 188,
+        "w": 58,
+        "h": 20,
+        "style": {
+          "bg": "0xE07676",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE07676",
+          "border_opa": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "清除",
+            "font": "zh_s",
+            "color": "0xE07676",
+            "align": "center"
+          }
+        ],
+        "id": "btn_4",
+        "on_press": "now.clear"
+      }
+    ]
+  },
+  "nav": [
+    {
+      "id": "now_enable",
+      "kind": "row"
+    },
+    {
+      "id": "now_channel",
+      "kind": "row"
+    },
+    {
+      "id": "now_encrypt",
+      "kind": "row"
+    },
+    {
+      "id": "now_opt_panel",
+      "kind": "row"
+    },
+    {
+      "id": "now_sel_panel",
+      "kind": "row"
+    },
+    {
+      "id": "btn_0",
+      "kind": "row"
+    },
+    {
+      "id": "btn_1",
+      "kind": "row"
+    },
+    {
+      "id": "btn_2",
+      "kind": "row"
+    },
+    {
+      "id": "btn_3",
+      "kind": "row"
+    },
+    {
+      "id": "btn_4",
+      "kind": "row"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · 控制面板</title>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>RenderDock · Pixel 控制</title>
 <style>
   html,body{margin:0;width:320px;height:240px;overflow:hidden}
   *{box-sizing:border-box}
@@ -52,7 +52,7 @@
 </style></head><body>
 <div style="width:320px;height:240px;padding:8px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(130% 100% at 10% -20%,#4b3a7d80,transparent 55%),radial-gradient(110% 90% at 95% 120%,#1f7a6370,transparent 60%),#07080c;color:#e9eef7">
   <div class="row" style="gap:6px;flex:0 0 auto">
-    <div style="font-size:12.5px;font-weight:700">控制面板</div>
+    <div style="font-size:12.5px;font-weight:700">Pixel 控制</div>
     <div class="grow"></div>
     <span class="mono" style="font-size:8px;color:#3ddc97;background:#3ddc9714;
       border:1px solid #3ddc9740;border-radius:999px;padding:2px 7px">● 運行中</span>
@@ -97,7 +97,6 @@
   </div>
 
   <div class="row" style="margin-top:auto;flex:0 0 auto">
-    <span class="mono" style="font-size:7px;color:#5f6b7f" id="hint">旋鈕選區塊 · 確認調整 · 返回</span>
     <div class="grow"></div>
     <span class="mono" style="font-size:7px;color:#5f6b7f">heap 98K</span>
   </div>
@@ -118,9 +117,6 @@
       $("#dotPrev").className = "dot" + (prevIdx === active ? " on" : "");
       $("#dotCur").className = "dot" + (cursor === active ? " on" : "");
       $("#dotNext").className = "dot" + (nextIdx === active ? " on" : "");
-      $("#hint").textContent = (cursor === active)
-        ? "旋鈕選區塊 · 確認調整 · 返回"
-        : "現在：" + MODES[active] + " · 確認切換";
     }
     // 兩個行大小各自量度「最長模式名」，固定每行寬度：點唔會因文字長短而跳，但大小差保留弧形
     function measureCells() {

@@ -66,6 +66,12 @@ static void on_hw_ctl(nc4_ctx_t *ctx, const nc4_frame_t *f)
         return;
     }
 
+    if (c.type == HW_TYPE_ENC_EVENT && strcmp(c.label, "enc_home") == 0) {
+        nc_enc_drv_inject_home();
+        ESP_LOGI(TAG, "HW_CTL enc_home（長按返回）");
+        return;
+    }
+
     if (c.type == HW_TYPE_ENC_EVENT || strcmp(c.label, "enc_delta") == 0) {
         const int16_t d = (int16_t)c.value;   // u16 signed delta
         nc_enc_drv_inject_delta(d);

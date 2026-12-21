@@ -47,6 +47,9 @@ typedef struct {
     int      nav;
     int      pages;         // 內嵌 pack 有幾多頁
     int      history;       // page 返回棧深度
+    int      focus;         // 當前 nav focus index（CP：section 0/1）
+    bool     editing;       // 而家喺第二層 edit
+    const char *focus_id;   // 當前 focus widget id（方便 WebMaster 驗證）
     uint32_t reloads;
     uint32_t errors;
     uint32_t loads;
@@ -101,7 +104,7 @@ void nc_ui_theme_soak_start(int times);
 void nc_ui_font_soak_start(int times);
 // 輸入路徑 soak：每 tick 一個 step（home→rotate→confirm→back），完成 cycles 輪。
 void nc_ui_input_soak_start(int cycles);
-// slider edit soak：載入 control_panel→confirm 入 edit→轉±5→退出，還原亮度（volatile）。
+// slider edit soak：載入 pixel_controller→confirm 入 edit→轉±5→退出，還原亮度（volatile）。
 void nc_ui_slider_soak_start(int cycles);
 // soak 進行中（brightness action 會用 volatile，避免寫 NVS）
 bool nc_ui_soak_active(void);
@@ -122,6 +125,12 @@ void nc_ui_confirm(void);
 bool nc_ui_exit(void);
 void nc_ui_adjust(int delta);
 bool nc_ui_editing(void);
+// 診斷：目前 focus 所在 scroll container 的 y 偏移（-1 = 冇 container）。
+int  nc_ui_scroll_y(void);
+
+// RenderDock 的 ESP-NOW／remote UI flow（唔係 hardware backend；由 nc_ui_data action 轉入）。
+bool nc_ui_flow_action(const char *action, const char *arg);
+void nc_ui_flow_wifi_sync(void);
 
 void nc_ui_stat(nc_ui_stat_t *out);
 

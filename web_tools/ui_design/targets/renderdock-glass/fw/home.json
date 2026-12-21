@@ -78,7 +78,10 @@
         "x": 17,
         "y": 10,
         "font": "zh",
-        "color": "0x3DDC97"
+        "color": "0x3DDC97",
+        "bind": {
+          "text": "state:ui.pages.count"
+        }
       },
       {
         "type": "label",
@@ -94,7 +97,8 @@
         "x": 44,
         "y": 25,
         "font": "zh_s",
-        "color": "0x8B95A8"
+        "color": "0x8B95A8",
+        "id": "pages_count_txt"
       },
       {
         "type": "obj",
@@ -129,10 +133,10 @@
               "radius": 10,
               "border": 0
             },
-            "id": "row_control",
+            "id": "row_pixel_controller",
             "on_press": {
               "action": "page.enter",
-              "arg": "control"
+              "arg": "pixel_controller"
             },
             "children": [
               {
@@ -160,7 +164,7 @@
               },
               {
                 "type": "label",
-                "text": "控制面板",
+                "text": "Pixel 控制",
                 "x": 46,
                 "y": 6,
                 "font": "zh",
@@ -168,7 +172,7 @@
               },
               {
                 "type": "label",
-                "text": "模式 · 計時 · 亮度",
+                "text": "模式 · 亮度 · 計時",
                 "x": 46,
                 "y": 25,
                 "font": "zh_s",
@@ -191,15 +195,16 @@
             "w": 292,
             "h": 42,
             "style": {
-              "bg": "0xFFFFFF",
+              "bg": "0xD97706",
               "opa": 8,
               "radius": 10,
-              "border": 0
+              "border": 0,
+              "border_color": "0xD97706"
             },
-            "id": "row_pixel",
+            "id": "row_pixel_lab_pca",
             "on_press": {
               "action": "page.enter",
-              "arg": "pixel"
+              "arg": "pixel_lab_pca"
             },
             "children": [
               {
@@ -209,25 +214,25 @@
                 "w": 30,
                 "h": 30,
                 "style": {
-                  "bg": "0xF5A83C",
+                  "bg": "0xD97706",
                   "opa": 24,
                   "radius": 9,
                   "border": 1,
-                  "border_color": "0xF5A83C",
+                  "border_color": "0xD97706",
                   "border_opa": 60
                 }
               },
               {
                 "type": "label",
-                "text": "",
+                "text": "",
                 "x": 13,
                 "y": 13,
                 "font": "icon",
-                "color": "0xF5A83C"
+                "color": "0xD97706"
               },
               {
                 "type": "label",
-                "text": "Pixel 實驗",
+                "text": "PixelLab PWM",
                 "x": 46,
                 "y": 6,
                 "font": "zh",
@@ -235,7 +240,7 @@
               },
               {
                 "type": "label",
-                "text": "12 模式 · Sweet Rain",
+                "text": "PCA9685 16 通道",
                 "x": 46,
                 "y": 25,
                 "font": "zh_s",
@@ -248,29 +253,6 @@
                 "y": 14,
                 "font": "zh_s",
                 "color": "0x5F6B7F"
-              },
-              {
-                "type": "obj",
-                "x": 248,
-                "y": 13,
-                "w": 26,
-                "h": 16,
-                "style": {
-                  "bg": "0x42C2FF",
-                  "opa": 20,
-                  "radius": 8,
-                  "border": 1,
-                  "border_color": "0x42C2FF",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "12",
-                "x": 254,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x42C2FF"
               }
             ]
           },
@@ -281,15 +263,84 @@
             "w": 292,
             "h": 42,
             "style": {
-              "bg": "0xFFFFFF",
+              "bg": "0x3DDC97",
               "opa": 8,
               "radius": 10,
-              "border": 0
+              "border": 0,
+              "border_color": "0x3DDC97"
             },
-            "id": "row_lab",
+            "id": "row_pixel_lab_rgb",
             "on_press": {
               "action": "page.enter",
-              "arg": "lab"
+              "arg": "pixel_lab_rgb"
+            },
+            "children": [
+              {
+                "type": "obj",
+                "x": 6,
+                "y": 6,
+                "w": 30,
+                "h": 30,
+                "style": {
+                  "bg": "0x3DDC97",
+                  "opa": 24,
+                  "radius": 9,
+                  "border": 1,
+                  "border_color": "0x3DDC97",
+                  "border_opa": 60
+                }
+              },
+              {
+                "type": "label",
+                "text": "",
+                "x": 13,
+                "y": 13,
+                "font": "icon",
+                "color": "0x3DDC97"
+              },
+              {
+                "type": "label",
+                "text": "PixelLab RGB",
+                "x": 46,
+                "y": 6,
+                "font": "zh",
+                "color": "0xE9EEF7"
+              },
+              {
+                "type": "label",
+                "text": "WS2812 實驗",
+                "x": 46,
+                "y": 25,
+                "font": "zh_s",
+                "color": "0x8B95A8"
+              },
+              {
+                "type": "label",
+                "text": "›",
+                "x": 280,
+                "y": 14,
+                "font": "zh_s",
+                "color": "0x5F6B7F"
+              }
+            ]
+          },
+          {
+            "type": "obj",
+            "x": 6,
+            "y": 138,
+            "w": 292,
+            "h": 42,
+            "style": {
+              "bg": "0xB18CFF",
+              "opa": 8,
+              "radius": 10,
+              "border": 0,
+              "border_color": "0xB18CFF"
+            },
+            "id": "row_pixel_lab_apa",
+            "on_press": {
+              "action": "page.enter",
+              "arg": "pixel_lab_apa"
             },
             "children": [
               {
@@ -317,7 +368,7 @@
               },
               {
                 "type": "label",
-                "text": "PixelLab",
+                "text": "PixelLab APA",
                 "x": 46,
                 "y": 6,
                 "font": "zh",
@@ -325,7 +376,7 @@
               },
               {
                 "type": "label",
-                "text": "RGB · APA · PWM",
+                "text": "APA102 實驗",
                 "x": 46,
                 "y": 25,
                 "font": "zh_s",
@@ -338,96 +389,6 @@
                 "y": 14,
                 "font": "zh_s",
                 "color": "0x5F6B7F"
-              }
-            ]
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 138,
-            "w": 292,
-            "h": 42,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 8,
-              "radius": 10,
-              "border": 0
-            },
-            "id": "row_network",
-            "on_press": {
-              "action": "page.enter",
-              "arg": "network"
-            },
-            "children": [
-              {
-                "type": "obj",
-                "x": 6,
-                "y": 6,
-                "w": 30,
-                "h": 30,
-                "style": {
-                  "bg": "0x3DDC97",
-                  "opa": 24,
-                  "radius": 9,
-                  "border": 1,
-                  "border_color": "0x3DDC97",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "",
-                "x": 13,
-                "y": 13,
-                "font": "icon",
-                "color": "0x3DDC97"
-              },
-              {
-                "type": "label",
-                "text": "網路",
-                "x": 46,
-                "y": 6,
-                "font": "zh",
-                "color": "0xE9EEF7"
-              },
-              {
-                "type": "label",
-                "text": "Wi-Fi · ESP-NOW",
-                "x": 46,
-                "y": 25,
-                "font": "zh_s",
-                "color": "0x8B95A8"
-              },
-              {
-                "type": "label",
-                "text": "›",
-                "x": 280,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x5F6B7F"
-              },
-              {
-                "type": "obj",
-                "x": 238,
-                "y": 13,
-                "w": 36,
-                "h": 16,
-                "style": {
-                  "bg": "0x3DDC97",
-                  "opa": 20,
-                  "radius": 8,
-                  "border": 1,
-                  "border_color": "0x3DDC97",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "已連",
-                "x": 244,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x3DDC97"
               }
             ]
           },
@@ -482,7 +443,7 @@
               },
               {
                 "type": "label",
-                "text": "usb0 · Sync Breath",
+                "text": "link 狀態 · 配對",
                 "x": 46,
                 "y": 25,
                 "font": "zh_s",
@@ -495,29 +456,6 @@
                 "y": 14,
                 "font": "zh_s",
                 "color": "0x5F6B7F"
-              },
-              {
-                "type": "obj",
-                "x": 238,
-                "y": 13,
-                "w": 36,
-                "h": 16,
-                "style": {
-                  "bg": "0x42C2FF",
-                  "opa": 20,
-                  "radius": 8,
-                  "border": 1,
-                  "border_color": "0x42C2FF",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "同步",
-                "x": 244,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x42C2FF"
               }
             ]
           },
@@ -533,10 +471,10 @@
               "radius": 10,
               "border": 0
             },
-            "id": "row_status",
+            "id": "row_now_setting",
             "on_press": {
               "action": "page.enter",
-              "arg": "status"
+              "arg": "now_setting"
             },
             "children": [
               {
@@ -546,25 +484,25 @@
                 "w": 30,
                 "h": 30,
                 "style": {
-                  "bg": "0xB18CFF",
+                  "bg": "0x3DDC97",
                   "opa": 24,
                   "radius": 9,
                   "border": 1,
-                  "border_color": "0xB18CFF",
+                  "border_color": "0x3DDC97",
                   "border_opa": 60
                 }
               },
               {
                 "type": "label",
-                "text": "",
+                "text": "",
                 "x": 13,
                 "y": 13,
                 "font": "icon",
-                "color": "0xB18CFF"
+                "color": "0x3DDC97"
               },
               {
                 "type": "label",
-                "text": "系統狀態",
+                "text": "ESP-NOW 設定",
                 "x": 46,
                 "y": 6,
                 "font": "zh",
@@ -572,7 +510,7 @@
               },
               {
                 "type": "label",
-                "text": "管線 · 記憶體",
+                "text": "頻道 · 節點",
                 "x": 46,
                 "y": 25,
                 "font": "zh_s",
@@ -585,29 +523,6 @@
                 "y": 14,
                 "font": "zh_s",
                 "color": "0x5F6B7F"
-              },
-              {
-                "type": "obj",
-                "x": 238,
-                "y": 13,
-                "w": 36,
-                "h": 16,
-                "style": {
-                  "bg": "0x3DDC97",
-                  "opa": 20,
-                  "radius": 8,
-                  "border": 1,
-                  "border_color": "0x3DDC97",
-                  "border_opa": 60
-                }
-              },
-              {
-                "type": "label",
-                "text": "正常",
-                "x": 244,
-                "y": 14,
-                "font": "zh_s",
-                "color": "0x3DDC97"
               }
             ]
           },
@@ -654,7 +569,7 @@
               },
               {
                 "type": "label",
-                "text": "設定",
+                "text": "系統設定",
                 "x": 46,
                 "y": 6,
                 "font": "zh",
@@ -662,7 +577,7 @@
               },
               {
                 "type": "label",
-                "text": "亮度 · 主題 · OSD",
+                "text": "網路 · 設定",
                 "x": 46,
                 "y": 25,
                 "font": "zh_s",
@@ -684,19 +599,19 @@
   },
   "nav": [
     {
-      "id": "row_control",
+      "id": "row_pixel_controller",
       "kind": "row"
     },
     {
-      "id": "row_pixel",
+      "id": "row_pixel_lab_pca",
       "kind": "row"
     },
     {
-      "id": "row_lab",
+      "id": "row_pixel_lab_rgb",
       "kind": "row"
     },
     {
-      "id": "row_network",
+      "id": "row_pixel_lab_apa",
       "kind": "row"
     },
     {
@@ -704,7 +619,7 @@
       "kind": "row"
     },
     {
-      "id": "row_status",
+      "id": "row_now_setting",
       "kind": "row"
     },
     {

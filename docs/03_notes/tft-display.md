@@ -138,7 +138,8 @@ nc_tft_install(&(nc_tft_cfg_t){
     .panel_id = "ST7789", .bus = bus,
     .pin_rst = 13, .pin_bl = 10,
     .rotation = 90, .color_order = 0, .invert = 0, .init_variant = 0 });
-nc_tft_init();                              // BL→RST→descriptor init→全屏 window
+nc_tft_init();                              // BL OFF→RST→descriptor init→全屏 window→全屏黑色首幀（仍 OFF）
+nc_tft_backlight(true);                     // caller 確認黑色首幀完成後才開背光
 nc_tft_draw_bitmap(x, y, w, h, rgb565);     // set_window + RAMWR + 像素（格式轉換）
 nc_tft_set_window(x0,y0,x1,y1);             // CASET/RASET（+offset）
 nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
@@ -149,6 +150,21 @@ nc_tft_write_pixels(buf, bytes);            // RAMWR＋資料（partial flush）
 - **MADCTL 只准一邊送**：renderer 按 rotation／color_order 算一次；UI 層唔准再送。
 - **顏色**：LVGL native RGB565 LE；renderer 按 descriptor `color_format`
   （`RGB565_BE`／`LE`）做 swap。RGB888 暫未支援（明示 NOT_SUPPORTED）。
+- **2026-12-20 開機次序**：render_task `on_start` → `nc_display_backend_boot()` →
+  `nc_tft_init()`（唔係 LVGL／render loop）。`nc_tft_init()` 一開始強制背光 OFF，
+  完成 descriptor init／全屏 window 後，用 ≤8 KB band 經 `nc_tft_submit()` 寫滿全屏
+  黑色首幀，仍然保持背光 OFF。**2026-12-20 7.848 起**唔再喺 boot 完立即開燈；
+  `nc_display_backend_boot()` 保持 OFF，等 `lcd_out` 第一張正式 frame 成功 submit
+  之後才 `nc_display_backend_first_frame_done()` → `nc_tft_backlight(true)`。
+  render_task order 10 早過 lvgl_task order 20，而且 all `on_start` 同步完成先開 loop，
+  所以 UI／input 係最後先接手。init／黑幀失敗會回 error（唔會開燈）。
+  另為避免「開機第一刻已亮」：`main` 的 `tft_backlight_early_off()` 在 `app_main` 最前
+  用 build-time TFT BL pin 先寫 latch0 再開 output（等於舊 `PIN.list tft_bl initial:0`），
+  config load 後用實際 hardware.json 再套一次；黑幀每個 band 都以 `spi_device_get_trans_result`
+  同步確認送完，唔加固定休眠時間（2026-12-20 用家明文禁止；早前加嘅 20ms 已撤回）。
+  LVGL 啟動第一個 tick 只用嚟配置 draw buffer 的預設空 screen（白色）亦要 discard：
+  PARTIAL／FULL `flush_cb` 都會喺 `s_ui_pending` 時唔送 job，等起始頁 build 完先送
+  第一張正式 UI；否則黑色 boot frame 之後會閃一頁白。
 - **腳位**：RST／BL 由 renderer 經 `nc_tft_ctrl_ops_t` 管（預設 GPIO／LEDC；board 可換 expander／PMIC）；
   CS／DC／SCK／data 由 backend／wiring。
 - **FAT 來源＋cache 流程（2026-12-17 定案）**：來源＝`/data/tft/<profile>.json`；boot 時

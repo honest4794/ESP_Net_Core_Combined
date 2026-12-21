@@ -20,9 +20,9 @@
 //   2) 軟件輪詢（fallback）：SOC 冇 PCNT（C3）或 PCNT 開唔到 → 1 kHz task 讀 A/B，
 //      4-state 表解碼。會漏格，所以開機 `ESP_LOGE` 大聲講（鐵律 9：唔靜默降級）。
 //
-// 按鈕（confirm／back）兩條路一樣：display loop 每 tick（DISP_PERIOD_MS=5 ms）呼叫
-// `nc_enc_drv_poll()` 讀 GPIO 電平 —— 取樣率本身就係 debounce，另外 700 ms 長按。
-// 虛擬硬件注入（NC4 0x1401 HW_CTL）兩條路共用。
+// 按鈕（confirm／back）由 trigger_task 每 5 ms 呼叫 `nc_enc_drv_poll_hw()` 讀 GPIO
+// 電平（state debounce＋700 ms 長按）。2026-12-20 起 hardware owner 係 trigger_task，
+// 事件經 nctx 0x1401 → hw_action → inject_*；lvgl_task 只 take_ui_*。
 #include "nc_enc_drv.h"
 
 #include <stdatomic.h>
@@ -65,8 +65,11 @@ typedef struct {
     atomic_bool      confirm_hit;
     atomic_bool      back_hit;
     atomic_uint      edges;
+    atomic_uint      raw_pos;       // 診斷：PCNT raw 正方向 count 總和
+    atomic_uint      raw_neg;       // 診斷：PCNT raw 負方向 count 總和（abs）
     atomic_uint      presses;
     atomic_uint      longs;
+    atomic_bool      home_hit;      // 經 buffer 嘅 long-back = Home
     atomic_int       virt_delta;    // 虛擬注入（已解碼邏輯增量）
     atomic_int       pos;           // 累計邏輯步數（detent；invert/steps 已套）
     atomic_uint      virt;          // 虛擬事件數
@@ -381,7 +384,9 @@ void nc_enc_drv_poll_inputs(void)
     }
 }
 
-int nc_enc_drv_take_delta(void)
+// ── hardware owner（trigger_task）────────────────────────────
+// 只讀真 hardware 累積；UI 注入（virt_delta）唔會喺呢度被 consume。
+int nc_enc_drv_take_hw_delta(void)
 {
     int raw = 0;
     if (s.hw) {
@@ -396,17 +401,24 @@ int nc_enc_drv_take_delta(void)
 #endif
         if (raw != 0) {
             atomic_fetch_add(&s.edges, (unsigned)(raw > 0 ? raw : -raw));
+            if (raw > 0) atomic_fetch_add(&s.raw_pos, (unsigned)raw);
+            else atomic_fetch_add(&s.raw_neg, (unsigned)(-raw));
         }
     } else {
         raw = atomic_exchange(&s.delta, 0);
     }
 
     const int out = nc_enc_steps_div(raw, &s.acc, (int)s.steps);
-    const int virt = atomic_exchange(&s.virt_delta, 0);
-    const int total = (s.invert ? -out : out) + virt;
+    return s.invert ? -out : out;
+}
+
+// ── UI（lvgl_task）──────────────────────────────────────────
+// 只 consume 經 nctx → 0x1401 → hw_action 回來嘅 delta。
+int nc_enc_drv_take_ui_delta(void)
+{
+    const int total = atomic_exchange(&s.virt_delta, 0);
     if (total != 0) {
-        // 累計位置：UI 每 tick 取走的邏輯步數總和（真硬件＋虛擬注入）。
-        atomic_fetch_add(&s.pos, total);
+        atomic_fetch_add(&s.pos, total);   // pos = UI 已 consume 嘅累計步數
     }
     return total;
 }
@@ -440,6 +452,12 @@ void nc_enc_drv_inject_back(void)
     atomic_fetch_add(&s.virt, 1);
 }
 
+void nc_enc_drv_inject_home(void)
+{
+    atomic_store(&s.home_hit, true);
+    atomic_fetch_add(&s.virt, 1);
+}
+
 int nc_enc_drv_raw(void)
 {
     if (!s.ready) return -1;
@@ -466,11 +484,17 @@ bool nc_enc_drv_take_back(void)
     return atomic_exchange(&s.back_hit, false);
 }
 
-uint8_t nc_enc_drv_poll(uint32_t now_ms)
+bool nc_enc_drv_take_home(void)
+{
+    return atomic_exchange(&s.home_hit, false);
+}
+
+uint8_t nc_enc_drv_poll_hw(uint32_t now_ms)
 {
     uint8_t flags = 0;
     const int pins[2] = { s.confirm, s.back };
-    const uint8_t bit[2] = { NC_ENC_LONG_CONFIRM, NC_ENC_LONG_BACK };
+    const uint8_t press_bit[2] = { NC_ENC_EV_CONFIRM, NC_ENC_EV_BACK };
+    const uint8_t long_bit[2] = { NC_ENC_EV_LONG_CONFIRM, NC_ENC_EV_LONG_BACK };
     for (int i = 0; i < 2; i++) {
         if (pins[i] < 0 || !s.ready) {
             continue;
@@ -483,12 +507,11 @@ uint8_t nc_enc_drv_poll(uint32_t now_ms)
                 s.btn[i].fired = false;
                 s.btn[i].t0 = now_ms;
                 ESP_LOGI(TAG, "BTN %s down（GPIO %d）", i == 0 ? "confirm" : "back", pins[i]);
-                if (i == 0) atomic_store(&s.confirm_hit, true);
-                else atomic_store(&s.back_hit, true);
+                flags |= press_bit[i];
                 atomic_fetch_add(&s.presses, 1);
             } else if (!s.btn[i].fired && (now_ms - s.btn[i].t0) >= ENC_LONG_MS) {
                 s.btn[i].fired = true;
-                flags |= bit[i];
+                flags |= long_bit[i];
                 atomic_fetch_add(&s.longs, 1);
             }
         } else {
@@ -508,6 +531,9 @@ uint32_t nc_enc_drv_edges(void)
 {
     return atomic_load(&s.edges);
 }
+
+uint32_t nc_enc_drv_raw_pos(void) { return atomic_load(&s.raw_pos); }
+uint32_t nc_enc_drv_raw_neg(void) { return atomic_load(&s.raw_neg); }
 
 uint32_t nc_enc_drv_presses(void)
 {

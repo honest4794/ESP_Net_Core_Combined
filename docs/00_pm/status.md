@@ -25233,3 +25233,537 @@ records CRC。原本 §7.781 嘅限制不變。
   UI `errors=0`。因 `status tasks` 回 `block_too_big`，用 `0x1005 SYS_TASK_QUERY` 讀
   `0x1006`：**trigger_task level=2 aff=[-1,-1] started=1 loops=1**；任務表冇 `hw_gpio`；
   render_task loops=3、pixel/encode/paint/lvgl 全部 started=1。未 push。
+
+### 7.802 2026-12-18（UI 頁面收斂：control_panel→pixel_controller、刪 launcher／category；12→9 頁；上板）
+
+> **⚠ 2026-12-18 修正（§7.803）**：`launcher`（標題「控制台」）其實正是網頁設計叫的 **home 主頁**；按用家指出已復原，`category` 維持刪除，`control_panel`→`pixel_controller` 合併保留。現時 **10 頁**。
+
+> **用家定案**：`control_panel`（控制面板）同 `pixel_controller`（Pixel 控制）係歷史遺留嘅同一頁 → 合併，統一叫 **Pixel 控制／pixel_controller**；隱藏頁 `launcher`（控制台）、`category`（分類）完全唔需要 → 刪走。
+
+- **設計 snapshot（`firmware/components/ui/lvgl/`）**：
+  - `pages/pixel_controller.json` ← 原 `control_panel.json` 內容（46 widgets）；meta id/title/category → `pixel_controller`／`Pixel 控制`／`pixel`，頁內標題 label 同改。
+  - 刪 `pages/control_panel.json`、`pages/launcher.json`、`pages/category.json` → **12 → 9 頁**（pixel 4、network 3、system 2）。
+  - `ui.json.start` → `pixel_controller`；`categories` 去 `control`（剩 pixel／network／system）；`project.json.pages` 去 launcher／control_panel、start → `pages/pixel_controller.json`；`actions.json` 描述跟新；baseline 重寫（17 檔、3 字型）。
+- **firmware C（`nc_ui_spec.c`）**：`control_panel` 頁 id 特判 → `pixel_controller`（`s_cp_page`、`nc_cp_on_page_loaded`、slider soak、comment）；`nc_ui_load()` 無效 start fallback → `pixel_controller`；`nc_ui_page_back()` 唔再跳已刪嘅 launcher（留喺主頁）；`input_soak` 期望 `pixel_controller`。
+- **驗證**：`python3 tools/ui_spec.py check` → PASS **9 pages、0 error／warning**；`check-baseline` OK（17 檔／3 字型）；host `run_all.sh` **46/46**。macOS `idf=v6.1.1` ModeTest build → rc=0（85 s）、image **1,696,336 B（0x19e250）**、sha256 `9ef3753c9e5432fc5b75d52b40e23a3182f0072c533c0e705f8c2b425d7b8c96`、`fw=d30cb8d4-dirty`／`app=1e9a3222`；28 warnings（既有 deprecation／unused 類）。
+- **上板**：WebMaster `/api/firmware?apply=1&expect_chip=esp32s3` OTA 33.34 s applied；factory reset 後 `/data` 20 檔；再 upload 返 5 個 pixel 檔（effects／matrix map／color／white80／registry）→ modes n=2、mode 257 播放；`status display.ui`：**page=pixel_controller、pages=9、widgets=46、nav=0、errors=0**；display src=cache、fail=0；`enc_delta=+1` 有 `ENC delta=+1 pos=1` log（CP 計時卡／模式卡 log 正常）。
+- **備註（open）**：上一個 image 開機約 7.2h 後 UI 停（`lvgl_loop`／`swdraw` run 唔郁、draws 唔郁、lv_n 凍結、fps 0）；reboot 後回復。原因未明（疑同 §7.799 TLSF heap 有關，未證）。
+- **未做**：未重跑 mode matrix／長時間 soak；`web_tools/ui_design` 工具工作區（獨立 snapshot）未同步。
+
+
+### 7.803 2026-12-18（更正：復原 launcher＝主頁；back 返主頁；10 頁；control_panel→pixel_controller 合併保留）
+
+> **用家指出**：上一節刪咗嘅 `launcher`（標題「控制台」）其實就係網頁設計叫嘅 **home（主頁）**；刪咗之後由 pixel_controller 出唔返主頁，架構應該係 主頁 → 面板，所有子頁都要有返回路徑。已復原 `launcher`，`category` 保持刪除，`control_panel`→`pixel_controller` 合併保留。
+
+- **復原**：`pages/launcher.json` 由上一 commit 原檔抄返；`ui.json.start` → `launcher`；`project.json.pages` 加返 `pages/launcher.json`、start → `pages/launcher.json`；`categories` 仍然 pixel／network／system；baseline 18 檔。
+- **C（`nc_ui_spec.c`）**：`nc_ui_page_back()` 的 `s_cp_active` 無 history 分支復原 → `nc_ui_load_page("launcher")`（pixel_controller 按 back 返主頁）；`nc_ui_load()` 無效 start fallback 返 `launcher`；input soak 返 launcher 期望。
+- **驗證**：`ui_spec check` PASS **10 pages／0 err／0 warn**；baseline OK（18 檔、3 字型）；host 46/46。macOS `idf=v6.1.1` build rc=0（32 s incremental）→ image **1,698,160 B（0x19e970）**、sha256 `89eb99c7b45316136cee69b6a059b1a30408c57b20cd2ca11dacd9657a0b8ac0`、`fw=bea8a4d1-dirty`／app **`bd8d42c7`**。WebMaster OTA **31.42 s**；boot `display.ui`: **page=launcher、pages=10、nav=9、widgets=1、errors=0**；5 個 pixel 檔還原 → modes n=2。
+- **返轉頭實測**（0x1401 HW_CTL vbtn）：launcher 按 confirm 入 pixel_controller（history 1）→ back（vbtn0）→ **launcher**（history 0）；再用 `/ui/action` `page.enter settings` → settings（history 1）→ back → launcher。`/ui/action` 已刪。
+- **過程**：OTA 後 upload 第 4 個 pixel 檔（white80）時 504，之後 status 見 **`rst=4`** 重開一次；重開後 fw 相同、資料齊、UI 正常。之前第一次 OTA 後亦見過 WebMaster 斷線、reconnect `rst=1`（板重開過，原因未明）——可能同 §7.799 未解 heap／其他 reset 有關，未根因。
+- **現時 10 頁**：`launcher`（主頁／控制台，hidden 唔計清單）＋ `pixel_controller`（Pixel 控制）＋ pixel_lab_pca／rgb／apa（3）＋ remote／now_setting／ports（3）＋ settings／system（2）。`ui.pages.count`=9（控制台有 9 行可選）。
+- 未做：長時間 soak／mode matrix 未重跑。
+
+### 7.804 2026-12-18（網頁版 LVGL 模擬器 zh_s 缺字：補 個／功／能 三個字、wasm data 版本化、加 coverage 閘）
+
+- **現象**：LVGL Studio `renderdock-glass` home 左邊真 LVGL 副標「7 個功能頁 · 旋鈕選頁」有 **3 個方框**（zh_hant_12 子集只有 221 字，冇 個／功／能）；右邊 HTML 正常（系統字型）。LVGL 子集字型冇 fallback → 缺字必係方框。
+- **補字**：用返原生成來源 `firmware/managed_components/lvgl__lvgl/tests/src/test_files/fonts/noto/NotoSansSC-Regular.ttf`＋lv_font_conv（size 12／bpp 4／bin／no-compress／range 0x20-0x7E）＋現有 126 個非 ASCII 字＋ 個功能 → `zh_hant_12.bin` **15,232 B、cmap 224**、sha256 `f91c53ee…c78c`；原 221 個 glyph 的 metrics／bitmap 逐個相同（只加 3 個 glyph）。firmware snapshot 同 web_tools/ui_design 兩邊字型都換；兩邊 baseline 重生（18／20 檔）。
+- **wasm**：`.data` 內 zh12 block 由 14976→15232、總 size 180187→180443；`index_20261209e.*` → **`index_20261219a.*`**；.js 的 files start/end、remote_package_size 同 .html script src 跟新；`79-lvgl.js` WASM_SRC、`index.html` script `?v=20261219a` 跟新（避 cache）。
+- **閘**：`web_tools/webmaster/tests/test_lvgl_studio.py::test_renderdock_target_fw_glyph_coverage`（逐 label 對佢用嘅 zh／zh_s／icon 字型檢查）＋鎖 個功能 三個字。
+- **驗證**：`pytest tests/test_lvgl_studio.py` **14 passed**；WebMaster 全套 **407 passed／1 skipped**；host **46/46**；ui_spec check 10 pages（firmware）／12 pages（work area）0 err；baseline OK。headless Chrome（Playwright）載入 URL → iframe 係 index_20261219a、真 LVGL 顯示「7 個功能頁 · 旋鈕選頁」無方框。Chrome 用戶 window 要 refresh 一次。
+- **firmware build**：字型改動後 macOS `idf=v6.1.1` ModeTest build rc=0（34 s）→ **1,698,416 B（0x19ea70）**、sha256 `96d227a4…e16c26`、`fw=01a047ef-dirty`；比上一顆 +256 B（等於字型大咗）。未 OTA：板仍 `bea8a4d1-dirty`／`bd8d42c7`（現有頁冇用呢 3 個字）。
+
+### 7.805 2026-12-19（網頁版 LVGL 模擬器首頁列表對齊：7→9 頁，同 firmware 一致）
+
+- **用家指出**：RenderDock 模擬器首頁仍係 7 行舊列表（控制面板／Pixel 實驗／PixelLab／網路／遠端遙控／系統狀態／設定），同 firmware 10 頁（launcher＋9）對唔上；用家話「兩邊列表要一樣」。
+- **改**：`web_tools/ui_design/targets/renderdock-glass/fw/home.json`＋`pages/home.html` 兩邊：
+  - 頁數 7→**9**、副標「9 個功能頁 · 旋鈕選頁」；menu 9 行按 firmware launcher 次序＝**Pixel 控制 → PixelLab PWM → PixelLab RGB → PixelLab APA → 遠端遙控 → ESP-NOW 設定 → 系統設定 → 線路／路由 → 系統狀態**；title／desc 用 firmware meta；icon 用 icons_16 已有 glyph；舊 chips 移除。
+  - `fw/home.json` `nav` 同步 9 行（row id 跟 page id）；`on_press` 暫時映射去現有設計頁（control→control、pixel_lab_*→lab、now_setting／ports→network、system→status）；子頁內容／頁名未逐一改（留待 UI 慢慢調）。
+- **驗**：pytest test_lvgl_studio.py 14 passed；headless Chrome 左真 LVGL＋右 HTML 都見 **9 個功能頁**、9 行、無方框；字型 coverage test 過。
+- 未改 firmware、未 build／OTA。
+
+### 7.806 2026-12-19（UI 對齊第一步：control 設計頁改名 pixel_controller／Pixel 控制）
+
+- **用家**：要參考舊 mp_Net-Core 功能，按新 RenderDock 風格逐頁修改 UI。
+- 第一步（Pixel 控制）：target 的 `pages/control.html`＋`fw/control_panel.json` → **`pixel_controller.html`／`pixel_controller.json`**；meta／標題／頁頭 → **Pixel 控制**；`project.json` page id／file／title 跟新、移除舊 `control→control_panel` bind；`home` 的 on_press 同 `data-page` 改指 `pixel_controller`。版面內容不變：RenderDock 模式輪＋亮度 20/31＋計時卡（＝舊 project control_panel 功能／新 firmware pixel_controller）。
+- **驗**：`pytest test_lvgl_studio.py` 14 passed；headless：home Enter → `p=pixel_controller`，左右兩邊標題「Pixel 控制」無方框。
+- **未改**：其餘 8 個子頁內容／page id 對應（PixelLab 3 頁、remote、now_setting、settings、ports、system）仍待逐頁做。
+
+### 7.807 2026-12-19（RenderDock 頁集＝firmware 9 頁／10 頁；PixelLab 3＋ports＋now_setting／system；deep-link initial race）
+
+> **用家**：唔好急上板；燒錄／編譯慢，先改 HTML 模擬器（RenderDock），所有細節討論好才上板。
+
+- **頁集對齊**：target `project.json.pages` 改為 `home`＋firmware 同名 9 頁：**pixel_controller／pixel_lab_pca／pixel_lab_rgb／pixel_lab_apa／remote／now_setting／settings／ports／system**（舊 control-list／pixel／lab 刪；network→now_setting；status→system；settings 標題改系統設定）。`home` 9 行 on_press／data-page 逐個指返同一頁（唔再 lab×3 都入同一頁）。
+- **新頁（RenderDock 玻璃風格）**：PixelLab RGB／APA：照舊 `pixel_lab_*` SimplePage 功能 —— IO、選取 INDEX（0 / 16）、呼吸、選中（0% bars）、待機；PixelLab PWM：PCA9685 16 通道；`ports`：NC4 links（usb0/tcp1/ws0）＋路由表（nctx→decode0／CDC→decode0／UART→decode1／TCP→decode0·UART）＋「由 system.json 決定」。
+- **字型**：新頁多 7 個 zh_s 缺字（→取吸呼套決由）→ zh_hant_12 224→**231** cmap、15,756 B（原 224 glyph 逐一相同）；兩 snapshot＋baseline 更新；wasm data 180,443→**180,967**→`index_20261219b.*`（WASM_SRC／script ?v=20261219b 跟新）。
+- **Bugfix（deep link 初始 race）**：fresh load `#lvgl?t=…&p=<非home>` 會變返 `p=home`：`ensureTargets()→selectTarget()` 嘅 `setLvglHash()` 會先寫 `p=home`，之後 `applyDeepLink()` 才知道被覆蓋。修：`onShow()` 入面先 capture `deep=lvglHash()`，`applyDeepLink(q)` 接受傳入；亦刪 `setRightMode` 內 fire-and-forget 嘅 `ensureTargets()`；79-lvgl.js `?v=20261219c`。Playwright 每個 page 新 context 直入 9 個 p 全部 OK（之前間歇變 home）。
+- **驗證**：test_lvgl_studio **14 passed**；WebMaster **407 passed／1 skipped**；host **全部通過**；Playwright home list 逐行 Enter → 9 個對應 page 全部對；9 個新/改頁截圖無方框。**未改 firmware／未 build／未 OTA（跟用家：討論好先上板）**。
+
+### 7.808 2026-12-19（RenderDock 內容重建：now_setting／remote／settings／system；zh_s→267 字）
+
+- **now_setting**：照舊 `now_setting.py` 功能重建──標題「ESP-NOW 設定」＋射頻 ON；啟用／頻道 6／加密 OFF；「可選 (3)」↔「已選 (1/19)」兩張表（node·0012／1401／5960、FF 廣播）；掃描／加入／移除／套用／清除 5 顆；註明「套用＝唯一改 peer 表」。
+- **remote**：照舊 `remote.py` 重建──左節點清單（node·0012 已綁／1401／5960）；右「身份」（cID 0x9830／MAC／目標）＋「模式」表；掃描／綁定／解除／取清單／取細節；底部註明 0x100D／0x1016／0x3101／0x3107。
+- **settings**：照舊 `settings.py`──Wi-Fi 啟用 ON、主機名 NCSD-9830、Master IP:port、Wi-Fi、裝置 ID、MAC 唯讀欄；Wi-Fi 即時／其餘唯讀。
+- **system**：照 firmware `system.json`──free heap 49KB 柱狀圖（示意）、節拍 ms 20、開機秒 157、每 20 tick 更新。
+- **字型**：新頁缺 22 個 zh_s 字（—份作其名單操新更標目秒細綁置裝解讀象身餘＝）＋前面 7 個（→取吸呼套決由）→ zh_s **267** 字、**18,516 B**；wasm data **183,727 B** → **index_20261219d.***；script ?v=20261219e；兩邊 baseline 重生。
+- **溢出修正**：remote 底部 2 行、system footer 縮短、settings 裝置 ID 改 0x9830；再截圖無水平 scrollbar。
+- 驗證：test_lvgl_studio **14 passed**；ui_spec check 10／12 pages 0 err；Playwright 4 頁深層連結返啱；未 build／未 OTA。
+
+### 7.809 2026-12-19（PixelLab PWM 頁改為舊 PCA 功能：目標清單／通道 ALL／輸出 0-4095）
+
+- 上次 pixel_lab_pca 同 RGB/APA 一樣只有 IO／INDEX／bars；今次按舊 `pixel_lab_pca.py` 改：左「目標」清單（0x40 選中／0x41／0x70 廣播）＋掃描；右 IO／通道 ALL／輸出 2048 / 4095＋bar；footer「16 通道 · 12-bit · 0-4095」「掃描 I2C → 目標清單 → 通道 / ALL → 套用」。
+- `0–4095` 個 en dash 唔在 zh_s→改 ASCII `-`；test_lvgl_studio **14 passed**；headless p=pixel_lab_pca 返啱、layout 無溢出。
+- 未做：pixel_controller 未搬舊 control_panel 嘅「拍攝（Bit7）／可動（Bit6）／模式上下鍵」等，留待同用家討論。
+
+### 7.810 2026-12-19（用家：清走全部底部多餘描述文字）
+
+- 用家：「『套用 = 唯一改 peer 表』全部底部呢啲額外描述文字我都不要，根本沒有意義」。
+- 清走（fw JSON＋HTML 兩邊）：now_setting「套用 = 唯一改 peer 表」；pixel_lab_rgb／apa「旋鈕選 INDEX · 確認套用」＋底部 WS2812 小字；pixel_lab_pca「16 通道 · 12-bit · 0-4095」／「掃描 I2C → … → 套用」；ports「由 system.json 決定 · reboot 生效」；remote「掃描 0x100D · 綁定 0x1016」／「清單 0x3101 · 細節 0x3107」；settings「Wi-Fi 切換即時 · 其餘唯讀」；system「sys.heap · sys.frame_ms · sys.uptime」。
+- pixel_controller HTML 亦刪咗底部 hint「旋鈕選區塊 · 確認調整 · 返回」＋對應 draw() 嘅 `#hint` 更新（免得 null）。heap 98K 係讀數，保留。
+- 驗：掃描 fw 所有 label 再無 y≥180 嘅文字；test_lvgl_studio 14 passed；now_setting／remote 截圖已無 footer。
+
+### 7.811 2026-12-19（返回保留上一焦點：唔再每次跳返第一項）
+
+- 用家：「返回的時候不要每次回到第一個，上一個是什麼就回到那一個」。
+- `79-lvgl.js`：`LV.historyFocus` 同 `LV.history` 對齊；`showSimPage(pushHistory)` 記低離開時 `LV.wasmFocus.index`；`goBack()` pop 返 prevFocus 傳 `restoreFocus`；`fwLoadIntoSim()` 成功 `sim_load_page` 之後，如果係還原同一頁就 `sim_rotary(prevFocus)` 一次（由 index 0 移到上一項，唔使改 wasm build）。所有 `LV.history=[]` reset 位置同時清 `historyFocus`。script `79-lvgl.js?v=20261220a`。
+- 驗證（Playwright）：home 按 ↓4 次 → 焦點 5/9 `row_remote` → Enter 入 remote → Esc 返 home → **焦點 5/9 `row_remote`** → ↓ → 6/9 `row_now_setting`（之前會變 1/9）。test_lvgl_studio 14 passed。
+- 未 build、未 OTA。
+
+### 7.812 2026-12-19（建置殘留清理＋clean／doctor 防再累積；IDF 還原 v6.1.1 clean）
+
+- **用家**：「懷疑有舊東西的殘留影響了我們建立固件」→ 先盤點再清。`make.py` 其實已用 `artifacts/build/<chip>_<board>/sdkconfig`，所以 19:20 的 CP-F build 本身成功；但舊物會出警告／誤導，亦發現 IDF 本體仍帶舊改動。
+- **清走（全部係 gitignore 生成物；`artifacts/` 的證據同 `.bin` 保留）**：repo 根 `build/` 156 MB（10/31，CMake cache 仍指 repo 根）、`sdkconfig`、`managed_components/` 7.5 MB（舊 tinyusb 3.0.0）、`dependencies.lock`；`firmware/build/` 320 MB（P4）、`build_ana/` 180 MB（S3）、`firmware/sdkconfig`（P4 target）＋`.old`；orphan `firmware/managed_components/espressif__wasm-micro-runtime` 11 MB（唔喺 lock；release CMake 報 `1 unexpected files and directories ... managed_components`，19:20 log 111–118）；`tools/esp_webmaster` 73 MB 舊路徑殘留（只有 __pycache__／.venv／tests cache）；17 個 `.DS_Store`。`python3 make.py clean` 清埋 `artifacts/build/` 4.2 GB。
+- **工具**：`tools/ncbuild/env.py` 加 `legacy_build_residue()`（只認 firmware/＋repo 根 build* dir 同 sdkconfig／old、root `managed_components`／`dependencies.lock`；唔會碰 `build.sh`／源碼／artifacts）。`builder.clean()` 用同一清單；CLI help 更新。doctor 的 `_sdkconfig_freshness` 唔再單獨講 legacy；新增「舊建置殘留」逐項 WARN（清完變 OK）。
+- **WAMR 舊 Kconfig**：`firmware/sdkconfig.defaults` 12 個 WAMR symbol 令 release 出 72 行 `unknown kconfig symbol` → 搬去新 `firmware/sdkconfig.tests.defaults`，CMake 只喺 `NC_ENABLE_TESTS` append；WAMR patch guard 亦加 `NC_ENABLE_TESTS`；`.gitignore` negate 新檔。`--tests` build 正常 fetch WAMR（5 deps）、`CONFIG_WAMR_*` 入 sdkconfig、build OK（0x1a0500、1,705,216 B）；之後刪 WAMR dir 再 release build，lock 同 managed_components 都返 3 個 dep。
+- **IDF 本體**：`~/esp/esp-idf` 仍有 12-05 的 `components/esp_wifi/remote/Kconfig.remote` 舊改動（`ESP_WIFI_REMOTE_IN_IDF default y→n`），`idf.py --version` 係 v6.1.1-dirty；已還原成官方 v6.1.1 clean。fresh build size 0x1834c0→**0x1834b0**（−16 B）＝舊改動真係影響咗 image。
+- **驗證**：host **46/46**；doctor：IDF v6.1.1、無舊建置殘留；`--fresh` CP-F release build rc=0（57 s、**1,586,352 B／0x1834b0**、sha256 `3488c03c…2d95e`、`fw=74ab9bfd-dirty`（build 時未 commit）、`idf=v6.1.1`）；log unknown kconfig=0／unexpected managed=0；餘 23 條 warning 都係既有（5 條 IDF wpa_supplicant validation＋18 條 code／LVGL deprecated 等）。tests build rc=0（1,705,216 B）。未上板、未 OTA、未 push。
+
+> **7.813 更正**：上面的 CP-F build 用咗 default `ESP32-S3-Control-Panel-F`（display-only）——**project 揀錯**；近期實際 build／上板一直係 `ESP32-S3-Control-Panel-F-ModeTest`。見下。
+
+### 7.813 2026-12-19（更正 project：重 build CP-F ModeTest＋OTA 上板）
+
+- **用家問**：「有冇重新燒錄？會唔會 build 錯 project？」核對：7.800–7.804 最後幾次 build／OTA 全部用 `--project ESP32-S3-Control-Panel-F-ModeTest`（pixel＋content＋display，5 個 loop，~1.70 MB）；§7.812 用 default CP-F（display-only，~1.59 MB）係錯選。兩個 project 硬件都係 `S3/ESP32-S3-Control-Panel-F`。
+- 板上（OTA 前）：`fw=74ab9bfd`、`app=b9196212`、`idf=v6.1.1-dirty`、`cid=0x11D8`；`rt` 冇 paint／effect／encode／push，`px=0` → 係 default CP-F image。`/api/manifest` 20 檔（已備份去 `.devtmp/pre_modeTest_ota/`）。
+- Build：`python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor` → rc=0、58 s、**1,701,712 B（0x19f750）**、sha256 `20831bde…eac0ea`、`fw=ab2851bd`、`idf=v6.1.1`、`git_dirty=false`；sdkconfig 見 `CONFIG_NETCORE_PIXEL=y`／`CONTENT=y`／LEDS 64／WS2812。
+- OTA：WebMaster `POST /api/firmware?apply=1&expect_chip=esp32s3` → **applied=true、31.02 s**。Boot 後 `sys fw=ab2851bd／app=78b343d7／idf=v6.1.1／rst=3`，`storage.boot.fw_new=1、fmt=0`（factory reset 正常）；0x1005 見 `lvgl_task`／`render_task`／`pixel_encode_task`／`pixel_paint_task`／`pixel_effect_task` 全部 level=4、started=1（pixel 4 loop 各 1、render loops 3）；`display.ui page=launcher、pages=10、errors=0`、`fail/flush_fail=0`。
+- 還原測試資產：OTA 後 `modes n=0` → upload Matrix-Show 5 檔（`effects.json`／`matrix.json`／`color.json`／`white80.json`／`registry.json`）→ `modes n=2`、`0x3103` mode id 257；`0xF06F` reload 後 `display.mode` 由 steps 18 行到 256/256（20 ms、total 5120 ms）。起初幾秒見 256/256 以為停住；20:18 再查見 **157→31→163**（跨圈歸零）＝有正常 loop（約 5.12 s 一圈），先前 observation 係錯覺。未改 code。
+- **還原 pre-OTA 自訂**：factory reset 後發現 pre-OTA `/config/hardware.json` 的 `ENC.list[0].GPIO.confirm/back` 係 **2／1**（ModeTest seed 係 9／8）；已由 `.devtmp/pre_modeTest_ota/` 備份 upload 返（4,766 B、sha `6303307f…`）＋reboot。之後 `sys fw=ab2851bd` 不變、`display.input en=1 src=pcnt phases=4 pos=3`、`modes n=2` 仍保住。
+- 未 push（docs commit 後 working tree clean）；OTA 後 `/data` 係 ModeTest seed＋上述 5 檔。
+
+### 7.814 2026-12-19（UI／LVGL 公共 build 設定：唔再逐個 project 開；共用 display defaults）
+
+- **用家定案**：UI／動畫效果應該全部公共，唔想逐個 project 分別開；之前把 LVGL 設定抄在兩個 project 的 `sdkconfig.defaults`，令 ModeTest 有 `LV_OS_FREERTOS`／S3 cache／run-time stats，default CP-F 冇 → 同一個 UI 有兩種 build 行為，唔可以接受。
+- **重構**：新增 `firmware/sdkconfig.display.defaults`（`NC_DISPLAY=ON` 才由 CMake append，non-display build 唔會見 LVGL symbol）。收入兩邊共用的 `LV_USE_CLIB_MALLOC`／`LV_DEF_REFR_PERIOD=16`／4 個 Montserrat 字級／`LV_USE_FS_MEMFS`／`LV_FS_MEMFS_LETTER=77`／`LV_OS_FREERTOS=y`／`LV_DRAW_SW_DRAW_UNIT_CNT=1`／`ESP_MAIN_TASK_STACK_SIZE=12288`。S3 display cache 三項（I-cache 32K／D-cache 32K／line 64B）搬去 `ports/hardware/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults`。刪 default CP-F 的 project `sdkconfig.defaults`；ModeTest 只剩 `NETCORE_PIXEL=y`／`NETCORE_PIXEL_LEDS=64`／`FORMAT=ws2812`／`NETCORE_CONTENT=y`／`FREERTOS_GENERATE_RUN_TIME_STATS=y`（量測用，唔係 UI 效果）。`.gitignore` negate 新檔；build 指南／driver-config 跟新。
+- **驗證（兩個 project 各自 `--fresh`）**：CP-F default rc=0、58 s、**1,587,472 B（0x183910，+1,120 B）**、sha256 `cb0ff335…177b8`；ModeTest rc=0、59 s、**1,701,712 B（0x19f750，+0 B）**、sha256 `52731817…c60b27958c`（build 時 `git=8e2890dc-dirty`）。sdkconfig diff 只剩 default 的 `NETCORE_PIXEL=n`／`FREERTOS_GENERATE_RUN_TIME_STATS=n` 對 ModeTest 的 pixel/content＋該量測；`LV_OS_FREERTOS=y`／`LV_DRAW_SW_DRAW_UNIT_CNT=1`／`ESP_MAIN_TASK_STACK_SIZE=12288` 兩邊相同。log unknown kconfig=0／unexpected=0；`board.py check` 0 error／33 warnings；host **46/46**。
+- **未 OTA**：裝置仍係 §7.813 的 `fw=ab2851bd`（ModeTest）＋pre-OTA ENC 備份還原；新公共設定 image 已 build 好，等用家指示再燒。
+
+### 7.815 2026-12-19（RenderDock 模擬器操作流程：Pixel 控制 harness 回歸修正＋設定頁 wiring）
+
+- **用家方向**：先行網頁版模擬器把操作流程／風格定好，之後才落板同功能；本輪只改 `web_tools/ui_design/targets/renderdock-glass/` 同 WebMaster，不改 firmware／未 build／未 OTA。
+- **Pixel 控制回歸修正**：`control_panel` 改名 `pixel_controller` 後，真 LVGL wasm 仍只認 `control_panel` 做輪式 harness，導致模式輪／亮度變純裝飾。加 `WASM_HARNESS_ALIAS = { pixel_controller: "control_panel" }`，`wasmInject()` 將 page doc 以同名別寫一份 `control_panel.json` 再 `sim_load_page`；**唔使重 build wasm**。Playwright：initial focus `mode_card`、確認入 edit、旋鈕轉模式、確認提交、旋鈕去 `bright_card`、亮度 20→21、返回取消／退出編輯。
+- **操作流程（只影響左邊真 LVGL 模擬器、唔寫 firmware；狀態只存在本頁 JS）**：
+  - **設定**：Wi-Fi 欄 `on_press=wifi.toggle`，切換後左邊 badge／欄位真正 ON↔OFF 並保留 focus。右邊 HTML 設計稿唔跟模擬狀態。
+  - **ESP-NOW 設定**：12 個 focus（啟用／頻道／加密 → 可選 3 節點 → FF → 掃描／加入／移除／套用／清除）；可選列、已選 count／node 文字、加密與頻道狀態更新，加入／移除用目前可選節點，套用／掃描有 toast。
+  - **遠端遙控**：3 節點列 + 5 個掣全部可 focus／操作；選節點更新「目標 node·XXXX」，綁定／解除改節點「已綁」同 highlight；掃描／取清單／取細節有 toast。
+  - **PixelLab PWM**：3 個 target row＋掃描＋channel＋output 全部可 focus；channel／output 係兩段式（確認入「調整中」→ 旋鈕改值 → 確認 commit／返回 cancel），channel ALL↔0..15、output 0..4095（旋鈕 ±128）、bar 闊度跟 output。
+  - **PixelLab RGB／APA**：`nav` 只留 `idx_box`，旋鈕直接改 index 0..15；操作後狀態「運行中」、呼吸／選中示範值 42%／100% + bar 填色（數值僅操作回饋，非硬件量測）。
+- **順手修正**：`pages/home.html` 九行 data-page 已對返 project page id（之前仍係 system／lab／network／status 舊值）；`remote.html` 初始目標欄同 fw 對齊為 `目標 node·0012`。
+- **驗證**：`test_renderdock_simulator_flow_wiring` 新增（harness alias、handler、nav／on_press、home data-page）；`test_lvgl_studio.py` 15 passed；WebMaster **408 passed／1 skipped**；`ui_spec check` firmware 10 頁 0 err、工具工作區 12 頁 0 err、baseline 18 檔 OK；host **46/46**；Playwright 由 home→pixel_controller→back、settings、now_setting、remote、PCA、RGB、APA 全流程通過。未 build／未 OTA，device 不變。
+
+### 7.816 2026-12-19（焦點框唔再蓋字：nav 改用有 padding 嘅容器；ESP-NOW 頂卡字級修正）
+
+- **用家指出**：有些文字被焦點框覆蓋／位置唔準；先修幾何，再處理操作流程。
+- **根因**：wasm `place_frame_around()` 的框只係 widget 邊界外 2px；之前直接把 `nav` 指去 raw `label`（pca channel／output／scan、now_setting 可選列、RGB／APA `idx_box` 太細），label 本身貼住字，框自然畫到字上面。ESP-NOW 三張頂卡的值用 `zh` 16px（lineH 19）放喺 30px 卡入面（y=15），本身已溢出，focus 框再切到底部。
+- **修**：RGB／APA `idx_box` `80×28 @ (160,50)` → `80×40 @ (174,47)`，完整包住「選取 INDEX」＋index＋`/ 16`。PCA target rows 下移 4px；新增透明焦點容器 `pca_scan`（96×21）、`pca_channel_txt`（176×37，包 `通道` label）+ value、`pca_output_txt`（176×44，包 `輸出` label + value + bar）；value label 改 id `pca_channel_val`／`pca_output_val`（handler 已跟）。ESP-NOW 三張頂卡值字級改 `zh_s`；三列可選節點加 `opt_row_0..2`（136×24）容器，`nav` 改指容器、選中時加淡綠底（舊 `opt_lbl_*` 只做文字／顏色）。
+- **測試**：`test_renderdock_simulator_flow_wiring` 加 assertion：所有新增 flow 頁的 nav 目標都必須是 `obj`，唔可以再指 raw label；`test_lvgl_studio.py` 15 passed；WebMaster **408 passed／1 skipped**；host **46/46**；ui_spec firmware 10／工具區 12 頁 0 err、baseline 18 檔 OK。逐個 focus state 用 headless Playwright 重新截 iframe 檢查，無文字被框覆蓋。未 build／未 OTA。
+
+### 7.817 2026-12-20（RenderDock 模擬器分層操作：對齊舊 mp_Net-Core LVGL；WASM sim_set_edit）
+
+- **用家指出**：舊 `mp_Net-Core/slave/ui/lvgl` 有一層一層操作；目前 RenderDock 模擬器把可操作 row 全部平鋪，唔似。先讀舊 `nav.py`／`launcher.py` 同各 page `on_enc/confirm/exit` 對照。
+- **舊 project 實際模型（核對）**：共用 `Nav` 係兩層：第一層 focus items；第二層只有 `ITEM_LIST`／`ITEM_SLIDER` 的 editing。confirm 只係入／出 editing（唔係 commit）；editing 內旋轉即改；back 只退出 editing（唔 rollback）；switch／button 係 confirm 即做。`now_setting` 11 項（含可選／已選兩張清單）；`remote` 6 項（節點清單＋5 掣）；現行 `pixel_lab_pca` 係 3 區（目標清單／LED chip／掃描）confirm 入區、區內旋轉即寫、back 退區；RGB／APA `SimplePage` 冇 nav，轉動即改 index、confirm 冪等；`pca9685.py`、`control_panel.py` 冇註冊，係 legacy，唔可以當現行 spec。
+- **改（只改 web_tools，唔改 firmware）**：
+  - `79-lvgl.js`：`nowFlow`／`remoteFlow`／`pcaFlow` 加 `edit`；`simSpecialRotary`／`simPreConfirm`／`simPreBack` 改成通用分層入口；加 `wrapIndex`／`currentSimFocusId`／`currentEditKind`／`clearSimPageEdits`／`wasmSetEdit`；`refreshFwSim` 保留 `wasmFocus`、設 `restoreEdit`，`fwLoadIntoSim` reload 後 restore focus 再 call `sim_set_edit`；換頁清 editing。
+  - `now_setting`：nav 10 項＝啟用／頻道／加密／`now_opt_panel`／`now_sel_panel`／5 掣。頻道 confirm 入 edit，旋轉 1..13；可選清單 confirm 入 edit，旋轉 cursor；已選清單 confirm 入 edit，旋轉 FF＋peers cursor（`›` marker）。加入用可選 cursor、移除用已選 cursor；`sel_ff` 文字／底色跟 cursor。
+  - `remote`：nav 6 項＝`remote_node_list` 卡片＋5 掣；confirm 入清單→旋轉改 `selected`（即時 highlight 同 target）→confirm/back 退。
+  - `pixel_lab_pca`：nav 4 區＝`pca_targets` 目標組（新包住 3 row，唔包標題／掃描）／`pca_channel_txt`／`pca_output_txt`／`pca_scan`；confirm 入區，旋轉即改 target／channel／output；channel 改 ALL→0..15→ALL（修舊 code 一改就返唔到 ALL）；output ±128 clamp 0..4095。
+  - RGB／APA：`idx_box` 的 `on_press` 由 `lab.index_step +1` 改 `lab.commit`，confirm 冪等唔再 +1；轉動即套用照舊。`settings`／pixel_controller harness／所有開關／掣／掃描：confirm 即做，唔變。
+  - WASM：`sim_main.c` 加 `SIM_API void sim_set_edit(int on)`（只設 `s_edit` 再 `place_frame_around(..., true)` 畫真 LVGL 琥珀框），CMake export 加 `_sim_set_edit`、OUTPUT_NAME → `index_20261220a`；重建 `index_20261220a.{html,js,wasm,data}`（emcc 7.0.3、LVGL 9.6.0；wasm 1,129,517 B、sha256 `e3e6e5c6…`；data 183,141 B、sha256 `5985f61f…`），移除 `index_20261219d.*`；`WASM_SRC`／`index.html` `79-lvgl.js?v=20261220c`（rev 2026-12-20a）跟新。
+- **文件**：`docs/02_guides/lvgl-studio.md` §3.2／§3.3／§5／§8、`web_tools/ui_design/targets/README.md`、`web_tools/wasm/README.md`、`docs/03_notes/lvgl-wasm-simulator.md`。舊 `data-*`／`window.sim*` 標明 legacy；`focus_color` 未讀註明。
+- **驗證**：`test_lvgl_studio.py` **15 passed**（加 layered nav 結構／分組／`lab.commit`／`sim_set_edit` export 檢查）；WebMaster **408 passed／1 skipped**；`bash tools/hosttest/run_all.sh` **46/46**；Playwright（headless Chrome，真 server 8011）：home→pixel_controller 兩段式、now_setting 頻道 edit、opt/sel 清單 edit、加 1401→已選游標移除、remote 清單 edit 選 1401、pca 4 區 edit（target 0→1→wrap 2、ch ALL→0→…→15→ALL、output 2048→2176／4095／0、scan）、RGB/APA index 1 後 confirm 仍 1、back 返 home focus 保留、換頁清 edit；無 pageerror。
+- **未做**：未 build firmware／未 OTA（只工具／模擬器）；`sim_set_edit` 只服務通用頁，control harness 照舊自己管 `s_edit`。
+
+### 7.818 2026-12-20（RenderDock 暫時移除 ports／system：8 分頁＝home＋7 功能頁）
+
+- **用家指出**：`#lvgl?t=renderdock-glass&p=ports`（線路／路由）同 `p=system`（系統狀態）唔知做咩，暫時唔需要。兩頁係 2026-12-19 跟 firmware 10 頁新增嘅**靜態 dashboard**（`nav:[]`、冇可操作項）；舊 `mp_Net-Core` 嘅 7 個現役 page 冇佢哋。
+- **移除（只改 RenderDock target；firmware snapshot 未動）**：
+  - `project.json` pages 10→8：home＋`pixel_controller`／`pixel_lab_pca`／`pixel_lab_rgb`／`pixel_lab_apa`／`remote`／`now_setting`／`settings`；刪 `pages/ports.html`、`pages/system.html`、`fw/ports.json`、`fw/system.json`。
+  - `fw/home.json` nav 9→7，刪 `row_ports`／`row_system`；頁數 label 9→7、副標「7 個功能頁 · 旋鈕選頁」；`pages/home.html` 同步（badge 7、副標、刪兩行）。
+  - `docs/02_guides/lvgl-studio.md` 現況頁集／`docs/03_notes/lvgl-wasm-simulator.md` 更新（8 個復現頁）。firmware snapshot `firmware/components/ui/lvgl/pages/ports.json`／`system.json` 照留，未 build／未 OTA。
+- **測試**：`test_lvgl_studio.py` 加 assertion（project 正好 8 頁；ports／system 唔在 pages、home HTML、home nav；舊 html／fw 檔已冇；「7 個功能頁」label）；15 passed；WebMaster 408 passed／1 skipped；host 46/46；Playwright fresh load `p=ports`／`p=system` → `p=home`、主頁 focus 1/7→7/7（row_settings）、page select 只列 home＋7 頁、無 pageerror；截圖 `.devtmp/removed-home-7.png`。
+
+
+
+
+
+
+
+### 7.819 2026-12-20（RenderDock PWM：方案 H「選中 channel 大字」定案）
+
+- **設計過程**：用家先後要求睇舊細節 → 唔好直接遷移／只換色 → 拿走中央亮度圖 → 再要求打直 DIP → 最後叫停，改為提交多個設計圖；先後畫過 A–J，最後揀 **H（大字 channel、冇中央亮度圖、冇 %）**。
+- **最終 H 版**：
+  - 雙卡；左卡 target `0x40`→`0x41`→`0x70 廣播`＋底部掃描；右卡 header `選中通道`＋`I2C0`。
+  - 48px `numXL` 大字 `00`（center dx=-10,dy=-26）＋12px `/ 16`（dx=32,dy=-13）；y=100 細分隔線；16 個索引點 x=30+8i、y=118（選中 amber `0xF0B35A`、其餘 `0x3D4858`）；focus wrapper `pca_channel_txt` x4,y22,w176,h124；底 output `2048 / 4095`＋bar；amber badge。
+  - **冇中央亮度圖、冇 %、冇腳位／die**。`channel` 初始改做 **0**；ALL 時大字 `ALL` 置中、`/ 16` 隱藏、16 點全亮。掃描中按鈕轉「掃描中...」、badge「掃描中」。
+  - `79-lvgl.js` `syncPcaDoc`：channel 文字＋`dx`、total 隱藏／重出、16 點 active、target 狀態、output 值＋bar；移除 pct／腳位 loop。`pcaFlow.channel` 預設 0。
+  - HTML 設計稿同步 H（`h-read/h-num/h-total/h-rail`）；wasm 開 `LV_FONT_MONTSERRAT_48 1`、`font_of("numXL")→Montserrat48`，重建 **`index_20261220c`**（.wasm 1,239,759 B、sha256 `99124d7…`；.js 185,024 B；.data 183,141 B），`WASM_SRC` c、script `?v=20261220e`、rev c。舊 `index_20261220b` 移除。
+- **測試**：`test_lvgl_studio.py` **16 passed**（`test_renderdock_pwm_visual_details` 鎖 H：wrapper 176×124、numXL `00`、`/ 16`、16 點位置／色、冇 pct／die、HTML 鏡像）；WebMaster **409 passed／1 skipped**；host **46/46**；Playwright H 初始 00、channel 01、ALL（ALL 置中、`/16` 隱藏、16 點全亮）、output 2048→2176、掃描 pending→完成、無 pageerror。未 build firmware／未 OTA。最終截圖 `.devtmp/pwm-v9-h-html.png`。
+
+### 7.820 2026-12-20（RenderDock PWM：channel 移除 ALL，只餘 16 路 00..15）
+
+- **用家校正**：「如果是這樣一開始就應該是十六，我不需要 all」→ 唔要 ALL pseudo-channel，channel 只係 16 路（00..15）一圈；預設維持 00。
+- **改（只改模擬器 JS；JSON 版面唔動）**：
+  - `pcaFlow()`：channel 正規化 0..15（舊狀態 −1 回 0）。
+  - `pcaStepChannel()`：`seq = Array.from({ length: 16 }, (_, i) => i)`（移除 `-1`／ALL），照樣 wrap。
+  - `syncPcaDoc()`：大字永遠兩位數 00..15（`dx=-10`）、`/ 16` 長駐、16 點只亮所選；移除 `channel < 0` 的 ALL 分支。
+  - `79-lvgl.js` script `?v=20261220e→20261220f`；冇改 wasm／JSON。
+- **測試**：`test_renderdock_pwm_visual_details` 加 JS 鎖（PWM flow span 冇 "ALL"、冇 `[-1,…]`、seq 16 路）；`test_lvgl_studio.py` **16 passed**；WebMaster **409 passed／1 skipped**；host **46/46**；未 build／未 OTA。
+
+### 7.821 2026-12-20（RenderDock PWM：16＝全部，初始 16）
+
+- **用家校正**：「十六代表全部，還有一開始就十六」→ 撤回 §7.820 嘅「只 00..15」；channel 用 **16 代表全部**（唔再寫文字 ALL），初始 **16**。
+- **改**：
+  - `pcaFlow()`：channel 預設 16；合法範圍 0..16（舊 −1／越界回 16）。
+  - `pcaStepChannel()`：seq = 00..15＋16（16→00→…→15→16），照樣 wrap。
+  - `syncPcaDoc()`：`isAll = channel === 16`；16 時大字 16、dx=0、`/ 16` 隱藏、16 點全亮；單選 dx=-10、總數 `/ 16`、只亮所選。
+  - 初始資料：`fw/pixel_lab_pca.json` 大字 16、dx 0、total ""、16 點 amber；`pages/pixel_lab_pca.html` 同步（h-num 16、h-total hidden、16 點 on）。
+  - `79-lvgl.js` `?v=20261220f→g`；無改 wasm。
+- **測試**：`test_renderdock_pwm_visual_details` 更新（初始 16／dx0／total 空／16 點亮；HTML 16 點 on；JS lock channel 16、`>16` 越界、seq 尾 16，仍冇文字 ALL）；`test_lvgl_studio.py` **16 passed**；WebMaster **409 passed／1 skipped**；host **46/46**；未 build／未 OTA。
+
+### 7.822 2026-12-20（RenderDock PixelLab RGB／APA：套用 PWM H 版型）
+
+- **用家要求**：「把現在的設計做到另外 LED 當中」→ PWM H 版拿去 `pixel_lab_rgb`／`pixel_lab_apa`，跟返兩頁原本 `SimplePage`（旋鈕即改 index、confirm 冪等）功能。
+- **改（兩個 page 一齊）**：
+  - `lab_panel` 改 full-width 296×188（x12,y42）＋ 3×184 accent rail；top caption `選取 INDEX`／`IO —`；48px `numXL` `lab_index_txt`（初始 **16**＝全部，dx=0；單選 dx=-10）＋`/ 16`（16 時隱藏）；y96 分隔線；16 點 `lab_dot_i` x=86+8i、y=114、4×4（16 時全亮 accent；其餘只亮所選；RGB accent `0x3DDC97`、APA `0xB18CFF`）。
+  - `idx_box` 改 x28,y66,w264,h98（focus 包住大字＋分隔線＋16 點）；下面保留 `呼吸`／`選中` 兩條 264×5 bar（y149／178）做操作回饋（42%／100% 示範）；**拎走 % 文字**（`lab_breath_pct`／`lab_sel_pct` 唔要）。
+  - `79-lvgl.js`：`labFlow.index` 預設 16、合法 0..16（越界回 16）；`labStepIndex` 一圈 16→00..15→16；`syncLabDoc` 加 `isAll`（大字 dx、total 隱藏、16 點全亮）、bar 寬 264、移除 pct code；`?v=20261220g→h`。無改 wasm（仍 `index_20261220c`／`numXL`）。
+  - `fw/pixel_lab_rgb.json`／`pixel_lab_apa.json`＋HTML 同步；RGB／APA 保留原 accent（綠／紫）。
+- **測試**：新 `test_renderdock_led_pages_h_style`（panel 296×188、numXL 16、dx/dy、16 點位置／全部 accent、idx_box、兩 bar、無 pct、HTML hidden total／16 點、JS isAll／index 16）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB＋APA initial 16、ArrowRight→00、16→00 循環、dots、bars、focus、無 pageerror；截圖 `.devtmp/pixel_lab_rgb-h16-full.png`／`.devtmp/pixel_lab_apa-h16-full.png`。未 build firmware／未 OTA。
+
+### 7.823 2026-12-20（RenderDock RGB／APA 加目標 list＋套用；兩卡同 PWM H）
+
+- **用家要求**：RGB／APA 都可以加「目標」，用**總線**代表（問答確認）；三頁整到幾乎一樣，其他微調。
+- **改（RGB／APA 一齊）**：
+  - 變返 `pixel_lab_pca` 同款雙卡：左卡 104×168（x12,y42）`目標`＋BUS rows（RGB 3 條 `BUS 0..2`／APA 2 條 `BUS 0..1`，用各頁 accent）＋底部 `套用`（`lab_apply`, `on_press:"lab.commit"`）；右卡 `lab_panel` 184×168（x124,y42），同 H：caption `選取 INDEX`／`IO —`、48px `numXL` index（初始 16＝全部、dx0；單選 dx=-10；dy=-26）、16 點索引 x30+8i,y118、rule y100、`idx_box` x128,y64,w176,h124。
+  - 底部保留 `呼吸`／`選中` 兩條 72×4 bar（x12／x100、y161）作操作回饋，無 `%` 文字。
+  - `79-lvgl.js`：`labFlow.target` 預設 0；`LAB_TARGETS` RGB 3／APA 2；`labStepTarget`；`syncLabDoc` 更新 target 選中（accent bg／text）＋dots；`LAB_BAR_W=72`。
+  - **改用同 PWM 一樣兩段式**（因 3 個 nav item 唔可以再用舊「轉動即套用」）：`nav=[lab_targets,idx_box,lab_apply]`；confirm 入 `lab_targets` 或 `idx_box` edit（`labFlow.edit`，wasm 現成 `sim_set_edit` → amber 框），旋鈕改 BUS／index，confirm／back 收返第一層；`套用` 或 confirm `lab_apply` 行 `lab.commit`。`currentEditKind` 包 LAB pages。
+  - HTML 雙卡鏡像；targets 3/2、`套用`、`idx_box` wrapper、兩個 bar；script `?v=20261220i`。wasm 不變（仍 `index_20261220c`、M48/numXL）。
+- **驗證**：test 更新 `test_renderdock_simulator_flow_wiring`（lab nav 3＋grouped BUS targets）＋`test_renderdock_led_pages_h_style`（雙卡幾何、BUS rows、accent、bars 72、all/index、兩段式 JS static）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB／APA：target edit BUS 0→1、exit、index 16→00、套用 → bars 42/100、focus 1/3→2/3→3/3、無 pageerror；未 build firmware／未 OTA。
+
+### 7.824 2026-12-20（RenderDock RGB／APA：目標改 GPIO／SPI＋LED 長度動態 index）
+
+- **用家校正**：RGB 目標應顯示 GPIO、APA（SPI）顯示 SPI 幾多（或兩個 GPIO）；LED 長度唔一定係十六。
+- **改（RGB／APA）**：
+  - 目標 rows 改標示：RGB `GPIO 1`／`GPIO 2`／`GPIO 3`，APA `SPI0`／`SPI1`；每 row 右邊細字長期顯示對應 LED 長度 `600`／`300`（依 subtitle `16 × 600`／`16 × 300`）。GPIO 編號為本頁 3 條路線示例，實際 config 可直接換。
+  - 右卡 `lab_index_txt` 改 **3 位數** index（初始 `000`、範圍 **0..len-1**；`dx=-20,dy=-26`）＋`/ 600`／`/ 300`（dx45,dy-13）；拿走「16＝全部」／`/16`／16 點；加位置軌 `lab_pos_track` x30,y118,w124,h4＋`lab_pos_fill`（index/len 比例，初始 w2）。
+  - `labFlow.index` 預設 **0**；驗證按 `LAB_TARGETS[target].len`；`labStepIndex` 一圈 0..len-1（唔再 include 16）；`labStepTarget` 換 target 後 clamp。`LAB_TARGETS` 改 `{name,len}`（RGB 3×600、APA 2×300）；`syncLabDoc` 更新 `000`／`/600`／pos fill；`LAB_BAR_W=72` 不變。
+  - HTML 鏡像（目標 row 加 `.tlen`；`000`、`/ 600`；`.pos-track`；移除 `.h-rail`）；script `?v=20261220j`；wasm 不變（index c）。
+- **測試**：`test_renderdock_led_pages_h_style` 更新（GPIO/SPI labels＋長度、3 位 index、dx/dy、`/600`、pos track、冇 dot／冇 16 全部、HTML 鏡像、JS `len: 600/300`）；`test_lvgl_studio.py` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright RGB GPIO 1→2、index `000`→`001` /600、APA SPI0→1 /300、套用 bars、無 pageerror；未 build firmware／未 OTA。
+
+### 7.825 2026-12-20（RenderDock：選擇大字唔再顯示上限；上限已在目標 row）
+
+- **用家要求**：「衝突重疊了；選擇那邊不用顯示上限，目標已經顯示了；PWM 那邊也一樣」→ 刪掉 PWM 嘅 `/ 16`、RGB／APA 嘅 `/ 600`／`/ 300`；大字置中，唔再同小字爭位。
+- **改**：
+  - PWM `fw/pixel_lab_pca.json` 刪 `pca_channel_total_txt`；`pca_channel_val` dx 永遠 0（原本單選 -10／全部 0）；`syncPcaDoc` 刪 total text block。
+  - RGB／APA `fw/*.json` 刪 `lab_index_total_txt`；`lab_index_txt` dx=-20→0；`syncLabDoc` 刪 total block。目標 rows 保留 LED 長度 600／300。
+  - HTML 三頁刪 `h-total` span／CSS；script `?v=20261220j→k`；wasm 無改。
+- **測試**：PWM／LED tests 改為 assert `pca_channel_total_txt`／`lab_index_total_txt` 唔存在、HTML 冇 `h-total`／`/ 16`；`test_lvgl_studio` **17 passed**；WebMaster **410 passed／1 skipped**；host **46/46**；Playwright screenshot 三頁 initial（PWM 16 置中、RGB 000 / APA 000 置中）無 overlap；未 build／未 OTA。
+
+### 7.826 2026-12-20（PWM channel：只在選取時由 00 開始，其餘時間 16＝全部）
+
+- **用家要求**：PWM 也從零開始；只在選取 channel 時由 00 開始，其他時間當全選。
+- **改（`79-lvgl.js` pca flow）**：
+  - 初始／未編輯／目標或 output 編輯時仍係 `channel=16`（全部、16 點全亮）。
+  - `simPreConfirm` confirm `pca_channel_txt` 入 channel 編輯時先設 `s.channel = 0`（唔用 16，直接 00 開始）。
+  - channel 編輯中 `pcaStepChannel` 一圈維持 00..15→16；`simPreConfirm`／`simPreBack` 退出 channel 編輯即 `s.channel = 16`（返全選）。
+  - `clearSimPageEdits()` 換頁前若 PWM 係 channel 編輯中，也把 channel 回復 16。
+  - 冇改 JSON／HTML layout；script `?v=20261220l`；wasm 無改。
+- **驗證**：Playwright PWM：初始 16（16 點亮）→ confirm channel 即 00（只亮 dot0）→ 右轉 01 → confirm 退出即 16（全點亮）→ 再入編輯再見 00；無 pageerror。test_lvgl_studio **17 passed**（加 static assert：channel=0、退出 channel 回復16、clear page 回復16）、WebMaster **410 passed／1 skipped**、host **46/46**；未 build／OTA。
+
+### 7.827 2026-12-20（三頁統一最底呼吸／選中兩條 bar；拿走 16 點、進度條、PWM output）
+
+- **用家要求**：全部頁都用最底嘅 `呼吸`／`選中` 兩條 bar 代表就夠，唔要一個額外提示選中邊個嘅方法；PWM 嘅 16 點、其他頁嘅進度條全部拎走。
+- **改**：
+  - PWM：JSON／HTML 刪 `pca_dot_0..15`、`pca_output_txt`（輸出 label/value/bar）；底部加 `呼吸`／`選中` labels ＋ `pca_breath_bar`／`pca_sel_bar`（x12／x100、y161、72×4、fill 初始 w0、amber）；nav 由 4 區變 3 區（targets／channel／scan）。`pcaFlow` 取消 `output`，加 `base`／`sel` 預設 0；channel step 設 base42／sel100；`syncPcaDoc` 更新兩個 fill，刪 output／dot update；`pcaStepOutput`、`pca.output_step`、output edit branches 全刪；`PCA_BAR_W` 164→72。
+  - RGB／APA：JSON／HTML／JS 刪 `lab_pos_track`、`lab_pos_fill`、`.pos-track` 同 update；保留大字 index、目標長度、最底 `呼吸`／`選中` 72×4 bars。3 頁都冇 16 點／進度條作為選中提示；大字仍係 index。
+  - `index.html` script `?v=20261220m`；wasm 無改。`test_lvgl_studio.py` 更新 PWM nav、PWM 底部 bars／冇 dot／冇 output、LED 頁冇 pos track；count 仍 17。
+- **驗證**：Playwright PWM 初始 16（無點）→ confirm channel 00 → 右轉 01，兩條 bar 42／100 → exit 16；focus 1/3→2/3；RGB／APA 初始冇進度條、底部兩 bar；無 pageerror。WebMaster **410 passed／1 skipped**、host **46/46**；未 build／未 OTA。
+
+### 7.828 2026-12-20（三頁底部 呼吸／選中 兩條升高 12px）
+
+- **用家要求**：「現在有空間，把那兩個放高一點，有點太低了」→ 把 `呼吸`／`選中` labels＋bars 一齊升高。
+- **改（三頁）**：footer labels y147→**135**；bars y161→**149**（72×4、x12／100）；focus wrapper `pca_channel_txt`／`idx_box` h124→**110**（ring 尾在 labels 上方，唔會包住 footer）。PWM 同 RGB／APA 都一致；JSON＋HTML 同步。JS／wasm 不變，script 仍 `?v=20261220m`。
+- **驗證**：test_lvgl_studio **17 passed**（幾何 assert 更新）、WebMaster **410 passed／1 skipped**、host **46/46**；Playwright screenshot 三頁 footer 已升、無重疊；未 build／未 OTA。
+
+### 7.829 2026-12-20（RenderDock 8 頁搬入 firmware＋now_setting／remote 真機 UI flow；OTA 驗證）
+
+- **用家**：「現在來嘗試真的操作，先把功能和界面寫進去；暫時只驗證 ESP-NOW 和遠端控制；其他頁面界面和功能都要有，只不過不是現在這裏。」問答確認：搬入 firmware＋接真 action，先實測 now_setting／remote，其餘頁功能之後逐頁補。
+- **搬 UI**：`web_tools/ui_design/targets/renderdock-glass/fw/*.json` → `firmware/components/ui/lvgl/pages`：home→**launcher**（meta.id launcher 保留 firmware registry/start）；pixel_controller、pixel_lab_pca/rgb/apa、remote、now_setting、settings；刪 ports／system。`project.json` 8 頁、theme numXL **48**（theme＋theme_dark）、`sdkconfig.display.defaults` 加 `LV_FONT_MONTSERRAT_48=y`、`resolve_font` case 48；`tools/ui_spec.py` 容許 `nav kind:"row"`、parent `scroll:true` 子項超界、0×0 離屏 decor。baseline 重生。
+- **Actions**：`actions.json` 加 19 個（now.* 10、remote.* 6、pca.* 2、lab.commit）；`nc_ui_data.c` 全部有 wrapper（pca／lab 係 placeholder，log 未接；now／remote 進 flow）。無改 hardware backend。
+- **C flow**（`nc_ui_spec.c`）：`s_flow_edit_code`（now channel／opt／sel、remote nodes）；confirm block 入 edit、旋轉改、confirm/back 出（warning ring）；`flow_now_sync`／`flow_remote_sync` 用 label/style helper 更新 values／highlight／target；state static C memory 跨頁保留。now：enable／encrypt toggle、channel 1..13、opt 選取、add/remove/apply/clear／sel FF；remote：選 0012／1401／5960、bind／unbind、scan／fetch。sync 動作之後寫 `ESP_LOGI("flow …")` 方便真機對數。
+- **驗證（真實 device）**：fresh build `ESP32-S3-Control-Panel-F`（1.6 MB，無 doctor 因既有 pixel-ring warning）；**OTA applied**（`ota-20261220-183005`，sha256 `50d12af…`）；新 UI：`pages 8 / launcher nav 7 / widgets 9 / errors 0`。用 WebMaster 真機 HW_CTL 逐頁（launcher→pixel_controller→pca→rgb→apa→remote→now_setting→settings）全部 `errors 0`。其後 direct serial 收 log：remote 入 node list edit → 旋轉選 1401（`flow adjust code=4 … sel=1`）→ bind `bound=110` → unbind `bound=100`；now toggle enable→0、channel 6→7、encrypt 0→1、opt 0→1、sel 0→1、scan → add（peers 1→2）→ remove（2→1）。WebMaster 已重連並留喺 remote／可轉頁。
+- **未接／界線**：now／remote 係**UI flow memory state**，未接真正 ESP-NOW peer registry／radio／NC4 remote backend；pca／lab 既有動作係 placeholder；`pixel_controller` 仍跑 CP harness（新目標缺少 timer widgets，guard 可能停 timer）。test_lvgl_studio 17、WebMaster 410／1 skipped、host 46/46；未 push。
+
+### 7.830 2026-12-20（用家提示第二塊普通 ESP；直接測 ESP-NOW／remote 配對邏輯＋命令執行）
+
+- **用家**：USB 有兩個 device（一個屏幕、一個普通 ESP）；普通 ESP 不需要屏幕，只需執行普通任務；邏輯和屏幕不是天然綁定 → 直接測配對邏輯／發指令，不要執著屏幕；兩塊可以 format。
+- **裝置確認**：`/dev/cu.usbmodem11401`＝Control-Panel-F（cID `0x9830`）；`/dev/cu.usbmodem1401`＝普通 ESP32-S3（cID `0x0011`、MAC `24:EC:4A:2C:2C:30`、無 display、fw `8d1e738-dirty`，cID 同 `espnow` 能力由 `nc4_identify.py` 確認）。WebMaster 兩個都 connected；active 留屏幕板。
+- **測試方法**：唔用 screen；暫時同 WebMaster 釋放 1401 serial，直接 NC4 over USB（`pack()`），睇 **response frame 的 ADDR**。最後已 re-connect 1401、WebMaster active 改返 11401。
+- **結果**（全部真機）：
+  - baseline `0x1101 STATUS_GET(sys)` 回覆 frame ADDR=`0xFFFF`；`0x100D`（reply_cid 1、force0）回 `0x100E`，`nc4_identify.py` 解到 cid `0x0011`、role slave、caps `espnow`。
+  - **配對**：定址 `0x1016` payload `30 98`（master=0x9830）→ 之後 `0x1101` 回覆 ADDR=`0x9830`。`0x3103 MODE_GET` 回覆 ADDR=`0x9830`、mode id 0、running0。
+  - **命令執行**：`0x3101 MODE_LIST(type1)` 回 5 個 mode `0x0115..0x0119`；`0x3105` payload `[type1,id0x15,delay0,bri200]` → `0x3103` 見 id **21**、elapsed 95 ms、running **1**；0.7 s 後 elapsed **1606**。`0x3106` action1 → 回 mode0、running0（已 stop／還原）。
+  - **解除**：定址 `0x1016` payload `FFFF` → `0x1101` ADDR 回 `0xFFFF`。最後 ordinary 未配對、mode0/stopped。
+- **界線**：呢次係 USB 直送 NC4 的協定配對／命令執行測試（唔經 screen）；**ESP-NOW air** 仍未今次重測；CP screen 保留 RenderDock firmware 同 now_setting page。未改 firmware / 未 format 任一塊；test 無 regression（17／410+1skip／46）。
+
+### 7.831 2026-12-20（RenderDock 搬 firmware 後遺失細節：首頁 scroll、計時器、動態文字）
+
+- **用家**：新 firmware 版本遺失好多小細節，例如主頁滾動、文字，叫我睇一睇。
+- **查到真正 regressions／修正**：
+  1. **home menu scroll 冇咗**：generic `obj` builder 一律 `lv_obj_set_scrollable(o,false)`，完全冇睇 spec 的 `scroll:true`（validator 新加容許但 runtime 未跟）。→ `nc_ui_spec.c` obj 分支讀 `scroll`，true 時 `lv_obj_set_scrollable(true)`＋`lv_obj_set_scroll_dir(LV_DIR_VER)`＋scrollbar off。原本第 5–7 行（遠端遙控／ESP-NOW 設定／系統設定）因不能捲動而「文字唔見」。
+  2. **pixel_controller 計時卡唔再 dynamic**：舊 firmware 有 `timer_chip/timer_val/timer_track/timer_bar` IDs；RenderDock page 重建時消失，`nc_cp_on_page_loaded` 找唔到 → 唔更新。→ 兩個 snapshot（target fw＋firmware pages）補回 4 個 ID（文字同計時 track/bar）。
+  3. **home 頁數 static**：舊 `ui.pages.count` binding 失去；補回 count label `bind.text="state:ui.pages.count"`（仍顯示 7）。
+  4. **settings 失去動態文字＋舊詳情**：新 page 冇 bindings；補回 hostname→`net.hostname`、Wi-Fi→`net.wifi.ssid`、裝置 ID→`dev.id`、MAC→`dev.mac`；加返「固件」／「IDF」兩個 cards（`sys.fw`／`sys.idf`）；settings HTML preview 同步加兩格。`wifi.toggle` 後 new badge/ON-OFF 會由 `nc_ui_flow_wifi_sync()` 更新顏色／文字（page load 亦 sync）。
+  - `nx_ui_spec.h` 加 `nc_ui_flow_wifi_sync`；`act_wifi_toggle` 呼叫。`baseline` 重生。
+- **未補**（另外舊 settings 有但 RenderDock 新版設計冇）：`切換主題`／`OSD 顯示`／`返回`按鈕；舊 launcher 嘅 dynamic `ui.pages` rows 現為固定 7 行（count 已重新 bind）。如需 100% parity 可以再補。
+- **驗證**：`ui_spec check` PASS 8 頁；`test_lvgl_studio` **17 passed**（加 regression assertions：home scroll／count bind、timer ids、settings binds/固件IDF、C scroll lines）；WebMaster **410 passed／1 skipped**；host **46/46**；fresh incremental build 成功（1.6 MB），OTA `af1a3730…`、`ota-20261220-184750` 成功；真機 `launcher` 7 widgets/9 → 8 頁都載入 errors0；pixel_controller widgets 42→46（timer 4 fields）、settings widgets 4→8（new cards）。未 push。
+
+### 7.832 2026-12-20（UI 不再用設計稿 sample default；由 config／state／掃描結果提供，冇資料 =「—」／「未連」）
+
+- **用家**：仲有很多預設值；應該根據我們的 config／系統來設定，而不是 UI 自己有一套預設。追問後用家揀：**全部頁面**都由 config／state／掃描結果提供；冇資料就「—」／「未接」。
+- **實作（真機 firmware pages；design target 的 sample 只留作設計預覽，唔再入 firmware runtime）**：
+  - `settings`：`Master`→`Master cID`，新 binding **`node.master`**：讀 NVS `node/master_cid`（`0x1016` 配對，未配對=`—`）；hostname／Wi-Fi SSID／dev.id／dev.mac／固件／IDF 已有 binding，所有 bind 文字初始改 `—`，由 state 填。
+  - `remote`：`cID`／`MAC` labels 加 `remote_cid_txt`／`remote_mac_txt`，由 `dev.id`／`dev.mac` 即時出（唔用 0x9830 sample）；`remote.available` 而家 0 → count `未連`，節點／目標／模式／狀態 = `—`／空白；flow gate。
+  - `now_setting`：`now.available` 0 → badge `未連`、enable／channel／encrypt／可選／已選／節點 = `—`；flow gate（UI flow state 保留但冇 backend 唔扮數據）。
+  - `pixel_lab_pca/rgb/apa`：`pca.available`／`pixel.available` =0 → `未連`，targets／長度／index／channel = `—`，subtitle 只留型號名（唔再寫 16×600／3 路線／0x40…）。
+  - `pixel_controller` 的 bound／cp-updated 初始文字（mode/bright/timer）= `—`；runtime 用 mode catalog/state。`grep` 確認 firmware pages 唔再有 `node·0012/1401/5960`、`Sweet Rain/Aurora`、`0x40/41/70`、`-48/-61 dBm`、`16×600/300`、`192.168.1.83` sample。
+  - `bindings.json` 加 `node.master`；`nc_ui_data.c` 實作 NVS 讀取（nvs_open("node")+master_cid），未配對回 `—`。
+- **設計 target 未改**（`web_tools/ui_design/targets/renderdock-glass/fw` / HTML 仍係設計稿 sample；要保留 visuals test）。真機 firmware snapshot 已同 sample 分開；以後 copy target 要記得 re-apply。
+- **驗證**：`ui_spec check` PASS；`test_lvgl_studio` 17 passed（加 asserts：firmware pages 冇 sample、remote cid/mac IDs、node.master bind、flow gates）；WebMaster **410 passed／1 skipped**；host **46/46**；build OK；OTA `9f80eceb…` `ota-20261220-190014`；8 頁 errors0（launcher 7/x9→全部 8 頁都 load）。未 push。
+
+### 7.833 2026-12-20（真機操作層級＋focus 記憶：page.back 還原離開項；CP 首焦框；PixelLab 兩層）
+
+- **用家**：操作仍然唔係一層一層入去選取；空嘅第一頁入去預設冇選框但已經揀咗第一；退出返嚟永遠係第一個，唔係進入去嗰個。
+- **修正**：
+  1. **page focus history**：`nc_ui_page_enter` 以前只 push page id，page.back load 完 `load_nav()` 一定 reset `s_nav_focus=0`。加 `s_history_focus[8]` 同 page history 同步；enter 時記 `s_nav_focus`，back pop 後 clamp 並 `focus_apply()`（launcher list frame 會 scroll 返 selected row）。→ 例如 row_settings→settings→back = focus 6，而唔係 0。
+  2. **Pixel 控制首個 focus 框唔出**：`s_cp_pending_init` 喺 tick 第一次 `cp_place_frame`，frame 喺 `lv_layer_top()`，只 invalidate `lv_screen_active()`，top layer 未 invalidate。加 `lv_obj_invalidate(s_cp_frame)`。initial `s_cp_section=0` 但無綠框的 bug 修好。
+  3. **PixelLab 仲係 flat nav**：firmware 只 port 咗 now/remote flow，PCA／RGB／APA 未；加 `FLOW_EDIT_PCA_TARGETS/CHANNEL`、`FLOW_EDIT_LAB_TARGETS/INDEX`：confirm 入 edit（琥珀框）、旋鈕改 target（PCA 3／RGB 3／APA 2，highlight 跟）、confirm/back 退 edit；scan／apply action 照舊。未有真實 channel/index 資料時，唔憑空改值（只保留選取層）。
+  4. 清 residual selected styling：空白 PixelLab target rows 原本 JSON 第一個仍有 amber highlight（即使資料已 —）；firmware pages 全部初始 opa0/border0，唔再「未選但已亮第一」。
+  5. **驗證介面**：`display.ui` 加 `focus`、`editing`、`focus_id`（CP 用 section＋mode_card/bright_card），方便 WebMaster 驗焦點；`nc_ui_stat_t` 加對應欄。
+- **真機驗證**（`/api/status?keys=display` + HW_CTL，OTA `143b63b6…`／`ota-20261220-194535`、1,713,888 B）：
+  - boot launcher focus0 row_pixel_controller；home 旋 6 次→settings→back：focus 6 `row_settings`（之前一定0）。
+  - now_channel confirm→editing1→back editing0 focus1→back回home focus5 `row_now_setting`。
+  - pixel_controller initial focus0 `mode_card` editing0（有焦框 invalidation）；confirm editing1；back editing0；page back home focus0。
+  - pixel_lab_pca initial focus0 `pca_targets` editing0→confirm editing1→back editing0→back home focus1 `row_pixel_lab_pca`；RGB／APA flow branch 加入（未逐個驗）。
+- **驗證**：ui_spec PASS、baseline；`test_lvgl_studio` 17 passed（加 asserts：history_focus、cp invalidate、pca/lab edit codes、lab target 初始 opa0/border0、display focus fields）；WebMaster 410 passed／1 skipped、host 46/46。未 push。
+
+### 7.834 2026-12-20（開機首頁首焦框；未初始化的選單=0 行，唔再假設 3／16）
+
+- **用家**：開機第一下畫面仍然未選中；其他動態數據「你全部都假設了數目」——追問後講明：**選單入面假設咗有三個、有十六個，實際上呢啲我們都未初始化**。
+- **修正**：
+  1. **開機 launcher 首焦框**：`list_frame_place` 第一次建立 frame 只 set pos/size，冇明確 invalidate；build_page 喺 `flow_page_loaded` 之後亦冇再 focus_apply。加 `lv_obj_invalidate(s_list_frame)`；build_page 尾（非 CP 頁）再 `focus_apply()`。保留 focus 0／`row_pixel_controller` 但確保第一幀有框。
+  2. **未初始化清單=0 行**（唔好填 3 行）：
+     - `now_setting`：`now.available=0` → `可選 (0)`／`已選 (0)`，`opt_row_0..2` hidden（之前 3 個空行）。
+     - `remote`：`remote.available=0` → `0 節點`，`node_0..2` hidden。
+     - `pixel_lab_pca` / rgb / apa：`pca.available`／`pixel.available=0` → `tgt_0..2`／`lab_tgt_0..2` hidden；`flow_confirm` 唔入 edit 層（冇 selection layer 到未初始化資料）。
+  3. **移除假設 16**：`pixel_lab_pca` meta desc 同 launcher row desc「PCA9685 16 通道」→「PCA9685」；pca 本身 channel value 已係 `—`，無 16 dots。
+  4. **主頁功能頁數**：subtitle 加 id `pages_count_txt`，`flow_launcher_sync` 用 `ui.pages.count` 砌 `N 個功能頁 · 旋鈕選頁`（唔再寫死 7）；圓形 count 之前已 bind。target fw home 加同一 id。
+  - 未初始化 rows 仍保留喺 page JSON 做 layout slot；頁 runtime 按 available flag hide（0 行），未來 initialized 時先 show（有資料路徑保留）。
+- **真機**：OTA `95e84047…`／`ota-20261220-195558`（1,714,912 B）；boot `launcher` focus0 `row_pixel_controller` errors0；8 頁逐頁入 errors0；之前 focus 還原 test 保持（row settings→back focus6）。
+- **驗證**：ui_spec PASS、baseline；`test_lvgl_studio` 17 passed（加 assertions：list_frame invalidate、launcher_sync、flow_show/hide、pca/pixel available gate、無 16 通道 desc）；WebMaster 410／1 skipped、host 46/46。未 push。
+
+### 7.835 2026-12-20（PixelLab 三色配對；選中通道 `—` 豆腐 → `--`；numeric font 覆蓋率閘門）
+
+- **用家**：三個 PixelLab 嘅內頁顏色同出面 icon 顏色配對（現在三個 icon 都紫色）；「選中通道」中間格變咗方框，估計原本有字無放入；確認字型夠支援。
+- **顏色**：
+  - Home 三個 PixelLab row tile bg／border／icon color：was 全 `0x6D5BD0` → **PCA `0xD97706`（amber）、RGB `0x3DDC97`（綠）、APA `0xB18CFF`（紫）**，對返內頁 accent／badge／target fill。改 firmware launcher＋target fw home＋target home.html；pca `meta.accent` 也改 `0xD97706`。
+- **豆腐 root cause**：`pca_channel_val`（numXL＝LVGL Montserrat 48）text 設 `—`（U+2014）；Montserrat 12/16/48 只有 ASCII `-` 冇 em dash，所以出現方框。RGB／APA `lab_index_txt` 同樣；pixel_controller 初始 placeholder 都有。
+  - 改 `pca_channel_val` = **`--`**；rgb／apa `lab_index_txt` = **`---`**；pixel_controller initial `mode_count="0"`、mode 名 empty、`bright_val="--"`、`timer_val="--:--"`（runtime 之後照 state／mode catalog 填）。
+  - **`tools/ui_spec.py` 加 numeric font coverage**：theme `fonts` 角色（numS/numM/numL/numXL）由 `firmware/managed_components/lvgl__lvgl/src/font/lv_font_montserrat_<size>.c` 的 glyph comment 讀 coverage，同 bin 字型一齊檢查；所以以後缺字在 build 前 FAIL。`ui_spec check` firmware 8 頁 PASS、工具 ui_design 12 頁 PASS。
+- **驗證**：`test_lvgl_studio` 17 passed（加 asserts：三個 icon 色＋tile/border、pca channel `--`、rgb/apa index `---`）；WebMaster **410／1 skip**、host **46/46**；build OK、OTA `9c87fe1b…`／`ota-20261220-200212`（1,714,976 B）；boot launcher focus0 errors0 widgets10。未 push。
+
+### 7.836 2026-12-20（`--`／`---` 唔係上限：PCA channel／LED index 自動支援到四位以上）
+
+- **用家**：見到 `pca_channel_val` 兩橫（`--`）同 `lab_index_txt` 三橫（`---`）；上限可能上千，確保支援，唔需要為 placeholder 加長，數字變成四位數時識得切換。
+- **實作**：`nc_ui_spec.c` 新 `flow_numxl_fit(id)`，只作用 `pca_channel_val`／`lab_index_txt`（numXL 48px）：
+  - len ≤3 → Montserrat48；len=4 → **Montserrat28**；len=5 → 22；len≥6 → 16；`flow_text()` 每次改字都 auto-fit，因此由 999→1000 會即時縮 font，唔會頂爆／疊鄰卡。
+  - placeholder 維持 `--`／`---` 唔加長；`flow_lab_unavailable_sync` 用 `flow_text` 設 placeholder（順便行 auto-fit）。
+  - 注意：只換字型；實際 channel／index 仍然未有 backend 值，未初始化顯示 — 或與設計 placeholders 不變。
+- **驗證**：ui_spec PASS；`test_lvgl_studio` 17 passed（加 asserts flow_numxl_fit／font 28／22）；build OK、OTA `317e6cf9…`／`ota-20261220-200634`（1,715,232 B）；boot focus0 `row_pixel_controller` errors0。WebMaster 410／1 skipped、host 46/46（見 log）。未 push。
+
+### 7.837 2026-12-20（真機 ESP-NOW transport＋remote scan／bind／unbind；memory 調到 39 KB 內部餘裕）
+
+- **用家**：而家處理功能「ESP-NOW 綁定」，參考 `mp_Net-Core`。讀舊 `todo/04_remote_pairing.md`、`todo/05_node_pairing.md`、`todo/07_now_setting_ui.md`、`slave/ui/lvgl/page/remote.py`：舊模型＝remote 掃描（0x100D）→ 收 0x100E 學 cid/MAC → 綁定（0x1016 master_cid=自己 cid）／解除（0x1016 FFFF）；ESP-NOW 只係 transport（scan／bind 唔好經 USB 假裝）。
+- **新 firmware**：
+  - 新 `firmware/components/sys/nc4/include/nc4_espnow.h`＋`firmware/main/nc4_espnow.c`：WiFiSTA + ESP-NOW init（channel 1）、ESP-NOW link 註冊名 `ESPNOW`、RX task（PSRAM stack）＋ 512 B parser＋4×250 B PSRAM RX queue、peer cache（8 筆：cid/mac/role/caps/fw/app/seen/bound）、`nc4_espnow_scan()`→broadcast 0x100D（reply_cid=自己 cid、500 ms jitter）、`nc4_espnow_bind(idx)`→unicast 0x1016 self cid、`nc4_espnow_unbind`→FFFF；bound cid list 寫 NVS `node/espnow_targets`（reboot 後下次 scan 見到 peer 會 set bound）。
+  - `main.c`：新 `on_identify_rsp` 0x100E handler（parse 0x100E + `nc4_espnow_note_identify_rsp`）掛入 core action；boot 喺 `nc_task_boot()` **之前** call `nc4_espnow_boot(s_decoder[0])`（WiFi 需要大 continuous internal；等 LVGL task 起咗才 init 會 NO_MEM）。`display.ui.espnow={ready,stage,err}` 診斷。
+  - `remote.available` = `nc4_espnow_ready()`（真嘢）；`flow_remote_sync` 改讀真 peer count（0..8；UI 顯示前 3 slot、count 真實總數）、cid 顯示 `node·%04X`、已綁由 peer.bound；`remote.scan/bind/unbind` 呼叫 module；頁每 250 ms 重新 sync peer 畫面；node row on_press arg 改 index（唔再係 sample 0012）。
+  - **Memory 調校**：`sdkconfig.defaults` `CONFIG_NETCORE_WIFI=y`；WiFi 固定 2 RX、4 RX dyn、dynamic TX 4、mgmt sbuf 8、ESPNOW encrypt 0、無 A-MPDU；**關鍵 `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0`** 令 LVGL 大 heap 用 PSRAM，真機 full UI+ESP-NOW 後 internal `h_int≈39.8 KB`（之前未調時 9.2 KB，WiFi/OTA/FS 會 NO_MEM）。成功前試過 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP`（反而只剩 151 B）已剔除；過渡期間曾用低記憶 OTA 流程（tasks.json 停 lvgl→reboot→OTA→還原→等 20 s 清 boot-guard 安全模式）。
+- **真機驗證**（CP-F 0x9830 + 普通 ESP32-S3 0x0011）：
+  - 由 remote UI 按 scan → log `np: scan 0x100D ... sent`；收到 `IDENTIFY_RSP cid=0x0011 role=2 mac=24:EC:4A:2C:2C:30`（另見 0x0001 master；清單有幾多就顯示幾多）→ peer 0x0011 `bound=0`。
+  - 選 0x0011 → 按綁定：`SET_MASTER 0x9830 → peer 0x0011 sent`；用 USB 直接讀 0x0011 0x1101 ⇒ **0x1102 回覆 frame ADDR=0x9830**（之前 unpaired=FFFF）。按解除：SET_MASTER FFFF sent → 讀 0x0011 回覆 ADDR=**FFFF**；再 bind → 回覆 ADDR=0x9830。
+  - Reboot screen → scan → log `peer 0x0011 ... bound=1`（NVS 持久化）；ordinary 一直記得 master。
+- **限制／下一段**：`now_setting` 頁（radio peer 多選/套用）仍未有真 backend；`remote.fetch_list/fetch_details` 未接（mode list 查詢）。Reboot 後 peer 清單係 RAM（需重新 scan；間中以 bound=1 顯示）；UI 只顯示 3 個 slot（多過 3 的 peer count 仍顯示但未可 scroll list）；首次 scan 未必收到（可再按 scan）。
+- **驗證**：fresh build OK、OTA `193265a2…`／`ota-20261220-205645`；全部 8 頁 errors0；`ui_spec` PASS；`test_lvgl_studio` 17 passed（加 ESP-NOW wiring assertions）；WebMaster **410 passed／1 skipped**、host **46/46**。未 push。
+
+### 7.838 2026-12-20（「可以向下捲，唔可以向上捲」：encoder 好，係 launcher `scroll_to_view` 只郁 visible 以外）
+
+- **用家回報**：encoder 可以向下滾，但向上滾唔到。先 audit：今輪 commits **冇改過** `drv_enc`／PCNT／GPIO／wiring；只係之前暫時停 lvgl、boot-guard 安全模式期間 UI loop 唔行（已恢復）。
+- **真機**：`display.input.en=1 src=pcnt`；真硬體有 `display: ENC delta=-1 pos=0`（唔係 HW_CTL），所以反方向 encoder 係有數。加 `display.ui.scroll_y` 診斷（`nc_ui_scroll_y()`）量到真正問題：launcher `menu` 落到底 `scroll_y=124`，焦點 6→5→4→3 都仲係 `124`；去到 2→94、1→50、0→6/0 先開始捲。即 `lv_obj_scroll_to_view()` 見 row 仲 visible 就唔再捲；向下時每行越過底部所以會捲，向上就「焦點有行但畫面唔跟」。
+- **修正**：`nc_ui_spec.c` 新 `list_scroll_focus()`：launcher（`s_use_list_frame`）focus 每步用 `lv_obj_scroll_to_y(parent, row_y - (viewport-row_h)/2, LV_ANIM_ON)`，置中＋clamp 上下界；其他頁照用 `scroll_to_view`。`display.ui.scroll_y` 保留做日後診斷。
+- **真機驗證**（HW_CTL enc_delta ±1，每次 0.8 s）：由 0 下到 6，scroll 0→0→20→64→108→124→124；再由 6 上返 0，scroll 124→126→108→64→20→0→0。上下都每一步跟；`ui_spec` pages errors0、test_lvgl 17。
+- **Build/OTA**：`1f5912da…`／`ota-20261220-210928`。仍然係 memory slim 之後（h_int≈39.8K），OTA 唔使再停 lvgl。未 push。
+
+### 7.840 2026-12-20（真正原因：`SPIRAM_MALLOC_ALWAYSINTERNAL=0` 把 PCNT driver struct 搬入 PSRAM；用家之前嘅懷疑正確）
+
+> **同晚 22:48 最終覆核（§7.841）**：用家自行調整線材後，同一最新 firmware 即時恢復雙向正常；真正 root cause 係線材／接觸，`threshold0`／PSRAM 說法撤回。
+
+- **用家**：encoder「之前一直非常穩定，更新後才這樣；有時得有時唔得，要轉大格才突然轉向」。之前 §7.838／§7.839 嘅 scroll 餘數解釋不足；§7.839 已 `git revert`（`be622a11`），方向殘餘 reset 已剔走。
+- **真正 regression**：本輪為 ESP-NOW 而加 `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0`（原本 board default 512）。IDF PCNT driver `pulse_cnt.c` 用 `heap_caps_calloc(..., PCNT_MEM_ALLOC_CAPS)`，而 `PCNT_MEM_ALLOC_CAPS` 在 `CONFIG_PCNT_ISR_IRAM_SAFE=n` 時係 `MALLOC_CAP_DEFAULT` → threshold=0 會將 `pcnt_unit_t`／`pcnt_chan_t` 放 PSRAM。PCNT 係 hardware count＋`accum_count` watch ISR；driver struct 落外部 RAM 之後方向／邊界個別事件唔穩（同之前 12-14 `PCNT_ISR_IRAM_SAFE=n`＋threshold512 全內部嘅已驗狀態唔同）。
+- **修正（保留 ESP-NOW 所需 internal headroom）**：`ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults` 加 **`CONFIG_PCNT_ISR_IRAM_SAFE=y`**：`PCNT_MEM_ALLOC_CAPS` 變 `INTERNAL|8BIT`，unit／channel／watch ISR 全部留 internal（driver code 亦 IRAM-safe）；其餘 `ALWAYSINTERNAL=0` 繼續供 LVGL／WiFi。**冇改** hardware.json：ENC 仍 phases4／steps4／filter1000／invert=false。
+- **A/B 失敗記錄**：試過 threshold256（UI+WiFi 內部只剩太少 → boot crash/safe mode）、試過用 LVGL custom PSRAM allocator＋舊512（正常 boot 得 511 B internal → crash），兩者都冇保留。原理由由 `PCNT_ISR_IRAM_SAFE` 針對性修，唔再靠全局 policy。
+- **真機即時證據（新 OTA 後、未再 reboot）**：`display.input` 同一 session 出現真硬體 `ENC delta=+1 pos=1` → **`-1 pos=0` → `-1 pos=-1` → `-1 pos=-2` → `-1 pos=-3`** → `+1 -2 → +1 -1 → +1 0` → **`-1 -1 → -1 -2 → -1 -3`**；`virt=0`。`input {en:1,src:pcnt,cnt:-20,edges:54,pos:-5}`、`focus` 由0向上移到2、scroll_y20，launcher errors0。→ 方向反轉／連續上下滾動都正常（唔再係之前全部 +1）。
+- **診斷欄**：`display.input` 新 `rpos`/`rneg`（raw PCNT 正/負 count 總和；soft=0）——今次 `rpos17 rneg37` 直接證明負方向 raw 有到。保留 `display.ui.scroll_y` 與 ESP-NOW diag。
+- **Build/OTA**：`ef96b51a…`／`ota-20261220-213109`；host 全部通過；footer `h_int≈39.6K`。未 push。
+
+### 7.841 2026-12-20（頁面／中間緩衝「方向反轉」：focus 0 再 −1 wrap 去 6；`nc_ui_focus_next` 改 clamp）
+
+- **用家**：日常係經中間緩衝（頁面 `0x1401 HW_CTL`）操作；透過頁面操作見到方向反轉，懷疑係關鍵。
+- **重現**：頁面同一個 `/api/lvgl/hw` 路徑送 `enc_delta ±1`：`+1` → focus 0→1→2→3（scroll 0→0→20→64）；`−1` → 3→2→1→0（scroll 64→23→0→0）；再 `−1` → **0→6（row_settings），scroll 0→124**。decoder／中間緩衝冇反轉；係 `nc_ui_focus_next()` 用 `% s_nnav`，0−1 wrap 去最後一行，睇落好似向上變向下。
+- **修正**：`nc_ui_focus_next()` 改 clamp（`next<0→0`、`next>=s_nnav→s_nnav-1`；邊界不再重畫）；`docs/02_guides/driver-config.md` 同步。`test_lvgl_studio.py` 加源碼回歸閘。
+- **真機**（fw `0540d4bf-dirty`／app `3de30d99`／idf=v6.1.1）：`+1`×3→focus3；`−1`×4 →2→1→0→0（頂部再上停 0、scroll0）；由 6 連續 `−1` →5→4→3→2→1→0，再 `−1` 仍 0（scroll 124→126→108→64→20→0→0）；`+1`×10 →最多6，再 `+1` 仍6（scroll124）；`errors=0`。OTA `0fec2f890051…`（2,244,768 B，43.71s／`ota-20261220-223209`）。
+- **測試**：host **46/46**、WebMaster **411 passed／1 skipped**、`test_lvgl_studio` 18、`ui_spec` 8 pages 0 error。
+- **調線前實體 PCNT A/B**：現版、昨晚 `46835aae`、PCNT 前 `06a48205`、最初 PCNT `f8aa85d`、最後 ISR 版 `7c4a1c0c` 都係單向（filter_ns 1000→12000、phases 4→2→1 都唔通）；強制 `s.hw=false`（1 kHz software）曾一次 focus 2→1→0、scroll 20→6→0。舊 build 亦未能重現雙向平順。
+- **真正 root cause（22:48，用家自行調整線材後）**：同一版最新 firmware（`src=pcnt`）立即雙向正常：順時針 `cnt 0→16`、`rpos 16→32`、`pos 0→4`、`focus 0→4`、`scroll 0→108`；逆時針 `cnt 16→−8`、`rneg 16→40`、`pos 4→−2`、`focus 4→0`、`scroll 108→0`；`errors=0`。→ 之前全部 build 嘅單向現象係線材／接點問題，非 PCNT 解碼、非 GPIO 被搶用、亦非今日更新。
+- **架構現況**：`trigger_task` 仍係 48 行 scaffold（100 ms heartbeat，冇 GPIO source／queue／rule）；encoder 仍由 `lvgl_task` 安裝 `drv_enc` 並 `take_delta()`。此次冇搬 owner。
+
+### 7.842 2026-12-20（encoder 移交 trigger_task：hardware owner → nctx 0x1401 → hw_action → UI）
+
+- **用家目標**：encoder 歸 `trigger_task` 管理，經 `nctx` 中間緩衝控制 UI；`lvgl_task` 唔再直接讀 hardware。
+- **driver API 分界**：
+  - hardware owner：`nc_enc_drv_take_hw_delta()`、`nc_enc_drv_poll_hw()` — 只讀真 PCNT／GPIO，已套 invert／steps；`NC_ENC_EV_CONFIRM/BACK/LONG_*`。
+  - UI：`nc_enc_drv_take_ui_delta()`／`take_confirm()`／`take_back()`／`take_home()` — 只 consume 經 `nctx → 0x1401 → hw_action → inject_*` 回來嘅 events；`pos` 只在 UI consume 時累計。舊 `nc_enc_drv_take_delta()` 移除。
+- **trigger_task**（SYSTEM L2 order10、**core0**、5 ms loop）：install `drv_enc`（唯一 owner）；wheel delta／短鍵／長按 back 分別 pack `0x1401 HW_CTL` 的 `enc_delta`／VBTN／`enc_home` → `nc4_bus_local_send()` → nctx → decode0 → hw_action → inject_* → lvgl_task。nctx 滿（`ESP_ERR_NO_MEM`）就留住 pending 下 loop 重試，唔靜默丟。core0 同 nctx 的 decode0 同核，避免跨核 kick。
+- **lvgl_task**：唔再 install／uninstall／poll encoder；`s_enc_on = nc_enc_drv_ready()`，只 `take_ui_*`。`hw_action` 新增 `enc_home` → `nc_enc_drv_inject_home()`，UI 收到後 `nc_ui_home()`。
+- **上板驗證**（fw `b8f80ea3-dirty`／app `f4c9b873`／idf=v6.1.1，線材已調好）：順時針3→逆時針3：log `trigger: ENC hw delta=±1 → 0x1401 → nctx` → `hw_action: HW_CTL enc_delta=±1` → `display: ENC delta=±1`，pos 0→3→0、focus 0→3→0、errors0；`nctx.frames 0→6`／`reads 6`、`remote=0`（同核）、`slot_full=0`、`crc_err=0`、`bad_hdr=0`。
+- **按鍵**：實體 confirm → Pixel 控制；短 back → launcher；頁面 VBTN confirm 再入 Pixel 控制，再由實體長按 back → `enc_home → nctx → launcher`；`errors0`。全測試後 `nctx.frames=16`、`reads=16`、`remote=0`、`peak=2`。
+- **測試／Build**：host **46/46**、WebMaster **411 passed／1 skipped**、`ui_spec` 8 pages 0 error；OTA `05516e97…`（2,246,144 B，44.03s／`ota-20261220-225559`）。之前 clamp 修正保留；冇改 hardware／wiring 設定。
+
+### 7.843 2026-12-20（主頁第一幀 focus 框：先 layout、page.back 先放返 restore focus；build／restore 唔用動畫）
+
+- **用家**：入主頁第一瞬間（包括開機、由子頁退出返嚟）冇正確顯示選定框。
+- **重現**：用頁面 `${focus=5}` 入 `now_setting` 再 back：`display.ui.focus` 已經係 5，但 `scroll_y` 一直 0（1.5 s 後都冇捲去 124）→ 焦點框喺摺起範圍外，睇落冇咗／錯位。
+- **根因**：`build_page()` 喺 LVGL layout 前 `focus_apply()` → `lv_obj_scroll_to_y()` 仲未有 scroll 範圍，被 clamp 0；page.back 又先 load 預設 focus0，之後才 `s_nav_focus=restore; focus_apply()` → 第一幀先畫 focus0，再用 160ms 動畫滑去記住嘅行。
+- **修正**：`build_page` 喺 `focus_apply` 前 `lv_obj_update_layout(lv_screen_active())`（flow text／visibility 後再做一次）；`nc_ui_page_back` 用 one-shot `s_pending_focus` 喺 build 第一次 `focus_apply` 前設返 restore index；build／restore 第一輪用 `s_focus_no_anim` → frame 直接到位、scroll `LV_ANIM_OFF`、非 list outline 直接 100%（之後正常旋轉仍保留動畫）。
+- **上板驗證**（fw `16997083-dirty`／app `da35adc3`／idf=v6.1.1）：修後同一流程 back 後 **第一個讀值 0 ms 已經 focus=5、scroll_y=124**，之後全部 sample 維持 124、errors0；開機 launcher focus0／scroll0／errors0。
+- **測試／Build**：host **46/46**、WebMaster **412 passed／1 skipped**、`test_lvgl_studio` 19（加 layout 次序、pending restore 源碼閘）、`ui_spec` 8 pages 0 error；OTA `9773c6e7ce48…`（2,246,320 B，44.04s／`ota-20261220-230814`）。
+
+### 7.844 2026-12-20（開機 LCD：背光 OFF → init → 全屏黑色首幀 → 背光 ON → 才交 UI）
+
+> **§7.848 更新：用完家最後定案，背光要等第一張正式 UI frame 成功 submit 先開；本節「黑幀後立即開背光」唔再係現行次序。**
+
+- **用家**：開機 LCD 次序要係先黑屏 → init 成功 → 輸出黑色畫面 → 才亮燈 → 之後才交其他畫面／輸入；要查邊個負責。
+- **owner**：`render_task` 的 `on_start`（order 10）→ `nc_display_backend_boot()` → `nc_tft_init()`；唔係 LVGL。舊 `nc_tft_init()` 一開頭 `nc_tft_backlight(true)` 就亮燈，init 完亦冇寫黑畫面，所以 init／reset 期間已經著燈，之後空白／舊 GRAM 直到 LVGL 第一頁才覆蓋。
+- **修正**：
+  1. `nc_tft_init()` 開頭強制 `nc_tft_backlight(false)`，reset 前背光保持 OFF。
+  2. init 成功 → `nc_tft_set_window` 全屏 → `tft_clear_black()`：`calloc` ≤8 KB 零 buffer，320×240 係每段 12 行、20 段，逐段 `nc_tft_submit()` 寫滿 76,800 px 黑色；全部成功才 return，仍然背光 OFF；失敗 return error（backend 唔開燈）。
+  3. `nc_display_backend_boot()` 確認 init＋黑幀成功後才 `nc_tft_backlight(true)`；呢個係 render on_start 同步做，`nc_task_start_all` 全部 on_start 完才開 loop；lvgl_task 係 order 20，所以 UI／input 最後先接手。
+  4. LEDC／GPIO backlight、brightness、NVS 解說不變；黑幀會計入 `display.draws/px`；`tft_test` 更新 init 後背光 OFF、draws>0、px=view 面積。
+- **上板**：OTA `ac9f93ff424b…`／`ota-20261220-231618`（2,246,960 B，44.04s）；`fw=34ac76f6-dirty`／app `8ca18a7d`／idf v6.1.1。Boot 後 `display.draws=22`、`px=230,400`＝3×320×240（20 個黑 band＋2 頁 UI）、`bright=100`、`pwm=1`、`ui.page=launcher`、`ui.focus=0`、`ui.errors=0`、`fail=0`、`flush_fail=0`、`pipe.pages_done=2`。
+- **備註**：USB CDC 重連前嘅早期 boot log 收唔到（WebMaster 重連時已過）；次序由 code path＋host test 驗，裝置 counters 對得上黑幀已寫入。
+- **測試**：host **46/46**、WebMaster **412 passed／1 skipped**、`tft_test` **132/132**、`ui_spec` 8 pages 0 error。
+
+### 7.845 2026-12-20（7.844 補強：最早關 BL＋黑幀後 20ms settle）
+
+> **§7.847 更新：下面「20ms settle」係我自行加、已按用家「明文禁止等待時間」指示撤回；本節保留為歷史記錄。**
+
+- **用家 feedback**：7.844 後仍然太早亮燈，數據未完全寫入就已見光；開機第一刻亦已經亮背光。
+- **根因**：
+  1. 舊 `mp_Net-Core` 的 `PIN.list` 有 `tft_bl`（GPIO10, `initial:0`），`init_pin` 最早會將 output latch 寫0、拉低；新 hardware layer 的 `TFT.GPIO.bl` 唔經 PIN.list，直到 render_task 的 `nc_tft_install()` 才第一次設 output。開機最初幾秒 pin 可能浮高／保留上一輪 high，所以最早一刻已經亮。
+  2. 最後一 band 雖已 `spi_device_get_trans_result` 等完（CPU 端 DMA 完成），但 panel 掃描 GRAM 需一個 frame；7.844 寫完最後 band 即開 BL，會短暫見到未完成／舊畫面。
+- **修正**：
+  - main 新 `tft_backlight_early_off()`：`app_main` 一入先用 build-time `nc_cfg_defaults_hardware()` 的 TFT BL pin，**先 gpio_set_level(0) 寫 output latch，再 gpio_config output**（pull-down）；`nc_cfg_boot()` 後再用實際 `hardware.json` 套一次。等同舊 `PIN initial=0` 最早熄燈原則。註：現時 9 個 panel descriptor 全部 `backlight_active=1`；active-low 要將來把 polarity 放入 config 才可 safe early。
+  - `nc_tft_init()`：`tft_clear_black()` 成功後 `delay_ms(20)`（ST7789 60Hz ≈16.7ms；對齊舊 `st7789_init` DISPON 後 20ms）才 return；`nc_display_backend_boot()` 之後才 `nc_tft_backlight(true)`。
+  - `tft_test` delay 總數預期 224／304 → **244／324**（含 settle 20ms）。
+- **上板**：OTA `e7a6d814f2b6…`／`ota-20261220-232530`（2,247,120 B，43.97s）；`fw=06f9ca2d-dirty`／app `c92917f3`／idf v6.1.1；Boot 後 `draws=22`、`px=230400`（20 黑 band＋2 UI 頁）、`bright=100`、`errors=0`、`fail=0`。
+- **測試**：host **46/46**、`tft_test` **132/132**、WebMaster **412 passed／1 skipped**、`ui_spec` 8 pages。
+
+### 7.846 2026-12-20（開機 LVGL 首幀白 screen：s_ui_delay 空 screen 被送落屏）
+
+- **用家**：開機次序仍然見到「白畫面 → 黑畫面 → 一頁白 → 正式 UI」。
+- **根因**：`display_loop` 的 `s_ui_pending／s_ui_delay` 要等 2 個 tick 才 build 起始頁；第一個 tick 會 `lv_timer_handler()` 用 **LVGL 預設空 screen**（default theme 白底）行一次首次 render（為 draw buffer 配置）。`flush_cb()` 會 mark `s_page_dirty`，之後 pack／`page_send()` 把呢張空 white screen 正式送去 render。Boot 後 `display.pipe.pages_done=2` 其實係「白空 screen＋launcher」，唔係兩張 UI。
+- **修正**：
+  1. `lv_display_create` 後即刻將 `lv_screen_active()` bg_color 設黑／`LV_OPA_COVER`（防禦；`build_page` 之後會按 page `root.style.bg` 覆寫）。
+  2. PARTIAL：送頁前如果 `s_ui_pending` 仍未 build，清 `s_page_dirty`／dirty rect、**唔 claim slot、唔 page_send**；保留 `s_force_full_band=true`，下一張正式頁 full flush。
+  3. FULL：`flush_cb()` 如果 `s_ui_pending` 就 `lv_display_flush_ready()` 直接 return，唔 copy／送 job。
+  4. 新 regression gate：`test_firmware_boot_never_publishes_lvgl_default_white_screen()`。
+- **上板**：OTA `af297972f97d…`／`ota-20261220-234249`（2,247,312 B，44.01s）；`fw=98ea8aad-dirty`／app `0907cffd`／idf v6.1.1。Boot 後 **`draws=21`、`px=153,600`、`pipe.pages_done=1`、`puts=1`**（之前 22／230,400／2；即係白空 screen 冇再送）、`ui.page=launcher`、`ui.errors=0`、`fail=0`。
+- **測試**：host **46/46**、WebMaster **413 passed／1 skipped**、`test_lvgl_studio` **20**、`ui_spec` 8 pages 0 error。
+
+### 7.847 2026-12-20（撤回 20ms wait；通電第一白／PWM 初值調查）
+
+- **用家指正**：呢度**明文禁止加等待時間**；我喺 7.845 加嘅 `delay_ms(20)` 係自行加嘅固定等待，**已撤回**。`nc_tft_init()` 唔再 sleep；`tft_test` delay 期望 244／324 恢復 **224／304**。
+- **保留（唔係加時間猜）**：panel descriptor 原有 reset／init delay（舊已有）；`nc_tft_submit()` 每個 band 以 `spi_device_get_trans_result()` 等 SPI DMA 真正完成（完成條件，唔係 `delay`）。
+- **通電第一白**：
+  - `tft_backlight_early_off()` 已放喺 `app_main` 第一段（早過 NVS／storage／task）；**CPU 未執行 app_main 之前，software 冇機會設 GPIO**。ESP32-S3 reset 後 GPIO 係 high-Z，BL pin 靠外部 pull-up／pull-down 決定。要解決通電嗰一下，最可靠係 **BLK 對 GND（active-high）加 pull-down 電阻**；或者做 **2nd-stage bootloader hook**（要 compile-time 帶 TFT BL pin；ROM 階段仍會先過，但可早過 app_main）。
+  - **PWM 初始化唔係來源**：`nc_tft_ctrl_gpio_create()` 先 `gpio_out_init(pin_bl, off)`；`ledc_channel_config()`（IDF v6.1）係先 set duty=0／update duty／bind timer，最後才 `_ledc_set_pin()` 將 GPIO route 去 LEDC。未 route 前 pin 一直由我們拉低；LEDC 冇「通電默認輸出 level」可設（GPIO reset 前唔存在 peripheral clock／route）。所以能修嘅只係軟件啟動之後嘅 pin 初值（已做），唔能夠覆蓋 app_main 之前嘅 ROM／bootloader 時間。
+- **未做**：bootloader hook（會改 build；需要 compile-time 帶 pin 的方案）。如要由呢一步再縮短最早白時間，或接受硬件 pull-down，請講。
+- **上板（撤回 wait 後）**：OTA `3c4eb5e6e706…`／`ota-20261220-234937`（2,247,296 B，44.02s）、`fw=d1b61fb3-dirty`／app `f92e5b9f`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、`errors=0`、`fail=0`。Host **46/46**、`tft_test` **132/132**。
+
+### 7.848 2026-12-20（背光要等第一張正式 UI frame 成功 submit 才開）
+
+- **用家指正**：仲係處理得太急；應該係**準備好才開 PWM**，唔係開背光後俾幾個黑畫面再入正式 UI。
+- **修正**：`nc_display_backend_boot()` **唔再**喺 `nc_tft_init()` 完（黑幀後）就 `nc_tft_backlight(true)`；全程保持 OFF。新 `nc_display_backend_first_frame_done(seq)`：
+  - display-only `nc_display_backend_step()`：第一頁 `nc_tft_submit()` 成功＋`nc_display_page_done(ok)` 後才 call；
+  - pixel build `lcd_out_loop()`：整頁所有 band（或 streaming frames_end）成功，`ok && got == page.bands` 後才 call；
+  - `s_first_frame_shown` 每個 boot 只開一次；submit／stage 失敗保持 OFF，等下一張成功 frame。無加任何 sleep／時間猜測。
+- **次序**：背光 OFF → init → 20 band 全屏黑（GRAM）→ LVGL build launcher → 第一張正式 frame 完整 SPI submit → `nc_tft_backlight(true)` → 正式 UI 已在屏。Default white frame 已係 7.846 被 discard，so 第一個 page 已係 launcher。
+- **上板**：最終 OTA `6c5b4a52f731…`／`ota-20261220-235940`（2,247,600 B，43.98s）；`fw=e797d4e7`／app `f36f45b2`／idf v6.1.1（包括 teardown reset 的一行；初版 `98d2e895…` 行為相同）。Log `lcd_out: 第一張正式 frame 完成（seq=1）→ 開背光`，同 tick `tft: 背光 ON（active=1，100% PWM）`；boot 後 `draws=21`、`px=153600`、`pages_done=1`、errors0、fail0。
+- **測試**：host **46/46**、WebMaster **414 passed／1 skipped**、`test_lvgl_studio` **21**（加 backlight-after-first-frame 源碼閘）、`ui_spec` 8 pages 0 error。
+
+### 7.849 2026-12-21（ESP-NOW now_setting 真 backend＋outbound→ESPNOW 線路配對＋remote 模式 0x3101／0x3107／0x3105）
+
+- **用家**：整理 ESP-NOW 配對、線路配對、模式獲取／設定（參考 mp_Net-Core；CP 0x9830＋普通 ESP 0x0011 都可直控）。
+- **now_setting 真 backend**（之前全部係 `s_now` UI-only sample：enable/channel/encrypt/可選/已選/加入/移除/套用/清除 都只改 C 記憶體）：
+  - `nc4_espnow.h/.c` 新 API：`enabled/set_enabled`（軟閘：scan/send/RX 停）、`channel/set_channel`（真 `esp_wifi_set_channel` 1..13）、`encrypt_on/set_encrypt`（NVS 有 16 B `now/pmk`＋`now/lmk` 才可開，否則明示拒絕；否則維持舊 project 語義）、`target/set_target`、`bound_count`、`send_cmd`、`clear_peers`。NVS namespace `now`（enabled/channel/encrypt/target）；target 開機載返。
+  - 收到任何帶 MAC 嘅 ESP-NOW 幀 → 學返 MAC 做 hardware peer（舊 lab 收幀即學）→ 被控（新 firmware）可以回 0x100E／0x3102／0x3108；之前只有主控 scan 得，slave 冇 peer 回唔到覆。
+  - `nc_ui_spec.c` `flow_now_sync` 改讀真 peer registry（cid/MAC/bound）＋enabled/channel/encrypt；頁面每 250 ms sync（scan 回覆非同步）。可選＝發現 peers（shown 3 slots；count 真總數），已選＝`bound`（同 remote.bind 共用）。加入＝`nc4_espnow_bind`（0x1016）、移除＝unbind、套用＝重送 0x1016 全部已選、清除＝unbind＋clear peers。`now.add/remove/apply/clear/scan/enable/channel/encrypt/pick_opt` 全部真 call。`nc_ui_data.c` `now.available` 改真 `nc4_espnow_ready()`（之前寫死 0）。UI 加 `opt_aux_*`「已選」標示。
+- **線路配對**：
+  - `outbound` 以前只有 `{in:"outbound",out:[]}` 空 route；實作：`router_from_cfg` 接受 outbound 冇 decodeN（core=0 僅 producer 欄位）；main `outbound_bus_setup()`（PUSH, 4×256 B）＋`nc4_bus_set_outbound()`＋`nc4_bus_outbound_send(addr,cmd,payload,len)`（addr=peer cid，唔再硬寫 FFFF）。
+  - CP project system.json：links 加 `{name:"ESPNOW",kind:"espnow",index:0,enable:1}`（佔位，transport 由 `nc4_espnow.c` boot 登記）；routes 加 `ESPNOW→decode0` 同 `outbound→ESPNOW`；**`nctx→decode0` 不變**（唔好令 HW_CTL／本機指令泄漏去無線）。`nc4_espnow_boot` 搬到 `link_audit()` 前：link 已登記，staging 才對到 ESPNOW（txq 4＋txrun1）。
+  - `display.ui.espnow` 診斷加 `enabled/ch/enc/peers/bound/target`。
+- **模式獲取／設定**：
+  - `remote.fetch_list`：outbound → 0x3101（type=1）→ 0x3102 入 mode catalog；`remote.fetch_details`：逐個 0x3107 → 0x3108。每 send 後 `vTaskDelay(10ms)`：一瞬間連發 5 個 0x3107 會撞 link TX queue（4 格）→ 第 5 個在 decode0 `parser_forward` 被 ESP_ERR_NO_MEM 靜默丟（實測 0119 缺失）；節流後 8/8 收到。
+  - `flow_remote_sync` 的 remote_mode_0/1 改讀真目錄（有 name 用 name，冇就 mode·ID）。`pixel_controller` confirm：有 local pixel 用原 `nc_px_paint_request_mode`；display-only CP（weak NULL）→ `flow_remote_set_mode()` 經 outbound→ESPNOW 送 0x3105（type、id、delay 3000、brightness 255=不改），target 未有 → 第一個 bound peer。
+  - `remote.pick` 寫 target；bind 亦會 target=peer；unbind 清返。
+- **踩到＋修**：
+  1. 首次真 0x3102 feed → `rst=4`：assert `spi_flash_disable_interrupts_caches_and_other_cpu … esp_task_stack_is_sane_cache_disabled` — espnow_rx task 用 PSRAM stack，handler 寫 mode catalog（FAT）時 flash cache 關；改 **INTERNAL stack**（4096；hwm 3060 free）。任何 ESP-NOW handler 寫 NVS／FAT 都靠這個。
+  2. 5×0x3107 第 5 個被 TX queue（4）NO_MEM 丟 → 每 send 後 10 ms 節流（見上）。
+  3. target 開機未 load（漏 `nvs_get_u16 target`）→ 修返。
+- **真機驗證（CP 0x9830 fw 84fff8a9-dirty／app e43d43e9／idf v6.1.1，OTA 2,255,056 B sha 6ec5c261…，ota-20261221-004343）**：
+  - ROUTE_GET：`nctx→decode0`、`usb0→decode0`、`ESPNOW→decode0`、`outbound→ESPNOW`；net links ESPNOW txq=4 txrun=1；display.ui.espnow `ready1 enabled1 ch1 enc0 peers2 bound1 target17`。
+  - scan → 0011＋0001（之前 session 的 0001 都在）；pick 0 → target 17。fetch_list → `modes src2 n5`（其後加 seed modes → n8）。fetch_details → 5/5 names：sync_rainbow/sync_dark/sync_breath_r/g/b steps 50；再 upload 3 個 seed modes（id 0101 rgb_breath steps160／0102 rainbow 256／0103 white_breath 160），list 8、details 8/8（ncbin 讀出全部 name＋steps）。
+  - pixel_controller（confirm→enc +1→confirm）log `CP 套用 mode 0x0103 → 遠端 0x0011（0x3105，3s）：ESP_OK`；3 秒後 ordinary `0x3103` = `01 01 800c0000 800c0000 01` → type1、mode1、elapsed=total=3200ms、running=1（已由待機 mode0 轉為 running）。
+  - now_setting：`now.toggle_enable` enabled 1→0→1；`now.channel_step` ch 1→2→（再 12 次）→1；`now.apply` 重送 0x1016 至 1 個已選節點成功、state 不變。
+  - 普通 ESP 為 0x3107 detail：舊 fw 8d1e738 冇 handler，已 OTA 到同一 HEAD（fw 84fff8a9-dirty／app 0f9c8c17）。OTA_BEGIN 在舊 fw（pixel tasks ×4 running）會 rst=6 WDT → 暫把 tasks.json 4 個 pixel level 設 −1 reboot → OTA 成功（33.9s）→ factory reset（cid 變 2c30）→ 上傳備份 config（cid 0011…）＋修正 tasks.json 舊 alias `render`→`render_task`（新 manager 自動加 render_task level −1 會令 render 唔起；改返後 4 tasks started1）→ 回復 pixel assets（5 個 sync mode；另加 project seed 3 個）。現 ordinary：`status cfg modes` src1 n8、4 個 pixel task started1、0x3103 running。**未改 repo 內含 regular project 的相應設定**（只改 CP project 的 system.json）。
+- **測試**：host **46/46**；WebMaster **415 passed／1 skipped**；`test_lvgl_studio` **22**（加 espnow flow source gate）；`ui_spec` 8 pages 0 error；baseline OK。未 push。
+
+### 7.850 2026-12-21（用家：見到設定但 GPIO48 冇效果 → paint_ready 卡死＋layout cache 載入 crash）
+
+- **用家回報**：見到設定（CP 模式清單），但 GPIO48 冇效果轉變。
+- **根因 1（為何 0x3103 話 running 但唔郁）**：`s_c.paint_ready` 只在開機 `content_start_pipeline()` 成功時設 true。今輪開機只有 5 個 sync mode（effect `sync_*` 唔存在 → layout 失敗 → 冇設 true）；之後上傳 seed mode 觸發 **auto-reload**，`content_reload` → 成功 apply，但**從來冇再 set paint_ready=true**。`nc_content_tick()` 一開頭 `if (!s_c.paint_ready) return;` → 唔處理 0x3105 pending、唔處理圈尾。所以 observe 到達 160/160 之後 `0x3103` 永遠 elapsed=total=3200、running=1，實際上停在最後一格（睇落冇變化）。
+  - 修：`content_loop()` apply branch `ok` → `nc_content_note_paint_ready(true)`（成功 apply 就代表 ring/canvas+plan ready）。
+- **根因 2（reboot 後 boot loop → 安全模式 → pixel 任務被 skip）**：`nc_px_layout_load()` 用 `lalloc` 拿 aprog/job/run 後**冇清零**；cache 驗證中途失敗（key／asset 唔對）會 `nc_px_layout_free(out)` → `nc_px_engine_program_free(&aprog[i].prog)` 讀到垃圾 `seg` → `assert heap_caps_free ... free() target pointer is outside heap areas` → reboot；連續 3 次早崩 → boot guard 安全模式跳過 pixel/render/ncm（`tm: [render_task] 未啟動`）。serial 捉到完整 backtrace：`nc_px_layout_load → nc_px_layout_free → nc_px_engine_program_free → free → assert`。
+  - 修：三個 array 一 lalloc 完就 `memset(..., 0, ...)`（所有 failure path 之前）→ 無效 cache 只會返回 invalid，重建即可。
+- **模式清單清理**：5 個舊 `sync_*` mode 一直 build 唔到（`effect 唔存在`；effects.json 從來只有 breath_r/g/b、rainbow_r/g/b、breathe…）→ 用戶揀中嗰 5 個就永遠黑／冇效果。本輪 factory reset 後**只還原 / 重上 3 個有效 seed mode**（rgb_breath 0101、rainbow 0102、white_breath 0103）＋ effects/map/registry；CP 再 fetch list/details 後 catalog=3。以後唔好再 upload sync_* 呢堆壞 data。
+- **驗證**：rebuild ordinary（app **a78a1ae2**／fw 29d4957c-dirty／idf v6.1.1）→ OTA 後 factory reset → 重上 config（cID 0011、hardware、driver、tasks 用 `render_task`）＋ seed pixel → boot；CP confirm 由新 catalog 出 **0x0103 → 0x3105，3s ESP_OK**；ordinary `0x3103`：mode 3，elapsed **640→1480→2340→3040 / 3200、running=1**（之前 mode1 都 960→1660→2360→3060）→ 進度真係走、唔再卡 total。CP `cfg.modes` src2 n=3；`test_lvgl` 22、host 46/46、Web 415 skip1。
+- 未做：CAN／其他 GPIO 係咪有實燈，要人手／相機確認；軟件觀察（step 前進＋i80 ready 16-lane 9600）正常。

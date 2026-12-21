@@ -29,16 +29,13 @@
   "actions": "actions.json",
   "pages": [
     "pages/launcher.json",
-    "pages/settings.json",
-    "pages/control_panel.json",
     "pages/pixel_controller.json",
+    "pages/pixel_lab_pca.json",
     "pages/pixel_lab_rgb.json",
     "pages/pixel_lab_apa.json",
-    "pages/pixel_lab_pca.json",
-    "pages/now_setting.json",
     "pages/remote.json",
-    "pages/ports.json",
-    "pages/system.json"
+    "pages/now_setting.json",
+    "pages/settings.json"
   ],
   "target": {
     "repo": "esp_Net-Core",

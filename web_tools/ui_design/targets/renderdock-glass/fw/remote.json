@@ -1,14 +1,14 @@
 {
-  "_comment": "遠端遙控（renderdock-glass remote）：usb0／tcp1／ws0 三條連線＋Sync Breath 同步段＋統計。",
+  "_comment": "遠端遙控（RenderDock）—舊 remote 功能：節點清單／身份／模式表／掃描／綁定／解除／取清單／取細節。",
   "version": 1,
   "focus_color": "0x3DDC97",
   "meta": {
     "id": "remote",
     "title": "遠端遙控",
-    "icon": "refresh-cw",
-    "desc": "連線 · 同步",
+    "icon": "wifi",
+    "desc": "link 狀態·配對",
     "order": 5,
-    "accent": "success"
+    "accent": "0x42C2FF"
   },
   "root": {
     "type": "screen",
@@ -16,19 +16,6 @@
       "bg": "0x07080C"
     },
     "children": [
-      {
-        "type": "obj",
-        "id": "mode_card",
-        "x": -60,
-        "y": -60,
-        "w": 0,
-        "h": 0,
-        "style": {
-          "bg": "0x07080C",
-          "opa": 0,
-          "border": 0
-        }
-      },
       {
         "type": "obj",
         "x": 0,
@@ -60,197 +47,43 @@
       {
         "type": "label",
         "text": "遠端遙控",
-        "x": 136,
-        "y": 6,
-        "font": "zh_s",
+        "x": 12,
+        "y": 5,
+        "font": "zh",
         "color": "0xE9EEF7"
       },
       {
         "type": "obj",
-        "x": 276,
-        "y": 6,
-        "w": 36,
-        "h": 15,
+        "x": 240,
+        "y": 5,
+        "w": 68,
+        "h": 20,
         "style": {
           "bg": "0x42C2FF",
           "opa": 20,
-          "radius": 7,
+          "radius": 10,
           "border": 1,
           "border_color": "0x42C2FF",
           "border_opa": 60
-        }
-      },
-      {
-        "type": "label",
-        "text": "同步",
-        "x": 282,
-        "y": 6,
-        "font": "zh_s",
-        "color": "0x42C2FF"
-      },
-      {
-        "type": "obj",
-        "x": 8,
-        "y": 30,
-        "w": 304,
-        "h": 72,
-        "style": {
-          "bg": "0x121722",
-          "opa": 204,
-          "radius": 12,
-          "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
         },
         "children": [
           {
             "type": "label",
-            "text": "連線",
-            "x": 6,
-            "y": 4,
+            "text": "3 節點",
             "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "usb0",
-            "x": 8,
-            "y": 20,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "12.4k 幀",
-            "x": 251,
-            "y": 20,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 36,
-            "w": 292,
-            "h": 1,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 10,
-              "radius": 0,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 4,
-            "y": 18,
-            "w": 296,
-            "h": 17,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 0,
-              "radius": 6,
-              "border": 0
-            },
-            "id": "row_usb0",
-            "on_press": {
-              "action": "remote.link.select",
-              "arg": "usb0"
-            }
-          },
-          {
-            "type": "label",
-            "text": "tcp1",
-            "x": 8,
-            "y": 37,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "3.1k 幀",
-            "x": 258,
-            "y": 37,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 53,
-            "w": 292,
-            "h": 1,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 10,
-              "radius": 0,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 4,
-            "y": 35,
-            "w": 296,
-            "h": 17,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 0,
-              "radius": 6,
-              "border": 0
-            },
-            "id": "row_tcp1",
-            "on_press": {
-              "action": "remote.link.select",
-              "arg": "tcp1"
-            }
-          },
-          {
-            "type": "label",
-            "text": "ws0",
-            "x": 8,
-            "y": 54,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
-          },
-          {
-            "type": "label",
-            "text": "0.8k 幀",
-            "x": 258,
-            "y": 54,
-            "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "obj",
-            "x": 4,
-            "y": 52,
-            "w": 296,
-            "h": 17,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 0,
-              "radius": 6,
-              "border": 0
-            },
-            "id": "row_ws0",
-            "on_press": {
-              "action": "remote.link.select",
-              "arg": "ws0"
-            }
+            "color": "0x42C2FF",
+            "align": "center",
+            "id": "remote_count_txt"
           }
-        ]
+        ],
+        "id": "remote_count_badge"
       },
       {
         "type": "obj",
         "x": 8,
-        "y": 106,
-        "w": 304,
-        "h": 66,
+        "y": 28,
+        "w": 146,
+        "h": 138,
         "style": {
           "bg": "0x121722",
           "opa": 204,
@@ -266,167 +99,210 @@
         "children": [
           {
             "type": "label",
-            "text": "Sync Breath",
-            "x": 6,
-            "y": 4,
+            "text": "節點",
+            "x": 8,
+            "y": 6,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0x8B95A8"
           },
           {
             "type": "obj",
-            "x": 250,
-            "y": 4,
-            "w": 48,
-            "h": 14,
+            "x": 6,
+            "y": 22,
+            "w": 134,
+            "h": 24,
             "style": {
-              "bg": "0x3DDC97",
-              "opa": 20,
-              "radius": 7,
+              "bg": "0x42C2FF",
+              "opa": 18,
+              "radius": 8,
               "border": 1,
-              "border_color": "0x3DDC97",
-              "border_opa": 60
+              "border_color": "0x42C2FF",
+              "border_opa": 50
+            },
+            "id": "node_0",
+            "children": [
+              {
+                "type": "label",
+                "text": "node·0012",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x9FDCFF",
+                "id": "remote_node_0_txt"
+              },
+              {
+                "type": "label",
+                "text": "已綁",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "remote_node_0_status"
+              }
+            ],
+            "on_press": {
+              "action": "remote.pick",
+              "arg": "0012"
+            }
+          },
+          {
+            "type": "obj",
+            "x": 6,
+            "y": 50,
+            "w": 134,
+            "h": 24,
+            "style": {
+              "bg": "0x42C2FF",
+              "opa": 0,
+              "radius": 8,
+              "border": 0,
+              "border_color": "0x42C2FF",
+              "border_opa": 50
+            },
+            "id": "node_1",
+            "children": [
+              {
+                "type": "label",
+                "text": "node·1401",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0xE9EEF7",
+                "id": "remote_node_1_txt"
+              },
+              {
+                "type": "label",
+                "text": "",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "remote_node_1_status"
+              }
+            ],
+            "on_press": {
+              "action": "remote.pick",
+              "arg": "1401"
+            }
+          },
+          {
+            "type": "obj",
+            "x": 6,
+            "y": 76,
+            "w": 134,
+            "h": 24,
+            "style": {
+              "bg": "0x42C2FF",
+              "opa": 0,
+              "radius": 8,
+              "border": 0,
+              "border_color": "0x42C2FF",
+              "border_opa": 50
+            },
+            "id": "node_2",
+            "children": [
+              {
+                "type": "label",
+                "text": "node·5960",
+                "x": 8,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0xE9EEF7",
+                "id": "remote_node_2_txt"
+              },
+              {
+                "type": "label",
+                "text": "",
+                "x": 100,
+                "y": 4,
+                "font": "zh_s",
+                "color": "0x3DDC97",
+                "id": "remote_node_2_status"
+              }
+            ],
+            "on_press": {
+              "action": "remote.pick",
+              "arg": "5960"
             }
           },
           {
             "type": "label",
-            "text": "執行中",
-            "x": 256,
+            "text": "選中 = 操作對象",
+            "x": 8,
+            "y": 110,
+            "font": "zh_s",
+            "color": "0x5F6B7F"
+          }
+        ],
+        "id": "remote_node_list"
+      },
+      {
+        "type": "obj",
+        "x": 160,
+        "y": 28,
+        "w": 152,
+        "h": 64,
+        "style": {
+          "bg": "0x121722",
+          "opa": 204,
+          "radius": 12,
+          "border": 1,
+          "border_color": "0xFFFFFF",
+          "border_opa": 20,
+          "shadow": 16,
+          "shadow_color": "0x000000",
+          "shadow_opa": 80,
+          "shadow_y": 8
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "身份",
+            "x": 8,
             "y": 4,
             "font": "zh_s",
-            "color": "0x3DDC97"
-          },
-          {
-            "type": "obj",
-            "x": 6,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 43,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 80,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 117,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 154,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 191,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0x3DDC97",
-              "opa": 255,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 228,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 12,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "obj",
-            "x": 265,
-            "y": 24,
-            "w": 33,
-            "h": 3,
-            "style": {
-              "bg": "0xFFFFFF",
-              "opa": 12,
-              "radius": 2,
-              "border": 0
-            }
-          },
-          {
-            "type": "label",
-            "text": "3 板同步 · 1 s 對齊",
-            "x": 6,
-            "y": 34,
-            "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "−800 ppm",
-            "x": 242,
-            "y": 34,
+            "text": "cID 0x9830",
+            "x": 8,
+            "y": 18,
             "font": "zh_s",
-            "color": "0x63D8A6"
+            "color": "0x9FDCFF",
+            "id": "remote_cid_txt"
+          },
+          {
+            "type": "label",
+            "text": "MAC 68:EE:8F:41:98:30",
+            "x": 8,
+            "y": 32,
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "id": "remote_mac_txt"
+          },
+          {
+            "type": "label",
+            "text": "目標 node·0012",
+            "x": 8,
+            "y": 46,
+            "font": "zh_s",
+            "color": "0x8B95A8",
+            "id": "remote_target_txt"
           }
-        ]
+        ],
+        "id": "remote_identity_panel"
       },
       {
         "type": "obj",
-        "x": 8,
-        "y": 196,
-        "w": 96,
-        "h": 32,
+        "x": 160,
+        "y": 96,
+        "w": 152,
+        "h": 70,
         "style": {
           "bg": "0x121722",
           "opa": 204,
-          "radius": 10,
+          "radius": 12,
           "border": 1,
           "border_color": "0xFFFFFF",
           "border_opa": 20,
@@ -438,109 +314,188 @@
         "children": [
           {
             "type": "label",
-            "text": "連線",
+            "text": "模式",
             "x": 8,
-            "y": 3,
+            "y": 4,
             "font": "zh_s",
             "color": "0x8B95A8"
           },
           {
             "type": "label",
-            "text": "3",
+            "text": "Sweet Rain  16×600",
             "x": 8,
-            "y": 15,
+            "y": 20,
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "remote_mode_0"
+          },
+          {
+            "type": "label",
+            "text": "Aurora  16×300",
+            "x": 8,
+            "y": 36,
+            "font": "zh_s",
+            "color": "0x8B95A8",
+            "id": "remote_mode_1"
           }
-        ]
+        ],
+        "id": "remote_modes_panel"
       },
       {
         "type": "obj",
-        "x": 112,
-        "y": 196,
-        "w": 96,
-        "h": 32,
+        "x": 12,
+        "y": 172,
+        "w": 46,
+        "h": 20,
         "style": {
-          "bg": "0x121722",
-          "opa": 204,
+          "bg": "0x3DDC97",
+          "opa": 14,
           "radius": 10,
           "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
+          "border_color": "0x3DDC97",
+          "border_opa": 35
         },
         "children": [
           {
             "type": "label",
-            "text": "同步",
-            "x": 8,
-            "y": 3,
+            "text": "掃描",
             "font": "zh_s",
-            "color": "0x8B95A8"
-          },
-          {
-            "type": "label",
-            "text": "6 / 8",
-            "x": 8,
-            "y": 15,
-            "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0x3DDC97",
+            "align": "center"
           }
-        ]
+        ],
+        "id": "btn_0",
+        "on_press": "remote.scan"
       },
       {
         "type": "obj",
-        "x": 216,
-        "y": 196,
-        "w": 96,
-        "h": 32,
+        "x": 61,
+        "y": 172,
+        "w": 42,
+        "h": 20,
         "style": {
-          "bg": "0x121722",
-          "opa": 204,
+          "bg": "0xE9EEF7",
+          "opa": 14,
           "radius": 10,
           "border": 1,
-          "border_color": "0xFFFFFF",
-          "border_opa": 20,
-          "shadow": 16,
-          "shadow_color": "0x000000",
-          "shadow_opa": 80,
-          "shadow_y": 8
+          "border_color": "0xE9EEF7",
+          "border_opa": 35
         },
         "children": [
           {
             "type": "label",
-            "text": "DROPS",
-            "x": 8,
-            "y": 3,
+            "text": "綁定",
             "font": "zh_s",
-            "color": "0x8B95A8"
-          },
+            "color": "0xE9EEF7",
+            "align": "center"
+          }
+        ],
+        "id": "btn_1",
+        "on_press": "remote.bind"
+      },
+      {
+        "type": "obj",
+        "x": 106,
+        "y": 172,
+        "w": 42,
+        "h": 20,
+        "style": {
+          "bg": "0xE9EEF7",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE9EEF7",
+          "border_opa": 35
+        },
+        "children": [
           {
             "type": "label",
-            "text": "0",
-            "x": 8,
-            "y": 15,
+            "text": "解除",
             "font": "zh_s",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "align": "center"
           }
-        ]
+        ],
+        "id": "btn_2",
+        "on_press": "remote.unbind"
+      },
+      {
+        "type": "obj",
+        "x": 151,
+        "y": 172,
+        "w": 50,
+        "h": 20,
+        "style": {
+          "bg": "0xE9EEF7",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE9EEF7",
+          "border_opa": 35
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "取清單",
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "align": "center"
+          }
+        ],
+        "id": "btn_3",
+        "on_press": "remote.fetch_list"
+      },
+      {
+        "type": "obj",
+        "x": 204,
+        "y": 172,
+        "w": 50,
+        "h": 20,
+        "style": {
+          "bg": "0xE9EEF7",
+          "opa": 14,
+          "radius": 10,
+          "border": 1,
+          "border_color": "0xE9EEF7",
+          "border_opa": 35
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "取細節",
+            "font": "zh_s",
+            "color": "0xE9EEF7",
+            "align": "center"
+          }
+        ],
+        "id": "btn_4",
+        "on_press": "remote.fetch_details"
       }
     ]
   },
   "nav": [
     {
-      "id": "row_usb0",
+      "id": "remote_node_list",
       "kind": "row"
     },
     {
-      "id": "row_tcp1",
+      "id": "btn_0",
       "kind": "row"
     },
     {
-      "id": "row_ws0",
+      "id": "btn_1",
+      "kind": "row"
+    },
+    {
+      "id": "btn_2",
+      "kind": "row"
+    },
+    {
+      "id": "btn_3",
+      "kind": "row"
+    },
+    {
+      "id": "btn_4",
       "kind": "row"
     }
   ]

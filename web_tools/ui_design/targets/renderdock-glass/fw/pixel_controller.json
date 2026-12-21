@@ -1,15 +1,31 @@
 {
   "version": 1,
   "meta": {
-    "id": "control_panel",
-    "title": "控制面板",
+    "id": "pixel_controller",
+    "title": "Pixel 控制",
     "icon": "sliders-horizontal",
     "desc": "模式·亮度·計時",
     "order": 1,
-    "category": "control",
-    "accent": "0x42C2FF"
+    "accent": "success"
   },
-  "nav": [],
+  "nav": [
+    {
+      "id": "mode_prev",
+      "kind": "button"
+    },
+    {
+      "id": "mode_cur",
+      "kind": "button"
+    },
+    {
+      "id": "mode_next",
+      "kind": "button"
+    },
+    {
+      "id": "bright_sl",
+      "kind": "slider"
+    }
+  ],
   "root": {
     "type": "screen",
     "style": {
@@ -46,7 +62,7 @@
       },
       {
         "type": "label",
-        "text": "控制面板",
+        "text": "Pixel 控制",
         "x": 12,
         "y": 8,
         "font": "zh_s",
@@ -160,7 +176,7 @@
             "type": "label",
             "text": "Aurora",
             "id": "mode_prev",
-            "font": "zh",
+            "font": "numS",
             "color": "0x6F7A8C",
             "align": "center",
             "dy": -28
@@ -183,7 +199,7 @@
             "type": "label",
             "text": "Sweet Rain",
             "id": "mode_cur",
-            "font": "zh",
+            "font": "numM",
             "color": "0xE9EEF7",
             "align": "center",
             "dy": 6
@@ -206,7 +222,7 @@
             "type": "label",
             "text": "Ember",
             "id": "mode_next",
-            "font": "zh",
+            "font": "numS",
             "color": "0x6F7A8C",
             "align": "center",
             "dy": 36
@@ -264,9 +280,9 @@
             "track": "0x121722",
             "knob": "0x121722",
             "bind": {
-              "value": "state:pixel.brightness"
+              "value": "state:disp.brightness"
             },
-            "on_change": "pixel.brightness.set"
+            "on_change": "brightness.set"
           },
           {
             "type": "obj",
@@ -719,25 +735,24 @@
               {
                 "type": "label",
                 "text": "倒數中",
-                "id": "timer_chip",
-                "font": "zh",
+                "font": "zh_s",
                 "color": "0x42C2FF",
-                "align": "center"
+                "align": "center",
+                "id": "timer_chip"
               }
             ]
           },
           {
             "type": "label",
             "text": "00:30",
-            "id": "timer_val",
             "x": 10,
             "y": 13,
             "font": "numM",
-            "color": "0xE9EEF7"
+            "color": "0xE9EEF7",
+            "id": "timer_val"
           },
           {
             "type": "obj",
-            "id": "timer_track",
             "x": 10,
             "y": 34,
             "w": 276,
@@ -746,14 +761,14 @@
               "bg": "0x1F242C",
               "radius": 2,
               "border": 0
-            }
+            },
+            "id": "timer_track"
           },
           {
             "type": "obj",
-            "id": "timer_bar",
             "x": 10,
             "y": 34,
-            "w": 276,
+            "w": 165,
             "h": 3,
             "style": {
               "bg": "0x3DDC97",
@@ -761,7 +776,8 @@
               "border": 0,
               "bg2": "0x42C2FF",
               "grad": "hor"
-            }
+            },
+            "id": "timer_bar"
           }
         ]
       }

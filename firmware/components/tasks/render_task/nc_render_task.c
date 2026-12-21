@@ -1507,6 +1507,9 @@ static void lcd_out_loop(void *arg)
         }
         const uint32_t out_us = (uint32_t)(esp_timer_get_time() - out0);
         nc_display_page_done(&page.job, ok, stage_us, out_us);
+        if (ok && got == page.bands) {
+            nc_display_backend_first_frame_done(page.job.seq);
+        }
         nc_task_beat();
     }
 }

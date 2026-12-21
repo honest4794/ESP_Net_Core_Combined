@@ -242,7 +242,7 @@ endif()
 #   PRIV_REQUIRES，2026-11-19 清掉。）
 
 idf_component_register(
-    SRCS "main.c" "nc_wifi.c" "boot.c" ${_gen_c} "${_gen_tft_seed}/nc_tft_seed.c"
+    SRCS "main.c" "nc_wifi.c" "nc4_espnow.c" "boot.c" ${_gen_c} "${_gen_tft_seed}/nc_tft_seed.c"
     INCLUDE_DIRS "." "${_gen_dir}" "${_gen_tft_seed}"
     PRIV_REQUIRES fatfs esp_timer esp_partition esp_driver_gpio esp_driver_uart esp_driver_sdmmc
               wear_levelling esp_eth esp_netif lwip esp_event esp_psram nvs_flash

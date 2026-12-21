@@ -87,6 +87,32 @@ def build_root(cfg: dict) -> Path:
     return artifacts_dir(cfg) / "build"
 
 
+def legacy_build_residue() -> list[Path]:
+    """舊版 or 手動 idf.py 留喺 firmware/ 同 repo 根嘅建置生成物。
+
+    只認已知嘅生成物路徑（build 目錄／sdkconfig），唔會碰源碼或 artifacts/。
+    repo 根嗰批係更早期 IDF project root 仍在 repo 根嘅遺留；現時 IDF root
+    係 firmware/，所以佢哋唔會再被任何 build 用，只會令人誤會／俾舊 target 嘅
+    sdkconfig 誤導。make.py clean 會用同一份清單。
+    """
+    out: list[Path] = []
+    for p in sorted(FIRMWARE.iterdir()):
+        if p.is_dir() and (p.name == "build" or p.name.startswith("build_")):
+            out.append(p)
+    for name in ("sdkconfig", "sdkconfig.old"):
+        p = FIRMWARE / name
+        if p.exists():
+            out.append(p)
+    for p in sorted(ROOT.iterdir()):
+        if p.is_dir() and (p.name == "build" or p.name.startswith("build_")):
+            out.append(p)
+    for name in ("sdkconfig", "sdkconfig.old", "managed_components", "dependencies.lock"):
+        p = ROOT / name
+        if p.exists():
+            out.append(p)
+    return out
+
+
 def build_slug(port: "Port") -> str:
     """一個「板 × project」一個 build dir：<chip>_<output_name>。
 

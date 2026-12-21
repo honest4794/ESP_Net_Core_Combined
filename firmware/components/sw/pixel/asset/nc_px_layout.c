@@ -1817,6 +1817,13 @@ esp_err_t nc_px_layout_load(nc_px_layout_t *out, const char *path, uint32_t key,
     out->aprog = (nc_px_aprog_t *)lalloc((size_t)h.naprog * sizeof(nc_px_aprog_t));
     out->job = (nc_px_ljob_t *)lalloc((size_t)h.njobs * sizeof(nc_px_ljob_t));
     out->run = (nc_px_lrun_t *)lalloc((size_t)h.nruns * sizeof(nc_px_lrun_t));
+    // lalloc 係 raw heap（唔會清零）。下面驗證中途失敗 → nc_px_layout_free()
+    // 會逐個 aprog 嘅 prog 做 free；未寫入嘅 aprog 係垃圾指標 → heap_caps_free
+    // assert（「free() target pointer is outside heap areas」）→ 開機 reboot loop。
+    // 一定要喺任何 failure path 之前清零成個 array。
+    if (out->aprog != NULL) memset(out->aprog, 0, (size_t)h.naprog * sizeof(*out->aprog));
+    if (out->job != NULL) memset(out->job, 0, (size_t)h.njobs * sizeof(*out->job));
+    if (out->run != NULL) memset(out->run, 0, (size_t)h.nruns * sizeof(*out->run));
     if ((h.naprog && out->aprog == NULL) || (h.njobs && out->job == NULL) ||
         (h.nruns && out->run == NULL)) {
         nc_px_layout_free(out);
