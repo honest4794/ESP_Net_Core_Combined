@@ -25952,3 +25952,30 @@ records CRC。原本 §7.781 嘅限制不變。
   internal RAM 太緊，light tests 又冇 paint，所以呢部分用 host catalog_test 驗。）
 - **驗證**：`catalog_test` 加 snapshot 寫入／內容／無變唔重寫／NULL path → 全 pass；
   `tools/hosttest/run_all.sh` 全部通過。未 push。
+
+### 7.856 2026-12-21（效果目錄用字校正：只列真效果；`math_now`＝數值產生器；JSON 效果列出 program 參數）
+
+- **用家指正**：上一份 snapshot 入面有 `examples` 的 `e_EXAMPLE`／`my_gen` 同 `math_now`，
+  問佢哋係唔係「效果」。按 [effect-terms.md](../03_notes/effect-terms.md)：
+  - **效果（effect）**＝ `breathe`、`rainbow_effects` 呢類被 mode 引用／有生命週期嘅輸出者
+    （`output: value_stream`＝JSON 值流效果；`output: buffer`＝`.nce` 緩衝效果；`kind` 只係
+    交付格式 `json`／`nce`）。
+  - **數值產生器（value generator）**＝ `math_now`／`square_wave_now`／`pulse_wave`／
+    `pulse`／`keep`／`starter`，住在 `program[]` 每段嘅 `type`，唔係效果。
+  - `e_EXAMPLE`／`my_gen`／`exKey*` 只係文件 placeholder，**唔係註冊效果**；已由
+    generated catalog／snapshot **完全刪除**，示範只留 docs。
+- **catalog 格式（`nc_px_catalog.c cat_build`）**：
+  - JSON 值流效果：加 `"output":"value_stream"`、`pixel_n`、`program[]`
+    （`type`＝產生器名＋`F/l_max/l_lim/phi/end_Time/pulse` 實際值）、`playback`
+    （`step/spacing/offset/speed/reverse`）；`keys`／`params` 留空（JSON 定義就係效果）。
+  - `.nce` 緩衝效果：加 `"output":"buffer"`；原有 `keys[]`／`params[]`（slot/key/type/min/max/def）
+    照舊。`params` 係 `.nce` 效果參數，唔同 program 產生器參數混淆。
+- **驗證**：`catalog_test` 改 assert：冇 `examples`/`e_EXAMPLE`、JSON 有 `math_now` program
+  參數、`output` 兩種、`playback`／`pixel_n`；`run_all.sh` 全綠。
+  重建 ModeTest release `0x1c0d50`／1,838,416 B，OTA 成功（app `6446f1a4`、
+  fw `981e2040-dirty`、h_int 9,279／h_dma 1,491）；upload
+  `/pixel/effects/breathe_demo.json` 後 `/cache/effects.json` 463 B、`n:1`：
+  `breathe` → `output:"value_stream"`, `pixel_n:64`, `program:[{"type":"math_now","F":10,
+  "l_max":384,"l_lim":0,"phi":0,"end_Time":256,"pulse":2047}]`,
+  `playback:{"step":1,"spacing":0,"offset":0,"speed":1,"reverse":false}`；
+  manifest 見到新 snapshot。未 push。

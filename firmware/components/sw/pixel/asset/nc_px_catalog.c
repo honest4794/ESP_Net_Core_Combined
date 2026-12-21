@@ -94,6 +94,20 @@ static const char *asset_name(const nc_px_asset_t *a)
     return (a->name != NULL) ? a->name : nc_px_name_dict_global_str(a->name_id);
 }
 
+// program segment 嘅 type = 數值產生器名（唔係效果名）。
+static const char *seg_type_name(uint8_t t)
+{
+    switch (t) {
+    case NC_PX_SEG_KEEP:            return "keep";
+    case NC_PX_SEG_MATH_NOW:        return "math_now";
+    case NC_PX_SEG_SQUARE_WAVE_NOW: return "square_wave_now";
+    case NC_PX_SEG_PULSE_WAVE:      return "pulse_wave";
+    case NC_PX_SEG_PULSE:           return "pulse";
+    case NC_PX_SEG_STARTER:         return "starter";
+    default:                        return "?";
+    }
+}
+
 // 生成目錄 JSON 值（唔含 "catalog": 前綴）。回 NULL = 記憶體不足。
 static char *cat_build(nc_px_cat_lookup_t get)
 {
@@ -129,7 +143,8 @@ static char *cat_build(nc_px_cat_lookup_t get)
             if (emitted > 0) {
                 sb_addf(&b, ",");
             }
-            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"nce\", \"ok\": %d",
+            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"nce\","
+                        " \"output\": \"buffer\", \"ok\": %d",
                     name, (known && h.ok) ? 1 : 0);
             if (known && h.px != 0) {
                 sb_addf(&b, ", \"px\": %u", (unsigned)h.px);
@@ -155,38 +170,33 @@ static char *cat_build(nc_px_cat_lookup_t get)
             if (emitted > 0) {
                 sb_addf(&b, ",");
             }
-            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"json\", \"keys\": [],"
-                        " \"params\": []}", name);
+            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"json\","
+                        " \"output\": \"value_stream\", \"ok\": 1"
+                        ",\n       \"pixel_n\": %u,\n       \"program\": [",
+                    name, (unsigned)a->pixel_hint);
+            for (uint16_t s = 0; s < a->nseg; s++) {
+                const nc_px_seg_t *g = nc_px_asset_seg(a, s);
+                if (g == NULL) {
+                    break;
+                }
+                sb_addf(&b, "%s\n         {\"type\": \"%s\", \"F\": %u, \"l_max\": %u,"
+                            " \"l_lim\": %u, \"phi\": %u, \"end_Time\": %u,"
+                            " \"pulse\": %u}",
+                        (s != 0) ? "," : "", seg_type_name(g->type),
+                        (unsigned)g->f, (unsigned)g->l_max, (unsigned)g->l_lim,
+                        (unsigned)g->phi, (unsigned)g->end_f, (unsigned)g->pulse);
+            }
+            sb_addf(&b, "\n       ],\n       \"playback\": {\"step\": %u,"
+                        " \"spacing\": %u, \"offset\": %u, \"speed\": %u,"
+                        " \"reverse\": %s},\n       \"keys\": [],\n"
+                        "       \"params\": []}",
+                    (unsigned)a->step, (unsigned)a->spacing, (unsigned)a->offset,
+                    (unsigned)(a->speed ? a->speed : 1),
+                    a->reverse ? "true" : "false");
             emitted++;
         }
     }
-
-    // 示範（純文件；唔會被 paint 載入）：段落（產生器）同效果 entry 的 extras 擺位；
-    // color 一律用顏色表 ID（唔係 packed RGB）。名稱用 exKey* 表示係佔位。
-    sb_addf(&b,
-            "\n    ],\n"
-            "    \"examples\": {\n"
-            "      \"_comment\": \"示範用，唔會被載入。generator：program 的 type = 產生器名，"
-            "exKey* = 該產生器自述的 extras；effect：exKey* = 效果自述的 extras；"
-            "color 一律用顏色表 ID（u16，顏色表格式將來再定）。\",\n"
-            "      \"generator\": {\n"
-            "        \"type\": \"my_gen\", \"F\": 10, \"l_max\": 384, \"l_lim\": 0,\n"
-            "        \"phi\": 0, \"end_Time\": 160,\n"
-            "        \"exKey1\": 123, \"exKey2\": 123, \"exKey3\": 123\n"
-            "      },\n"
-            "      \"effect\": {\n"
-            "        \"id\": 1, \"name\": \"e_EXAMPLE\", \"pixel_n\": 64,\n"
-            "        \"program\": [\n"
-            "          { \"type\": \"math_now\", \"F\": 10, \"l_max\": 384,\n"
-            "            \"l_lim\": 0, \"phi\": 0, \"end_Time\": 160 }\n"
-            "        ],\n"
-            "        \"color\": 3,\n"
-            "        \"exKey1\": 123, \"exKey2\": 123, \"exKey3\": 123,\n"
-            "        \"step\": 1, \"spacing\": 0, \"offset\": 0, \"speed\": 1, "
-            "\"reverse\": false\n"
-            "      }\n"
-            "    }\n"
-            "  }");
+    sb_addf(&b, "\n    ]\n  }");
     if (b.oom) {
         free(b.p);
         return NULL;

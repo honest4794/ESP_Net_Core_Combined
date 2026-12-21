@@ -334,9 +334,12 @@ mode JSON（亮度／白色喺 mode 一次過）：
 - **格式**：每個效果一條 `{name, kind, ok?, keys[], params[]}`；
   `params` = `{slot,key,type,min,max,def}`（標準 6 個由 firmware 內建，之後接 extras）。
   完整的實際樣本（真機 9 個效果）見 nce-plugin-kinds §4.1。
-- **示範（`examples`）**：catalog 內附兩個模板（唔會被載入）：
-  `generator` = program 段落（`type` = 產生器名＋`exKey*` extras），
-  `effect` = 效果 entry（`exKey*` extras、`color` 用 ID）。`exKey*` 係佔位名。
+- **用字（2026-12-21 校正）**：`effects[]` 每一項 = **效果（effect）**（例如 `breathe`／
+  `rainbow_effects`）；`program[].type` = **數值產生器（value generator）**名（例如
+  `math_now`），唔係效果。舊 catalog 混入嘅 `"examples": {"effect":"e_EXAMPLE",
+  "generator":"my_gen"}` 只係文件佔位，**已由 generated catalog 同 snapshot 刪除**
+  （示範只留喺文件）。`kind` = 交付格式 `json`／`nce`；`output` = `value_stream`
+  （JSON 值流效果）／`buffer`（`.nce` 緩衝效果）。
 - **字典表**：`keys` 陣列就係「名 → slot」的字典（次序 = slot 次序）。用戶 JSON
   用名、runtime 只存 slot（ID）——名本身冇次序，所以目錄要保存這份次序表。
 - **成員意義**：`_comment` = 純說明（parser 忽略）；`version` = catalog **格式**版本
@@ -360,7 +363,7 @@ mode JSON（亮度／白色喺 mode 一次過）：
 獨立快照，唔同使用者可編輯檔爭位置／唔使喺 `effects.json` 入面搵：
 
 - 路徑：`/data/cache/effects.json`，內容 = `catalog` value 本身
-  （`_comment`／`version`／`n`／`effects[]`／`examples`），純 JSON 文字。
+  （`_comment`／`version`／`n`／`effects[]`），純 JSON 文字。
 - 生成：`nc_px_catalog_snapshot_write(path, get)`（atomic tmp→rename；內容冇變唔重寫）。
   - release：`pixel_paint_task` 四層載入後寫（get=NULL；0 個效果都寫 `n:0`）。
   - tests + ncm：`catalog_update()` 喺 `.nce` 載入後再寫有 keys／params 嘅版本。
@@ -368,3 +371,13 @@ mode JSON（亮度／白色喺 mode 一次過）：
 - 真機：CP-F ModeTest release（`0x1c0e80`／1,838,720 B，app `76d0d602`）開機寫到
   `n:0`；upload 一個示範 JSON 後 auto-reload → `n:1`、`effects[0].name="breathe"`，
   manifest 見到 `/cache/effects.json`。
+- **每個效果顯示咩參數**（2026-12-21 補）：
+  - JSON 值流效果：`pixel_n`、`program[]`（每段 `type`＋`F`／`l_max`／`l_lim`／`phi`／
+    `end_Time`／`pulse`，即數值產生器參數）、`playback`（`step`／`spacing`／`offset`／
+    `speed`／`reverse`）；`keys`／`params` 空（JSON 定義本身就係效果）。
+  - `.nce` 緩衝效果：`keys[]`＋`params[]`（`slot/key/type/min/max/def`；標準 6 個由
+    firmware 內建，extras 自述）；`output` = `buffer`。
+  - 實機 `breathe` snapshot：`{"name":"breathe","kind":"json","output":"value_stream",
+    "ok":1,"pixel_n":64,"program":[{"type":"math_now","F":10,"l_max":384,"l_lim":0,
+    "phi":0,"end_Time":256,"pulse":2047}],"playback":{"step":1,"spacing":0,"offset":0,
+    "speed":1,"reverse":false},"keys":[],"params":[]}`。

@@ -166,9 +166,17 @@ int main(void)
     check(t1 != NULL && strstr(t1, "\"_comment\"") != NULL, "原有 _comment 保留");
     check(t1 != NULL && strstr(t1, "\"breath_r\"") != NULL, "原有 JSON 效果保留");
     check(t1 != NULL && count_str(t1, "\"catalog\"") == 1, "catalog 只有一份");
-    check(t1 != NULL && strstr(t1, "\"examples\"") != NULL, "catalog 附示範");
-    check(t1 != NULL && strstr(t1, "\"e_EXAMPLE\"") != NULL, "示範：effect entry");
-    check(t1 != NULL && strstr(t1, "\"my_gen\"") != NULL, "示範：generator 段落");
+    check(t1 != NULL && strstr(t1, "\"examples\"") == NULL &&
+          strstr(t1, "\"e_EXAMPLE\"") == NULL, "唔再混入 examples／e_EXAMPLE 假效果");
+    check(t1 != NULL && strstr(t1, "\"type\": \"math_now\"") != NULL &&
+          strstr(t1, "\"end_Time\": 160") != NULL,
+          "JSON 效果列 program：type=數值產生器 math_now + 參數");
+    check(t1 != NULL && strstr(t1, "\"output\": \"value_stream\"") != NULL,
+          "JSON＝值流效果 output=value_stream");
+    check(t1 != NULL && strstr(t1, "\"output\": \"buffer\"") != NULL,
+          ".nce＝緩衝效果 output=buffer");
+    check(t1 != NULL && strstr(t1, "\"playback\"") != NULL &&
+          strstr(t1, "\"pixel_n\": 64") != NULL, "JSON 效果 playback／pixel_n");
 
     // ② 冇變 → 唔寫（比較位元組）
     char *before = (t1 != NULL) ? dup_str(t1) : NULL;
@@ -212,8 +220,10 @@ int main(void)
     check(nc_px_catalog_snapshot_write(snap, lookup) == ESP_OK, "snapshot 寫入");
     char *s1 = read_all(snap);
     check(s1 != NULL && strstr(s1, "\"rainbow_effects\"") != NULL &&
-          strstr(s1, "\"hue\"") != NULL && strstr(s1, "\"examples\"") != NULL,
-          "snapshot 包含 .nce keys/params 同 examples");
+          strstr(s1, "\"hue\"") != NULL && strstr(s1, "\"math_now\"") != NULL,
+          "snapshot 包含 .nce keys/params 同 JSON program generator");
+    check(s1 != NULL && strstr(s1, "\"examples\"") == NULL,
+          "snapshot 唔再混入 examples 假效果");
     check(s1 != NULL && strstr(s1, "\"catalog\"") == NULL,
           "snapshot 係目錄值本身（唔係 effects.json member）");
     char *s1dup = (s1 != NULL) ? dup_str(s1) : NULL;
