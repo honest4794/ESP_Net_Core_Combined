@@ -70,6 +70,42 @@ static tm_slot_t s_slots[NC_TASK_MAX];
 static prov_slot_t s_provs[NC_PROVIDE_MAX];
 static int s_count;
 
+// 本次開機已經寫入 tasks.json 的名字。cfg snapshot 喺 load_cfg 已經讀定，之後
+// 喺 nc_mod_merge_cfg（.nct 掃描）補寫嘅名字 snapshot 唔會見到；靠呢張表
+// 令 nc_task_sync_cfg／append_missing_to_cfg 唔會同一開機重複補寫。
+#define NC_TASK_CFG_ADDED_MAX 48   // s_slots(20)＋掃描器可以先補嘅 .nct(最多 16) 有餘
+static char s_cfg_added[NC_TASK_CFG_ADDED_MAX][32];
+static int s_cfg_added_n;
+
+static bool cfg_added_this_boot(const char *name)
+{
+    for (int i = 0; i < s_cfg_added_n; i++) {
+        if (strcmp(s_cfg_added[i], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void cfg_added_note(const char *name)
+{
+    if (name == NULL || cfg_added_this_boot(name) || s_cfg_added_n >= NC_TASK_CFG_ADDED_MAX) {
+        return;
+    }
+    snprintf(s_cfg_added[s_cfg_added_n], sizeof(s_cfg_added[0]), "%s", name);
+    s_cfg_added_n++;
+}
+
+void nc_task_cfg_note_added(const char *name)
+{
+    cfg_added_note(name);
+}
+
+bool nc_task_cfg_was_added(const char *name)
+{
+    return name != NULL && cfg_added_this_boot(name);
+}
+
 // ───────────────────────── 名字表 ─────────────────────────
 
 static const char *const s_kind_names[NC_TASK_KIND_COUNT] = {
@@ -298,6 +334,8 @@ void nc_task_reset(void)
     s_count = 0;
     s_npost = 0;
     s_post_ran = false;
+    s_cfg_added_n = 0;
+    memset(s_cfg_added, 0, sizeof(s_cfg_added));
 }
 
 esp_err_t nc_task_post_register(nc_task_post_fn fn)
@@ -568,7 +606,11 @@ static void load_cfg(void)
             // 未寫的核一律當 0：未設定 = 唔准跑嗰核（同舊行為）。
             s->cfg_aff[0] = t->aff[0] ? 1 : 0;
             s->cfg_aff[1] = t->aff[1] ? 1 : 0;
-            s->cfg_prio = t->has_prio ? (int)t->prio : -1;
+            // 0 = SYSTEM 鏡像「冇 loop」；7–15 = 核心保留區鏡像 —— 兩者都唔可以
+            // 當成租戶覆寫（舊版 parser 直接當 invalid；現在 parser 收但這裡擋）。
+            s->cfg_prio = (t->has_prio && t->prio >= 1 &&
+                           t->prio <= NC_CFG_TASK_PRIO_MAX)
+                              ? (int)t->prio : -1;
         }
     }
 
@@ -587,35 +629,91 @@ static void load_cfg(void)
     }
 }
 
-// 固件有、config 沒有 → 補一條進 tasks.json（只加不改）。
-// 只做租戶（normal / effect）；核心（system）永遠唔寫入 config。
-// 補寫的條目一律 (0,0)：新任務預設關閉，要跑就自己改 tasks.json。
-// （與「未設定 = (0,0)」一致，所以補寫前後行為一樣，唔會「重開機先跑」。）
-static void append_missing_to_cfg(void)
+// 任務管理器見到嘅每個任務都喺 tasks.json 有條目：缺就補（只加不改）。
+// 所有條目同一格式：{ "name": …, "level": …, "affinity": [c0, c1], "prio": … }。
+//   · 租戶（normal/effect）：新條目 level=-1、affinity=[0,0]（預設唔跑），
+//     prio=loop 宣告值（冇 loop 用 3）。
+//   · SYSTEM：只係唯讀鏡像（load_cfg 仍然唔會用 config 改佢）。level=固件宣告；
+//     affinity=各 loop core 的聯集（CORE_ANY 當兩核都准）；prio=最大 loop prio，
+//     冇 loop 寫 0。咁 trigger_task／nc4／net／ncm 都會列到但改唔到。
+static int declared_loop_prio(const nc_task_t *t)
 {
-    for (int i = 0; i < s_count; i++) {
-        tm_slot_t *s = &s_slots[i];
-        if (!s->used || s->cfg_seen || s->def->kind == NC_TASK_SYSTEM) {
-            continue;
+    int prio = 0;
+    if (t->loops == NULL) {
+        return 0;
+    }
+    for (int i = 0; i < t->nloops; i++) {
+        if ((int)t->loops[i].prio > prio) {
+            prio = (int)t->loops[i].prio;
         }
-        // prio = 固件原本設計（loop 宣告值），唔係硬編 3；用家之後改 tasks.json 有最終決定權。
-        uint32_t prio = 3u;
-        if (s->def->nloops > 0 && s->def->loops != NULL) {
-            prio = (uint32_t)s->def->loops[0].prio;
+    }
+    return prio;
+}
+
+static void declared_loop_affinity(const nc_task_t *t, int *a0, int *a1)
+{
+    *a0 = 0;
+    *a1 = 0;
+    if (t->loops == NULL) {
+        return;
+    }
+    for (int i = 0; i < t->nloops; i++) {
+        const int core = t->loops[i].core;
+        if (core == 0 || core == NC_TASK_CORE_ANY) {
+            *a0 = 1;
         }
-        char obj[160];
-        snprintf(obj, sizeof(obj),
-                 "{ \"name\": \"%s\", \"level\": -1, \"affinity\": [0, 0], "
-                 "\"prio\": %u }",
-                 s->name, (unsigned)prio);
-        if (nc_cfg_append_obj("tasks", "tasks", obj)) {
-            s->cfg_seen = true;          // 補過就唔好再補
-            ESP_LOGI(TAG, "cfg 補寫 %s", s->name);
+        if (core == 1 || core == NC_TASK_CORE_ANY) {
+            *a1 = 1;
         }
     }
 }
 
-// runtime 任務（掃 .nct / .nce 之後 attach 的）也要補進 config。
+static void append_missing_to_cfg(void)
+{
+    const nc_tasks_cfg_t *cfg = nc_cfg_tasks();
+    for (int i = 0; i < s_count; i++) {
+        tm_slot_t *s = &s_slots[i];
+        if (!s->used || s->cfg_seen) {
+            continue;
+        }
+        // Runtime 任務係 load_cfg 之後才 insert：開機 snapshot 有佢就唔好再補。
+        if (cfg != NULL && cfg_find(cfg, s->name) != NULL) {
+            continue;
+        }
+        if (cfg_added_this_boot(s->name)) {
+            continue;                       // ncm 掃描器（或前一次 sync）已經寫過
+        }
+        const nc_task_t *t = s->def;
+        const bool sys = (t->kind == NC_TASK_SYSTEM);
+        int level = -1;
+        int a0 = 0;
+        int a1 = 0;
+        unsigned prio = 3u;
+        if (sys) {
+            // SYSTEM：照固件宣告做唯讀鏡像（config 唔會套用佢嘅 level/aff/prio）。
+            level = t->level;
+            declared_loop_affinity(t, &a0, &a1);
+            prio = (unsigned)declared_loop_prio(t);   // 冇 loop = 0
+        } else if (t->loops != NULL && t->nloops > 0) {
+            prio = (unsigned)t->loops[0].prio;         // 租戶：loop 原本設計
+        }
+        char obj[160];
+        snprintf(obj, sizeof(obj),
+                 "{ \"name\": \"%s\", \"level\": %d, \"affinity\": [%d, %d], "
+                 "\"prio\": %u }",
+                 s->name, level, a0, a1, prio);
+        if (nc_cfg_append_obj("tasks", "tasks", obj)) {
+            cfg_added_note(s->name);
+            if (!sys && !s->runtime) {
+                s->cfg_seen = true;      // 同舊行為：靜態租戶補過就當已見
+            }
+            ESP_LOGI(TAG, "cfg 補寫 %s（level=%d aff=[%d,%d] prio=%u%s）",
+                     s->name, level, a0, a1, prio, sys ? "，SYSTEM 唯讀鏡像" : "");
+        }
+    }
+}
+
+// 把所有 missing 任務補入 tasks.json（runtime attach 之後都會自動叫）。
 int nc_task_sync_cfg(void)
 {
     append_missing_to_cfg();
@@ -905,6 +1003,8 @@ esp_err_t nc_task_attach(const nc_task_t *task)
         nc_task_detach(task->name);
         return se;
     }
+    // .nct 掃描／attach 之後即時補入 tasks.json（只加不改；已有條目唔會重複）。
+    (void)nc_task_sync_cfg();
     return ESP_OK;
 }
 

@@ -579,13 +579,14 @@ DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time
 
 ### `tasks.json`
 
-> 只列**租戶任務**；核心任務永遠唔會寫入（見 [task-model.md](task-model.md)）。
+> 自動列出**任務管理器見到嘅全部任務**：租戶（可設定）＋ SYSTEM 唯讀鏡像
+> （見 [task-model.md](task-model.md)）；runtime 掃描出嚟嘅 `.nct` 都會補入。
 
 ```jsonc
 {
   "version": 1,
   "tasks": [
-    { "name": "hello", "level": 6, "affinity": [1, 0] }
+    { "name": "hello", "level": 6, "affinity": [1, 0], "prio": 2 }
   ]
 }
 ```
@@ -594,7 +595,9 @@ DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time
 - `affinity`：`[core0, core1]`，只可以有一個 `1`；`[0,0]` = 唔跑。
   **2026-11-19 起 `[0,0]` 與 `level:-1` 完全等價**：唔 declare、唔 gather、
   唔 `on_start` —— 環與後端都唔會建，`plan` 也不會記它的帳（`slot_will_run()`）。
-- 缺席的條目：開機會自動補寫（只加不改）。
+- `prio`：每個條目都有；租戶 1–6，SYSTEM 鏡像照 C 宣告（7–15；0＝冇 loop）。
+- 缺席的條目：所有已登記任務（含 SYSTEM／runtime `.nct`）開機會自動補寫
+  （只加不改；四欄齊全）。SYSTEM 條目只係鏡像，config 唔會套用。
 
 ### 5.1 `pixel/`：效果自己的樹（DATA 平面）
 

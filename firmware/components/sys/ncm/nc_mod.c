@@ -992,6 +992,10 @@ int nc_mod_merge_cfg(nc_mod_scan_t *scan)
     int merged = 0;
     for (int i = 0; i < scan->count; i++) {
         nc_mod_entry_t *e = &scan->entries[i];
+        // `.nce` 唔係任務管理器嘅任務：唔可以寫入 tasks.json，亦唔讀租戶 level／affinity。
+        if (e->probe.decl.kind == NC_NCD_KIND_EFFECT) {
+            continue;
+        }
         bool seen = false;
 #ifndef NC_MOD_HOST_TEST
         const nc_tasks_cfg_t *cfg = nc_cfg_tasks();
@@ -1024,9 +1028,14 @@ int nc_mod_merge_cfg(nc_mod_scan_t *scan)
                      "{ \"name\": \"%s\", \"level\": -1, \"affinity\": %s, "
                      "\"prio\": %u }",
                      e->probe.name, aff, (unsigned)prio);
-            if (nc_cfg_append_obj("tasks", "tasks", obj)) {
-                ESP_LOGI(TAG, "cfg 補寫 %s（level -1，affinity %s，prio %u）",
-                         e->probe.name, aff, (unsigned)3u   /* 預設 FreeRTOS prio，用家可改 */);
+            // ncm_declare 同 ncm_load_tasks 都會行呢度；同一次開機（cfg snapshot 未更新）
+            // 補過就唔好再補，否則同一個 .nct 會喺 tasks.json 出現兩次。
+            if (!nc_task_cfg_was_added(e->probe.name)) {
+                if (nc_cfg_append_obj("tasks", "tasks", obj)) {
+                    nc_task_cfg_note_added(e->probe.name);   // 同一次開機 sync_cfg 唔好再補
+                    ESP_LOGI(TAG, "cfg 補寫 %s（level -1，affinity %s，prio %u）",
+                             e->probe.name, aff, (unsigned)prio);
+                }
             }
 #endif
         }

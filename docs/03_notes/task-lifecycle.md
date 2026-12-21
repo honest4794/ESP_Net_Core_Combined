@@ -75,11 +75,13 @@
 
 管理器依序做四件事：
 
-1. **`load_cfg()`**：讀 `/data/config/tasks.json`，只取 `level` / `affinity`。
-   - `SYSTEM` 任務**跳過**：`affinity = (-1,-1)` = 唔受 config 管，照 C 宣告跑；
+1. **`load_cfg()`**：讀 `/data/config/tasks.json`，租戶只取 `level` / `affinity` / `prio`（1–6）。
+   - `SYSTEM` 任務**跳過**：唔受 config 管，照 C 宣告跑（佢喺 tasks.json 嘅條目只係唯讀鏡像）；
    - 租戶：`affinity` 未設定 = `(0,0)`；`level` 未設定 = C 宣告的值。
-2. **`append_missing_to_cfg()`**：固件有、config 冇的**租戶** → 補一條
-   `{ "name": "...", "level": N, "affinity": [0, 0] }` 到陣列尾端（只加不改）。
+2. **`append_missing_to_cfg()`**：所有已登記任務（含 SYSTEM 同 runtime `.nct`）缺條目 → 補一條
+   四欄齊全嘅 `{ "name", "level", "affinity", "prio" }` 到陣列尾端（只加不改）。
+   租戶寫 `level:-1`／`[0,0]`／loop 預設 prio；SYSTEM 寫 C 宣告鏡像。
+   `nc_task_attach()` 會自動 `nc_task_sync_cfg()`；同一次開機靠 `nc_task_cfg_was_added()` 去重。
 3. **`declare_one()`**：把 `mem[]` 和 `declare()` 的結果合併（上限 8 項），逐項
    `nc_plan_declare({service=任務名, name, level, cls, bytes, align})`。
    - 宣告失敗（重名）→ 印 `ESP_LOGE`，這一項不算，**其他項照宣告**。

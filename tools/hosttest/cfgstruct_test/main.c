@@ -418,6 +418,18 @@ int main(void)
     ok("bench_a 冇 level", !tasks.tasks[1].has_level);
     ok("bench_a aff=(0,1)", !tasks.tasks[1].aff[0] && tasks.tasks[1].aff[1]);
     ok("bad_aff 2 → 當 0 且 invalid", !tasks.tasks[2].aff[0] && ts.invalid > 0);
+    // tasks.json 而家會鏡像 SYSTEM 任務：保留區 prio（7–15）同冇 loop 嘅 0 要收，
+    // 但 load_cfg 只會對租戶套用 1–6（nc_task.c 有閘）。
+    ts = parse_tasks(
+        "{\"version\":1,\"tasks\":["
+        "{\"name\":\"nc4\",\"level\":0,\"affinity\":[1,1],\"prio\":8},"
+        "{\"name\":\"net\",\"level\":1,\"affinity\":[0,0],\"prio\":0}"
+        "]}",
+        &tasks);
+    ok("SYSTEM 鏡像 prio 8 / 0 收、唔算 invalid",
+       ts.invalid == 0 && tasks.n_tasks == 2 &&
+       tasks.tasks[0].has_prio && tasks.tasks[0].prio == 8 &&
+       tasks.tasks[1].has_prio && tasks.tasks[1].prio == 0);
 
     printf("[14] tasks 空 → 全部用固件宣告\n");
     ts = parse_tasks("{\"version\":1,\"tasks\":[]}", &tasks);

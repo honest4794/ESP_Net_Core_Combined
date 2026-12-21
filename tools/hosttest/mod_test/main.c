@@ -568,8 +568,17 @@ int main(void)
         memset(&scan, 0, sizeof(scan));
         CHECK(nc_mod_scan_dir(dir2, &scan) == 2, "scan_dir 找到 2 個");
         CHECK(scan.count == 2, "scan.count=2");
-        CHECK(nc_mod_merge_cfg(&scan) == 2, "merge 處理 2 個");
-        CHECK(scan.entries[0].enabled && scan.entries[1].enabled, "兩個都 enabled");
+        // .nce 唔係任務管理器嘅租戶：唔應該寫入 tasks.json，亦唔受 enabled 管。
+        // load_all 一樣會載入 effect（下面 checks）。
+        CHECK(nc_mod_merge_cfg(&scan) == 1, "merge 只處理 .nct 任務（1 個）");
+        const nc_mod_entry_t *ent_task = NULL;
+        const nc_mod_entry_t *ent_eff = NULL;
+        for (int i = 0; i < scan.count; i++) {
+            if (strstr(scan.entries[i].path, ".nct") != NULL) ent_task = &scan.entries[i];
+            if (strstr(scan.entries[i].path, ".nce") != NULL) ent_eff = &scan.entries[i];
+        }
+        CHECK(ent_task != NULL && ent_task->enabled, "a.nct enabled");
+        CHECK(ent_eff != NULL && !ent_eff->enabled, "b.nce 唔入 tasks.json／唔算 enabled");
         CHECK(nc_mod_load_all(&scan) == 2, "load_all 載入 2 個");
         unload_all();
     }

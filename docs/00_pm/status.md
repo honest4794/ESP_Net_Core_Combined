@@ -174,7 +174,7 @@ ESP32-P4（另有 S3 port）上的 **NC4 通訊核心**：多條傳輸通道 →
 | 通道 | TCP :6000、UDP :6001、WS :8080/nc4、HTTP **:80**（static GET/HEAD；冇設定端點） |
 | 解碼 | 分核、零複製（一格一整幀）、task notification |
 | 架構 | 系統任務（硬體→driver→通道）＋ 一般任務（生命週期）已分層，兩者同一套任務管理器 |
-| 任務模型 | **核心（房東）／任務（租戶）**：`tasks.json` 只管租戶；`level` / `affinity` 由 config 定，**未設定 = `[0,0]` = 唔跑**；缺的條目開機自動補寫（寫 `[0,0]`，預設關閉）（[task-model.md](../03_notes/task-model.md)） |
+| 任務模型 | **核心（房東）／任務（租戶）**：`tasks.json` 自動鏡像任務管理器全部 `s_slots`（含 SYSTEM 唯讀、runtime `.nct`），條目固定 `name/level/affinity/prio` 四欄；租戶 `level` / `affinity` 由 config 定，**未設定 = `[0,0]` = 唔跑**；缺的條目自動補寫（租戶 `[0,0]`、level -1 預設關閉）；SYSTEM 只列照 C 宣告、config 改唔到（[task-model.md](../03_notes/task-model.md)） |
 | .nct / .nce | 掃 `/data/pixel/effects/` 與 `/data/tasks/`，attach 成 runtime 任務；**WAMR 執行引擎未接** |
 | 通道存在性 | `system.json` 的 `links[].enable`（缺省 1）：未啟用 → **不宣告緩衝、不建 bus、路由跳過**；要開就改 config ＋ 重啟（2026-11-04） |
 | Wi-Fi | **兩道閘**：編譯期 `CONFIG_NETCORE_WIFI`（預設 n）＋ 執行期 `network.json` `wifi.enable`（不啟用 = 0 heap）。⚠️ 2026-11-08 更正：IDF 6 的 `CONFIG_ESP_WIFI_ENABLED` 是**無 prompt** 符號（S3 強制 y），blobs 用 linker fragment whole-archive 拉入 → **即使 `NETCORE_WIFI=n`，S3 映像仍含 WiFi**（實測 +75 KB flash、−18 KB 內部 RAM，見 §7.26） |
@@ -25767,3 +25767,34 @@ records CRC。原本 §7.781 嘅限制不變。
 - **模式清單清理**：5 個舊 `sync_*` mode 一直 build 唔到（`effect 唔存在`；effects.json 從來只有 breath_r/g/b、rainbow_r/g/b、breathe…）→ 用戶揀中嗰 5 個就永遠黑／冇效果。本輪 factory reset 後**只還原 / 重上 3 個有效 seed mode**（rgb_breath 0101、rainbow 0102、white_breath 0103）＋ effects/map/registry；CP 再 fetch list/details 後 catalog=3。以後唔好再 upload sync_* 呢堆壞 data。
 - **驗證**：rebuild ordinary（app **a78a1ae2**／fw 29d4957c-dirty／idf v6.1.1）→ OTA 後 factory reset → 重上 config（cID 0011、hardware、driver、tasks 用 `render_task`）＋ seed pixel → boot；CP confirm 由新 catalog 出 **0x0103 → 0x3105，3s ESP_OK**；ordinary `0x3103`：mode 3，elapsed **640→1480→2340→3040 / 3200、running=1**（之前 mode1 都 960→1660→2360→3060）→ 進度真係走、唔再卡 total。CP `cfg.modes` src2 n=3；`test_lvgl` 22、host 46/46、Web 415 skip1。
 - 未做：CAN／其他 GPIO 係咪有實燈，要人手／相機確認；軟件觀察（step 前進＋i80 ready 16-lane 9600）正常。
+
+### 7.851 2026-12-21（tasks.json 全任務自動鏡像：四欄統一＋SYSTEM 唯讀＋runtime `.nct`）
+
+- **用家要求**：`/config/tasks.json` 每個任務同一格式（`name`／`level`／`affinity`／`prio`）；
+  任務管理器見到乜任務，清單就要有乜，缺就自動補；`trigger_task` 要出現；`.nct` 掃描建立嘅
+  runtime 任務都要入清單。
+- **`nc_task.c`**：`append_missing_to_cfg()` 唔再跳 SYSTEM，改為行所有 `s_slots`；補寫統一一行
+  `{ "name": "...", "level": N, "affinity": [a, b], "prio": P }`。
+  - 租戶：`level:-1`、`affinity:[0,0]`、`prio=loops[0].prio`（冇 loop fallback 3）— 不變。
+  - SYSTEM（`nc4`／`net`／`trigger_task`／tests build 嘅 `ncm` 等）：唯讀鏡像。
+    `level=def->level`；`affinity`＝loop core 聯集（`CORE_ANY` 當兩核、冇 loop `[0,0]`）；
+    `prio`＝max loop prio（冇 loop 0）。`load_cfg()` 照舊跳過 SYSTEM → config 改唔到佢。
+  - `nc_task_attach()` 成功後自動 `nc_task_sync_cfg()`；`s_cfg_added` ＋
+    `nc_task_cfg_note_added()`／`nc_task_cfg_was_added()` 記住本次開機已寫入嘅名，
+    避免 cfg snapshot 未更新而重複補寫（ncm scan 補過／config snapshot 已有都唔重複）。
+  - `nc_mod_merge_cfg()` 只處理 `.nct`（`.nce` 唔係任務，唔寫 tasks.json）；ncm declare／load
+    兩次 merge 用 `nc_task_cfg_was_added()` 去重；`prio` log 用返實際值。
+- **config parser**：`nc_cfg_apply_tasks()` 收 `prio 0..15`（0＝SYSTEM 冇 loop 鏡像；
+  7–15＝核心保留區鏡像）。`load_cfg()` 對租戶仍然只套 1–6，其餘當冇覆寫 → 保持租戶上限 6。
+- **25 個 project seed `tasks.json`**：所有現有條目補齊 `prio`／缺嘅 `affinity`
+  （EffectPerf 的 disabled 條目 `[0,0]`）；預設值＝loop 原本設計（lvgl 5；
+  render／encode／effect_bench 6；paint／effect 5；hello 舊項 3）；`_comment` 舊
+  「只列租戶／核心唔入」字句更新。
+- **驗證**：WSL2 `bash tools/hosttest/run_all.sh` → **46/46 OK**（task_test 加 SYSTEM 補寫／
+  runtime attach 自動補寫／重複 sync 去重／已有 config 唔重寫；cfgstruct_test 加 prio 8／0
+  鏡像 parser；mod_test 改為 `.nct` 先入 tasks.json、`.nce` 唔入）。全部 tasks.json JSON parse
+  通過。`tools/board.py check` 仍有既有無關 error（CP-F project sdkconfig 的
+  `SPIRAM_MALLOC_ALWAYSINTERNAL`）。WSL2 `/home/user/esp/esp-idf` **IDF v6.1.1**：
+  `python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor`
+  release（tests OFF）rc=0、image **1,838,176 B（0x1c0c60）**；`--tests` rc=0、image
+  **1,967,280 B（0x1e04b0）**。未上板／未 OTA；未 push。

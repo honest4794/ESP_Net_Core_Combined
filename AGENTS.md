@@ -594,13 +594,16 @@ esp_Net-Core/
 
 - **核心（房東）**：`nc4`、`net`、`core`；`kind=NC_TASK_SYSTEM`；
   （NCM 引擎自 2026-11-28 起係測試 component，唔喺核心清單。）
-  C 宣告，唔寫入 `tasks.json`。
+  C 宣告；`tasks.json` 會自動列出佢哋做唯讀鏡像（照 C 宣告，config 改唔到）。
 - **租戶**：一般任務、`.nct` 載入的模組；`kind=NC_TASK_NORMAL`／`EFFECT`；
   `tasks.json` 管 `level`／`affinity`。
 - `level=-1` = 唔啟動；同一 level 按註冊次序。
 - `affinity=[core0,core1]`，只可以一個 1；`[0,0]` = 唔跑。
 - **未設定 = `[0,0]`**：條目缺失／冇寫 affinity → `on_start` 照跑、loop 唔開。
-- 缺席的租戶會自動補寫 `[0,0]`，**只加不改**。
+- 所有 `s_slots`（含 SYSTEM、runtime `.nct`）缺 `tasks.json` 條目都會自動補寫，
+  **只加不改**；每個條目固定四欄 `name`／`level`／`affinity`／`prio`。
+  租戶新條目 `level=-1`、`affinity=[0,0]`、`prio` 跟 loop 宣告；SYSTEM 條目係
+  唯讀鏡像（declared level、loop core 聯集、max loop prio；冇 loop `prio=0`）。
 - Pixel 四層四任務（2026-11-25 正名）：`pixel_effect_task`（效果值）→
   `pixel_paint_task`（抖動＋配對）→ `pixel_encode_task`（編碼）→ `render_task`（公用推送／渲染）。
   `render_task` order 10 先 on_start（建立環／lane／節拍），其餘按 order 跟；
@@ -799,7 +802,8 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
   見 §8.1，OTA 即 factory reset）。
 - `wiring.json` 在 build 時生成 `nc_port.c`；改完要跑
   `python3 tools/sync_hardware_presets.py`（如有）。
-- `tasks.json` 只管租戶；核心任務照 C 宣告。
+- `tasks.json` 自動列出全部 `s_slots`（含 SYSTEM 唯讀鏡像、runtime `.nct`；四欄齊全）；
+  config 只影響租戶，核心任務照 C 宣告。
 - `system.json` 的 `links[].enable` 控制通道存在性；未 enable = 唔宣告緩衝、唔建 bus。
 - `system.json` 的 **`links[].echo: 1`** = 一線半雙工的回音抑制（TX／RX 同一條線時，
   自己送出的幀會被自己的 RX 收回；`nc4_link` 用 `(長度, CRC)` 認出並整幀丟棄）。

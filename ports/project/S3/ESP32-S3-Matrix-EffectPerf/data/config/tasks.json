@@ -10,11 +10,21 @@
   "tasks": [
     {
       "name": "render_task",
-      "level": -1
+      "level": -1,
+      "affinity": [
+        0,
+        0
+      ],
+      "prio": 6
     },
     {
       "name": "pixel_encode_task",
-      "level": -1
+      "level": -1,
+      "affinity": [
+        0,
+        0
+      ],
+      "prio": 6
     },
     {
       "name": "effect_bench",
@@ -22,7 +32,8 @@
       "affinity": [
         0,
         1
-      ]
+      ],
+      "prio": 6
     }
   ]
 }

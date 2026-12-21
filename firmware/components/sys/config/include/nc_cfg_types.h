@@ -490,10 +490,13 @@ typedef struct {
 // ── 外部任務資源表格（resources.json）──
 // 誰提供什麼、誰需要什麼。模組自己宣告的 provides/requires 會在開機時合併進來；
 // 這個檔是「用戶可調」的那一層（缺檔 → 用預設；有檔 → 逐條覆蓋）。
-// tasks.json 的 prio 上界 = 租戶可用上限（NC_PRIO_OTHERS_MAX）。
-// 核心保留區 7–15 只准 SYSTEM 任務；config 寫 7 以上一律當無效（另一個
-// _Static_assert 在 task_manager 對住 NC_PRIO_OTHERS_MAX，防止兩邊漂移）。
+// tasks.json 租戶可覆寫嘅 prio 上界 = NC_PRIO_OTHERS_MAX（6）。
+// 7–15 = 核心保留區：只可能出現喺 SYSTEM 任務嘅唯讀鏡像條目
+// （tasks.json 現在會自動列出全部任務，包括 nc4 等 SYSTEM；load_cfg 唔會套用）。
+// 0 = 冇 loop 嘅 SYSTEM 任務（例如 net）；同樣只係鏡像值。
+// _Static_assert 在 task_manager 對住 NC_PRIO_OTHERS_MAX，防止兩邊漂移。
 #define NC_CFG_TASK_PRIO_MAX 6
+#define NC_CFG_TASK_PRIO_SNAPSHOT_MAX 15
 
 #define NC_CFG_MAX_RES       16
 #define NC_CFG_RES_NAME_MAX  24

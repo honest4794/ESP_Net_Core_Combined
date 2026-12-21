@@ -245,6 +245,15 @@ int main(void)
     CHECK(declared == 1, "只宣告 1 塊記憶體（實際 %d）", declared);
     CHECK(mod_stub_plan_count() == 1 && strcmp(mod_stub_plan_name(0), "alpha.buf.mem") == 0,
           "plan 裡是 alpha.buf.mem");
+    CHECK(cfg_stub_appended_count() == 1,
+          "SYSTEM alpha 缺席都要自動補寫（實際 %d 條）", cfg_stub_appended_count());
+    CHECK(cfg_stub_appended(0) != NULL &&
+          strstr(cfg_stub_appended(0), "\"name\": \"alpha\"") != NULL &&
+          strstr(cfg_stub_appended(0), "\"level\": 0") != NULL &&
+          strstr(cfg_stub_appended(0), "\"affinity\": [1, 0]") != NULL &&
+          strstr(cfg_stub_appended(0), "\"prio\": 3") != NULL,
+          "SYSTEM 條目照固件宣告鏡像：%s",
+          cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
     mod_stub_plan_dump();
 
     case_begin("帳本：接線獨占衝突 → 後者不算");
@@ -281,6 +290,18 @@ int main(void)
     CHECK(nc_task_attach(&s_mod_effect) == ESP_OK, "effect attach 成功");
     CHECK(nc_task_started("fire26"), "started");
     CHECK(nc_task_count() == 5, "表上有 5 個");
+    CHECK(cfg_stub_appended_count() == 2,
+          "runtime attach 後自動補入 tasks.json（實際 %d 條）", cfg_stub_appended_count());
+    CHECK(cfg_stub_appended(1) != NULL &&
+          strstr(cfg_stub_appended(1), "\"name\": \"fire26\"") != NULL &&
+          strstr(cfg_stub_appended(1), "\"level\": -1") != NULL &&
+          strstr(cfg_stub_appended(1), "\"affinity\": [0, 0]") != NULL &&
+          strstr(cfg_stub_appended(1), "\"prio\": 3") != NULL,
+          "runtime 條目預設關閉＋prio：%s",
+          cfg_stub_appended(1) ? cfg_stub_appended(1) : "(null)");
+    (void)nc_task_sync_cfg();
+    CHECK(cfg_stub_appended_count() == 2, "再 sync 唔會重複補寫（實際 %d）",
+          cfg_stub_appended_count());
     CHECK(nc_provide_find("fire26.info") != NULL, "租戶的 provide 也登記了");
     CHECK(nc_task_detach("fire26") == ESP_OK, "detach 成功");
     CHECK(!nc_task_started("fire26"), "不再是 started");
@@ -319,8 +340,13 @@ int main(void)
           cfg_stub_appended_count());
     CHECK(cfg_stub_appended(0) != NULL &&
           strstr(cfg_stub_appended(0), "\"level\": -1") != NULL &&
-          strstr(cfg_stub_appended(0), "\"affinity\": [0, 0]") != NULL,
-          "補寫的條目是 (0,0)：%s", cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
+          strstr(cfg_stub_appended(0), "\"affinity\": [0, 0]") != NULL &&
+          strstr(cfg_stub_appended(0), "\"prio\": 2") != NULL,
+          "補寫的條目係四欄齊全、預設 (0,0)、prio=loop 預設：%s",
+          cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
+    (void)nc_task_sync_cfg();
+    CHECK(cfg_stub_appended_count() == 1, "同一次開機再 sync 唔會重複（實際 %d）",
+          cfg_stub_appended_count());
     CHECK(!nc_task_started("tenant"), "未設定 → 唔啟動（唔宣告、唔 on_start）");
     CHECK(!mod_stub_loop_running("tenant_loop"), "loop 沒開");
 
@@ -370,6 +396,35 @@ int main(void)
         };
         CHECK(boot_one(&s_mod_alias_off, old, 1) == 0, "舊名 render 關 → encode 都唔開");
         CHECK(!nc_task_started("pixel_encode_task"), "pixel_encode_task 沒有 started");
+    }
+
+    case_begin("config：runtime 任務已有 config 條目 → 唔重複補寫");
+    {
+        static const cfg_stub_task_t with_rt[] = {
+            { .name = "fire26", .level = 5, .has_level = true,
+              .aff = { 1, 0 }, .has_aff = true },
+        };
+        nc_task_reset();
+        cfg_stub_set(with_rt, 1);
+        CHECK(nc_task_attach(&s_mod_effect) == ESP_OK, "attach effect");
+        CHECK(cfg_stub_appended_count() == 0,
+              "config 已有 fire26 → 唔再補（實際 %d）", cfg_stub_appended_count());
+        CHECK(nc_task_detach("fire26") == ESP_OK, "detach effect");
+    }
+
+    case_begin("config：掃描器先補寫 .nct → sync_cfg 唔會重複補");
+    {
+        nc_task_reset();
+        cfg_stub_clear();
+        nc_task_register(&s_mod_tenant);
+        CHECK(!nc_task_cfg_was_added("tenant"), "未補寫前 = false");
+        nc_task_cfg_note_added("tenant");         // 模擬 nc_mod_merge_cfg 已寫入
+        CHECK(nc_task_cfg_was_added("tenant"), "note 之後 = true");
+        (void)nc_task_declare_all();
+        CHECK(cfg_stub_appended_count() == 0,
+              "已由掃描器補過 → sync_cfg 不再寫（實際 %d）", cfg_stub_appended_count());
+        nc_task_reset();
+        CHECK(!nc_task_cfg_was_added("tenant"), "reset 清走記錄");
     }
 
     printf("\n%s（%d 個失敗）\n", s_fail ? "FAILED" : "ALL PASS", s_fail);

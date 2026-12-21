@@ -9,7 +9,23 @@
     "缺席的租戶會自動補 level -1＋[0,0]（on_start 照跑、loop 唔開）。"
   ],
   "tasks": [
-    { "name": "lvgl_task", "level": 4, "affinity": [1, 0], "prio": 5 },
-    { "name": "render_task", "level": 4, "affinity": [0, 1], "prio": 6 }
+    {
+      "name": "lvgl_task",
+      "level": 4,
+      "affinity": [
+        1,
+        0
+      ],
+      "prio": 5
+    },
+    {
+      "name": "render_task",
+      "level": 4,
+      "affinity": [
+        0,
+        1
+      ],
+      "prio": 6
+    }
   ]
 }

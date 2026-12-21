@@ -20,7 +20,8 @@
       "affinity": [
         0,
         1
-      ]
+      ],
+      "prio": 6
     },
     {
       "name": "pixel_encode_task",
@@ -28,7 +29,8 @@
       "affinity": [
         0,
         1
-      ]
+      ],
+      "prio": 6
     },
     {
       "name": "pixel_paint_task",
@@ -36,7 +38,8 @@
       "affinity": [
         0,
         1
-      ]
+      ],
+      "prio": 5
     },
     {
       "name": "pixel_effect_task",
@@ -44,7 +47,8 @@
       "affinity": [
         1,
         0
-      ]
+      ],
+      "prio": 5
     }
   ]
 }

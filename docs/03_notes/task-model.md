@@ -70,26 +70,29 @@
 ② 登記核心任務（nc4 / net / core / ncm）
 ③ nc_task_declare_all()
      ├─ 讀 tasks.json
-     ├─ 核心任務：跳過（config 管不到）
+     ├─ 核心任務：唔套用 config（照 C 宣告），但清單會自動列唯讀鏡像
      ├─ 租戶：cfg 有 → level / affinity 用 cfg；冇 → 用 C 預設
      ├─ level = -1 → 唔 declare、唔啟動
-     └─ 冇寫的租戶 → 自動補寫入 tasks.json（只加不改）
+     └─ 冇寫的任何任務（含 SYSTEM／trigger_task）→ 自動補寫入 tasks.json（只加不改）
 ④ 資源 commit → start_all → boot（按 layer 開 loop）
 ⑤ 掃 .nct / .nce：/data/pixel/effects/（效果）+ /data/tasks/（任務）
-     └─ 掃到的 attach 成任務 → nc_task_sync_cfg() 再補寫一次
+     └─ 掃到的 .nct attach 成任務 → nc_task_attach() 自動 nc_task_sync_cfg()
+        （ncm 掃描器喺 declare 已補寫 .nct 條目；同一次開機唔會重複）
 ```
 
 ---
 
 ## 4. `tasks.json`
 
-只列**租戶**。核心任務永遠不出現在這裡。
+列出**任務管理器 `s_slots` 見到嘅所有任務**：NORMAL／EFFECT 租戶（可設定）＋
+SYSTEM 任務（唯讀鏡像）。`tasks.json` 缺任何已登記任務 → 開機自動補寫
+（包括 runtime `.nct` 掃描出嚟嘅任務）。`.nce` 唔係任務，唔會入呢個檔。
 
 ```jsonc
 {
   "version": 1,
   "tasks": [
-    { "name": "hello", "level": 6, "affinity": [1, 0] }
+    { "name": "hello", "level": 6, "affinity": [1, 0], "prio": 2 }
   ]
 }
 ```
@@ -98,17 +101,25 @@
 |---|---|
 | `name` | 任務名（固件宣告或 `.nct` manifest 的名字） |
 | `level` | `-1` = 唔啟動；同一 level 內按**註冊次序** |
-| `affinity` | `[core0, core1]`；`[0,0]` = 唔跑；只可以有一個 `1` |
+| `affinity` | `[core0, core1]`；租戶只可以有一個 `1`、`[0,0]` = 唔跑；SYSTEM 鏡像可以 `[1,1]`（多 loop／CORE_ANY） |
+| `prio` | 每個條目都有。租戶可改 1–6（＝宣告 loop 預設）；SYSTEM 鏡像照 C 宣告（7–15 保留區；0＝冇 loop），config 唔會套用 |
 
 **未設定 = `[0,0]`**：租戶任務冇寫 `affinity`（或者成條條目都冇）就當 `(0,0)` →
 `on_start` 照跑、`loops` 唔開（`started = 1`、`running = 0`）。
 核心（`kind = system`）唔受影響，照 C 宣告跑。
 `null` 或缺格一樣當 `0`（唔係 `1`）：`[null, 1]` = 只准 core 1。
 
-**補寫規則**（用戶冇機會知道嘅嘢才補）：固件或 `.nct` 有、`tasks.json` 冇 →
-開機時加在陣列尾端，**保留原本排版**，永不覆蓋用戶寫過的值。
-補進去的條目一律寫 `[0,0]`（預設關閉）：與「未設定 = `[0,0]`」一致，
-所以補寫前後行為一樣，唔會出現「重開機先跑」。要跑就自己改成 `[1,0]` 或 `[0,1]`。
+**補寫規則**（用戶冇機會知道嘅嘢才補）：固件任務（含 SYSTEM）或掃描到 `.nct`、
+`tasks.json` 冇 → 開機／attach 時補喺陣列尾端，**只加不改**，永不覆蓋用戶寫過的值。
+所有條目固定四欄 `name`／`level`／`affinity`／`prio`：
+
+- 租戶缺條目：`level=-1`、`affinity=[0,0]`、`prio` 跟 loop 宣告（冇 loop fallback 3）→ 預設關閉；
+  要跑就自己改成 `[1,0]` 或 `[0,1]`。
+- SYSTEM 缺條目（例如 `trigger_task`、`nc4`、`net`、tests build 嘅 `ncm`）：唯讀鏡像。
+  `level`＝C 宣告；`affinity`＝loop core 聯集（`CORE_ANY` 當兩核）；`prio`＝max loop prio
+  （冇 loop = 0）。**config 仍然改唔到 SYSTEM**，只係令清單同任務管理器一致。
+- `.nct` 掃描器（`nc_mod_merge_cfg`）只補 `.nct`，`.nce` 唔入 tasks.json；
+  同一次開機 ncm declare／load 兩次掃描靠 `nc_task_cfg_was_added` 去重。
 
 ---
 
