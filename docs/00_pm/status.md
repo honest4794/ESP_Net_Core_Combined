@@ -26547,3 +26547,18 @@ records CRC。原本 §7.781 嘅限制不變。
   page=launcher、pages=8、errors=0、draws=21、fail=0。temp bench project 已刪。
 
 **7.880 後續真機追驗（22:20）**：加 `px_layout` skip 診斷 log（`NCE skip_prog：<name> mailbox nv=0（hook set）`／compile-fail kind/nseg；只 ESP_PLATFORM）再去重複上載 `.nce` churn（每次觸發 reload）：常見 `FILE_END` 回覆 timeout（40s）→ 之後 `FILE_BEGIN err_busy`（s_sess 未清、30s 過期）；一次重開見 **rst=4**（§7.872 之類 panic 重現），之後 boot auto-reload 照 work（plan gen=1、0xF06B 0c22c8…）。panic backtrace 未捉到（raw capture 一次冇再 panic），**未 root cause**。正常開機／0xF06B／reload 流程 OK。host 46/46 再過。
+
+### 7.881 2026-12-21（WebMaster「UI payload 長度 8480 B ≠ …／第 39 筆 page 被截斷」誤報：server process 由 12-18 起未重啟、舊 ncbin 將 effect_registry NCRED 當 UI page 解）
+
+- 用家回報經常見 `/api/ncbin` 將 `/cache/effect_registry.ncst` 解成 UI registry：
+  `UI payload 長度 8480 B ≠ 4 + 8224×220 = 1809284 B`、`第 39 筆 page 被截斷`。
+- 實測同一份 8,512 B 檔：本地 `ncbin.parse` = `kind=effect_registry valid=True`；
+  HTTP API = `kind=ncred invalid`。分別係 WebMaster server **由 12-18 21:20 起未 restart**，
+  load 咗舊 `ncbin`（未識 JSON payload 分流；`ncbin.py` 12-21 20:06、`server.py` 12-19 00:15 改過）。
+- **修**：restart WebMaster（`python3 run.py --port 8011 --no-open`，background）→
+  重連 11401（0x9830）／1401（0x11）→ `/api/ncbin?path=/cache/effect_registry.ncst`：
+  `kind=effect_registry valid=True records=10 errors=[]`，原本兩個 error 消失。
+- 順手：舊碼對 effect registry NCRED ver=1 出 `ver=1（UI registry 現時 ver 2）` 誤導 warning；
+  `_parse_ncred` 的 `ver!=2` warning 搬入 UI 分支 → effect registry 唔再報；
+  `test_ncbin` 加 `warnings==[]` assert（34 passed）。
+- 教訓：改 `web_tools/webmaster/*.py` 之後要 restart WebMaster（uvicorn 冇 reload）。

@@ -489,6 +489,8 @@ def test_effect_registry_ncred():
     assert r["magic"] == "NCRED"
     assert r["kind"] == "effect_registry"
     assert r["valid"] is True, r["errors"]
+    # NCRED ver 1 係 effect registry 正常格式：唔好出「UI registry 現時 ver 2」誤導 warning
+    assert r["warnings"] == [], r["warnings"]
     assert r["rebuildable"] is True
     assert r["hdr_crc_ok"] is True and r["payload_crc_ok"] is True
     assert r["header"]["ver"] == 1

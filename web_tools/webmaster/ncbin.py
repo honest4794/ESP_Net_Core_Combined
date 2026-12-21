@@ -614,8 +614,6 @@ def _parse_ncred(data: bytes) -> dict[str, Any]:
     out["hdr_crc_ok"] = _crc32(data[:28]) == hcrc
     if not out["hdr_crc_ok"]:
         out["errors"].append("header CRC 唔對")
-    if ver != 2:
-        out["warnings"].append(f"ver={ver}（UI registry 現時 ver 2）")
     if rsv != 0:
         out["warnings"].append(f"reserved={rsv}（預期 0）")
     if plen != len(payload):
@@ -647,6 +645,8 @@ def _parse_ncred(data: bytes) -> dict[str, Any]:
         out["errors"].append("UI payload 太短（少過 4 B）")
         out["valid"] = not out["errors"]
         return out
+    if ver != 2:
+        out["warnings"].append(f"ver={ver}（UI registry 現時 ver 2）")
     uver, count = struct.unpack_from("<HH", body, 0)
     out["header"]["ui_ver"] = uver
     out["header"]["count"] = count
