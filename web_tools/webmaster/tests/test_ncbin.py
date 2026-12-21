@@ -594,3 +594,18 @@ def test_ncbin_js_unknown_not_labeled_authoritative():
     assert "重建性未知（未登記格式）" in js
     assert 'c.rebuildable ? "可重建（cache）" : "權威（唔可重建）"' not in js
     assert "cfg 開機快照" in js
+
+
+def test_effect_registry_ui_assets_first_collapsed_and_labeled():
+    """用家：見唔到新掃描嘅 assets；效果／算法要分清；預設唔好全部展開。"""
+    js = (Path(__file__).resolve().parents[1] / "static" / "js" / "86-ncbin.js").read_text(
+        encoding="utf-8")
+    assert "已掃描效果 assets（實際可用）" in js
+    assert "內建效果 types（builtin_c 引擎實作）" in js
+    assert "演算法／數值產生器（Value generators）" in js
+    assert "card.open = true" not in js          # details 預設摺起
+    a = js.index("已掃描效果 assets（實際可用）")
+    b = js.index("內建效果 types（builtin_c 引擎實作）")
+    c = js.index("演算法／數值產生器（Value generators）")
+    assert a < b < c                              # 掃描 assets 最先
+    assert "效果名稱：" in js

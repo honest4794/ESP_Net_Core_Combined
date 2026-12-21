@@ -169,6 +169,7 @@ def parse_container(blob: bytes, filename: str = "") -> dict:
                         "kind_name": KIND_NAMES.get(kind, f"?{kind}"),
                         "abi": abi, "core": core, "stack": stack,
                         "mem": mmem, "flags": f"0x{mflags2:04X}",
+                        "reserved": f"{rsvd}/{rsvd2}",
                         "meta_off": meta_off2, "meta_size": meta_size2,
                     }
                     if meta_off2 and meta_size2 >= META_SIZE:

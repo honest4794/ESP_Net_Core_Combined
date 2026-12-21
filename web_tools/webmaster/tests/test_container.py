@@ -55,3 +55,13 @@ def test_real_sample_if_built():
     c = container.parse_container(sample.read_bytes(), sample.name)
     assert c["valid"] is True, c["errors"]
     assert c["meta"]["name"].startswith("test-hello")
+
+
+def test_container_js_shows_effect_name_and_v2_manifest_defaults():
+    """v2 manifest 冇 layer/prio/budget → UI 唔可以顯示 undefined；效果名稱要見到。"""
+    js = (Path(__file__).resolve().parents[1] / "static" / "js" / "85-container.js").read_text(
+        encoding="utf-8")
+    assert "效果名稱" in js
+    assert "跟模組自述（-2）" in js
+    assert "NC_MOD_FRAME_BUDGET_US" in js
+    assert "16000 µs／tick" in js

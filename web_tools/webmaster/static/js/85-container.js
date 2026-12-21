@@ -57,8 +57,17 @@ function ideRenderContainer(c) {
   head.appendChild(_el("span", "grow"));
   box.appendChild(head);
 
-  const title = c.meta && c.meta.name ? c.meta.name : c.file.name;
+  const isEffect = !!c.manifest && c.manifest.kind === 2;
+  const effectName = isEffect
+    ? ((c.meta && c.meta.name) ? c.meta.name
+       : String(c.file.name || "").replace(/\.[^.]+$/, ""))
+    : "";
+  const title = c.meta && c.meta.name ? c.meta.name : (isEffect ? effectName : c.file.name);
   box.appendChild(_el("h2", "ncm-title", title));
+  if (isEffect) {
+    box.appendChild(_el("p", "ncm-desc",
+      `效果名稱：${effectName}（effect 名稱＝ .nce 檔名 stem／meta.name；manifest 本身冇 name 欄）`));
+  }
   if (c.meta && c.meta.desc) box.appendChild(_el("p", "ncm-desc", c.meta.desc));
   if (c.meta && c.meta.usage) {
     box.appendChild(_el("div", "ncm-label", "用法"));
@@ -80,6 +89,7 @@ function ideRenderContainer(c) {
   box.appendChild(_el("h3", "ncm-h3", "檔案／檔頭"));
   box.appendChild(_kvTable([
     ["檔名", `${c.file.name}（${fmtBytes(c.file.size)}）`],
+    ["效果名稱", isEffect ? effectName : undefined],
     ["副檔名", c.file.ext + (c.file.ext_known ? "" : "（非 .nct／.nce）")],
     ["magic", h.magic],
     ["ABI", h.abi],
@@ -93,20 +103,28 @@ function ideRenderContainer(c) {
   // 載入參數
   if (c.manifest) {
     box.appendChild(_el("h3", "ncm-h3", "載入參數（manifest）"));
-    box.appendChild(_kvTable([
+    const v2 = m.version === 2;
+    const rows = [
       ["kind", `${m.kind_name}（${m.kind}）`],
       ["target", h.target_name],
-      ["core", m.core < 0 ? "不限（-1）" : m.core],
-      ["layer", m.layer],
-      ["prio", m.prio],
-      ["manifest ver", m.ver],
-      ["px", m.px],
+      ["core", m.core < 0
+        ? (m.core === -2 ? "跟模組自述（-2）" : "不限（-1）")
+        : m.core],
+    ];
+    if (!v2) {
+      rows.push(["layer", m.layer], ["prio", m.prio]);
+    }
+    rows.push(["manifest ver", m.ver],
       ["mem（線性記憶體）", fmtBytes(m.mem)],
       ["stack", fmtBytes(m.stack)],
-      ["budget_us", `${m.budget_us} µs／tick`],
-      ["指令數", m.ncmds],
-      ["manifest flags / reserved", `${m.flags} / ${m.reserved}`],
-    ]));
+      ["budget_us", v2
+        ? "16000 µs／tick（v2 冇宣告，用預設 NC_MOD_FRAME_BUDGET_US）"
+        : `${m.budget_us} µs／tick`]);
+    if (!v2) {
+      rows.push(["px", m.px], ["指令數", m.ncmds]);
+    }
+    rows.push(["manifest flags / reserved", `${m.flags} / ${m.reserved ?? "—"}`]);
+    box.appendChild(_kvTable(rows));
     if (m.cmds && m.cmds.length) {
       box.appendChild(_el("div", "ncm-label", "宣告指令（外掛私有 cmd）"));
       box.appendChild(_el("div", "ncm-cmds",

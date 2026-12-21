@@ -26562,3 +26562,22 @@ records CRC。原本 §7.781 嘅限制不變。
   `_parse_ncred` 的 `ver!=2` warning 搬入 UI 分支 → effect registry 唔再報；
   `test_ncbin` 加 `warnings==[]` assert（34 passed）。
 - 教訓：改 `web_tools/webmaster/*.py` 之後要 restart WebMaster（uvicorn 冇 reload）。
+
+### 7.882 2026-12-21（effect_registry／.nce 檢視器 UI 修正：已掃描 assets 排最前＋預設摺起＋效果／算法分開＋效果名稱＋v2 manifest 唔再 undefined）
+
+- 用家：effect_registry 頁只見 `solid · builtin_c` 的 gain/breath/wave，看不到新掃描嘅
+  `solid64_effects` 等；效果同算法要分清；一開就全部展開好難睇；`.nce` 詳情
+  `budget_us undefined`、`flags / reserved 0x0000 / undefined`；效果名稱喺邊度睇。
+- **86-ncbin.js**：次序改為 ① 已掃描效果 assets（實際可用）→ ② 內建效果 types
+  （builtin_c 引擎實作）→ ③ 演算法／數值產生器（Value generators），每段有 ⚠ 提示
+  「唔係效果」；asset summary `[效果] 名稱 · .nce 外掛／JSON effect · N values · N params`；
+  全部 `<details>` 預設摺起（移除 `card.open = true`）；每張 asset card 明文
+  `效果名稱：<name>`。掃描 assets 而家共有 3 個（solid64_effects／bar64_effects／
+  checker64_effects）。
+- **85-container.js**：`效果名稱`（effect 名稱＝.nce 檔名 stem／meta.name；manifest 冇 name 欄）
+  放 H2＋檔頭表；v2 manifest 唔再有 layer/prio/px/ncmds（唔顯示 undefined）；core=-2 顯示
+  「跟模組自述（-2）」；`budget_us` 顯示 `16000 µs／tick（v2 冇宣告，用預設
+  NC_MOD_FRAME_BUDGET_US）`；manifest reserved 由 v2 parser 補（`0/0`）。
+- cache bust：`85-container.js?v=20261221b`／`86-ncbin.js?v=20261221a6`；WebMaster
+  restart、兩塊板重連。WebMaster 424 passed／1 skipped；新增 UI source gate 2 條。
+  已上 board 驗 `/api/container` solid64_effects：v2、core -2、reserved 0/0、warnings []。

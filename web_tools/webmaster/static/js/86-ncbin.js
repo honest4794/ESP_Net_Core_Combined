@@ -75,12 +75,11 @@ function _ncBinParamTable(params) {
 }
 
 function _ncBinRegistryCard(item, kind) {
-  const card = _el("details");
-  card.open = true;
+  const card = _el("details");                 // 預設摺起：清單先睇得晒
   const tail = kind === "effect"
-    ? `${item.source || "?"}`                 // internal implementation tag only
-    : `${item.result || "u12"} · value generator`;
-  card.appendChild(_el("summary", "mono", `${item.name || "?"} · ${tail}`));
+    ? `內建效果 type · ${item.source || "?"}`   // internal implementation tag only
+    : `演算法／數值產生器 · ${item.result || "u12"}`;
+  card.appendChild(_el("summary", "mono", `[${kind === "effect" ? "效果" : "算法"}] ${item.name || "?"} · ${tail}`));
   if (item.description) {
     card.appendChild(_el("p", "ncm-desc", item.description));
   }
@@ -100,39 +99,31 @@ function _ncBinRenderEffectRegistry(box, c) {
   const assetsObj = doc.assets && typeof doc.assets === "object" ? doc.assets : {};
   const assets = Array.isArray(assetsObj.effects) ? assetsObj.effects : [];
   box.appendChild(_el("p", "ncm-desc",
-    "開機掃描完成後更新嘅簡易說明書／cache：列出已實作 types、已掃描效果，以及每個要輸入嘅參數 schema；唔係 live values。"));
+    "開機掃描後更新嘅簡易說明書／cache。三類要分開睇：「已掃描效果 assets」＝你放喺 /pixel/effects 嘅 JSON／.nce 效果（實際可用）；" +
+    "「內建效果 type」＝builtin_c 引擎實作；「演算法／數值產生器」＝program[] 用嘅 12-bit 值生成器（唔係效果）。"));
   const counts = _el("div", "ncm-head");
-  counts.appendChild(_ncBinBadge(`效果 types：${effects.length}`, "ok"));
-  counts.appendChild(_ncBinBadge(`數值產生器 types：${gens.length}`, "ok"));
-  counts.appendChild(_ncBinBadge(`已掃描 assets：${assets.length}`, "ok"));
+  counts.appendChild(_ncBinBadge(`已掃描效果 assets：${assets.length}`, "ok"));
+  counts.appendChild(_ncBinBadge(`內建效果 types：${effects.length}`, "ok"));
+  counts.appendChild(_ncBinBadge(`演算法／數值產生器：${gens.length}`, "ok"));
   counts.appendChild(_ncBinBadge(
     `NCRED ver ${c.header?.ver ?? "?"}・payload ${c.header?.payload_len ?? c.file?.size ?? "?"} B`));
   box.appendChild(counts);
 
-  box.appendChild(_el("div", "ncm-label", `效果（Effect types）· ${effects.length} 個`));
+  // ① 最先顯示已掃描 assets（用家最常搵嘅新效果）
+  box.appendChild(_el("div", "ncm-label", `已掃描效果 assets（實際可用）· ${assets.length} 個`));
   box.appendChild(_el("p", "ncm-desc",
-    "效果 = 最終輸出者；下面 params 係效果自身嘅輸入。default 可省略，required=正常運作要明寫。source=builtin_c 係內建 C engine descriptor。"));
-  for (const e of effects) {
-    box.appendChild(_ncBinRegistryCard(e, "effect"));
-  }
-
-  box.appendChild(_el("div", "ncm-label", `數值產生器（Value generators）· ${gens.length} 個`));
-  box.appendChild(_el("p", "ncm-desc",
-    "數值產生器 = program[].type 用嘅算法，輸出一個 12-bit 值；唔係效果。"));
-  for (const g of gens) {
-    box.appendChild(_ncBinRegistryCard(g, "generator"));
-  }
-
-  box.appendChild(_el("div", "ncm-label", `掃描 assets（JSON effect／.nce）· ${assets.length} 個`));
-  box.appendChild(_el("p", "ncm-desc",
-    "開機掃描效果／.nce 後填入；.nce 的 params 由模組自述 schema 提供，JSON effect 的 program 係內部實作細節。"));
+    "你上傳嘅效果就喺呢度：summary「[效果] 名稱 · 格式」；預設摺起，撳一下先展開 keys／params 表。"));
   for (const a of assets) {
-    const card = _el("details");
-    card.open = true;
+    const card = _el("details");               // 預設摺起
     const px = a.pixel_n !== undefined ? a.pixel_n : a.px;
-    const head = `${a.name || "?"} · ${a.kind || "?"}${a.ok === false ? " · 未就緒" : ""}` +
-      (px !== undefined ? ` · ${px} values` : "");
+    const kind = String(a.kind || "?").toLowerCase();
+    const kindLabel = kind === "nce" ? ".nce 外掛" : (kind === "json" ? "JSON effect" : a.kind || "?");
+    const nps = Array.isArray(a.params) ? a.params.length : (Array.isArray(a.keys) ? a.keys.length : 0);
+    const head = `[效果] ${a.name || "?"} · ${kindLabel}${a.ok === false ? " · 未就緒" : ""}` +
+      (px !== undefined ? ` · ${px} values` : "") + (nps ? ` · ${nps} params` : "");
     card.appendChild(_el("summary", "mono", head));
+    card.appendChild(_el("p", "ncm-desc",
+      `效果名稱：${a.name || "?"}（.nce／JSON asset 名稱）`));
     const keys = Array.isArray(a.keys) ? a.keys : [];
     if (keys.length) {
       card.appendChild(_el("p", "ncm-desc", "keys: " + keys.join(", ")));
@@ -147,6 +138,23 @@ function _ncBinRenderEffectRegistry(box, c) {
       card.appendChild(_el("p", "ncm-desc", "（冇 params／未取得 .nce 自述）"));
     }
     box.appendChild(card);
+  }
+
+  // ② 內建 effect types（唔係掃描到嘅 asset）
+  box.appendChild(_el("div", "ncm-label", `內建效果 types（builtin_c 引擎實作）· ${effects.length} 個`));
+  box.appendChild(_el("p", "ncm-desc",
+    "⚠ 呢啲唔係你掃描到嘅效果，係 firmware 內建 C engine descriptor（builtin_c）。" +
+    "你嘅 .nce／JSON 效果請睇上面「已掃描效果 assets」。"));
+  for (const e of effects) {
+    box.appendChild(_ncBinRegistryCard(e, "effect"));
+  }
+
+  // ③ algorithms／value generators
+  box.appendChild(_el("div", "ncm-label", `演算法／數值產生器（Value generators）· ${gens.length} 個`));
+  box.appendChild(_el("p", "ncm-desc",
+    "⚠ 演算法唔係效果：佢只係 program[].type 用嘅數值產生器，輸出一個 12-bit 值，唔會直接輸出燈效。"));
+  for (const g of gens) {
+    box.appendChild(_ncBinRegistryCard(g, "generator"));
   }
 }
 
