@@ -25902,3 +25902,32 @@ records CRC。原本 §7.781 嘅限制不變。
   `.nct` 宣告 1 page（64 KB）linear memory，按 code 呢塊會由 PSRAM 出；模組無法
   要求某個 region 用 SRAM。要做「分開申請」要擴 ABI（region flags／memory class，
   或 host-side buffer API／多 memory）；目前未實作。
+
+### 7.854 2026-12-21（顯式 SRAM／PSRAM buffer：nc_buf_alloc／free／write／read；`memclass_lab` 上板）
+
+- **用家要求**：緩衝要懂得分開申請 SRAM／PSRAM（擔心爆 memory）。之前把 display／pixel
+  等 tasks 關掉係因為我用 **`--no-project --tests` 輕量映像** 做 `.nct` 隔離測試
+  （full-display `--tests` build CP-F h_int 只 979 B 會 boot guard）；唔係 `.nct`
+  per-region class 造成，不過 SRAM/PSRAM 控制不足係真。
+- **新 ABI imports（7→11）**：`nc_buf_alloc(cls,bytes)->handle`（cls 0=internal SRAM，
+  1=PSRAM；handle 1..4；max 64 KB／buffer）、`nc_buf_free(handle)`、
+  `nc_buf_write(handle,off,guest_ptr,len)`、`nc_buf_read(...)`。
+  WAMR backend 用 `heap_caps_malloc` 指定 `MALLOC_CAP_INTERNAL`／`MALLOC_CAP_SPIRAM`
+  （**唔夠就回 -1，唔會 fallback**）；pointer 只留 host，guest 只見 handle；
+  write/read 會 validate guest pointer／range 再 memcpy；per-plugin 4 個 buffer（static
+  table in wamr slot）；`engine_close` 全部 free。
+- **region 不變**：`nc_declare` 嘅 region 仍然全部切自 guest linear memory（64 KB 1 page
+  由 WAMR `wamr_alloc` 大塊優先 PSRAM）。要獨立 class 就要用新 `nc_buf_*` host-buffer API
+  （copy 路徑，唔係 zero-copy）；混合用兩者都得。
+- **測試任務 `modules/lab/memclass_lab/`（646 B .nct）**：ABI v2 0 個 region；每 50 tick
+  （約 0.5 s）印 log；tick 50 首次用 `nc_buf_alloc` 申請 **1024 B SRAM（handle 1）**＋
+  **8192 B PSRAM（handle 2）**，log handles、對兩個 buffer 做
+  guest→buffer→guest 0x12345678 roundtrip，之後每 50 tick 再 roundtrip。
+- **上板實錄（CP-F light `--no-project --tests`，fw `72685080-dirty`）**：
+  `plugin.wamr: [memclass_lab] nc_buf_alloc SRAM 1024 B → 0x3fcee3e0`（internal SRAM 區）／
+  `nc_buf_alloc PSRAM 8192 B → 0x3c11d24c`（PSRAM 區）；`sram_handle=1`、`psram_handle=2`；
+  `roundtrip_sram=1`、`roundtrip_psram=1`；tick count 50→100→150…（約 0.5 s）；
+  `status ncm.modules[0]` state=2 RUNNING、bad=0。兩塊記憶體分開申請成功。
+- **驗證**：host `run_all.sh` 46/46 綠；build `--no-project --tests --no-doctor` 成功
+  `0xdf9c0`／915,904 B；已 OTA 上板（light tests image；其他正常 tasks 要 full build
+  先有，full-display tests CP-F internal RAM 太緊未解決）。未 push。

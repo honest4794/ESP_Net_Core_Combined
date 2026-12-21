@@ -99,7 +99,8 @@ export（必需）
 
 descriptor（+0，24 B）：abi=2 / kind / n_regions / table_off=32 / data_off=160 / data_end
 region 表（+32，8 × 16 B）：dir(in/out) / align / name_id / bytes / offset / flags
-import 白名單（兩個 kind 一樣）：nc_print*／nc_gpio_*／nc_now_us
+import 白名單（兩個 kind 一樣）：nc_print*／nc_gpio_*／nc_now_us／
+nc_buf_alloc（cls=0 SRAM／1 PSRAM）／nc_buf_free／nc_buf_write／nc_buf_read
 ```
 
 - `px` 唔再係 manifest 參數：它係一個 **in region**（控制器寫，模組自己算 out 幾大）。

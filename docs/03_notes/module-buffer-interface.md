@@ -69,5 +69,11 @@
 - `.nce`：第一個 OUT region = pixel frame；`nc_mod_set_param()` 寫 params IN region；
   `ncm_nce_publish()` 有實際 consumer。`.nct`：tick 可寫 OUT；`status ncm` 嘅 `modules[].out`
   顯示頭 8 B hex 作診斷，`nc_mod_region_ptr()` 為 host API；暫時未有 pixel／跨 task 消費者。
-- API 白名單 = `env` imports 7 個（print／print_i32／print2／now_us／gpio_read／write／toggle）；
-  meta requires/provides 只係 load gate，未有 `nc_cap_*` capability registry。
+- API 白名單 = `env` imports 11 個（print／print_i32／print2／now_us／gpio_read／write／toggle
+  ＋ `nc_buf_alloc`／`free`／`write`／`read`）；meta requires/provides 只係 load gate，
+  未有 `nc_cap_*` capability registry。
+- **SRAM／PSRAM 分開申請（2026-12-21）**：`nc_buf_alloc(cls, bytes)` 以 cls 0＝internal
+  SRAM／1＝PSRAM 直接向 host `heap_caps_malloc` 指定 caps；4 個／plugin、max 64 KB，
+  唔夠回 -1（**唔 fallback**）。host buffer 唔係 guest linear memory：guest 只見 handle，
+  用 `nc_buf_write`／`nc_buf_read` copy 入／出；`nc_buf_free` 或 plugin close 自動回收。
+  region 本身仍然係 guest linear memory 切片，唔可能逐段改 class。

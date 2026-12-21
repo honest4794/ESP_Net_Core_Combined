@@ -89,11 +89,30 @@ typedef struct {
 //   nc_gpio_write(pin:i32,v)   -> i32   設成輸出再寫（回 0／-1）
 //   nc_gpio_toggle(pin:i32)    -> i32   反轉並回新電平（-1 = 失敗）
 //
+// **顯式記憶體類別緩衝（2026-12-21）**：region 全部喺 guest linear memory，
+// 唔可以逐 region 揀 SRAM／PSRAM；要用就另外向 host 申請：
+//
+//   nc_buf_alloc(cls:i32, bytes:i32) -> i32    cls=0 SRAM（internal）／1 PSRAM；
+//                                               成功回 handle(1..)，失敗回 -1（唔會偷偷 fallback）
+//   nc_buf_free(handle:i32) -> i32
+//   nc_buf_write(handle, off, guest_ptr, len) -> i32   copy guest linear → host buffer
+//   nc_buf_read (handle, off, guest_ptr, len) -> i32   copy host buffer → guest linear
+//
+// 全部 host allocation 由 heap_caps_malloc 按 class 要；buffer 屬於 plugin instance，
+// close 時自動 free。pointer 永遠唔會交給 guest，只有 handle；host 可以用 backend
+// 內部 pointer 讀。唔係 zero-copy：每次 read/write 係 memcpy（安全、無 pointer 泄漏）。
+//
 // 只准「安全腳位」：以下一律拒絕（回 -1）——
 //   0／3／45／46（boot strap）、7／8（本板 UART）、19／20（USB OTG）、
 //   26–37（SPI flash／octal PSRAM）、43／44（UART0 預設）。
 //
-#define NC_MOD_IMPORT_COUNT   7
+#define NC_MOD_MEM_SRAM       0
+#define NC_MOD_MEM_PSRAM      1
+#define NC_MOD_IMPORT_BUF_ALLOC "nc_buf_alloc"
+#define NC_MOD_IMPORT_BUF_FREE  "nc_buf_free"
+#define NC_MOD_IMPORT_BUF_WRITE "nc_buf_write"
+#define NC_MOD_IMPORT_BUF_READ  "nc_buf_read"
+#define NC_MOD_IMPORT_COUNT   11
 
 // 任務模組（.nct）的 export：task_tick 必需，task_init 可選。
 // 節奏 = manifest 的 fps（0 → 預設 10 ms）；budget_us 由 manifest 宣告。

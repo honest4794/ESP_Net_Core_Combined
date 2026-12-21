@@ -39,6 +39,14 @@ static const char *TAG = "plugin.wamr";
 // 一個插件一個 slot（module／instance／exec env／tick function）。
 // 把手指向 slot 本身：客戶端只負責原封不動傳返入來，唔需要知裡面係咩。
 // name 係 loader 抄過來的（src 的指標生命週期唔一定長過插件）。
+#define NC_PLUGIN_HOST_BUFS        4u
+#define NC_PLUGIN_HOST_BUF_MAX     (64u * 1024u)
+typedef struct {
+    void    *ptr;       // heap_caps_malloc 出來；只有 host 见到
+    uint32_t bytes;
+    uint8_t  cls;       // NC_MOD_MEM_SRAM／NC_MOD_MEM_PSRAM
+} wamr_buf_t;
+
 typedef struct {
     wasm_module_t        module;
     wasm_module_inst_t   inst;
@@ -48,6 +56,7 @@ typedef struct {
     uint32_t             fb_bytes;      // effect：framebuffer 大小（0 = 冇）
     bool                 is_task;
     bool                 used;
+    wamr_buf_t           bufs[NC_PLUGIN_HOST_BUFS];  // nc_buf_alloc 申請嘅 host buffers
 } wamr_slot_t;
 
 static wamr_slot_t s_slots[NC_PLUGIN_MAX];
@@ -310,6 +319,124 @@ static int32_t host_gpio_toggle(wasm_exec_env_t env, int32_t pin)
     return now ? 0 : 1;
 }
 
+// ── 顯式 SRAM／PSRAM host buffer：pointer 只留喺 host，guest 只見 handle ──
+static wamr_buf_t *host_buf(wamr_slot_t *slot, int32_t handle)
+{
+    if (slot == NULL || handle < 1 || (uint32_t)handle > NC_PLUGIN_HOST_BUFS) {
+        return NULL;
+    }
+    wamr_buf_t *b = &slot->bufs[handle - 1];
+    return (b->ptr != NULL) ? b : NULL;
+}
+
+static int32_t host_buf_alloc(wasm_exec_env_t env, int32_t cls, int32_t bytes)
+{
+    (void)env;
+    wamr_slot_t *slot = s_current;
+    if (slot == NULL || bytes <= 0 || (uint32_t)bytes > NC_PLUGIN_HOST_BUF_MAX) {
+        return -1;
+    }
+    const uint32_t caps = (cls == NC_MOD_MEM_SRAM)
+                              ? (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
+                              : (cls == NC_MOD_MEM_PSRAM)
+                                    ? (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+                                    : 0u;
+    if (caps == 0u) {
+        return -1;
+    }
+    for (uint32_t i = 0; i < NC_PLUGIN_HOST_BUFS; i++) {
+        wamr_buf_t *b = &slot->bufs[i];
+        if (b->ptr != NULL) {
+            continue;
+        }
+        void *p = heap_caps_malloc((size_t)bytes, caps);
+        if (p == NULL) {
+            // 明確 class：唔好偷偷 fallback 去另一種 RAM；叫模組自己決定。
+            ESP_LOGW(TAG, "[%s] nc_buf_alloc %s %d B 失敗（heap 唔夠）",
+                     slot->name, cls == NC_MOD_MEM_SRAM ? "SRAM" : "PSRAM", (int)bytes);
+            return -1;
+        }
+        memset(p, 0, (size_t)bytes);
+        b->ptr = p;
+        b->bytes = (uint32_t)bytes;
+        b->cls = (uint8_t)cls;
+        ESP_LOGI(TAG, "[%s] nc_buf_alloc %s %d B → %p",
+                 slot->name, cls == NC_MOD_MEM_SRAM ? "SRAM" : "PSRAM",
+                 (int)bytes, p);
+        return (int32_t)(i + 1);
+    }
+    return -1;
+}
+
+static int32_t host_buf_free(wasm_exec_env_t env, int32_t handle)
+{
+    (void)env;
+    wamr_slot_t *slot = s_current;
+    wamr_buf_t *b = host_buf(slot, handle);
+    if (b == NULL) {
+        return -1;
+    }
+    heap_caps_free(b->ptr);
+    memset(b, 0, sizeof(*b));
+    return 0;
+}
+
+static bool host_buf_range(wamr_buf_t *b, int32_t off, int32_t len)
+{
+    if (b == NULL || off < 0 || len < 0) {
+        return false;
+    }
+    const uint32_t uoff = (uint32_t)off;
+    const uint32_t ulen = (uint32_t)len;
+    return uoff <= b->bytes && ulen <= b->bytes - uoff;
+}
+
+static int32_t host_buf_write(wasm_exec_env_t env, int32_t handle, int32_t off,
+                              int32_t guest_ptr, int32_t len)
+{
+    wamr_slot_t *slot = s_current;
+    wamr_buf_t *b = host_buf(slot, handle);
+    if (slot == NULL || !host_buf_range(b, off, len)) {
+        return -1;
+    }
+    if (len > 0) {
+        wasm_module_inst_t inst = wasm_runtime_get_module_inst(env);
+        if (inst == NULL || !wasm_runtime_validate_app_addr(inst, (uint32_t)guest_ptr,
+                                                            (uint32_t)len)) {
+            return -1;
+        }
+        const void *src = wasm_runtime_addr_app_to_native(inst, (uint32_t)guest_ptr);
+        if (src == NULL) {
+            return -1;
+        }
+        memcpy((uint8_t *)b->ptr + (uint32_t)off, src, (size_t)len);
+    }
+    return 0;
+}
+
+static int32_t host_buf_read(wasm_exec_env_t env, int32_t handle, int32_t off,
+                             int32_t guest_ptr, int32_t len)
+{
+    wamr_slot_t *slot = s_current;
+    wamr_buf_t *b = host_buf(slot, handle);
+    if (slot == NULL || !host_buf_range(b, off, len)) {
+        return -1;
+    }
+    if (len > 0) {
+        wasm_module_inst_t inst = wasm_runtime_get_module_inst(env);
+        if (inst == NULL || !wasm_runtime_validate_app_addr(inst, (uint32_t)guest_ptr,
+                                                            (uint32_t)len)) {
+            return -1;
+        }
+        void *dst = wasm_runtime_addr_app_to_native(inst, (uint32_t)guest_ptr);
+        if (dst == NULL) {
+            return -1;
+        }
+        memcpy(dst, (const uint8_t *)b->ptr + (uint32_t)off, (size_t)len);
+    }
+    return 0;
+}
+
 // **唔可以係 const**：WAMR 的 wasm_native_register_natives() 會 qsort() 呢個
 // 陣列（wasm_native.c: register_natives → qsort(native_symbols, ...)）。
 // 放喺 flash rodata 會被寫 → S3 報 "Cache error: Dbus write to cache rejected"
@@ -322,6 +449,10 @@ static NativeSymbol s_native[] = {
     { NC_MOD_IMPORT_GPIO_WRITE,  (void *)host_gpio_write,  "(ii)i", NULL },
     { NC_MOD_IMPORT_GPIO_TOGGLE, (void *)host_gpio_toggle, "(i)i",  NULL },
     { NC_MOD_IMPORT_NOW_US,      (void *)host_now_us,      "()I",   NULL },
+    { NC_MOD_IMPORT_BUF_ALLOC,   (void *)host_buf_alloc,   "(ii)i", NULL },
+    { NC_MOD_IMPORT_BUF_FREE,    (void *)host_buf_free,    "(i)i",  NULL },
+    { NC_MOD_IMPORT_BUF_WRITE,   (void *)host_buf_write,   "(iiii)i", NULL },
+    { NC_MOD_IMPORT_BUF_READ,    (void *)host_buf_read,    "(iiii)i", NULL },
 };
 
 // ───────────────────────── backend hooks ─────────────────────────
@@ -612,6 +743,12 @@ static void engine_close(nc_plugin_t p)
     wamr_slot_t *slot = slot_of(p);
     if (slot == NULL) {
         return;
+    }
+    for (uint32_t i = 0; i < NC_PLUGIN_HOST_BUFS; i++) {
+        if (slot->bufs[i].ptr != NULL) {
+            heap_caps_free(slot->bufs[i].ptr);
+            memset(&slot->bufs[i], 0, sizeof(slot->bufs[i]));
+        }
     }
     if (slot->env != NULL) {
         wasm_runtime_destroy_exec_env(slot->env);

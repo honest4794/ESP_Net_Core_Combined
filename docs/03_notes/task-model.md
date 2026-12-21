@@ -159,8 +159,15 @@
   `dir`／`align`／`name_id`／`bytes` 由 guest 宣告，host 排 offset 寫返表（放唔落 → 明示拒絕）。
   host 用 `nc_plugin_region_ptr()`／`nc_mod_region_ptr()` 讀 OUT region；`.nce` 有 pixel
   frame／params 消費者；`.nct` 目前 status 有 `out`（頭 8 B hex）診斷讀，未有其他跨 task consumer。
+- **顯式 SRAM／PSRAM 緩衝（2026-12-21 新增）**：region 唔可以逐段揀 RAM；要用就經
+  `nc_buf_alloc(cls, bytes)`（0＝internal SRAM，1＝PSRAM；handle 1..；max 64 KB／buffer，
+  每個 plugin 4 個）向 host 申請；host 用 `heap_caps_malloc` 指定 caps，**唔會偷偷 fallback**。
+  `nc_buf_write(handle, off, guest_ptr, len)`／`nc_buf_read(...)` 做 host buffer ↔ guest
+  linear memory 嘅 copy（validate guest pointer/range）；`nc_buf_free(handle)`；close 自動 free。
+  pointer 只留 host，guest 只見 handle。`memclass_lab.nct` 用 1024 B SRAM＋8192 B PSRAM 做 roundtrip。
 - API = wasm `env` 白名單 import（沒有動態 API registry）：`nc_print`、`nc_print_i32`、`nc_print2`、
-  `nc_now_us`、`nc_gpio_read`、`nc_gpio_write`、`nc_gpio_toggle`。`meta.requires` 只係
+  `nc_now_us`、`nc_gpio_read`、`nc_gpio_write`、`nc_gpio_toggle`、`nc_buf_alloc`、`nc_buf_free`、
+  `nc_buf_write`、`nc_buf_read`。`meta.requires` 只係
   `nc_res_check()` 嘅 load 前檢查，唔係授權或 bind。
 - **建置 gate**：`NC_ENABLE_TESTS=OFF` 嘅 release 完全冇 `ncm`／`plugin`／WAMR；
   只係 S3 tests build 有（`--no-project --tests` 嘅輕量 CP-F 映像已用嚟實測，heap 足夠）；
