@@ -54,7 +54,9 @@
 #include "nc_px_asset.h"
 #include "nc_px_engine.h"
 #include "nc_px_program.h"
+#include "nc_px_layout.h"
 #include "nc_px_show.h"
+#include "nc_pixel_effects.h"
 #endif
 #include "nc_uart_drv.h"
 #include "nc_buf.h"
@@ -4456,9 +4458,103 @@ static uint32_t prog_value_ns(uint8_t type, uint32_t iters)
     return best;
 }
 
+// 2026-12-21：SRAM／PSRAM buffer placement microbench。
+// 同一算法、同一 n 值，只係輸出／輸入 buffer 嘅 heap class 唔同。
+static uint32_t prog_buffer_ns(const nc_px_prog_t *p, uint16_t *dst, uint32_t n,
+                               uint32_t frames)
+{
+    static const nc_px_prog_play_t pl = {
+        .step = 1, .spacing = 0, .offset = 0, .speed = 1, .reverse = false,
+    };
+    uint32_t best = 0xFFFFFFFFu;
+    for (int r = 0; r < 3; r++) {
+        const int64_t t0 = esp_timer_get_time();
+        for (uint32_t f = 0; f < frames; f++) {
+            nc_px_engine_program_levels(p, &pl, f, dst, n);
+        }
+        const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
+                                       (int64_t)frames);
+        if (ns < best) {
+            best = ns;
+        }
+    }
+    return best;
+}
+
+static uint32_t pair_buffer_ns(const nc_px_job_t *job, const uint16_t *vals,
+                               uint32_t nv, uint16_t *dst, uint32_t frames)
+{
+    uint32_t best = 0xFFFFFFFFu;
+    for (int r = 0; r < 3; r++) {
+        const int64_t t0 = esp_timer_get_time();
+        for (uint32_t f = 0; f < frames; f++) {
+            nc_px_pair_apply12(job, vals, (uint16_t)nv, dst);
+        }
+        const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
+                                       (int64_t)frames);
+        if (ns < best) {
+            best = ns;
+        }
+    }
+    return best;
+}
+
+static uint32_t layout_buffer_ns(const nc_px_layout_t *l, uint16_t *vals,
+                                 uint32_t px, uint8_t *dst, uint32_t frames)
+{
+    uint16_t *vp[1] = { vals };
+    uint32_t best = 0xFFFFFFFFu;
+    for (int r = 0; r < 3; r++) {
+        const int64_t t0 = esp_timer_get_time();
+        for (uint32_t f = 0; f < frames; f++) {
+            nc_px_layout_apply_range(l, vp, dst, 0, px);
+        }
+        const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
+                                       (int64_t)frames);
+        if (ns < best) {
+            best = ns;
+        }
+    }
+    return best;
+}
+
+static uint32_t wave_buffer_ns(uint16_t *dst, uint32_t px, uint32_t frames)
+{
+    const nc_px_engine_desc_t *d = nc_px_engine_find(NC_PX_EFF_WAVE);
+    if (d == NULL || d->render == NULL) {
+        return 0;
+    }
+    nc_px_engine_params_t ep;
+    memset(&ep, 0, sizeof(ep));
+    ep.gain = 255;
+    ep.breath_ms = 400;
+    ep.wave_ms = 300;
+    nc_px_engine_in_t in;
+    memset(&in, 0, sizeof(in));
+    in.px = px;
+    in.w = px;
+    in.h = 1;
+    in.zone = 0;
+    in.params = &ep;
+    uint32_t best = 0xFFFFFFFFu;
+    for (int r = 0; r < 3; r++) {
+        const int64_t t0 = esp_timer_get_time();
+        for (uint32_t f = 0; f < frames; f++) {
+            in.now_us = (int64_t)f * 20000LL;
+            d->render(NULL, &in, dst);
+        }
+        const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
+                                       (int64_t)frames);
+        if (ns < best) {
+            best = ns;
+        }
+    }
+    return best;
+}
+
 static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame_t *f)
 {
-    static char j[512];
+    static char j[1280];
     uint16_t px = 960;
     if (f->len >= 2) {
         px = (uint16_t)(f->data[0] | ((uint16_t)f->data[1] << 8));
@@ -4575,16 +4671,114 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
         heap_caps_free(c8);
     }
 
+    // [4] 同算法、同 n=px 值：buffer 放 SRAM vs PSRAM。
+    // valw = program_levels 寫出值（generator 核心）；pair = pair_apply12 讀 values；
+    // wave = builtin_c render_wave 寫 px*3 values；prog = compiled seg table 放 SRAM vs PSRAM
+    // （輸出固定用 v_sram，隔離 table 影響）。
+    uint32_t valw_sram = 0, valw_ps = 0, pair_sram = 0, pair_ps = 0;
+    uint32_t wave_sram = 0, wave_ps = 0, prog_sram = 0, prog_ps = 0;
+    uint32_t layout_sram = 0, layout_ps = 0;
+    {
+        nc_pixel_effects_register();
+        const uint32_t n = (uint32_t)px;
+        uint16_t *v_sram = heap_caps_malloc((size_t)n * sizeof(uint16_t),
+                                            MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        uint16_t *v_ps = heap_caps_malloc((size_t)n * sizeof(uint16_t),
+                                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        uint16_t *dst12 = heap_caps_malloc((size_t)px * 4u * sizeof(uint16_t),
+                                           MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        const uint32_t frames = (px >= 3000) ? 30u : 150u;
+        if (v_sram != NULL && v_ps != NULL) {
+            memset(v_sram, 0, (size_t)n * sizeof(uint16_t));
+            memset(v_ps, 0, (size_t)n * sizeof(uint16_t));
+            valw_sram = prog_buffer_ns(&s_bpp.job[0].prog, v_sram, n, frames);
+            valw_ps = prog_buffer_ns(&s_bpp.job[0].prog, v_ps, n, frames);
+            if (dst12 != NULL) {
+                pair_sram = pair_buffer_ns(&s_bpp.job[0], v_sram, n, dst12, frames);
+                pair_ps = pair_buffer_ns(&s_bpp.job[0], v_ps, n, dst12, frames);
+            }
+            const uint32_t wn = (n / 3u) * 3u;
+            if (wn >= 3u) {
+                wave_sram = wave_buffer_ns(v_sram, wn / 3u, frames);
+                wave_ps = wave_buffer_ns(v_ps, wn / 3u, frames);
+            }
+            // 真正 production 嘅 layout_apply_range（flat RGB hot path）讀 vals：
+            // flat 表固定喺 PSRAM，dst 固定喺 PSRAM；只係 vals 放 SRAM／PSRAM。
+            if (px <= 16384u && dst12 != NULL) {
+                nc_px_flat6_t *flat = heap_caps_malloc(
+                    (size_t)px * sizeof(*flat), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                if (flat != NULL) {
+                    nc_px_aprog_t ap;
+                    memset(&ap, 0, sizeof(ap));
+                    ap.nv = (uint32_t)px;
+                    for (uint32_t i = 0; i < px; i++) {
+                        flat[i].dst = (uint16_t)i;
+                        flat[i].src = (uint16_t)((3u * i) % (uint32_t)px);
+                        flat[i].write = NC_PX_WRITE_RGB;
+                        flat[i].aprog = 0;
+                    }
+                    nc_px_layout_t lay;
+                    memset(&lay, 0, sizeof(lay));
+                    lay.px = (uint32_t)px;
+                    lay.naprog = 1;
+                    lay.aprog = &ap;
+                    lay.nflat = (uint32_t)px;
+                    lay.flat = flat;
+                    lay.flat_uniform = NC_PX_WRITE_RGB;
+                    lay.flat_psram = true;
+                    lay.excl = true;
+                    layout_sram = layout_buffer_ns(&lay, v_sram, (uint32_t)px,
+                                                   (uint8_t *)dst12, frames);
+                    layout_ps = layout_buffer_ns(&lay, v_ps, (uint32_t)px,
+                                                 (uint8_t *)dst12, frames);
+                    heap_caps_free(flat);
+                }
+            }
+        }
+        // program metadata（compiled segments）：正常 compile PSRAM 優先；copy 一份落 SRAM。
+        const nc_px_prog_t *p = &s_bpp.job[0].prog;
+        if (v_sram != NULL && p->seg != NULL && p->n > 0) {
+            nc_px_prog_seg_t *segs = heap_caps_malloc(
+                (size_t)p->n * sizeof(*segs), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            if (segs != NULL) {
+                memcpy(segs, p->seg, (size_t)p->n * sizeof(*segs));
+                nc_px_prog_t ps = *p;
+                ps.seg = segs;
+                prog_sram = prog_buffer_ns(&ps, v_sram, n, frames);
+                prog_ps = prog_buffer_ns(p, v_sram, n, frames);
+                heap_caps_free(segs);
+            }
+        }
+        if (v_sram != NULL) {
+            heap_caps_free(v_sram);
+        }
+        if (v_ps != NULL) {
+            heap_caps_free(v_ps);
+        }
+        if (dst12 != NULL) {
+            heap_caps_free(dst12);
+        }
+    }
+
     (void)snprintf(j, sizeof(j),
                    "{\"px\":%u,\"val_ns\":{\"keep\":%u,\"math_now\":%u,"
                    "\"square\":%u,\"tri_now\":%u,\"pulse_wave\":%u,\"pulse\":%u,\"starter\":%u},"
                    "\"plan_us\":%u,\"frame_ns\":%u,\"sram\":%d,\"per_led\":%d,"
-                   "\"canvas\":%d,\"pair12_ns\":%u,\"conv_ns\":%u,\"dither_ns\":%u}",
+                   "\"canvas\":%d,\"pair12_ns\":%u,\"conv_ns\":%u,\"dither_ns\":%u,"
+                   "\"valw_sram_ns\":%u,\"valw_ps_ns\":%u,"
+                   "\"pair_sram_ns\":%u,\"pair_ps_ns\":%u,"
+                   "\"layout_sram_ns\":%u,\"layout_ps_ns\":%u,"
+                   "\"wave_sram_ns\":%u,\"wave_ps_ns\":%u,"
+                   "\"prog_sram_ns\":%u,\"prog_ps_ns\":%u}",
                    (unsigned)px, (unsigned)v_keep, (unsigned)v_math, (unsigned)v_sq,
                    (unsigned)v_tri,
                    (unsigned)v_pw, (unsigned)v_pu, (unsigned)v_st,
                    (unsigned)plan_us, (unsigned)frame_us, sram, per_led ? 1 : 0,
-                   canvas_kind, (unsigned)pair12_ns, (unsigned)conv_ns, (unsigned)dither_ns);
+                   canvas_kind, (unsigned)pair12_ns, (unsigned)conv_ns, (unsigned)dither_ns,
+                   (unsigned)valw_sram, (unsigned)valw_ps, (unsigned)pair_sram,
+                   (unsigned)pair_ps, (unsigned)layout_sram, (unsigned)layout_ps,
+                   (unsigned)wave_sram, (unsigned)wave_ps,
+                   (unsigned)prog_sram, (unsigned)prog_ps);
     reply_json(ctx, NC4_CMD_HUB_RSP, j);
 }
 #endif  // NC_TEST_ALLOW_3（pixel 測試組）

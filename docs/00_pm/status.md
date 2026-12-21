@@ -26250,3 +26250,41 @@ records CRC。原本 §7.781 嘅限制不變。
   64px×RGB 全部會變成同一個值）或另設 phase 策略。
 - demo copies 更新在 `.devtmp/board_demo/`（新增 `mode_mixed_demo.json`）。板上現時 live
   mode=mixed_demo（id43）。未 push。
+
+### 7.869 2026-12-21（SRAM vs PSRAM buffer 實測：generator／wave 無分別；layout 讀 value pool PSRAM 慢 0.62 ms）
+
+- **用家問題**：值流／wave buffer 放 SRAM 定 PSRAM 快幾多；如果無決定性分別，可能全部
+  PSRAM 簡單啲；要求先驗證 output 算法等 SRAM 是否值得。
+- **Benchmark 方法**：延伸 0xF064 PROGBENCH（test-only）：
+  - 同一 `px=9600` values，`frames=30`，每個量測 3 次取 min；整個 command 連續跑多次。
+  - `valw_*_ns` = `nc_px_engine_program_levels()`（math_now，9600 值）寫 `uint16_t`
+    output，buffer SRAM vs PSRAM。
+  - `layout_*_ns` = **production** `nc_px_layout_apply_range()`（flat RGB，9600 px）
+    由 vals buffer 讀值寫 canvas；flat 表／canvas 固定 PSRAM，只換 vals buffer 所在。
+  - `wave_*_ns` = builtin_c `render_wave()` 寫 `px=3200 →9600 values`。
+  - `prog_*_ns` = compiled `nc_px_prog_t.seg` copy 放 SRAM vs 原本 PSRAM（輸出 buffer
+    固定 SRAM）。
+- **實測（S3 240 MHz，正常 no-display tests Bench，連續3次）**：
+  - `valw_sram_ns = 4,789,655`／`valw_ps_ns = 4,789,522`（差 −133 ns；無分別）
+  - `layout_sram_ns = 2,173,822`／`layout_ps_ns = 2,794,533`
+    → PSRAM **慢 620,711 ns／frame（+28.5%）**；約等於 20 ms 預算的 **3.1%**。
+  - `wave_sram_ns = 1,491,222`／`wave_ps_ns = 1,491,344`（差 122 ns；無分別）
+  - `prog_sram_ns = 4,789,533`／`prog_ps_ns = 4,789,489`（差 −44 ns；無分別）
+  - 舊 `pair_apply12`（非 production path）─ SRAM 2,702,441 vs PSRAM 3,288,558 ns
+    (+21.7%，順便印證 read path 有 penalty，但呢個唔係現行 layout path）。
+  - **波動**：重複 run 之間上述數字基本固定到最後 3 位（幾 ns），所以 layout 差係
+    系統性、唔係 noise；但絕對值只有 0.62 ms／9600 values。
+- **判讀**：
+  - generator 計值、builtin wave renderer、program metadata 所在：**SRAM 冇決定性優勢**，
+    唔值得為咗佢而保留 internal；program metadata 目前 PSRAM-first 已經 OK。
+  - `layout_apply_range` 讀 value pool 就真係 PSRAM 慢 0.62 ms；9600 value 嘅小 pool
+    留在 internal 有可量測好處。**現行 auto 政策（每 pool≤49,152 B → internal；大→PSRAM）
+    合理，建議暫時維持，唔好一刀切全部 PSRAM**。如果日後 internal 唔夠，改成全 PSRAM
+    每 9600 values layout stage 會多付約 0.62 ms（3.1% 20ms budget）。
+- **Bench code**：`modules/lab/components/test_action/nc_test_action.c` 0xF064 加上述
+  fields；追加 `pixel_effects` 依賴。`--tests --tests-ids=0,3 --no-wifi` Bench build OK。
+  OTA tests ModeTest 因 internal 不足 `err_end_validate_fail`；用臨時 no-display Bench
+  project（tests ids0,3）＋ raw esptool 燒 app0x20000（ota_data0xf000）繞過；
+  之後已 OTA 還原 normal release ModeTest sha `8242515b…2748`／1,843,552 B 並重新
+  上載 `.devtmp/board_demo`（effects=3 maps=1 modes=3 list=1，live mixed_demo，
+  0xF06B px64 seq 遞增）。臨時 Bench project 已刪。未 push。
