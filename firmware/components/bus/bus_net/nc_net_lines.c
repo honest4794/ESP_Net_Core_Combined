@@ -209,8 +209,11 @@ static bool nl_wait_cmd(int fd, uint16_t want, int timeout_ms)
 {
     uint8_t buf[512];
     size_t n = 0;
-    const TickType_t deadline = xTaskGetTickCount() + pdMS_TO_TICKS(timeout_ms);
-    while (xTaskGetTickCount() < deadline) {
+    // TickType_t 係 32-bit（1 kHz → 49.7 日 wrap）。用 (now-start) 差值唔會喺
+    // wrap 時即刻當超時；之前 now<deadline 絕對比較會喺 wrap 附近早退。
+    const TickType_t start = xTaskGetTickCount();
+    const TickType_t timeout_ticks = pdMS_TO_TICKS(timeout_ms);
+    while ((TickType_t)(xTaskGetTickCount() - start) < timeout_ticks) {
         fd_set rf;
         FD_ZERO(&rf); FD_SET(fd, &rf);
         struct timeval tv = { .tv_sec = 0, .tv_usec = 100000 };

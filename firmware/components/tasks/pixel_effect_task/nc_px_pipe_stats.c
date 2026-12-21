@@ -115,7 +115,9 @@ bool nc_pipe_stats_burn_active(void)
     if (!s_burn) {
         return false;
     }
-    if ((uint32_t)(esp_timer_get_time() / 1000) >= s_burn_until_us) {
+    // 用 signed 差值：s_burn_until_us 係 uint32 ms（49.7 日 wrap）絕對值，
+    // 直接 >= 比較會喺 wrap 邊界誤判。和 nc_px_content 的 pending 比較一致。
+    if ((int32_t)((uint32_t)(esp_timer_get_time() / 1000) - s_burn_until_us) >= 0) {
         s_burn = false;
         return false;
     }

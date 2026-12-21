@@ -83,6 +83,11 @@ ncm task（core 1）                                輸出階段（原本就有�
 v0 唔開 import 是刻意的：開了 `log`/`time`/`file` 就等於把核心的表面積借給不信任的程式碼。
 要能力就升 `abi`，舊模組不受影響（abi 不符 → 拒絕載入）。
 
+> ⏱ **`time_us` 係 32-bit 微秒**：host 傳 `(uint32_t)esp_timer_get_time()`，每 **71.58 分鐘**
+> 會 wrap 一次。Guest 要用差值（`(uint32_t)(now - last)`、或 `(int32_t)now`），
+> **唔好**做 `now > deadline` 之類絕對比較。現有 module 未見絕對比較；host 時間戳本身
+> 已修成先 64-bit 除/截（49.7 日）。
+
 ### 5.1 兩種 payload 格式（同一個 `.nct` / `.nce` 容器）
 
 | 格式 | `flags` bit0 | `target_id` | 誰產生 | 特性 |

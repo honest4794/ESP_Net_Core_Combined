@@ -26449,3 +26449,22 @@ records CRC。原本 §7.781 嘅限制不變。
   - 效果：以上任何 loop 5 秒冇 beat（包括訓住 vTaskDelay）→ IDF TWDT 印 task 名 → panic → 自動 reboot（rst=6）；唔再單靠 idle 被餓死才發現。
 - **上板**：CP build 2,254,432 B、sha256 `0cd34510e44cf1e4661719efa00bab0641842623880d75bee264cbb77e375042`、OTA 44.25s（ota-20261221-203248）→ `fw=811402a7-dirty`、**app=ad4ebd5b**。OTA 後 23s：rst 仍 3（冇誤報）、heap 30451、lv_n 2591→2998（2s）；重做 scan（peers 3，target 17、bound1）、fetch list/details → n3 names 齊。
 - **測試**：新 `test_system_level_task_watchdog_is_owned_by_task_manager`（source gate：flag、trampoline add/delete、beat reset、哪些 loop 有 flag）；`test_lvgl_studio` **24 passed**；host 全過。**未做故意觸發 WDT 的現場測試**（唔想随便令板 reboot）；下次可加 temporary loop 驗。
+
+### 7.877 2026-12-21（時間 wrap 全系統同類審計：3 處絕對時間比較修正）
+
+- **用家**：唔係只睇 LVGL，順便整體查類似「過一段時間就失效」的問題。
+- **掃描範圍**：`esp_timer_get_time()` 181 处、`xTaskGetTickCount()` 2 处、所有 `uint32_t` ms/us 時間欄（`*_ms`/`*_us`/`deadline`/`due`/`until`）；分類：int64 時間（安全）、unsigned 差值（wrap-safe）、**有冇絕對 `>=`/`<` 比較**。
+- **修正（3 處同類絕對比較）**：
+  1. `nc_px_pipe_stats.c` `s_burn_until_us`：`now_ms >= s_burn_until_us`（49.7 日 wrap 邊界會誤判）→ `(int32_t)(now_ms - s_burn_until_us) >= 0`。
+  2. `nc_net_lines.c nl_wait_cmd`：`TickType_t deadline = now+timeout; while(now<deadline)`（tick 32-bit，1kHz→49.7 日 wrap 附近會早退）→ `start=now; while((TickType_t)(now-start) < timeout_ticks)`。Network selftest 用。
+  3. `nc_px_paint_task.c` `lat_us`：`(uint32_t)now > t_pub_us ? now - t_pub_us : 0`（uint32 µs 每 71.58 分鐘 wrap）→ `int32_t lat_d=(int32_t)(t_now_us - t_pub_us)` signed 差值。
+- **檢查過安全（主要）**：
+  - `nc_px_content.c` pending/hold 全部 `(int32_t)(now - start_ms)` / `now - start`（signed wrap-safe）；`nc_ui_spec.c` 250ms/16ms/1000ms throttle、preview `elapsed=now-start`（wrap 時 elapsed 超大 → 自然重設計時，安全）。
+  - `nc4_defer.c` due_ms 用 `(int32_t)(now-due)<0`／`(int32_t)(due-now)`，安全；`nc_clock.c`/`render_clock.c`/`nc_file_action` 的 due/reconcile 用 `int64_t`（292k 年），安全。
+  - `nc_mode_catalog` 2s 節流用 int64；`nc_ui_registry`/`nc_ui_demo`/`enc_lib` 用 unsigned 差值；`nc_cache_dict updated_ms` 只寫入，冇比較。
+  - `lv_tick_set_cb(tick_ms)`（49.7 日 wrap）LVGL 內部計時係差值；`up_s` uint32 秒 = 136 年。
+  - `nc_render_clock.deadline_us` int64；`nc_px_paint next_us` 係 duration 唔係 deadline。
+- **未改（要知 but not current bug）**：
+  - WASM `nce_render(frame_id, time_us)` / `nc_tick(seq,time_us)` 的 `time_us` 係 uint32 µs（71.58 分鐘 wrap）— ABI 決定，唔可單方面加寬。已在 `docs/03_notes/ncm-contract.md` 註明 guest 要差值；現有 module 未見絕對比較。
+  - `nc_sched_task` 由 `int64 t0_us` 算 elapsed → cast uint32 ms；一個 schedule 要連續跑 49.7 日才會撞頂（正常用完即止）— 可接受，未改。
+- **測試**：加 `test_time_wrap_audit_fixed_absolute_time_comparisons` source gate；host 全過、WebMaster **420 passed／1 skipped**、`test_lvgl_studio` **25**。**此三處未 OTA 上 CP**（CP 現行運行唔走 pipe paint / net selftest；下一次 OTA 會帶）。

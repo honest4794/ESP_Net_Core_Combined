@@ -741,8 +741,10 @@ static bool content_frame_once(void)
                                       ? s_content.mode_tag : NC_PX_MODE_NONE;
         const uint16_t tag_step = (uint16_t)(s_content.steps_done + 1u);
         const uint16_t tag_epoch = (uint16_t)s_plan_gen;
-        const uint32_t lat_us = ((uint32_t)esp_timer_get_time() > s_eff_frame.t_pub_us)
-                                ? (uint32_t)esp_timer_get_time() - s_eff_frame.t_pub_us : 0;
+        // 32-bit µs 絕對值每 71.58 分鐘 wrap；用 signed 差值（同一刻只會細）。
+        const uint32_t t_now_us = (uint32_t)esp_timer_get_time();
+        const int32_t lat_d = (int32_t)(t_now_us - s_eff_frame.t_pub_us);
+        const uint32_t lat_us = (lat_d > 0) ? (uint32_t)lat_d : 0u;
 #if CONFIG_NETCORE_PIXEL_SUBFRAMES > 1
         const uint32_t ns = (uint32_t)CONFIG_NETCORE_PIXEL_SUBFRAMES;
         uint32_t apply_us = 0, white_us = 0, commit_us = 0, clear_us = 0;

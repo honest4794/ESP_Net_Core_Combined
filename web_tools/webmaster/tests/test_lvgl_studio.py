@@ -951,3 +951,17 @@ def test_system_level_task_watchdog_is_owned_by_task_manager():
     assert main.count(".watchdog = true") >= 2          # decode0/decode1
     assert render.count(".watchdog = true") >= 2        # 兩份 lcd_out（pixel／display-only）
     assert trig.count(".watchdog = true") >= 1
+
+
+def test_time_wrap_audit_fixed_absolute_time_comparisons():
+    """2026-12-21 時間 wrap 審計：三個絕對時間比較已改 signed/差值（同 §7.877）。"""
+    repo = Path(__file__).resolve().parents[3]
+    stats = (repo / "firmware" / "components" / "tasks" / "pixel_effect_task" /
+             "nc_px_pipe_stats.c").read_text(encoding="utf-8")
+    net = (repo / "firmware" / "components" / "bus" / "bus_net" /
+           "nc_net_lines.c").read_text(encoding="utf-8")
+    paint = (repo / "firmware" / "components" / "tasks" / "pixel_paint_task" /
+             "nc_px_paint_task.c").read_text(encoding="utf-8")
+    assert "(int32_t)((uint32_t)(esp_timer_get_time() / 1000) - s_burn_until_us) >= 0" in stats
+    assert "(TickType_t)(xTaskGetTickCount() - start) < timeout_ticks" in net
+    assert "int32_t lat_d = (int32_t)(t_now_us - s_eff_frame.t_pub_us)" in paint
