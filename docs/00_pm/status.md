@@ -26665,3 +26665,25 @@ records CRC。原本 §7.781 嘅限制不變。
   近 6 次 boot stage 總和 4.9–12.5 s（B02 0.57–7.09、B08 .31–5.70、B10 .06–5.63）。
   ⇒ 主要成本：B10 channels 3.1 s、B02 storage+cfg 1.29 s、reload 3.36 s、
   開機預建 4.91 s（cold cache）、cache write .41 s。
+
+### 7.886 2026-12-22（16×16 NCE 乒乓波效果 `pong16_effects`；用家更正 64→16）
+
+- 用家：「幫我做一個乒乓波效果，但必須要 NCE」→ 之後更正係 **16×16**（起初做嘅 64×64
+  prototype 已刪，唔入 repo）。
+- **`modules/effects/pong16_effects/pong16_effects.wat`**（`build.json` px=256, layer=4,
+  mem=65536）→ `python3 tools/ncm_build.py pong16_effects` → `modules/out/pong16_effects.nce`
+  1923 B（manifest kind=effect abi=2 px=256）。
+  - OUT region0 = **256 px × 3 B = 768 B**（row-major y*16+x，rgb byte 直出）。
+  - extras：`ball_speed` (1..8, def 3) → 步距 120000/speed µs；`paddle_h` (2..8, def 4)。
+  - 玩法：2×2 米白波；左右拍 x=0..1／14..15（2 px 闊、paddle_h 高，青藍／粉紅）；
+    中線 x=7 虛線；波 3×3→2×2 撞上下牆反彈；拍每步追波；撞拍用 LCG 隨機 vy ±1；
+    出界計分（state 有 scoreL/R）並置中 (7,7) 重新發球。每步 = speed 間隔，`t` (µs)
+    做 step；WAT 狀態住 linear memory 0x8000。
+- 板上（app 22e922ba；driver px **256**；map `matrix16.full`；mode `pong16` id 56，
+  `write rgb`、params pixel_n 768 / ball_speed 3 / paddle_h 4；registry list=[pong16]）：
+  - ncm live `pong16_effects`、nce pub 768；us ~1.0 ms（boot 頭幾秒有超支 strike 之後回復）
+  - 0xF079：px 256、jobs1 runs1、dma1、submitted=done、gap_drop 0
+  - 0xF06B slice [0,256) 一次讀完整 16×16：見到中線、兩拍、2×2 波；相隔 1.2 s 兩張
+    snapshot seq 1200→1409→1471，波位置 [4,7]→[11,1]→[4,7]（移動＋反彈）✅
+- 同時：`SHOWFRAME_PX_MAX` 512→**4096**（snapshot 16 KB PSRAM）令 0xF06B slice 可以讀到
+  全 64×64 畫面（每 slice ≤256 px）；非 slice 大幀仍然 err big。

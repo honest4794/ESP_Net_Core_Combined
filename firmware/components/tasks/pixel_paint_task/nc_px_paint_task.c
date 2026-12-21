@@ -210,9 +210,10 @@ static uint32_t px_tree_fp(const char *base)
 #define NC4_CMD_SHOWFRAME     0xF06B
 #define NC4_CMD_SHOWFRAME_RSP 0xF06C
 
-// 快照上限：>512 px 唔回（4 B/px → 4096 hex 字元，遠超 decoder 回覆上限）。
-// 另有一層回覆預算檢查（NC4_REPLY_JSON_MAX）：真正可以回幾多 px 由它以 sizeof 為準。
-#define SHOWFRAME_PX_MAX 512
+// 快照上限：2026-12-22 由 512 加到 4096（全 64×64 畫面；16 KB PSRAM）。
+// 整帧 hex 一定超回覆上限 → 用 0xF06B 的 slice payload [start:u16,len:u16] 逐段讀；
+// 非 slice 路徑仍有 NC4_REPLY_JSON_MAX 預算檢查（>315 px → err big）。
+#define SHOWFRAME_PX_MAX 4096
 
 // ═══════════════════════ 狀態 ═══════════════════════
 // plan（~4.4 KB）、asset 表（~8.4 KB）都放 static：唔可以放棧（on_start 由任務管理器
