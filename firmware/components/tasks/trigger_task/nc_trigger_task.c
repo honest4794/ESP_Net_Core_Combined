@@ -216,6 +216,7 @@ static const nc_task_loop_t s_loops[] = {
         .core = 0,
         .layer = 2,
         .period_ms = 0,
+        .watchdog = true,   // 5s 冇 beat = UI 輪詢/輸入停咗 → TWDT 重開
     },
 };
 

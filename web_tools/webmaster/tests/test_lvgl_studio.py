@@ -924,3 +924,30 @@ def test_lvgl_display_loop_ms_clock_does_not_truncate_microseconds_first():
     assert "if (have_prev_now && (int32_t)(now - prev_now) < 0)" in dl
     assert "due > (int32_t)DISP_PERIOD_MS" in dl
     assert "vTaskDelay(pdMS_TO_TICKS(due));" in dl
+
+
+def test_system_level_task_watchdog_is_owned_by_task_manager():
+    """看門狗放 sys/task（所有 loop 都經 trampoline），唔係某個 display loop 自己加。"""
+    repo = Path(__file__).resolve().parents[3]
+    tsh = (repo / "firmware" / "components" / "sys" / "task" / "include" /
+           "nc_task.h").read_text(encoding="utf-8")
+    tloop = (repo / "firmware" / "components" / "sys" / "task" /
+             "nc_task_loop.c").read_text(encoding="utf-8")
+    assert "bool watchdog;" in tsh
+    assert "esp_task_wdt_add(NULL)" in tloop
+    assert "esp_task_wdt_delete(NULL)" in tloop
+    beat = tloop[tloop.index("void nc_task_beat(void)"):]
+    assert "esp_task_wdt_reset()" in beat
+    assert "wd_subscribed" in tloop
+
+    lvgl = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+            "nc_lvgl_task.c").read_text(encoding="utf-8")
+    main = (repo / "firmware" / "main" / "main.c").read_text(encoding="utf-8")
+    render = (repo / "firmware" / "components" / "tasks" / "render_task" /
+              "nc_render_task.c").read_text(encoding="utf-8")
+    trig = (repo / "firmware" / "components" / "tasks" / "trigger_task" /
+            "nc_trigger_task.c").read_text(encoding="utf-8")
+    assert lvgl.count(".watchdog = true") >= 1
+    assert main.count(".watchdog = true") >= 2          # decode0/decode1
+    assert render.count(".watchdog = true") >= 2        # 兩份 lcd_out（pixel／display-only）
+    assert trig.count(".watchdog = true") >= 1

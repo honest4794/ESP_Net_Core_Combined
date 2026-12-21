@@ -1218,6 +1218,7 @@ static const nc_task_loop_t s_loops[] = {
         .core = NC_TASK_CORE_ANY,   // 由 tasks.json affinity 決定（同 pixel 一樣）
         .layer = 6,
         .period_ms = 0,        // loop 自己控節拍（LVGL 要穩定 5 ms）
+        .watchdog = true,      // 系統級 TWDT：5s 冇 nc_task_beat() → panic/reboot
     },
 };
 

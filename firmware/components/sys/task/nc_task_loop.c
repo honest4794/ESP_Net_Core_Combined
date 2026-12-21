@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 
 static const char *TAG = "task";
 
@@ -52,7 +53,21 @@ static void trampoline(void *arg)
     nc_task_rt_t *rt = (nc_task_rt_t *)arg;
     const nc_task_loop_t *d = rt->def;
 
+    // 系統級 Task WDT：loop 自己聲明 watchdog=true 才訂閱。TWDT timeout 用
+    // sdkconfig 的 CONFIG_ESP_TASK_WDT_TIMEOUT_S（5 s）＋PANIC=y。唔用
+    // 計時器任務：IDF 內建；冇 reset = panic → boot 返正常。
+    // 注意：trampoline 每輪都會 reset（短 fn + period 的 loop 靠呢度）；
+    // for(;;) 長 loop 就要自己 call nc_task_beat()（見下面）。
+    if (d->watchdog) {
+        const esp_err_t we = esp_task_wdt_add(NULL);
+        if (we == ESP_OK) rt->wd_subscribed = true;
+        else ESP_LOGW(TAG, "loop [%s] esp_task_wdt_add：%s", d->name, esp_err_to_name(we));
+    }
+
     while (!rt->exit_req) {
+        if (rt->wd_subscribed) {
+            (void)esp_task_wdt_reset();   // 每一輪開始；長 loop 的 nc_task_beat 會再 reset
+        }
         if (rt->enabled && d->fn != NULL) {
             rt->beats++;            // 心跳：只係一個原子遞增（4 B）
             d->fn(d->arg);
@@ -67,6 +82,10 @@ static void trampoline(void *arg)
         }
     }
 
+    if (rt->wd_subscribed) {
+        (void)esp_task_wdt_delete(NULL);
+        rt->wd_subscribed = false;
+    }
     active_del(rt);
     rt->started = false;
     rt->exited = true;
@@ -178,6 +197,9 @@ void nc_task_beat(void)
     nc_task_rt_t *rt = active_by_handle(xTaskGetCurrentTaskHandle());
     if (rt != NULL) {
         rt->beats++;
+        if (rt->wd_subscribed) {
+            (void)esp_task_wdt_reset();
+        }
     }
     // 核心讓路閘：有人 hold 住我呢個核 → 收慢 10 ms/圈（申請者自己唔受影響）。
     const uint8_t bit = (uint8_t)(1u << (xPortGetCoreID() & 1));

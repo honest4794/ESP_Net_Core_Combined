@@ -26431,3 +26431,21 @@ records CRC。原本 §7.781 嘅限制不變。
   - regression test 多 3 個 source gate：wrap 對時 expression、`due > DISP_PERIOD_MS`、`vTaskDelay(pdMS_TO_TICKS(due))`。`test_lvgl_studio` 23 passed。
 - **上板**：CP build 2,253,712 B、sha256 `332db1ca3a68d9d324bc8f7d235c3957a14cae7a9b65a97b1b4c2c38bc982ed2`、OTA 44.22s（ota-20261221-202352）→ `fw=71eb37e8-dirty`、**app=6741364c**。OTA 後 factory reset 重做：scan peers1、target17、bound1；fetch list/details n3 names 齊。
 - **驗證**：up=40s：lv_n 4010→4415（2s +405）、errors0、page launcher；it_avg_us 7836（開機短暫，慢慢會落返 ~5ms）。**未等 49.7 日 natural wrap**；wrap 路徑以 algebra＋source gate 證，實機只驗正常運行。
+
+### 7.876 2026-12-21（系統看門狗審計：現有只有 idle-task TWDT；加 task-manager 版 TWDT 訂閱）
+
+- **用家**：再加一個保險，但唔係加喺 display loop；叫整體看門狗，唔確定系統有冇、應放邊。
+- **審計（CP sdkconfig，已生效）**：
+  - `CONFIG_ESP_INT_WDT=y`, `TIMEOUT_MS=800`, `CHECK_CPU1=y`：只捉 interrupt 關太久／ISR 卡死。
+  - `CONFIG_ESP_TASK_WDT_EN/INIT/PANIC=y`, `TIMEOUT_S=5`，但 **`CHECK_IDLE_TASK_CPU0/1=y` 等於只 monitor 兩個 IDLE task**。高 prio task 真係 busy 到 IDLE 冇機會跑，會 panic reboot（之前 UI 同步 rebuild >5s 真中過 rst=6）；但 task 只係 `vTaskDelay(...)` 訓住（IDLE 照跑）→ **完全唔會捉**。71.58 分鐘凍結正是這個盲點。
+  - `CONFIG_BOOTLOADER_WDT_ENABLE=y`（9000 ms）只在 bootloader 期間有效。
+  - `main.c` `s_boot_guard` 只係連續早死 3 次入安全模式，唔算運行期 watchdog。
+  - `nc_task` 本身有 `rt->beats`（trampoline 每輪 ++，長 loop 要自己 call `nc_task_beat()`），但 `nc_task.h` 之前寫明「停滯偵測由主機比對 STATUS 的 b 差值；板子唔開計時器、唔開任務」→ **板內沒有 watchdog 消費者**。
+- **放在哪：`sys/task` task manager（所有 loop 都經 trampoline），唔係某個 loop 自己加**：
+  - `nc_task_loop_t` 新 `bool watchdog;`（opt-in；default false）。
+  - `trampoline` 開 loop 前 `if (d->watchdog) esp_task_wdt_add(NULL)`（成功記 `rt->wd_subscribed`）；每輪 top `esp_task_wdt_reset()`（短 fn＋period 的 loop 靠呢度）；loop 完 `esp_task_wdt_delete(NULL)`。
+  - `nc_task_beat()` 已有中央心跳點：如果 `rt->wd_subscribed` → `esp_task_wdt_reset()`（長 for(;;) loop 靠佢餵）。`nc_task_beat()` 在 core-pause 的 `vTaskDelay(10)` 之前 reset → OTA 都不會誤判。
+  - 已開 flag 的 loop：**lvgl_loop、trigger_task、lcd_out（display-only `lcd_only_loop` 與 pixel `lcd_out_loop` 兩份）、decode0、decode1**。冇開：pixel `paint`（合法 layout build 可 11 s+，5 s TWDT 會誤報）、`encode`、`effect`、`push`、ncm、schedule（未逐一證明 <5 s；第二階段可加 per-loop timeout）。
+  - 效果：以上任何 loop 5 秒冇 beat（包括訓住 vTaskDelay）→ IDF TWDT 印 task 名 → panic → 自動 reboot（rst=6）；唔再單靠 idle 被餓死才發現。
+- **上板**：CP build 2,254,432 B、sha256 `0cd34510e44cf1e4661719efa00bab0641842623880d75bee264cbb77e375042`、OTA 44.25s（ota-20261221-203248）→ `fw=811402a7-dirty`、**app=ad4ebd5b**。OTA 後 23s：rst 仍 3（冇誤報）、heap 30451、lv_n 2591→2998（2s）；重做 scan（peers 3，target 17、bound1）、fetch list/details → n3 names 齊。
+- **測試**：新 `test_system_level_task_watchdog_is_owned_by_task_manager`（source gate：flag、trampoline add/delete、beat reset、哪些 loop 有 flag）；`test_lvgl_studio` **24 passed**；host 全過。**未做故意觸發 WDT 的現場測試**（唔想随便令板 reboot）；下次可加 temporary loop 驗。

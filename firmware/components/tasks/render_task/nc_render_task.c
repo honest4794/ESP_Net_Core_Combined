@@ -1546,6 +1546,7 @@ static const nc_task_loop_t s_push_loops[] = {
         .core = NC_TASK_CORE_ANY,
         .layer = 6,
         .period_ms = 0,
+        .watchdog = true,   // display 輸出停 >5s → TWDT reboot（唔係只靠 idle WDT）
     },
 #endif
 };
@@ -1609,6 +1610,7 @@ static const nc_task_loop_t s_lcd_loops[] = {
         .core = NC_TASK_CORE_ANY,
         .layer = 6,
         .period_ms = 0,
+        .watchdog = true,   // display 輸出停 >5s → TWDT reboot（唔係只靠 idle WDT）
     },
 };
 

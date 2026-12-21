@@ -122,6 +122,11 @@ typedef struct {
     int layer;               // 0..NC_TASK_LAYERS-1，小的先啟動
     uint32_t period_ms;      // >0 = 管理器每輪幫你延遲；0 = loop 自己阻塞
     bool run_once;           // 只跑一次（開機自測那種）
+    // 系統級 Task Watchdog（ESP-IDF TWDT，5 s、panic）：true = trampoline 將呢個
+    // OS task 訂閱 TWDT；loop 要定時 call nc_task_beat()（會 esp_task_wdt_reset()）。
+    // 唔好開喺合法阻塞 >5 s 嘅 loop（例如 paint 的 layout build）。
+    // 放喺 task manager 而唔係 UI 自己：所有 loop 都經呢條路，WDT 只有一把。
+    bool watchdog;
     // 房東自己話事嘅開關：回 false = 呢個 loop 唔建立（連棧都唔配置）。
     // NULL = 永遠開。config 管唔到 —— 呢個係固件宣告嘅一部分。
     bool (*enabled)(void);

@@ -3171,10 +3171,10 @@ static const nc_task_loop_t s_nc4_loops[] = {
       // ＋逐檔 PSA SHA-256，3,072 B 會爆（2026-11-29 真機 rst=4）。
       // 重建係 decoder 自己完成（唔另開 task）→ 棧加到 5,120 B。
       .stack = 5120, .prio = NC_PRIO_DECODE, .core = 0, .layer = 1,
-      .enabled = nc4_want_core0 },
+      .enabled = nc4_want_core0, .watchdog = true },
     { .name = "decode1", .fn = nc4_bus_task_entry, .arg = (void *)1,
       .stack = 5120, .prio = NC_PRIO_DECODE, .core = 1, .layer = 1,
-      .enabled = nc4_want_core1 },
+      .enabled = nc4_want_core1, .watchdog = true },
 };
 
 static const nc_task_t s_task_nc4 = {
