@@ -98,12 +98,11 @@
 }
 ```
 
-build 層要開直驅＋相同幾何（`sdkconfig.defaults`；改完 `--fresh`）：
+build 層要開 I80＋相同幾何（`sdkconfig.defaults`；改完 `--fresh`；2026-12-22 起只有直驅版，唔再有 I80_DIRECT 選項）：
 
 ```text
 CONFIG_NETCORE_PIXEL=y
 CONFIG_NETCORE_PIXEL_I80=y
-CONFIG_NETCORE_PIXEL_I80_DIRECT=y
 CONFIG_NETCORE_PIXEL_I80_PINS="1"       # 同 hardware.json data 對上（Kconfig 是 fallback）
 CONFIG_NETCORE_PIXEL_I80_LANES=1
 CONFIG_NETCORE_PIXEL_LEDS=256

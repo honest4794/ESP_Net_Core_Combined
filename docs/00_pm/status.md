@@ -26715,3 +26715,43 @@ records CRC。原本 §7.781 嘅限制不變。
   ② Kconfig `I80_DIRECT` default y（或刪 option 直接只編 direct）；刪 `nc_i80_drv.c`；
   ③ `Matrix`／`Zero` 等 sdkconfig.defaults 開 DIRECT；④ CMake 移除 esp_lcd 依賴；
   ⑤ host `i80_backend_test` 覆 direct／build 對照。
+
+### 7.888 2026-12-22（清走 esp_lcd I80 路：直驅 driver 補 `tx_param`、I80 面板 backend 改行直驅；16×16 pong 轉 I80 直驅真機測）
+
+按 §7.887 追查＋用家「清走然後測試轉驅動」：
+
+**改動（esp_lcd 路完全移除）**
+- **刪 `firmware/components/driver/drv_i80/nc_i80_drv.c`**（340 行 esp_lcd 實作，連
+  `#include esp_lcd_io_i80.h`）；`drv_i80/CMakeLists.txt` 只編 `nc_i80_drv_direct.c`，
+  `PRIV_REQUIRES` 甩 `esp_lcd`。
+- **刪 Kconfig `NETCORE_PIXEL_I80_DIRECT`** 成個 option；6 個 `sdkconfig.defaults` 嘅
+  `CONFIG_NETCORE_PIXEL_I80_DIRECT=y` 刪（Generic-16IO／Generic-NoPSRAM／Generic-PSRAM／
+  SuperMini-16lane／SuperMini-16lane-espnow／Matrix-LED-Textkit）。
+  `nc_cfg_load.c` 刪 esp_lcd 自動補 dummy 腳（`i80_pick_pin`）；`nc_i80_out.c`／
+  `nc_render_task.c`／`nc_cfg_load.c` 嘅 `#if DIRECT` 全部改成直驅分支（無條件）。
+- **`nc_i80_drv_direct.c` 實作 `nc_i80_drv_tx_param(lcd_cmd, params, n)`**（之前 `return false`）：
+  - 等 inflight=0 → 揀空槽 → copy params → `submit_impl(slot, cmd, n)`（cmd phase＋n bytes
+    data phase）→ 等 `slot_done`；`n==0` = 純命令（data phase 關）。
+  - 0-byte 語義：`cmd<0 && bytes==0` 仍＝slot_bytes（LED submit）；`cmd>=0 && bytes==0`
+    ＝ 0 data phase（`submit_impl`／`start_slot_locked` 一齊改）。
+- **`tft_bus_i80.c`**：刪 `#if DIRECT → ESP_ERR_NOT_SUPPORTED` gate；install 改填 direct
+  cfg（`lane_pins` 由 `cfg->data` copy、`lanes=bus_width`、`wr_pin`／`dc_pin`）。
+  → I80 面板 backend 都行直驅（未上真 I80 面板；host 已驗）。
+- host：`i80_backend_test` 22/22；`run_all.sh` 全部通過。
+- build：NceBench rc=0（-4256 B，ELF `esp_lcd_*` 符號 0）、display（ModeTest）rc=0
+  （`tft_bus_i80.c` 有編、`esp_lcd_*` 0）。
+
+**真機「轉驅動」測試（CP-F／GPIO3 16×16／app 038722c3／app fw bbbe2562-dirty）**
+- runtime：`hardware.I80={enable:1,list:[{data:[3],wr:-1,dc:-1,cs:-1,freq:80000000}]}`、
+  RMT 停用；`driver.LED_WS2812.list=[{bus:{type:"i80",index:0},px:256,order:"GRB"}]`；
+  mode `pong16`（256 px／768 B）。
+- `0xF079`：`be=i80`、lanes1、width8、px256、units18632、slots3、chunk_px256、nchunk1、
+  slot_b18632、**submitted=done 2359**、fail0、inflight0、**under0**、pclk 2500000。
+- `0xF06B` slice：16×16 畫面（x=7 中線／左右拍／2×2 波）正確；波位置
+  (4,8)→(2,10)→(9,12)→(8,12)→(3,9) 有動。nce `pub=4560, px=768`；settle 後 ncm
+  `us≈950 µs`、strikes 0、bad 0。
+- ⚠ **boot 一次過超支**：flash→upload→第一次 reboot 後，pong16 喺開機期 tick wall 16–108 ms
+  連續超支 → strike 8/8 → `bad=1`（effect 停咗，snapshot 凍結）。再 reboot（資料 settle）
+  就 us≈1 ms、bad0 正常跑（max_us 157812 但 strikes 0）。RMT 時都見過 boot spike
+  （20–45 ms）但未累到 8；I80 開機 prebuild 期更長 → 有時一次 boot 就 8 連擊。
+  **未修**（可考慮：boot 頭幾秒唔計 strike／NCE 預算放寬／boot 完清 strike）。

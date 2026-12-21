@@ -259,6 +259,12 @@ DMA → D0.. 資料線（只 route 有用途的 lane）→ WS2812
 > （≥0 才 route，唔填 -1 唔影響 LED 模式），唔會像 esp_lcd 那樣缺一就整條唔建立。
 > 面板**未有硬件驗證**（未上板），文件明講。見 status §7.255。
 
+> **2026-12-22 更新**：esp_lcd 路已**完全移除**（`nc_i80_drv.c` 已刪，Kconfig
+> `NETCORE_PIXEL_I80_DIRECT` 已刪；見 status §7.888）。直驅版已補
+> `nc_i80_drv_tx_param(lcd_cmd, params, n)`（cmd phase＋可選 params；n=0 = 純命令），
+> `tft_bus_i80` 面板 backend 都行直驅。以下 2026-11-26 的「直驅唔取代 esp_lcd」表
+> 係當時狀態、已過時（留存歷史）。
+
 用家明確要求：**這個驅動要具備真熒幕（LCD 面板）顯示能力，不要把它異化；兩邊的驅動要
 互相參考、可合成。** 所以：
 

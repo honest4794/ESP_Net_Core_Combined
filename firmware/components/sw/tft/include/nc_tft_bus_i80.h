@@ -4,7 +4,7 @@
 // 同步語義：cmd 用 esp_lcd tx_param（送完才回）；pixels 分 slot_bytes chunk 入 DMA
 // 槽、RAMWR 前導，逐 chunk 等 slot_done（partial flush 25.6 KB → 7 筆 @4 KB）。
 //
-// ⚠ 需要預設 esp_lcd 版 drv_i80；CONFIG_NETCORE_PIXEL_I80_DIRECT（LED lane 直驅）
+// 2026-12-22：esp_lcd 路已移除；drv_i80 直驅版同時支援 panel（tx_param／cmd phase）。
 //   唔支援面板命令相位（install 會回 NOT_SUPPORTED）。
 #pragma once
 

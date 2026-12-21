@@ -142,24 +142,22 @@ esp_err_t nc_tft_bus_i80_install(const nc_tft_bus_i80_cfg_t *cfg,
     if (cfg->wr < 0 || cfg->dc < 0 || cfg->pclk_hz == 0) {
         return ESP_ERR_INVALID_ARG;
     }
-#if CONFIG_NETCORE_PIXEL_I80_DIRECT
-    ESP_LOGE(TAG, "I80 面板 backend 要 esp_lcd 版；CONFIG_NETCORE_PIXEL_I80_DIRECT 唔支援");
-    return ESP_ERR_NOT_SUPPORTED;
-#else
     i80_ctx_t *c = calloc(1, sizeof(*c));
     if (c == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    // 2026-12-22：drv_i80 只剩自家直驅版（esp_lcd 路已移除）。面板要 full bus：
+    // 8/16 條 data lane → lane_pins／lanes；WR／DC／CS 照 cfg 帶入。
     int pins[18];
     for (int i = 0; i < cfg->bus_width; i++) {
         pins[i] = (int)cfg->data[i];
     }
-    pins[cfg->bus_width] = cfg->wr;
-    pins[cfg->bus_width + 1] = cfg->dc;
-
     nc_i80_drv_cfg_t dc;
     memset(&dc, 0, sizeof(dc));
-    dc.pins = pins;
+    dc.lane_pins = pins;
+    dc.lanes = (uint8_t)cfg->bus_width;
+    dc.wr_pin = cfg->wr;
+    dc.dc_pin = cfg->dc;
     dc.cs_pin = cfg->cs;
     dc.cs_active_high = false;
     dc.cmd_bits = 8;
@@ -194,7 +192,6 @@ esp_err_t nc_tft_bus_i80_install(const nc_tft_bus_i80_cfg_t *cfg,
              (unsigned)cfg->bus_width, (unsigned)cfg->pclk_hz,
              (unsigned)dc.slot_bytes, (unsigned)dc.slots);
     return ESP_OK;
-#endif
 }
 
 void nc_tft_bus_i80_uninstall(void *ctx)

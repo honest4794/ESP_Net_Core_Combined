@@ -21,7 +21,7 @@ render_task：DMA 完成還格 → submit → 硬件
 
 | backend 名 | 硬件 | IDF 驅動 | 狀態 |
 |---|---|---|---|
-| `i80` | LCD_CAM 8080（8／16 lane 並行） | `esp_lcd` + `drv_i80` | **已實作**（production） |
+| `i80` | LCD_CAM 8080（8／16 lane 並行） | `drv_i80`（自家直驅 LCD_CAM；2026-12-22 esp_lcd 路已移除） | **已實作**（production） |
 | `spi` | WS2801／APA102（MOSI+SCLK） | `drv_spi`（2026-12-03 由 drv_spi_led 改名） | **已實作**（production） |
 | `rmt` | WS2812／WS2812W／WS2815（單線） | `drv_rmt`（2026-12-03） | **已實作**（上板驗收見 status §7.551） |
 | `parlio` | P4 並行輸出（1–16 data + clk） | `esp_driver_parlio` | **未實作**（後端 adapter + pins 待做） |

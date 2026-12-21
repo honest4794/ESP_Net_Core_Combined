@@ -952,15 +952,15 @@ render_task（公用輸出層；core 由 tasks.json；order 10；環／lane／�
   切換 swap 實測 **246 µs**（原本 rebuild 40–150 ms）。
 - **MSC 預設 0**：`nc4.links[].msc=1` 會把 FAT 交畀 USB host，之後上傳／刪檔全部
   `err_busy`。recovery：`CONFIG_NETCORE_USB_MSC_FORCE_OFF=y` 臨時唔交碟。
-- **I80 有兩個實作、同一個 `nc_i80_drv_*` 契約**（2026-11-26）：`esp_lcd` 版（面板
-  用，要齊 data＋WR＋DC）／**直驅版**（`CONFIG_NETCORE_PIXEL_I80_DIRECT`，只 route
-  真正接燈的 lane，Matrix 只需 GPIO14 一支；`hal/lcd_ll.h`＋AHB GDMA 直接寫 LCD_CAM）。
-  **設計紅線：唔可以把它異化成只for燈**——真熒幕（LCD 面板）能力要保留；直驅已完整
-  LCD 化：`nc_i80_drv_submit_cmd(slot, lcd_cmd, bytes)`（cmd phase＋param phase）、
-  `cmd_bits`、DC 四段電平、CS assert／de-assert；`wr`／`dc`／`cs` **全部可選**
-  （≥0 才 route，唔填 -1 唔影響 LED），唔會像 esp_lcd 缺一就整條 lane 唔建立。
-  面板**未有硬件驗證**（冇面板；cmd／DC 時序要示波器）。見
-  [`pixel-i80-pin-schema.md`](docs/03_notes/pixel-i80-pin-schema.md) §8.4、status §7.255。
+- **I80 只有自家直驅實作**（2026-12-22：esp_lcd 路完全移除；`nc_i80_drv.c` 已刪，
+  `CONFIG_NETCORE_PIXEL_I80_DIRECT` Kconfig 亦刪）：`nc_i80_drv_direct.c` 直接寫
+  LCD_CAM（`hal/lcd_ll.h`＋AHB GDMA），只 route 真正用到的 lane（Matrix 只需 GPIO14
+  一支）。同一個 driver 兼顧 LED lane 同 LCD 面板：`nc_i80_drv_submit_cmd(slot,
+  lcd_cmd, bytes)`、**`nc_i80_drv_tx_param(lcd_cmd, params, n)`**（cmd phase＋可選
+  params，n=0 純命令；sync 等 slot done）、`cmd_bits`、DC 四段電平、CS；`wr`／`dc`／
+  `cs` 全部可選（≥0 才 route）。`tft_bus_i80` 已解 DIRECT gate，面板 backend 都行直驅。
+  面板**仍未上真 I80 面板**（host i80_backend_test 22/22；LED 真機經 I80 已驗，見
+  status §7.888）。見 [`pixel-i80-pin-schema.md`](docs/03_notes/pixel-i80-pin-schema.md) §8.4。
 - 16-bit 高位 byte 用 store（唔用 OR），否則 lane 變暗會殘留。
 - **每一步的歷史（含失敗實驗與數字）見
   [`docs/04_evolution/pixel-evolution.md`](docs/04_evolution/pixel-evolution.md)**；
@@ -1774,3 +1774,5 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 > **2026-12-22 7.886 16×16 NCE 乒乓波 `pong16_effects`**：`modules/effects/pong16_effects/`（WAT→`ncm_build.py`）OUT 768 B（256px×3），extras ball_speed(1..8 def3)/paddle_h(2..8 def4)；2×2 波、0..1／14..15 兩拍每步追、x=7 中線、撞拍 LCG 隨機 vy、出界計分重新發球。板上 px=256、map matrix16、mode pong16 id56、registry [pong16]；slice 讀到中線/拍/波、seq 1200→1409→1471 波位置有變。`SHOWFRAME_PX_MAX` 512→4096。見 §7.886。
 
 > **2026-12-22 7.887 I80 兩條路仍未清**：`drv_i80` 仍 CMake 二選一（DIRECT=y→direct；default n→`nc_i80_drv.c` esp_lcd）。§7.464 決議「完全離開 esp_lcd」只刪咗 lab 0xF030 test；production 兩個實作仍在。Matrix／Zero 板冇 DIRECT=y；Display R2 的 I80 TFT 面板 backend 用 `nc_i80_drv_tx_param`（direct 回 false → NOT_SUPPORTED）→ 屏幕拉返住 esp_lcd。要清：direct 實作 tx_param＋顯示、刪 nc_i80_drv.c、boards 開 DIRECT、CMake 甩 esp_lcd、host test。
+
+> **2026-12-22 7.888 清走 esp_lcd I80 路**：刪 `nc_i80_drv.c`（340 行）＋`NETCORE_PIXEL_I80_DIRECT` Kconfig／6 個 sdkconfig default；CMake 只編 `nc_i80_drv_direct.c`、甩 esp_lcd。直驅補 `nc_i80_drv_tx_param`（等 inflight→空槽 copy→submit cmd+n→等 done；n=0 純命令），`tft_bus_i80` 解 DIRECT gate 填 lane_pins/wr_pin/dc_pin。host i80_backend 22/22＋run_all 過；bench／display build 0 esp_lcd 符號。真機 CP-F：16×16 pong 由 RMT 轉 I80 直驅（data=[3]）成功（be i80、under0、submitted=done、slice 波有動、us~950µs）；注意 boot 期偶爾 8 連超支→bad（reboot 後正常）。

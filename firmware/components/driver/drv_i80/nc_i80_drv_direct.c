@@ -1,8 +1,8 @@
 // nc_i80_drv_direct.c — I80 直接驅動（唔經 esp_lcd）：只 route 真正接燈嘅 lane，
 // WR／DC／未接燈嘅 data 線唔再需要真 GPIO（＝ FastLED 在 S3 用 LCD_CAM 的做法）。
 //
-// 同 nc_i80_drv.c（esp_lcd 版）**同一個介面**（nc_i80_drv.h）；邊個編譯由
-// CONFIG_NETCORE_PIXEL_I80_DIRECT 決定（CMakeLists 二選一）。
+// 2026-12-22：esp_lcd 版（nc_i80_drv.c）已完全移除；drv_i80 只剩呢個自家直驅實作，
+// 同一個 nc_i80_drv.h 介面同時餵 LED lane 同 I80 LCD 面板（tx_param／submit_cmd）。
 //
 // 為什麼得：LCD_CAM 的 i80 模式由 TRM 講「8/16 條 data + WR + DC」，但那是
 // esp_lcd 的 panel IO 封裝要求；直接寫寄存器時，**未用到的 data 線唔 route 就可以**，
@@ -16,12 +16,11 @@
 //         （FIFO 仲可以有 ≤16 word 未出，GDMA EOF 唔等於 wire 出完）
 #include "sdkconfig.h"
 
-#if CONFIG_NETCORE_PIXEL_I80_DIRECT
-
 #include <string.h>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "nc_i80_drv.h"
 
@@ -104,7 +103,9 @@ static bool start_slot_locked(int slot, int cmd, uint32_t bytes)
     if (buf == NULL) {
         return false;
     }
-    if (bytes == 0 || bytes > d->slot_bytes) {
+    // 2026-12-22：bytes==0 而 cmd>=0 = 純命令（無 data phase）。舊時 0 視為 slot_bytes
+    // 係俾 LED submit 用；而家 tx_param 會直接傳 n=0 入嚟。
+    if (bytes > d->slot_bytes) {
         bytes = d->slot_bytes;
     }
     const uint32_t w = d->bus_width;
@@ -485,7 +486,8 @@ static bool submit_impl(int slot, int lcd_cmd, uint32_t bytes)
     if (d->busy[slot] || d->done[slot]) {
         return false;                       // 這一格仲未交回，不可以重用
     }
-    uint32_t len = (bytes == 0) ? d->slot_bytes : bytes;
+    // LED submit()（cmd<0, bytes==0）＝整槽；面板 tx_param cmd-only（cmd>=0, bytes==0）＝0 data phase。
+    uint32_t len = (bytes == 0 && lcd_cmd < 0) ? d->slot_bytes : bytes;
     if (len > d->slot_bytes) {
         return false;
     }
@@ -524,13 +526,53 @@ bool nc_i80_drv_submit_cmd(int slot, int lcd_cmd, size_t bytes)
     return submit_impl(slot, (lcd_cmd < 0) ? -1 : lcd_cmd, (uint32_t)bytes);
 }
 
-// 面板 renderer 的純命令 API：DIRECT 版係 LED lane 波形直驅，冇 esp_lcd tx_param。
-// 要跑面板請用預設（唔開 CONFIG_NETCORE_PIXEL_I80_DIRECT）。
+// 2026-12-22：面板「純命令」：cmd phase＋可選 params（n==0 → 無 data phase），送完才回
+// （同 esp_lcd tx_param 語義）。之前直驅回 false → I80 面板被迫用 esp_lcd 版；
+// 而家直驅一個 driver 同時做 LED lane + I80 LCD 面板。
+// 做法：等哂 inflight 交易交回（caller 通常啱啱 slot_done）→ 揀一個空槽 copy params →
+// submit → 等 slot done。
 bool nc_i80_drv_tx_param(int lcd_cmd, const void *params, size_t n)
 {
-    (void)lcd_cmd;
-    (void)params;
-    (void)n;
+    i80_drv_t *d = &s_i80;
+    if (!d->ready || lcd_cmd < 0 || n > d->slot_bytes) {
+        return false;
+    }
+    if (n > 0 && params == NULL) {
+        return false;
+    }
+    // 等所有 in-flight 交易完成（esp_lcd 的 tx_param 本身都會等）。
+    for (int t = 0; t < 1000 && d->inflight != 0; t++) {
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    if (d->inflight != 0) {
+        ESP_LOGE(TAG, "tx_param 0x%02X：仲有 %u 筆 inflight", lcd_cmd, (unsigned)d->inflight);
+        return false;
+    }
+    int slot = -1;
+    portENTER_CRITICAL(&d->mux);
+    for (int i = 0; i < (int)d->slots; i++) {
+        if (!d->busy[i] && !d->done[i]) {
+            slot = i;
+            break;
+        }
+    }
+    portEXIT_CRITICAL(&d->mux);
+    if (slot < 0) {
+        return false;
+    }
+    if (n > 0) {
+        memcpy(d->tx[slot], params, n);
+    }
+    if (!submit_impl(slot, lcd_cmd, n)) {
+        return false;
+    }
+    for (int t = 0; t < 1000; t++) {
+        if (nc_i80_drv_slot_done(slot)) {
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    ESP_LOGE(TAG, "tx_param 0x%02X timeout（%u B）", lcd_cmd, (unsigned)n);
     return false;
 }
 
@@ -579,4 +621,3 @@ uint32_t  nc_i80_drv_pclk(void) { return 0; }
 uint32_t  nc_i80_drv_underrun(void) { return 0; }
 
 #endif  // SOC_LCD_I80_SUPPORTED
-#endif  // CONFIG_NETCORE_PIXEL_I80_DIRECT

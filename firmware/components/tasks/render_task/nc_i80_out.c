@@ -328,14 +328,9 @@ nc_pixel_backend_t *nc_px_backend_i80(const nc_px_i80_cfg_t *cfg)
     //    GPIO3 在 S3 是 strapping（JTAG signal source），但 boot 之後當 WS2812 資料線
     //    冇問題（LED 的 DIN 是高阻抗輸入）；LED Textkit（GPIO1–5）要用它，所以只准
     //    這一個例外，其餘保留腳照樣擋。
-    //
-    //    DIRECT 版只 route 真正接燈的 lane → 只需要檢查／claim lanes 支；
-    //    esp_lcd 版仍然要 bus_width+2 支（data＋WR＋DC）。
-#if CONFIG_NETCORE_PIXEL_I80_DIRECT
+    //    2026-12-22：esp_lcd 路已移除（drv_i80 直驅版）；只 route 真正用到的 lane 腳，
+    //    wr／dc／cs 有登記（>=0）才檢查／claim。
     const int pin_n = (int)d->lanes;
-#else
-    const int pin_n = (int)d->bus_width + 2;
-#endif
     for (int i = 0; i < pin_n; i++) {
         if (cfg->pins[i] < 0 || cfg->pins[i] > 48) {
             ESP_LOGE(TAG, "I80 腳位第 %d 個 = %d 不是有效 GPIO", i + 1, cfg->pins[i]);
@@ -361,9 +356,8 @@ nc_pixel_backend_t *nc_px_backend_i80(const nc_px_i80_cfg_t *cfg)
             }
         }
     }
-#if CONFIG_NETCORE_PIXEL_I80_DIRECT
     // 「有登記才生效」：wr／dc／cs 三個選填控制腳，>=0 就同 lane 腳一樣要檢查＋claim；
-    // 冇寫（-1）就完全唔理。唔會像 esp_lcd 那樣「缺 wr／dc 就整條 lane 唔建立」。
+    // 冇寫（-1）就完全唔理。
     for (int k = 0; k < 3; k++) {
         const int pin = (k == 0) ? cfg->wr : ((k == 1) ? cfg->dc : cfg->cs);
         if (pin < 0) {
@@ -396,7 +390,6 @@ nc_pixel_backend_t *nc_px_backend_i80(const nc_px_i80_cfg_t *cfg)
             }
         }
     }
-#endif
     for (int i = 0; i < pin_n; i++) {
         const bool is_wr = (i == d->bus_width);
         const bool is_dc = (i == d->bus_width + 1);
@@ -411,7 +404,6 @@ nc_pixel_backend_t *nc_px_backend_i80(const nc_px_i80_cfg_t *cfg)
             }
         }
     }
-#if CONFIG_NETCORE_PIXEL_I80_DIRECT
     // 有登記的控制腳才 claim（冇寫 = 唔用，唔 claim）
     {
         const int pins3[3] = { cfg->wr, cfg->dc, cfg->cs };
@@ -425,12 +417,10 @@ nc_pixel_backend_t *nc_px_backend_i80(const nc_px_i80_cfg_t *cfg)
             }
         }
     }
-#endif
 
     // ② 硬體交給 driver：bus／PCLK／DMA 槽／完成回呼都在那一層。
-#if CONFIG_NETCORE_PIXEL_I80_DIRECT
-    // 直驅：只給 lane_pins（lanes 支）；wr／dc／cs **有登記（>=0）才 route**。
-    // LED lane 模式三個都係 -1（唔寫就唔用）；面板就填幾多生效幾多。
+    // 2026-12-22：只有 drv_i80 直驅版 —— 只給 lane_pins（lanes 支）；wr／dc／cs
+    // 有登記（>=0）才 route。LED lane 模式三個都係 -1；面板就填幾多生效幾多。
     const nc_i80_drv_cfg_t dc = {
         .pins = NULL,
         .lane_pins = cfg->pins,
@@ -440,16 +430,6 @@ nc_pixel_backend_t *nc_px_backend_i80(const nc_px_i80_cfg_t *cfg)
         .cs_pin = cfg->cs,
         .cs_active_high = false,
         .pclk_hz = cc.wave.clk_hz,
-#else
-    // esp_lcd 版：pins[] 已經係 data＋WR＋DC（API 要求齊）；cfg->wr／dc 由 pins 帶入
-    const nc_i80_drv_cfg_t dc = {
-        .pins = cfg->pins,
-        .wr_pin = -1,
-        .dc_pin = -1,
-        .cs_pin = cfg->cs,
-        .cs_active_high = false,
-        .pclk_hz = cc.wave.clk_hz,
-#endif
         .slot_bytes = d->units_chunk * (uint32_t)(d->bus_width / 8),
         .slots = cfg->slots,
         .bus_width = d->bus_width,
