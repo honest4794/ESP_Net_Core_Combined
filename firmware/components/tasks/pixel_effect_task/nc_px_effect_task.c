@@ -246,20 +246,18 @@ static bool pools_alloc(uint32_t total)
     if (total == 0) {
         return false;
     }
-    // 政策：值流細（每塊 ≤48 KB）就放 internal（pair apply 讀得快）；
-    // 大過就 PSRAM。兩個 pool 都要放得落先會用 internal。
+    // 2026-12-21 用家定案：SRAM 太寶貴，效果值流 pool（兩塊 ping-pong）一律 PSRAM；
+    // 唔再按 48 KB 門檻優先 internal。只有 PSRAM 真的要唔到（例如冇 PSRAM 嘅板／
+    // heap 唔夠）才 fallback internal 保命，正常情況兩塊都會在 PSRAM。
     const size_t pool_bytes = (size_t)total * sizeof(uint16_t);
-    const bool want_internal = (pool_bytes <= 49152u);
+    bool all_psram = true;
     for (int i = 0; i < 2; i++) {
-        if (want_internal) {
-            s_pool[i] = (uint16_t *)heap_caps_malloc(pool_bytes,
-                                                     MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-        }
+        s_pool[i] = (uint16_t *)heap_caps_malloc(pool_bytes,
+                                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         if (s_pool[i] == NULL) {
-            s_pool[i] = (uint16_t *)heap_caps_malloc(pool_bytes,
-                                                     MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        }
-        if (s_pool[i] == NULL && !want_internal) {
+            all_psram = false;
+            ESP_LOGW(TAG, "值流 pool[%d] PSRAM %u B 失敗 → fallback internal",
+                     i, (unsigned)pool_bytes);
             s_pool[i] = (uint16_t *)heap_caps_malloc(pool_bytes,
                                                      MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         }
@@ -274,6 +272,8 @@ static bool pools_alloc(uint32_t total)
     s_slot_seq[0] = 0;
     s_slot_seq[1] = 0;
     s_ack = 0;
+    ESP_LOGI(TAG, "值流 pool：%u B ×2（%s）", (unsigned)pool_bytes,
+             all_psram ? "PSRAM" : "fallback internal");
     return true;
 }
 

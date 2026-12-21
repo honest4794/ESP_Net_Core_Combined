@@ -26322,3 +26322,22 @@ records CRC。原本 §7.781 嘅限制不變。
 - **板上**：已 OTA 還原 normal release `sha 8242515b…2748`／1,843,552 B；重新上載
   `.devtmp/board_demo` 後 live `mixed_demo`（0xF06B px64 seq 遞增）；臨時 Bench project
   已刪。未 push。
+
+### 7.871 2026-12-21（用家定案：效果輸出 pool 全部 PSRAM，唔再 SRAM-first）
+
+- **用家決定**：雖然 small pool 放 SRAM 令 layout read 快約 0.62 ms／9600 values，但
+  SRAM 太寶貴；generator/wave algorithm 本身放 PSRAM 冇差別，layout penalty 佔預算
+  約 3%，即使環境因子翻倍至約10%都接受。**全部效果輸出 pool 一律 PSRAM**。
+- **實作**：`pixel_effect_task/nc_px_effect_task.c` `pools_alloc()` 移除 49,152 B
+  internal-first 門檻；兩塊 ping-pong `s_pool[2]` 一律先 `heap_caps_malloc(pool_bytes,
+  MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)`。只有 PSRAM 真的要唔到（例如冇 PSRAM 板／OOM）
+  才 fallback internal，並 `ESP_LOGW`；成功 log `px_effect: 值流 pool：384 B ×2（PSRAM）`。
+  演算法共用嘅 sin/gamma（static）／`s_wave` lookup table 唔係 output pool，今次冇搬；
+  program metadata 原本已 PSRAM-first。
+- **建置／上板**：normal release ModeTest 1,843,712 B (`0x1c2200`，OTA sha
+  `7ce21aee…077da`)；已用 OTA 上板（其間曾用 lvgl_task −1 騰 internal RAM 過
+  `err_end_validate_fail`）。boot log 多次顯示 `值流 pool：384 B ×2（PSRAM）`；
+  `modes={src:1,n:3}`，`effects=3 maps=1 modes=3 list=1`，0xF06B live
+  `mode=mixed_demo px=64 seq` 遞增。上載 demo 途中 WebMaster file API 間歇 400
+  （SD DMA `allocate_dma_buf` 不足／block_too_big）經 reboot＋retry 後六個 demo 檔
+  全部成功，最後用 0xF06D id43 切回 mixed_demo。未 push。
