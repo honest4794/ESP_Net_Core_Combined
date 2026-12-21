@@ -1067,16 +1067,28 @@ size_t nc_render_json(char *out, size_t cap)
         return 0;
     }
     for (int i = 0; i < s_px.nlane; i++) {
+        // 2026-12-21：back-end 自己的診斷（RMT：submitted／done／fail／gap_drop／
+        // busy_drop…）。之前 rmt_json 從來冇人叫 → 0xF079 見唔到 reset-gap 證據。
+        char rmtj[256];
+        const char *rmtjson = "null";
+        if (s_px.lane[i].be->json != NULL) {
+            char raw[220];
+            if (s_px.lane[i].be->json(s_px.lane[i].be, raw, sizeof(raw)) > 0) {
+                (void)snprintf(rmtj, sizeof(rmtj), "{%s", raw);
+                rmtjson = rmtj;
+            }
+        }
         const int k = snprintf(out + n, cap - (size_t)n,
                                "%s{\"be\":\"%s\",\"lanes\":%u,\"width\":%u,\"ring\":\"%s\""
-                               ",\"px\":%lu,\"seq\":%lu,\"fill\":%lu}",
+                               ",\"px\":%lu,\"seq\":%lu,\"fill\":%lu,\"rmt\":%s}",
                                (i > 0) ? "," : "", s_px.lane[i].be->name,
                                (unsigned)s_px.lane[i].be->lanes,
                                (unsigned)s_px.lane[i].be->width,
                                nc_px_ring_name(s_px.lane[i].q),
                                (unsigned long)nc_px_ring_px(s_px.lane[i].q),
                                (unsigned long)s_px.lane[i].last_seq,
-                               (unsigned long)nc_px_ring_fill(s_px.lane[i].q));
+                               (unsigned long)nc_px_ring_fill(s_px.lane[i].q),
+                               rmtjson);
         if (k < 0 || (size_t)k >= cap - (size_t)n) {
             return (size_t)n;
         }

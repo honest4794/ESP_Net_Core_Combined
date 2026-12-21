@@ -4265,6 +4265,34 @@ static void tft_backlight_early_off(const nc_hardware_cfg_t *hw)
     (void)gpio_set_level((gpio_num_t)pin, 0);
 }
 
+// 2026-12-21：CP-F 的 WS2812 用 GPIO3；GPIO3 係 S3 strapping、reset 時 floating。
+// 由 reset 到 RMT 接手前 DIN 浮空 → WS2812 會將雜訊當成 data（開機全屏亂亮／一色），
+// 之後 64 px frame 只覆蓋頭 64 粒，後面就「填滿」咁亮住。同 TFT 背光同一個原則：
+// app_main 最早用 build-time wiring 的 RMT TX 腳拉低，cfg 讀完再用實際 hardware.json 一次。
+static void rmt_tx_data_early_low(const nc_hardware_cfg_t *hw)
+{
+    if (hw == NULL) {
+        return;
+    }
+    for (uint8_t i = 0; i < hw->n_rmt && i < NC_CFG_MAX_RMT; i++) {
+        const nc_rmt_cfg_t *r = &hw->rmt[i];
+        if (!r->enable || r->mode != NC_RMT_MODE_TX || r->gpio < 0 || r->gpio > 48) {
+            continue;
+        }
+        const int pin = r->gpio;
+        (void)gpio_set_level((gpio_num_t)pin, 0);   // 先寫 latch，先唔好開 output
+        const gpio_config_t io = {
+            .pin_bit_mask = (1ULL << pin),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_ENABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        (void)gpio_config(&io);
+        (void)gpio_set_level((gpio_num_t)pin, 0);
+    }
+}
+
 // 開機階段：storage+cfg
 static esp_err_t ph_storage(void)
 {
@@ -4289,6 +4317,7 @@ static esp_err_t ph_storage(void)
         (void)nc_cfg_boot();    // 永遠成功：最差 = 全部用預設
         s_cfg_parse_us = (uint32_t)(esp_timer_get_time() - t0);
         tft_backlight_early_off(nc_cfg_hardware());
+        rmt_tx_data_early_low(nc_cfg_hardware());
     }
     {
         const int64_t t0 = esp_timer_get_time();
@@ -5249,6 +5278,7 @@ void app_main(void)
     // 讀 config 之前先用 build-time wiring 的預設 TFT BL pin 做最早關背光；
     // config load 後 ph_storage 會再用實際 hardware.json 一次（見 helper）。
     tft_backlight_early_off(nc_cfg_defaults_hardware());
+    rmt_tx_data_early_low(nc_cfg_defaults_hardware());
 
     // 只計「真係早死」（panic／中斷 WDT／任務 WDT／WDT／brownout）的 reset。
     // 以前每 boot 都 ++，結果 lab 連環 reboot（OTA、改 config、量測）三次就誤入

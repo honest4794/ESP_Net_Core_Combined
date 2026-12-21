@@ -2314,7 +2314,14 @@ static void content_stop(void)
 // {"err":"big","px":N}。
 static void on_showframe(nc4_ctx_t *ctx, const nc4_frame_t *f)
 {
-    (void)f;                       // 請求冇參數；永遠回最近一幀
+    // 2026-12-21：可選 payload [start:u16][len:u16] → 回 snapshot 的 slice。
+    // 4096 px 整幀 hex 超回覆上限；頭 512 px 的 snapshot 已經足夠診斷。
+    uint32_t slice_start = 0, slice_len = 0;
+    const bool want_slice = (f != NULL && f->len >= 4);
+    if (want_slice) {
+        slice_start = (uint32_t)(f->data[0] | ((uint32_t)f->data[1] << 8));
+        slice_len = (uint32_t)(f->data[2] | ((uint32_t)f->data[3] << 8));
+    }
     if (ctx == NULL || ctx->send == NULL || ctx->decoder == NULL) {
         return;
     }
@@ -2333,23 +2340,45 @@ static void on_showframe(nc4_ctx_t *ctx, const nc4_frame_t *f)
     taskENTER_CRITICAL(&s_content.lock);
     if (!s_content.last_valid || s_content.last == NULL) {
         n = snprintf(js, cap, "{\"err\":\"nodata\"}");
-    } else if (s_content.last_px > SHOWFRAME_PX_MAX) {
-        n = snprintf(js, cap, "{\"err\":\"big\",\"px\":%u}", (unsigned)s_content.last_px);
     } else {
-        const uint32_t px = s_content.last_px;
-        // 預算：前綴 ≤ 40 B ＋ px×8 hex ＋ 2 B 收尾；保守留 80 B 餘量。
-        if (px > (uint32_t)((NC4_REPLY_JSON_MAX - 80u) / 8u)) {
-            n = snprintf(js, cap, "{\"err\":\"big\",\"px\":%u}", (unsigned)px);
+        const uint32_t total = s_content.last_px;
+        const uint32_t have = (total > SHOWFRAME_PX_MAX) ? SHOWFRAME_PX_MAX : total;
+        uint32_t start = 0, px = total;
+        bool ok = true;
+        if (want_slice) {
+            start = slice_start;
+            px = (slice_len > 256u) ? 256u : slice_len;
+            if (start >= have || px == 0) {
+                ok = false;
+            } else if (start + px > have) {
+                px = have - start;
+            }
+        } else if (total > SHOWFRAME_PX_MAX ||
+                   total > (uint32_t)((NC4_REPLY_JSON_MAX - 80u) / 8u)) {
+            ok = false;
+        }
+        if (!ok) {
+            n = snprintf(js, cap, "{\"err\":\"big\",\"px\":%u}", (unsigned)total);
         } else {
             static const char hexd[] = "0123456789abcdef";
-            n = snprintf(js, cap, "{\"px\":%u,\"seq\":%u,\"mode\":\"%s\","
-                         "\"white\":%u,\"apply_us\":%u,\"fallback\":\"%s\",\"hex\":\"",
-                         (unsigned)px, (unsigned)s_content.last_seq, s_content.mode_name,
-                         (unsigned)s_content.white, (unsigned)s_last_apply_us,
-                         s_content.fallback_why);
+            if (want_slice) {
+                n = snprintf(js, cap, "{\"px\":%u,\"start\":%u,\"total\":%u,"
+                             "\"seq\":%u,\"mode\":\"%s\",\"white\":%u,"
+                             "\"apply_us\":%u,\"fallback\":\"%s\",\"hex\":\"",
+                             (unsigned)px, (unsigned)start, (unsigned)total,
+                             (unsigned)s_content.last_seq, s_content.mode_name,
+                             (unsigned)s_content.white, (unsigned)s_last_apply_us,
+                             s_content.fallback_why);
+            } else {
+                n = snprintf(js, cap, "{\"px\":%u,\"seq\":%u,\"mode\":\"%s\","
+                             "\"white\":%u,\"apply_us\":%u,\"fallback\":\"%s\",\"hex\":\"",
+                             (unsigned)px, (unsigned)s_content.last_seq, s_content.mode_name,
+                             (unsigned)s_content.white, (unsigned)s_last_apply_us,
+                             s_content.fallback_why);
+            }
             if (n > 0) {
                 for (uint32_t i = 0; i < px * NC_PX_BPP; i++) {
-                    const uint8_t b = s_content.last[i];
+                    const uint8_t b = s_content.last[start * NC_PX_BPP + i];
                     js[n++] = hexd[b >> 4];
                     js[n++] = hexd[b & 0x0F];
                 }

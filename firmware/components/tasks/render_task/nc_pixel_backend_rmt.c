@@ -20,6 +20,8 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "driver/gpio.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "nc_hw.h"
 #include "nc_render.h"
@@ -285,13 +287,30 @@ nc_pixel_backend_t *nc_px_backend_rmt(const nc_px_rmt_cfg_t *cfg)
     // DMA 由驅動按「一幀幾多 symbol」自動決定（cfg.dma = -1）：
     // 1 px WS2812 = 3 B × 8 = 24 symbols ≤ 48-word RAM → no-DMA（唔佔 GDMA）；
     // 幾百 px 先至值得用 DMA。想強制就喺 driver cfg 寫 0／1。
+    // 2026-12-21：belt-and-braces —— 喺 RMT 接手前先將資料線拉低，並等一個 reset。
+    // boot 時 GPIO3 浮空會令 WS2812 亂收 data（見 main.c rmt_tx_data_early_low）。
+    {
+        const gpio_config_t io = {
+            .pin_bit_mask = (1ULL << cfg->pin),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_ENABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        (void)gpio_set_level((gpio_num_t)cfg->pin, 0);
+        (void)gpio_config(&io);
+        (void)gpio_set_level((gpio_num_t)cfg->pin, 0);
+        (void)gpio_set_direction((gpio_num_t)cfg->pin, GPIO_MODE_OUTPUT);
+        (void)gpio_set_level((gpio_num_t)cfg->pin, 0);
+        esp_rom_delay_us(300);
+    }
     nc_rmt_drv_cfg_t dc = {
         .pin = cfg->pin,
         .resolution_hz = res,
         .slot_bytes = d->nbytes,
         .mem_block_symbols = (uint16_t)CONFIG_NETCORE_PIXEL_RMT_MEM_SYMBOLS,
         .slots = d->slots,
-        .dma = -1,
+        .dma = -1,  // 自動：64px(1536 sym) > 48 → DMA（用家要求一定要 DMA）
         .invert_out = false,
     };
     esp_err_t err = nc_rmt_drv_install(&dc);

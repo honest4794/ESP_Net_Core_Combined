@@ -26630,3 +26630,38 @@ records CRC。原本 §7.781 嘅限制不變。
   要 0xF06F reload 一次先正確；② `nc_mod_select` 換 live 後會 retire／釋放上一個 `.nce`
   WAMR 資源（log「釋放 solid64_effects／WAMR 資源已回收」）→ 再轉返已 released 的 .nce
   select 唔到，live 留原狀；一個 boot 內只能順序轉一次，reboot 會重 load 3 個 module 回 solid64。
+
+### 7.885 2026-12-22（RMT DMA「64px 之後其餘填滿」＝ping-pong 啱啱填滿嘅 EOF edge；MEM_SYMBOLS 2000 修好；I80 同類檢查；開機時間計算）
+
+- 用家現象：px=64 `nce_solid64` 時**頭 64 粒亮，之後其餘 4032 粒全亮（一色）**。
+- 診斷：`gap_drop=0`、`submitted=done`、GPIO3 idle 讀數 low → 唔係 gap／reset 計時；
+  no-DMA 會被用家拒（「一定要 DMA」）。
+- **根因（IDF 6.1.1 `rmt_tx.c`）**：RMT DMA 用 ping-pong **ring** link list。一幀 symbols
+  啱啱填滿 ping-pong 半邊時 `encode_state = COMPLETE|MEM_FULL` → `rmt_tx_mark_eof()`
+  唔即場寫，只記 `need_eof_mark` 等 DMA eof 中斷回呼補、然後先斷 link。
+  64 px = 1536 symbols；`MEM_SYMBOLS=1024` → ping-pong 512 → **1536=3×512** 正中 edge
+  → 若嗰條回呼路斷唔到 ring，DMA 圍住同一 192 B buffer 一直重送 → 64 px 資料一路 shift
+  → 其餘 4032 粒被填滿。（4096 px = 98304 = 96×1024 亦同一 edge。）
+- **修**：`CONFIG_NETCORE_PIXEL_RMT_MEM_SYMBOLS` 1024 → **2000**（ping-pong 1000；
+  1536 % 1000 ≠ 0、98304 % 1000 = 304）→ 最後一發 encode 有 space → `rmt_tx_mark_eof`
+  inline 寫 + 即場斷 link；**DMA 保留（dma:1）**。Kconfig default 亦改 2000（加註）。
+- 真機（app 40a36e94，fw 343deb15-dirty，dma:1，submitted=done 893，gap_drop 0）：
+  black4096 清黑 → slice `00000000`；轉 nce_solid64（px=64）→ 頭 64 `0c22c800`，
+  **用家確認其餘 4032 粒保持黑、冇再填滿** ✅
+- 同上：GPIO3 早低（main.c `rmt_tx_data_early_low`＋CP-F wiring 加 RMT gpio3）＋ backend
+  clamp 300 µs；`nc_render_json` 加 backend `rmt` 診斷（submitted/done/fail/gap_drop/
+  busy_drop）；0xF06B 加可選 slice payload `[start:u16][len:u16]`（頭 512 snapshot，
+  4096 除錯用）。
+- **I80 同類檢查**：兩條 I80 路（esp_lcd `nc_i80_drv.c`＝本 build 用；direct =
+  `nc_i80_drv_direct.c`）都係 **singly linked GDMA**（`mark_final =
+  GDMA_FINAL_LINK_TO_NULL`、每次 tx 重新 mount、長度= buffer bytes），完成靠
+  LCD_CAM TRANS_DONE；**冇 RMT 嗰種 ping-pong/encoder ring、冇 is_mem_full 延後 EOF**
+  → 唔會「同一 buffer 不停重複」。
+- **開機時間（reset → 第一條值流，最新 64px MEM2000 boot）**：boot stages **5.93 s**
+  （B01 8.76｜B02 1288.01｜B03 .57｜B04 1.95｜B05 1.09｜B06 24.62｜B07 1.56｜
+  B08 925.00｜B09 .39｜B10 3124.45｜B11 1.96 ms）→ NCE mailbox/reload 至 9.25 s →
+  開機預建 5 modes 4.91 s（flash reset 後 cache 空）→ cache write 0.41 s →
+  選中 15.07 s → plan gen=1 **15.50 s**。早前 64px 3-mode boot：boot 5.08 s + 5.9 s = 11.0 s。
+  近 6 次 boot stage 總和 4.9–12.5 s（B02 0.57–7.09、B08 .31–5.70、B10 .06–5.63）。
+  ⇒ 主要成本：B10 channels 3.1 s、B02 storage+cfg 1.29 s、reload 3.36 s、
+  開機預建 4.91 s（cold cache）、cache write .41 s。

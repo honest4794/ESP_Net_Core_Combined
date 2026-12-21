@@ -499,10 +499,18 @@ menu "esp_Net-Core"
     config NETCORE_PIXEL_RMT_MEM_SYMBOLS
         int "RMT DMA／記憶體緩衝（symbol 數）"
         depends on NETCORE_PIXEL_RMT
-        default 1024
+        default 2000
         range 48 8192
         help
-            4 B／symbol；1024 = 4 KB（DMA 之下分兩個 ping-pong 節點）。
+            4 B／symbol；2000 = 8 KB（DMA 之下分兩個 ping-pong 節點，每邊 1000）。
             越大中斷越少、越多 internal RAM；no-DMA 之下受硬件 48-word 區塊限制。
+
+            2026-12-21：唔用 1024。IDF 6.1.1 的 RMT DMA 係 ping-pong ring；一幀 symbols
+            啱啱填滿 ping-pong 半邊（例：64 px = 1536 symbols、1024/2=512、1536=3×512）
+            時 encode_state = COMPLETE|MEM_FULL → EOF marker 延後到 DMA eof 中斷回呼才寫；
+            嗰條路若斷唔到 DMA link ring，DMA 會圍住同一個 buffer 不斷重送（64 px 資料
+            一路 shift → 其餘 4032 粒被填滿）。2000 → ping-pong 1000：1536 % 1000 ≠ 0、
+            98304(4096px) % 1000 ≠ 0 → 最後 encode 有空間，EOF marker inline 寫入 +
+            即場斷 link，唔行嗰條 edge。改 px／MEM 前請再確認 frame symbols 唔整除。
 
 endmenu
