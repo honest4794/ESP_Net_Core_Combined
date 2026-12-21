@@ -447,6 +447,10 @@ static void ncm_effect_load(void)
         return;
     }
     nc_mod_scan_effects(sc);
+    // 同 ncm_load_tasks() 一樣要先 merge：merge_cfg 對 .nce 只補 prio（唔寫 tasks.json，
+    // 亦唔改 level／affinity）。冇呢步 e->prio=0 → nc_mod_load_cfg() 的 prio<1 檢查
+    // 會拒絕每一個 .nce（6065c6af 加租約 prio 後，effect 路徑冇跟住 merge）。
+    nc_mod_merge_cfg(sc);
     const int n = nc_mod_load_all(sc);
     for (int i = 0; i < sc->count; i++) {
         const nc_mod_entry_t *e = &sc->entries[i];

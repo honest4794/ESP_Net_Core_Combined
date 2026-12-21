@@ -66,6 +66,7 @@
 #include "nc_prio.h"
 #include "nc_px_asset.h"
 #include "nc_px_effect_hook.h"   // mode params → 效果（2026-12-03）
+#include "nc_px_nce.h"          // .nce 值流信箱大小（ncm 載入後 0→N 要重掃 layout）
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
 #include "nc_px_registry.h"
@@ -123,6 +124,9 @@ static void effect_registry_write(void)
 static uint32_t s_px_tree_fp;
 static bool     s_px_tree_fp_ok;
 static uint32_t s_px_fp_check_ms;
+// ncm 效果器（effect loop）會喺開機 scan 之後才 nc_px_nce_init()：信箱 0→N B
+// 代表 layout 的 nv 由 skip_prog 變有值 → paint 要自動 reload 重建 plan。
+static uint32_t s_nce_bytes_seen;
 
 static uint32_t px_fnv_str(uint32_t h, const char *s)
 {
@@ -1859,6 +1863,21 @@ static void content_loop(void *arg)
         if (nc_content_take_reload()) {
             (void)content_reload();
         }
+        // `.nce` 值流信箱由 ncm 效果器（另一個 task、effect loop 開頭）初始化：
+        // 開機時 paint 先 scan／build（mailbox 0 → nce nv=0 → skip_prog → no job）；
+        // ncm 成功載入 .nce 之後 mailbox 0→N。呢個 0→N 就係「NCE 可用」訊號 →
+        // 自動 reload 一次，layout 先會用 mailbox 的實際 bytes 做 nv。
+        // 冇呢步：每次開機都要人手 0xF06F，否則 NCE 永遠 fallback/黑。
+        {
+            const uint32_t nce_bytes = nc_px_nce_bytes();
+            if (nce_bytes != s_nce_bytes_seen) {
+                ESP_LOGI(TAG, "NCE 值流信箱 %u → %u B → reload",
+                         (unsigned)s_nce_bytes_seen, (unsigned)nce_bytes);
+                s_nce_bytes_seen = nce_bytes;
+                (void)content_reload();
+                continue;
+            }
+        }
         // 統一快取自動失效（Task C 保險線）：每 ~1s 對一次 pixel 樹指紋；
         // 有變就由唯一 writer（本任務）自動 reload，唔使等 0xF06F 或 FAT 事件。
         {
@@ -2254,6 +2273,7 @@ static esp_err_t content_start(const nc_task_res_view_t *res, int nres)
     if (s_plan_mtx == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    s_nce_bytes_seen = nc_px_nce_bytes();
     content_state_reset();
     content_start_pipeline();
     // 永遠回 ESP_OK：載入失敗已經 fallback（填黑），唔好因為內容問題令 boot 失敗。

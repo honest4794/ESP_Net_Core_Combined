@@ -1002,3 +1002,25 @@ def test_task_json_watchdog_field_overrides_loop_default():
             if t["watchdog"] is False:
                 n_false += 1
     assert n_false > 0
+
+
+def test_nce_effect_auto_load_prio_and_mailbox_reload_are_wired():
+    """2026-12-21 NCE 修尾：效果器 load 前要 merge_cfg（否則 e->prio=0 → 全部 .nce
+    被 nc_mod_load_cfg 的 prio<1 檢查拒收 → loaded=0），paint 見到 mailbox 0→N 要
+    自動 reload layout（否則開機 layout 用 nv=0 skip_prog → 永遠 fallback）。"""
+    repo = Path(__file__).resolve().parents[3]
+    boot = (repo / "modules" / "lab" / "components" / "test_ncm_action" /
+            "nc_ncm_boot.c").read_text(encoding="utf-8")
+    fn = boot[boot.index("static void ncm_effect_load(void)"):]
+    fn = fn[:fn.index("// 效果器每圈叫")]
+    assert "nc_mod_merge_cfg(sc);" in fn
+    assert fn.index("nc_mod_merge_cfg(sc);") < fn.index("nc_mod_load_all(sc)")
+
+    paint = (repo / "firmware" / "components" / "tasks" / "pixel_paint_task" /
+             "nc_px_paint_task.c").read_text(encoding="utf-8")
+    assert '#include "nc_px_nce.h"' in paint
+    assert "static uint32_t s_nce_bytes_seen;" in paint
+    assert "if (nce_bytes != s_nce_bytes_seen) {" in paint
+    assert "s_nce_bytes_seen = nc_px_nce_bytes();" in paint
+    loop = paint[paint.index("static void content_loop(void *arg)"):]
+    assert loop.index("nce_bytes != s_nce_bytes_seen") < loop.index("nc_content_take_request(&req)")

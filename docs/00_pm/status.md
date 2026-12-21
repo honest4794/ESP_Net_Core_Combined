@@ -26495,3 +26495,53 @@ records CRC。原本 §7.781 嘅限制不變。
 - **註解**：`nc_cfg_types.h`、`nc_task.h`、`nc_task.c` 的「跟 loop 預設」字樣全部改「NORMAL/EFFECT 預設 false；SYSTEM 仍 source」。
 - **測試**：`test_lvgl_studio` 26（加全 tasks.json 欄位＋default false 檢查）；host 全過。
 - **上板（default false 版）**：CP OTA **2,254,848 B**、sha256 `460408b23d3ab6732928c9298142c5c71c28c77d57fe7db3306d03ecbfa6c5a0`、44.12 s、ota-20261221-205937 → **fw=514c330d-dirty**、**app=5f5e3c53**。boot 後 `/config/tasks.json` 四個條目：lvgl_task/render_task `watchdog:true`，自動補寫嘅 trigger_task/schedule_task **`watchdog:false`**（新 append 格式生效）。重做 scan → peers3、target17、bound1；fetch list/details n3；up36s lv_n 3089、errors0。
+
+### 7.880 2026-12-21（NCE 修尾：effect load prio＋mailbox 0→N 自動 reload；no-display tests bench 真機開機直出 NCE 效果）
+
+- **背景**：§7.872–§7.873 留低兩件事：NCM 自動載入 `.nce` 後 crash（未 root-cause）、
+  registry 的 `.nce` schema 未能在開機路徑實讀（isolated NCETEST 只係手動 load/tick）。
+- **根因 1（`載入 0`）**：`6065c6af` 令 `nc_mod_load_all()` 用 `nc_mod_load_cfg(..., e->prio)`，
+  `load_ex_full()` 檢查 `prio < 1` → `ESP_ERR_INVALID_ARG`。`ncm_load_tasks()` 有
+  `nc_mod_merge_cfg(sc)`，但 `ncm_effect_load()` 冇 → fresh scan 的 effect entry
+  `e->prio==0` → 3 個 `.nce` 全部被拒（log `ncm 效果插件（.nce）：掃到 3（bad=0）、載入 0`）。
+  **修**：`ncm_effect_load()` scan 完先 `nc_mod_merge_cfg(sc)`（effect 分支只補 prio：
+  唔寫 tasks.json、唔改 level／affinity）再 `nc_mod_load_all(sc)`。
+- **根因 2（自動 reload）**：paint 的 `on_start`／content_start 早過 effect loop 的 NCM
+  load：`nc_px_nce_bytes()==0` → `.nce` aprog `nv=0` → `skip_prog` → `njobs=0` → fallback。
+  effect loop 之後 `nc_px_nce_init(192)` 令 mailbox 0→192，但冇人叫 layout 重建 →
+  要人手 `0xF06F` reload 先得。**修**：paint loop 監 `nc_px_nce_bytes()` 對
+  `s_nce_bytes_seen`（content_start 初始化）；一變就 log `NCE 值流信箱 0 → 192 B → reload`
+  並 `content_reload()`（queued）→ 重建 layout 用真 mailbox bytes 做 nv。
+- **真機（no-display tests bench）**：
+  - temp project `ESP32-S3-Control-Panel-F-NceBench`（唔入 git、驗完刪）：
+    clone ModeTest pixel/content；`--tests --tests-ids=0,3,4 --no-wifi --no-doctor`；
+    idf v6.1.1（macOS）；image **1,078,400 B**／sha256 `285e5d00…2d22b`；
+    `fw=29ce62ab-dirty`、**app=89d46fab**（raw esptool app 0x20000＋otadata 0xf000，
+    watchdog reset）。tests ModeTest（display）OTA 後曾見 h_int=23／FAT free=0，
+    所以 bench 用 no-display（h_int≈146 KB、FAT 正常）。
+  - 上載 `/pixel/effects/{solid64,bar64,checker64}_effects.nce`（649／618／629 B）、
+    map led64、mode 51 `nce_solid64`（params pixel_n 192、r12 g34 b200）、registry list 1 → reboot。
+  - boot log：`ncm … 掃描 3 → 載入 3`；`px.nce 值流信箱 192 B ×2`；
+    `px_paint: NCE 值流信箱 0 → 192 B → reload` → `build: mode=nce_solid64 nentry=1 px=64`
+    → `layout：px=64 jobs=1 runs=1 aprog=1 skipped=0` → `px_effect: plan gen=1：1 條值流（192 值）`。
+  - `0xF06B`：`px=64, mode=nce_solid64, seq` 遞增，hex `0c22c8…` ×64 = (12,34,200)，
+    同 mode params 一致；`status nce={pub:13442,px:192}`；`ncm live=solid64_effects frames=13442
+    modules ok=1 bad=0 strikes=0`。
+  - Registry `/cache/effect_registry.ncst` **8,512 B**（NCRED 32＋payload 8,480）：
+    counts `{effects:3, value_generators:7, assets:3}`；assets = solid64（9 params: 6 std＋r/g/b）、
+    bar64（8: width/level）、checker64（8: cell/level）→ `.nce` 自述 schema 已入 registry
+    （host `ncbin.parse` kind=effect_registry valid）。
+  - 上輪 §7.872 的 `cached_vals` line448／`nc_px_name_dict_load` abort：no-display bench
+    多次開機、reload **冇再現**。tests ModeTest（display）OTA 後則見 h_int=23、storage
+    free=0、wl_flash 讀失敗洪水 ＝ 內存耗盡；可能係之前 crash 的來源（未完全證實）。
+- **新 tests**：`test_lvgl_studio.py::test_nce_effect_auto_load_prio_and_mailbox_reload_are_wired`
+  （source gate：按序 merge_cfg→load_all；paint 有 include、seen 變數、loop 檢查）。
+  host **46/46**、WebMaster **422 passed／1 skipped**、test_lvgl_studio **27 passed**。
+- **未解／留意**：
+  - reload 期間（layout build＋cache write）effect tick wall 超 16 ms budget → 多次
+    `solid64_effects 超支 … strike n/8`（最高 5/8，之後 reset，冇停用）；wall 被 flash stall 拉長。
+  - 曾一次慢上傳 timeout 期間連續 reload 兩次 `skips prog=1` → fallback；之後 `0xF06F`
+    一次即成功（同一 mailbox 192）。上傳完成後 reload 全部成功；未能穩定重現，未 root cause。
+- **收尾**：驗完重建 CP-F default release（2,254,848 B／sha256 `ca673041…c07e`／
+  **app=a5dfc15a**／fw=29ce62ab-dirty）→ WebMaster OTA 44.69 s → display en=1、
+  page=launcher、pages=8、errors=0、draws=21、fail=0。temp bench project 已刪。
