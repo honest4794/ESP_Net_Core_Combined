@@ -1,8 +1,9 @@
 # NCM 引擎：模組化程式碼的執行載體
 
 > **用途**：講清楚 NCM 引擎**專責做什麼**。
-> **狀態**：載入／驗證／arena／attach／tick／預算都已實作；**執行引擎（WAMR）未接**，
-> 所以現階段模組「登記得到、跑不到」。
+> **狀態（2026-12-21）**：載入／驗證／arena／attach／tick／預算都已實作；WAMR（wasm）
+> 已接（ABI v2），`.nct` 依 tasks.json 嘅 level／affinity／prio 由 Task manager
+> 10 ms loop 真正 tick。只喺 `NC_ENABLE_TESTS`（S3）build；release 唔編。詳見 status §7.852。
 > **相關**：[naming.md](naming.md) §5（術語）、[ncm-loader.md](ncm-loader.md)（容器格式與 manifest）、
 > [ncm-contract.md](ncm-contract.md)（模組 ABI 與記憶體邊界）、[task-lifecycle.md](task-lifecycle.md)
 

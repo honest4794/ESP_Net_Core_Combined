@@ -192,7 +192,7 @@
 | 路由 | `system.json` 表、`0x1105` 查表、轉寄出口、跨核 fwd queue | 環狀拓撲未擋；forward-only route 未支援 |
 | 通道 | CDC（PUSH，實測 kick 42 µs）、UART（PUSH，driver 未開）、ESP-NOW（測試版） | TCP／WS／UDP 只在 P4；UART 等腳位 |
 | 初次開機 | 完整（provisioned／fmt_pending／fw_hash／degraded） | 冇「保留 user_data」機制 |
-| `.nct` / `.nce` | 掃描、驗證、manifest、attach | WAMR 執行引擎未接（`loops=[]`） |
+| `.nct` / `.nce` | 掃描、驗證、manifest、arena、WAMR ABI v2 open、attach、region buffer | S3 tests build 可用；`.nct` 已按 tasks.json 級別跑（10 ms loop），release 唔編；`.nct` OUT 未有跨 task consumer |
 
 ---
 

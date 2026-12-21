@@ -2,7 +2,8 @@
 
 > **用途**：回答「我要怎麼**做**這個機制」—— 不是選哪個格式，而是自己動手時要寫哪幾段、檔案長什麼樣、失敗時會怎樣。
 > **對象**：要動手寫 `nc_mod_*` 的人。
-> **狀態**：容器、驗證、arena、attach、tick、預算**已實作**；執行引擎（WAMR）未接。
+> **狀態（2026-12-21）**：容器、驗證、arena、attach、tick、預算**已實作**；S3 tests build
+> 嘅 WAMR wasm interpreter（ABI v2）已接，`.nct` 可依 tasks.json 真正 tick。release 唔編。
 > **先讀**：[ncm-engine.md](ncm-engine.md) —— 引擎是什麼、不是什麼、名詞怎麼用。這份只講格式與流程。
 > **格式標準**：[ncm-format.md](ncm-format.md) —— 位元組佈局、magic、驗證規則、錯誤碼（本節 §3 是摘要）。
 > **相關**：[effect-language.md](effect-language.md)（為什麼選 wasm）· [buffer-manager.md](buffer-manager.md)（記憶體從哪來）· [extension-architecture.md](extension-architecture.md)（Component 與帳本）
