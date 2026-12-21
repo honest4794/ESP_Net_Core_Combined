@@ -18,7 +18,11 @@ function isNcBinPath(path) {
 }
 
 async function fetchNcbin(path) {
-  const r = await fetch(`/api/ncbin?path=${encodeURIComponent(path)}`);
+  // no-store：呢個 viewer 係診斷用，唔好俾瀏覽器 HTTP cache 留住舊 parse 結果
+  // （例如之前 effect_registry.ncst 被當 UI page records 嘅回應）。
+  const r = await fetch(
+    `/api/ncbin?path=${encodeURIComponent(path)}&_=${Date.now()}`,
+    { cache: "no-store" });
   if (!r.ok) {
     let msg = `${r.status}`;
     try { const j = await r.json(); msg = JSON.stringify(j.detail ?? j); } catch (_) { /* */ }
@@ -40,6 +44,79 @@ function _ncBinIssues(list, cls) {
     ul.appendChild(li);
   }
   return ul;
+}
+
+// ── Effect capability registry：types＋參數 schema 專用版面 ─────────────
+// c.registry = NCRED payload 解出嚟嘅 JSON；唔用通用 records 表（records 嘅
+// value_text 太長、混在一起睇唔清楚）。
+function _ncBinParamTable(params) {
+  const wrap = _el("div", "ncm-tablewrap");
+  const t = _el("table", "ncm-kv ncm-records");
+  const hr = _el("tr");
+  for (const h of ["參數 key", "type", "min", "max", "default", "必須"]) {
+    hr.appendChild(_el("th", "", h));
+  }
+  t.appendChild(hr);
+  for (const p of params || []) {
+    const tr = _el("tr");
+    tr.appendChild(_el("td", "mono", p.key ?? "—"));
+    tr.appendChild(_el("td", "", p.type ?? "—"));
+    tr.appendChild(_el("td", "mono", p.min ?? "—"));
+    tr.appendChild(_el("td", "mono", p.max ?? "—"));
+    tr.appendChild(_el("td", "mono",
+      p.default === undefined ? "—" : String(p.default)));
+    tr.appendChild(_el("td", "", p.required ? "是" : "否"));
+    t.appendChild(tr);
+  }
+  wrap.appendChild(t);
+  return wrap;
+}
+
+function _ncBinRegistryCard(item, kind) {
+  const card = _el("details");
+  card.open = true;
+  const tail = kind === "effect"
+    ? `${item.source || "?"} → ${item.output || "?"}`
+    : `${item.result || "u12"} · value generator`;
+  card.appendChild(_el("summary", "mono", `${item.name || "?"} · ${tail}`));
+  if (item.description) {
+    card.appendChild(_el("p", "ncm-desc", item.description));
+  }
+  const ps = item.params || [];
+  if (ps.length) {
+    card.appendChild(_ncBinParamTable(ps));
+  } else {
+    card.appendChild(_el("p", "ncm-desc", "冇參數"));
+  }
+  return card;
+}
+
+function _ncBinRenderEffectRegistry(box, c) {
+  const doc = c.registry || {};
+  const effects = doc.effects || [];
+  const gens = doc.value_generators || [];
+  box.appendChild(_el("p", "ncm-desc",
+    "Capability registry：靜態註冊表，列出 firmware 實作嘅 types 同每個要輸入嘅參數 schema；唔係已載入資產，亦唔係 live values。"));
+  const counts = _el("div", "ncm-head");
+  counts.appendChild(_ncBinBadge(`效果 types：${effects.length}`, "ok"));
+  counts.appendChild(_ncBinBadge(`數值產生器 types：${gens.length}`, "ok"));
+  counts.appendChild(_ncBinBadge(
+    `NCRED ver ${c.header?.ver ?? "?"}・payload ${c.header?.payload_len ?? c.file?.size ?? "?"} B`));
+  box.appendChild(counts);
+
+  box.appendChild(_el("div", "ncm-label", `效果（Effect types）· ${effects.length} 個`));
+  box.appendChild(_el("p", "ncm-desc",
+    "效果 = 最終輸出者；下面 params 係效果自身嘅輸入。default 可省略，required=正常運作要明寫。source=builtin_c 係內建 C engine descriptor。"));
+  for (const e of effects) {
+    box.appendChild(_ncBinRegistryCard(e, "effect"));
+  }
+
+  box.appendChild(_el("div", "ncm-label", `數值產生器（Value generators）· ${gens.length} 個`));
+  box.appendChild(_el("p", "ncm-desc",
+    "數值產生器 = program[].type 用嘅算法，輸出一個 12-bit 值；唔係效果。"));
+  for (const g of gens) {
+    box.appendChild(_ncBinRegistryCard(g, "generator"));
+  }
 }
 
 function ideRenderNcbin(c) {
@@ -85,9 +162,6 @@ function ideRenderNcbin(c) {
   } else if (c.kind === "ncred") {
     box.appendChild(_el("p", "ncm-desc",
       "UI registry 表示快取：page metadata（id／title／category／order…）嘅 compiled representation；來源係 /ui/pages 嘅 JSON。"));
-  } else if (c.kind === "effect_registry") {
-    box.appendChild(_el("p", "ncm-desc",
-      "Effect capability registry（NCRED buffer）：靜態列出已實作嘅效果類型同數值產生器，連每個嘅參數 schema（key／type／min／max／default／required）；唔係載入咗嘅效果資產。"));
   } else if (c.kind === "ncsched") {
     box.appendChild(_el("p", "ncm-desc",
       "schedule 排程快取：/schedule.json 嘅二進位版本（item 表＋已 pack 嘅完整 NC4 幀）；來源 JSON 改咗就重建。"));
@@ -102,6 +176,11 @@ function ideRenderNcbin(c) {
   if (warns.length) {
     box.appendChild(_el("div", "ncm-label", `注意（${warns.length}）`));
     box.appendChild(_ncBinIssues(warns, "warn"));
+  }
+
+  if (c.kind === "effect_registry") {
+    _ncBinRenderEffectRegistry(box, c);
+    return;
   }
 
   // ── 信封 ──

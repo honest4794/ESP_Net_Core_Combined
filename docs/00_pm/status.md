@@ -26042,3 +26042,19 @@ records CRC。原本 §7.781 嘅限制不變。
   errors=[]`，records `wave/solid/ramp/keep/math_now/square_wave_now/pulse_wave/pulse/starter`。
   WebMaster server 已重啟載入新 code，`/api/info` connected COM11。全 WebMaster suite
   415 passed／1 unrelated fail（test_lvgl_studio simulator wiring）。未 push。
+
+### 7.860 2026-12-21（WebMaster effect registry 專用版面；ncbin fetch no-store 防舊解析 cache）
+
+- **用家仍然見到**舊 UI registry page 表（24 筆 page／`"version": 1, "type":`…）→ 雖然 live
+  `/api/ncbin` 已回 `kind=effect_registry, valid=True, errors=[]`，但 browser 可能用咗舊頁／
+  舊 HTTP cache response。`fetchNcbin()` 加 timestamp query＋`cache:"no-store"`；
+  `index.html` script cache-bust 升到 `20261221a3`。
+- **專用版面**：`86-ncbin.js` 新增 `_ncBinRenderEffectRegistry()`（唔再用通用 records 表）：
+  - 頂部兩個 badge：效果 types 3／數值產生器 types 6＋NCRED ver/payload 長度；
+  - 效果區每個 effect 一張 expanded `<details>`卡（name · source→output、描述、參數表）；
+  - value_generator 區每個 generator 一張卡（name · result、描述、參數表）；
+  - 參數表欄：參數 key／type／min／max／default／必須（required=是/否）。
+  - kind=effect_registry 早 return，唔顯示通用信封／records 表。
+- **驗證**：`node --check 86-ncbin.js` OK；live served JS 11,339 B 有 `_ncBinRenderEffectRegistry`，
+  live `/api/ncbin` 仍回 3 effect＋6 generator valid true。Python parser 無再改。
+  需要 browser refresh 載入新 static JS（硬 refresh 一次最穩）。未 push。
