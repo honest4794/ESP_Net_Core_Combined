@@ -624,6 +624,25 @@ def _parse_ncred(data: bytes) -> dict[str, Any]:
     out["payload_crc_ok"] = _crc32(body) == pcrc
     if not out["payload_crc_ok"]:
         out["errors"].append("payload CRC 唔對")
+    # NCRED 係通用 cache envelope：UI registry payload 係 u16 ver + count + 220 B
+    # records；effect capability registry 嘅 payload 係 JSON。舊 parser 只認前者，
+    # 會將 JSON 頭兩個 byte 當 u16 ver／count（例如 5068 B 被當 8224 個 page）。
+    # 用 payload 類型分流，仍然靠 magic＋CRC 驗證。
+    stripped = body.lstrip()
+    if stripped.startswith(b"{"):
+        try:
+            doc = json.loads(stripped.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            doc = None
+        if isinstance(doc, dict) and doc.get("type") == "effect_capability_registry":
+            return _parse_effect_registry_ncred(out, doc)
+        if not isinstance(doc, dict) and b'"effect_capability_registry"' in stripped[:512]:
+            out["kind"] = "effect_registry"
+            out["identity"] = "效果 capability registry（NCRED buffer）"
+            out["rebuildable"] = True
+            out["errors"].append("effect registry JSON payload 壞")
+            out["valid"] = False
+            return out
     if len(body) < 4:
         out["errors"].append("UI payload 太短（少過 4 B）")
         out["valid"] = not out["errors"]
@@ -658,6 +677,73 @@ def _parse_ncred(data: bytes) -> dict[str, Any]:
             "icon": _cstr(icon),
             "accent": _cstr(accent),
         })
+    out["valid"] = not out["errors"]
+    return out
+
+
+def _ncbin_param_text(p: dict[str, Any]) -> str:
+    s = f"{p.get('key', '?')}:{p.get('type', '?')} {p.get('min', '?')}..{p.get('max', '?')}"
+    if p.get("required"):
+        s += " REQUIRED"
+    if "default" in p:
+        s += f" default={p['default']}"
+    return s
+
+
+def _parse_effect_registry_ncred(out: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+    """NCRED ver 1，payload = effect_capability_registry JSON（唔係 UI pages）。"""
+    out["kind"] = "effect_registry"
+    out["identity"] = "效果 capability registry（NCRED buffer；靜態 types＋參數 schema）"
+    out["rebuildable"] = True
+    effects = doc.get("effects") if isinstance(doc.get("effects"), list) else []
+    gens = doc.get("value_generators") if isinstance(doc.get("value_generators"), list) else []
+    records: list[dict[str, Any]] = []
+    for e in effects:
+        if not isinstance(e, dict):
+            continue
+        ps = e.get("params") if isinstance(e.get("params"), list) else []
+        records.append({
+            "n": len(records) + 1,
+            "type_name": "effect",
+            "key": str(e.get("name", "")),
+            "name": str(e.get("name", "")),
+            "unit": "effect type",
+            "len": len(ps),
+            "value_text": "; ".join(_ncbin_param_text(p) for p in ps if isinstance(p, dict)),
+            "desc": str(e.get("description", "")),
+            "source": e.get("source"),
+            "output": e.get("output"),
+            "params": ps,
+        })
+    for g in gens:
+        if not isinstance(g, dict):
+            continue
+        ps = g.get("params") if isinstance(g.get("params"), list) else []
+        records.append({
+            "n": len(records) + 1,
+            "type_name": "value_generator",
+            "key": str(g.get("name", "")),
+            "name": str(g.get("name", "")),
+            "unit": "value generator",
+            "len": len(ps),
+            "value_text": "; ".join(_ncbin_param_text(p) for p in ps if isinstance(p, dict)),
+            "desc": str(g.get("description", "")),
+            "result": g.get("result"),
+            "params": ps,
+        })
+    counts = doc.get("counts") if isinstance(doc.get("counts"), dict) else {}
+    if counts.get("effects") != len(effects) or counts.get("value_generators") != len(gens):
+        out["errors"].append(
+            f"counts 唔夾：effects {counts.get('effects')} vs {len(effects)}；"
+            f"value_generators {counts.get('value_generators')} vs {len(gens)}")
+    out["header"].update({
+        "registry_version": doc.get("version"),
+        "registry_type": doc.get("type"),
+        "counts": counts,
+        "count": len(records),
+    })
+    out["registry"] = doc
+    out["records"] = records
     out["valid"] = not out["errors"]
     return out
 

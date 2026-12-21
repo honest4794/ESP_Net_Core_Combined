@@ -420,3 +420,7 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
   payload_crc、hdr_crc；之後係 UTF-8 JSON payload）。有 CRC、`.bak`、atomic tmp→rename；
   payload 不變唔重寫。舊 raw JSON `/cache/effect_registry.json` 已退役並喺開機清走
   （`remove`＋`forget_file`）。板上 5,100 B = 32 + 5,068，header/payload CRC 都對。
+- **WebMaster**：`/api/ncbin?path=/cache/effect_registry.ncst` 會先驗 NCRED header/CRC，
+  再以 payload `"type":"effect_capability_registry"` 分流去 `kind="effect_registry"`；
+  顯示 3 筆 effect＋6 筆 value_generator（每筆 `value_text` 列 `key:type min..max default` /
+  `REQUIRED`），唔會再當成 UI registry 的 220 B page record 去 parse。

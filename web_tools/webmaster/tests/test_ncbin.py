@@ -1,3 +1,4 @@
+import json
 import struct
 import sys
 import zlib
@@ -455,6 +456,58 @@ def test_ncred_bad_hdr_and_payload_crc():
     r2 = ncbin.parse(bytes(bad_pay), "/cache/ui_registry.ncst")
     assert r2["valid"] is False and r2["payload_crc_ok"] is False
     assert any("payload CRC" in e for e in r2["errors"])
+
+
+def _build_effect_registry_ncred():
+    doc = {
+        "version": 1,
+        "type": "effect_capability_registry",
+        "counts": {"effects": 1, "value_generators": 1},
+        "effects": [{
+            "name": "wave", "source": "builtin_c", "output": "buffer",
+            "params": [
+                {"key": "gain", "type": "u8", "min": 0, "max": 255,
+                 "default": 60, "required": False},
+            ],
+        }],
+        "value_generators": [{
+            "name": "math_now", "result": "u12",
+            "params": [
+                {"key": "end_Time", "type": "u16", "min": 1, "max": 65535,
+                 "required": True},
+            ],
+        }],
+    }
+    payload = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+    pre = struct.pack("<8sHBBIIII", b"NCRED\0\0\0", 1, 0, 0,
+                      0, 0, len(payload), _crc(payload))
+    return pre + struct.pack("<I", _crc(pre)) + payload
+
+
+def test_effect_registry_ncred():
+    r = ncbin.parse(_build_effect_registry_ncred(), "/cache/effect_registry.ncst")
+    assert r["magic"] == "NCRED"
+    assert r["kind"] == "effect_registry"
+    assert r["valid"] is True, r["errors"]
+    assert r["rebuildable"] is True
+    assert r["hdr_crc_ok"] is True and r["payload_crc_ok"] is True
+    assert r["header"]["ver"] == 1
+    assert r["header"]["registry_version"] == 1
+    assert r["header"]["counts"] == {"effects": 1, "value_generators": 1}
+    assert [(x["type_name"], x["key"]) for x in r["records"]] == [
+        ("effect", "wave"), ("value_generator", "math_now")]
+    assert "gain:u8 0..255 default=60" in r["records"][0]["value_text"]
+    assert "REQUIRED" in r["records"][1]["value_text"]
+    assert r["stats"]["by_type"] == {"effect": 1, "value_generator": 1}
+
+
+def test_effect_registry_bad_crc():
+    blob = bytearray(_build_effect_registry_ncred())
+    blob[-1] ^= 0xFF
+    r = ncbin.parse(bytes(blob), "/cache/effect_registry.ncst")
+    assert r["kind"] == "effect_registry"
+    assert r["valid"] is False and r["payload_crc_ok"] is False
+    assert any("payload CRC" in e for e in r["errors"])
 
 
 # ── NCSCHED（排程快取，/cache/schedule.ncst）──────────────────

@@ -85,6 +85,9 @@ function ideRenderNcbin(c) {
   } else if (c.kind === "ncred") {
     box.appendChild(_el("p", "ncm-desc",
       "UI registry 表示快取：page metadata（id／title／category／order…）嘅 compiled representation；來源係 /ui/pages 嘅 JSON。"));
+  } else if (c.kind === "effect_registry") {
+    box.appendChild(_el("p", "ncm-desc",
+      "Effect capability registry（NCRED buffer）：靜態列出已實作嘅效果類型同數值產生器，連每個嘅參數 schema（key／type／min／max／default／required）；唔係載入咗嘅效果資產。"));
   } else if (c.kind === "ncsched") {
     box.appendChild(_el("p", "ncm-desc",
       "schedule 排程快取：/schedule.json 嘅二進位版本（item 表＋已 pack 嘅完整 NC4 幀）；來源 JSON 改咗就重建。"));

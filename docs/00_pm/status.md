@@ -26024,3 +26024,21 @@ records CRC。原本 §7.781 嘅限制不變。
   effect_registry.ncst` 回 5,100 B：magic `NCRED\0\0\0`、version 1／codec 0、payload_len 5068、
   header CRC 同 payload CRC32 驗證都對，payload parse 到 counts `{effects:3,value_generators:6}`；
   manifest 22 項有 `.ncst`、冇舊 `.json`。未 push。
+
+### 7.859 2026-12-21（WebMaster 認得 NCRED 的 effect_registry payload；修 UI payload 假錯）
+
+- **用家報錯**：WebMaster 開 `/cache/effect_registry.ncst` → 「錯誤（2）UI payload
+  長度 5068 B ≠ 4 + 8224×220 = 1809284 B／第 24 筆 page 被截斷」。
+- **原因**：`web_tools/webmaster/ncbin.py` 將所有 NCRED magic 當 UI registry（u16 ver＋
+  count＋220 B page records）；我哋個 effect registry payload 係 JSON（頭兩 byte `{`＋
+  `\n` = count 8224），所以被錯解。
+- **修正**：NCRED header/CRC 驗完之後，payload 以 `{` 開頭且 `"type"`＝
+  `effect_capability_registry` → 新 `_parse_effect_registry_ncred()` 解 JSON，回
+  `kind="effect_registry"`、header counts、9 筆 records（3 effect＋6 value_generator，
+  每筆 value_text 列 param schema）；payload CRC 壞但仍見 marker 都認得 kind 並報 CRC。
+  UI `86-ncbin.js` 加說明（index cache-bust 20261221a1）。
+- **驗證**：`tests/test_ncbin.py` 加 effect registry valid／CRC 壞 case → 34 passed；
+  live `/api/ncbin?path=/cache/effect_registry.ncst` 回 `kind=effect_registry, valid=True,
+  errors=[]`，records `wave/solid/ramp/keep/math_now/square_wave_now/pulse_wave/pulse/starter`。
+  WebMaster server 已重啟載入新 code，`/api/info` connected COM11。全 WebMaster suite
+  415 passed／1 unrelated fail（test_lvgl_studio simulator wiring）。未 push。
