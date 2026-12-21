@@ -26103,3 +26103,22 @@ records CRC。原本 §7.781 嘅限制不變。
   `/api/ncbin effect_registry.ncst` valid，counts `{effects:3,value_generators:7}`，
   records 含 tri_now（params value_text 有 `F:u16 0..65535 REQUIRED`／`end_Time` required）。
   未 push。
+
+### 7.863 2026-12-21（板上示範：在 `/pixel/effects/effects.json` 註冊 `tri_demo` 值流效果）
+
+- 用家見到 registry 有 `wave`／`solid`／`ramp` 三個 builtin_c→buffer，問為何有預設；
+  **其實唔係 effects.json 的預設資料**（嗰個檔原本 `effects: []`），而係
+  `components/effects/pixel_effects` 舊 `nc_px_engine` registry 的 3 個 C descriptor；
+  現行 production pipeline 冇 call `nc_pixel_effects_register()`（legacy unwired）。
+  用家指示暫時唔移除，先測試 `tri_now` 在 effects.json 怎樣用。
+- **已寫入板上 `/data/pixel/effects/effects.json`**（486 B，原檔 copy 在
+  `.devtmp/effects_before_tri.json`）：`effects[0] = {"id":101,"name":"tri_demo","pixel_n":64,
+  "program":[{"type":"tri_now","F":10,"l_max":4095,"l_lim":0,"phi":0,"end_Time":256}],
+  "step":1,"spacing":0,"offset":0,"speed":1,"reverse":false}`。
+  `effects.json` 只註冊**效果 instance（value-stream effect）**；`tri_now` 係 firmware 已
+  內建嘅 **value generator type**，唔係在 effects.json 定義 type（要寫在 program[].type）。
+- **板上驗證**：PUT 後 auto-confirm；log `pixel 樹有變 → 自動 reload`、`pixel 樹：effects=1
+  maps=0 modes=0 list=0`；`registry auto_play=0`。因 maps=0/modes=0，reload 走 fallback
+  「每幀填黑」，即係只完成 effects.json 註冊、未加 mode 所以未播出。下一步才加 mode/map／
+  registry list 令佢真的被選中（CP-F mock paint 路徑之前有 bug，先唔自動加免得 boot loop）。
+- 未 push（docs 這節將與上一個 firmware commit 分開 commit）。
