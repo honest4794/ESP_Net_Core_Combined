@@ -4554,7 +4554,7 @@ static uint32_t wave_buffer_ns(uint16_t *dst, uint32_t px, uint32_t frames)
 
 static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame_t *f)
 {
-    static char j[1280];
+    static char j[2048];
     uint16_t px = 960;
     if (f->len >= 2) {
         px = (uint16_t)(f->data[0] | ((uint16_t)f->data[1] << 8));
@@ -4678,6 +4678,7 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
     uint32_t valw_sram = 0, valw_ps = 0, pair_sram = 0, pair_ps = 0;
     uint32_t wave_sram = 0, wave_ps = 0, prog_sram = 0, prog_ps = 0;
     uint32_t layout_sram = 0, layout_ps = 0;
+    uint32_t gen_s[7] = {0}, gen_p[7] = {0};
     {
         nc_pixel_effects_register();
         const uint32_t n = (uint32_t)px;
@@ -4693,6 +4694,26 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
             memset(v_ps, 0, (size_t)n * sizeof(uint16_t));
             valw_sram = prog_buffer_ns(&s_bpp.job[0].prog, v_sram, n, frames);
             valw_ps = prog_buffer_ns(&s_bpp.job[0].prog, v_ps, n, frames);
+            // 逐個數值產生器：同一個 output n=9600，buffer 放 SRAM vs PSRAM。
+            // 順序同 val_ns 相同：keep, math_now, square_wave_now, tri_now,
+            // pulse_wave, pulse, starter（prog_fill_asset 各自 compile 一次）。
+            const uint8_t gtypes[7] = {
+                NC_PX_SEG_KEEP, NC_PX_SEG_MATH_NOW, NC_PX_SEG_SQUARE_WAVE_NOW,
+                NC_PX_SEG_TRI_NOW, NC_PX_SEG_PULSE_WAVE, NC_PX_SEG_PULSE,
+                NC_PX_SEG_STARTER,
+            };
+            for (int gi = 0; gi < 7; gi++) {
+                nc_px_prog_t gp;
+                prog_fill_asset(&s_bpa, gtypes[gi]);
+                if (nc_px_engine_program_compile(&s_bpa, &gp) == ESP_OK) {
+                    gen_s[gi] = prog_buffer_ns(&gp, v_sram, n, frames);
+                    gen_p[gi] = prog_buffer_ns(&gp, v_ps, n, frames);
+                    nc_px_engine_program_free(&gp);
+                }
+                // 7 個 generator ×2 buffer ×3 repeat ×30 frames 可能超過 5 s task WDT；
+                // 每個 type 之間讓一次（唔計時）畀 idle task 餵狗。
+                vTaskDelay(pdMS_TO_TICKS(1));
+            }
             if (dst12 != NULL) {
                 pair_sram = pair_buffer_ns(&s_bpp.job[0], v_sram, n, dst12, frames);
                 pair_ps = pair_buffer_ns(&s_bpp.job[0], v_ps, n, dst12, frames);
@@ -4766,6 +4787,8 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
                    "\"plan_us\":%u,\"frame_ns\":%u,\"sram\":%d,\"per_led\":%d,"
                    "\"canvas\":%d,\"pair12_ns\":%u,\"conv_ns\":%u,\"dither_ns\":%u,"
                    "\"valw_sram_ns\":%u,\"valw_ps_ns\":%u,"
+                   "\"genbuf_s\":[%u,%u,%u,%u,%u,%u,%u],"
+                   "\"genbuf_p\":[%u,%u,%u,%u,%u,%u,%u],"
                    "\"pair_sram_ns\":%u,\"pair_ps_ns\":%u,"
                    "\"layout_sram_ns\":%u,\"layout_ps_ns\":%u,"
                    "\"wave_sram_ns\":%u,\"wave_ps_ns\":%u,"
@@ -4775,8 +4798,14 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
                    (unsigned)v_pw, (unsigned)v_pu, (unsigned)v_st,
                    (unsigned)plan_us, (unsigned)frame_us, sram, per_led ? 1 : 0,
                    canvas_kind, (unsigned)pair12_ns, (unsigned)conv_ns, (unsigned)dither_ns,
-                   (unsigned)valw_sram, (unsigned)valw_ps, (unsigned)pair_sram,
-                   (unsigned)pair_ps, (unsigned)layout_sram, (unsigned)layout_ps,
+                   (unsigned)valw_sram, (unsigned)valw_ps,
+                   (unsigned)gen_s[0], (unsigned)gen_s[1], (unsigned)gen_s[2],
+                   (unsigned)gen_s[3], (unsigned)gen_s[4], (unsigned)gen_s[5],
+                   (unsigned)gen_s[6], (unsigned)gen_p[0], (unsigned)gen_p[1],
+                   (unsigned)gen_p[2], (unsigned)gen_p[3], (unsigned)gen_p[4],
+                   (unsigned)gen_p[5], (unsigned)gen_p[6],
+                   (unsigned)pair_sram, (unsigned)pair_ps,
+                   (unsigned)layout_sram, (unsigned)layout_ps,
                    (unsigned)wave_sram, (unsigned)wave_ps,
                    (unsigned)prog_sram, (unsigned)prog_ps);
     reply_json(ctx, NC4_CMD_HUB_RSP, j);

@@ -26288,3 +26288,37 @@ records CRC。原本 §7.781 嘅限制不變。
   之後已 OTA 還原 normal release ModeTest sha `8242515b…2748`／1,843,552 B 並重新
   上載 `.devtmp/board_demo`（effects=3 maps=1 modes=3 list=1，live mixed_demo，
   0xF06B px64 seq 遞增）。臨時 Bench project 已刪。未 push。
+
+### 7.870 2026-12-21（補測全部 7 個 value generator：algorithm／output buffer SRAM vs PSRAM）
+
+- **用家追問**：只見到 buffer 結構測試，未見逐個數值產生器 algorithm 的比較。
+  上節 `valw_*` 只係 math_now；今次補齊全部 7 個 generator。
+- **新增 0xF064 fields**：`genbuf_s[7]`／`genbuf_p[7]`，順序＝
+  `[keep, math_now, square, tri_now, pulse_wave, pulse, starter]`；每個 type 用
+  `prog_fill_asset()`＋`nc_px_engine_program_compile()`，呼叫
+  `nc_px_engine_program_levels()` 寫 9600 個 12-bit values（frames30，3 次取 min），
+  只換 output buffer（SRAM vs PSRAM）；純 generator 成本 `val_ns` 同 run 讀出。
+- **實測（3 次 command，S3 240MHz，no-display Bench tests）**：
+
+  | generator | 純 `val_ns`（ns/value） | 9600 values SRAM（ms） | PSRAM（ms） | 差 |
+  |---|---|---:|---:|---:|---|
+  | keep | 257 | 2.8175 | 2.8175 | +0.000% |
+  | math_now | 462 | 4.7898 | 4.7898 | +0.000% |
+  | square_wave_now | 471 | 4.8704 | 4.8703 | −0.001% |
+  | tri_now | 540 | 5.5198 | 5.5197 | −0.002% |
+  | pulse_wave | 479 | 4.9511 | 4.9509 | −0.004% |
+  | pulse | 301 | 3.2041 | 3.2041 | +0.000% |
+  | starter | 249 | 2.7372 | 2.7372 | +0.000% |
+
+  - 最大絕對差只有 **223 ns**（≈0.004%），小過噪音；全部 SRAM vs PSRAM 實質一樣。
+  - 純算法成本排序：`starter` 249 < `keep` 257 < `pulse` 301 < `math_now` 462 ≈
+    `square`471 ≈ `pulse_wave`479 < `tri_now`540 ns/value。
+  - 所以 generator algorithm **唔會因 output buffer 喺 PSRAM 而變慢**；algorithm 本身
+    成本係主要部分。上節 layout read path 嘅 PSRAM +0.62ms 仍然存在（讀 pool）。
+- **踩到 WDT**：7 type × 2 buffer × 3 repeat × 30 frames 令 0xF064 單次 handler ~8.6s；
+  `CONFIG_ESP_TASK_WDT_TIMEOUT_S=5` → task watchdog panic reset（WebMaster 見 timeout，
+  之後 uptime reset）。修正：每個 generator type 完之後 `vTaskDelay(1)`（唔計時，餵狗）；
+  之後 px9600 全部 3 次成功（wall ~8.6s），數字穩定。tests build `--tests --tests-ids=0,3`.
+- **板上**：已 OTA 還原 normal release `sha 8242515b…2748`／1,843,552 B；重新上載
+  `.devtmp/board_demo` 後 live `mixed_demo`（0xF06B px64 seq 遞增）；臨時 Bench project
+  已刪。未 push。
