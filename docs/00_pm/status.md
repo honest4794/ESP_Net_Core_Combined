@@ -26472,7 +26472,7 @@ records CRC。原本 §7.781 嘅限制不變。
 ### 7.878 2026-12-21（`tasks.json` 加 `"watchdog"`：每 task 可覆寫 Task WDT 登記策略）
 
 - **用家**：將 watchdog 登記做成「核心任務」分類策略；在任務表加一個參數，讓用家自己改（主要係 task manager 下的 NORMAL 任務）。
-- **新參數**：`tasks.json` task 條目可選 `"watchdog": true|false`（optional；**唔寫 = 跟 loop firmware 預設 `.watchdog`**）。
+- **新參數**：`tasks.json` task 條目可選 `"watchdog": true|false`（§7.879 改：**唔寫 = 預設 false**）。
   - `true` = 該 task **所有** enabled loop 訂閱 ESP Task WDT（5s、panic；同 §7.876 同一條路）
   - `false` = 該 task 全部 loop 唔訂閱（即使 firmware default 開）
   - 只影響 NORMAL／EFFECT 租戶（同 level/aff/prio 一樣）；**SYSTEM 任務（nc4/trigger）唔讀 tasks.json，仍跟 firmware source 預設**。task-level 一粒 flag 套落該 task 全部 loop。
@@ -26485,3 +26485,13 @@ records CRC。原本 §7.781 嘅限制不變。
   - serial boot log：`tm: cfg render_task task level=4 affinity=(0,1) prio=6 watchdog=1 config`、`cfg lvgl_task ... watchdog=1 config`、`cfg nc4 core ... watchdog=def`、`cfg trigger_task ... watchdog=def`、`cfg schedule_task ... watchdog=def config`。→ config 真係套用；`/config/tasks.json` 讀返有 `watchdog:true`。
   - 重做 scan → peers1 bound1 target17、fetch list/details n3。
   - `test_lvgl_studio` **26**；host 全過；WebMaster **421 passed／1 skipped**。
+
+### 7.879 2026-12-21（watchdog 參數全覆蓋：所有 tasks.json 預設 false；自動補寫都有）
+
+- **用家**：新生成嘅條目同舊有文件都要加這參數，**預設 false**。
+- **語義定案**：正常／effect 租戶：`tasks.json` 冇寫 `watchdog` → **預設 false（唔監）**，唔再繼承 loop firmware `.watchdog`。SYSTEM 任務仍然唔讀 tasks.json（level/aff/prio/watchdog 都係 firmware source 預設）。`prepare_loops`：`rt->watchdog = cfg_seen ? cfg : (SYSTEM ? d->watchdog : false)`。
+- **全覆蓋**：`ports/project/*/*/data/config/tasks.json` 25 個 + `modules/lab/sync_lab/config/tasks-16x600.json` 合共 **26 files / 63 task entries** 全部加 `"watchdog"` bool；61 個 false、2 個 true（CP `lvgl_task`、`render_task` 仍為核心任務），**0 missing**。
+- **新補寫**：`append_missing_to_cfg()` 生成條目改為 `...,"prio": %u,"watchdog": false}`（`char obj[160]` 夠用，最長 112 B）；之後 runtime 自動補嘅任務都會顯示此欄。
+- **註解**：`nc_cfg_types.h`、`nc_task.h`、`nc_task.c` 的「跟 loop 預設」字樣全部改「NORMAL/EFFECT 預設 false；SYSTEM 仍 source」。
+- **測試**：`test_lvgl_studio` 26（加全 tasks.json 欄位＋default false 檢查）；host 全過。
+- **上板（default false 版）**：CP OTA **2,254,848 B**、sha256 `460408b23d3ab6732928c9298142c5c71c28c77d57fe7db3306d03ecbfa6c5a0`、44.12 s、ota-20261221-205937 → **fw=514c330d-dirty**、**app=5f5e3c53**。boot 後 `/config/tasks.json` 四個條目：lvgl_task/render_task `watchdog:true`，自動補寫嘅 trigger_task/schedule_task **`watchdog:false`**（新 append 格式生效）。重做 scan → peers3、target17、bound1；fetch list/details n3；up36s lv_n 3089、errors0。

@@ -13,10 +13,10 @@
   ],
   "tasks": [
     {
-      "name": "render_task","level": 4,"affinity": [0,1],"prio": 6
+      "name": "render_task","level": 4,"affinity": [0,1],"prio": 6,"watchdog": false
     },
     {
-      "name": "pixel_encode_task","level": 4,"affinity": [0,1],"prio": 6
+      "name": "pixel_encode_task","level": 4,"affinity": [0,1],"prio": 6,"watchdog": false
     }
   ]
 }

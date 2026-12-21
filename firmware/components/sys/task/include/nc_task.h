@@ -125,8 +125,9 @@ typedef struct {
     // 系統級 Task Watchdog（ESP-IDF TWDT，5 s、panic）的 **firmware 預設**：
     // true = trampoline 將呢個 OS task 訂閱 TWDT；loop 要定時 call nc_task_beat()
     // （會 esp_task_wdt_reset()）。唔好開喺合法阻塞 >5 s 嘅 loop（例如 paint 的
-    // layout build）。NORMAL 任務的 tasks.json 條目可以寫 `"watchdog": true|false`
-    // 覆蓋呢個預設（task 層級，套用該 task 全部 loop；唔寫=跟呢度）。
+    // layout build）。NORMAL/EFFECT 任務的 tasks.json 條目可以寫 `"watchdog": true|false`
+    // 覆蓋呢個預設（task 層級，套用該 task 全部 loop；唔寫 = 預設 false → 唔監）。
+    // SYSTEM 任務唔讀 tasks.json，仍用呢個 firmware 預設。
     // 放喺 task manager 而唔係 UI 自己：所有 loop 都經呢條路，WDT 只有一把。
     bool watchdog;
     // 房東自己話事嘅開關：回 false = 呢個 loop 唔建立（連棧都唔配置）。

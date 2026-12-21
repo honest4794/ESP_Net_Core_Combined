@@ -981,8 +981,24 @@ def test_task_json_watchdog_field_overrides_loop_default():
     assert "bool   has_watchdog;" in cfg_types and "bool   watchdog;" in cfg_types
     assert 'item(it, "watchdog")' in cfg_load
     assert "s->cfg_watchdog_seen = t->has_watchdog;" in task_c
-    assert "rt->watchdog = s->cfg_watchdog_seen ? s->cfg_watchdog : d->watchdog;" in task_c
+    assert "rt->watchdog = s->cfg_watchdog_seen" in task_c
+    assert "NC_TASK_SYSTEM ? d->watchdog : false" in task_c
     assert "if (rt->watchdog) {" in tloop
+    assert '\\"watchdog\\": false' in task_c       # append_missing_to_cfg new entry
     tj = (repo / "ports" / "project" / "S3" / "ESP32-S3-Control-Panel-F" /
           "data" / "config" / "tasks.json").read_text(encoding="utf-8")
     assert '"watchdog": true' in tj
+
+    # Every task entry in every project tasks.json now carries the bool, default false
+    # (except the two CP core flags explicitly true).
+    import json as _json
+    files = list((repo / "ports" / "project").glob("*/*/data/config/tasks.json"))
+    assert len(files) >= 20
+    n_false = 0
+    for fp in files:
+        d = _json.loads(fp.read_text(encoding="utf-8"))
+        for t in d.get("tasks", []):
+            assert isinstance(t.get("watchdog"), bool), (fp, t.get("name"))
+            if t["watchdog"] is False:
+                n_false += 1
+    assert n_false > 0

@@ -247,7 +247,7 @@ ports/
 | `driver.json` | driver 層 | **build 時**嵌入；**runtime B02 讀 FAT**（`apply_devices()`，最高權威；只有 LED 段生效） | 缺檔／壞檔 → 回 build-time 預設；冇 LED 段 → render 用 Kconfig |
 | `system.json` | 系統層（main） | **硬體起來之後**（分配要看實際硬體） | 只啟動硬體實際支援的通道 |
 | `network.json` | 網路層 | ETH/WiFi 起來前 | 用內建 IP 或 DHCP |
-| `tasks.json` | 任務管理器 | 任務登記前 | level／affinity；`prio`（1–6，可選）覆寫 loop 宣告值；`level=-1`=停用；`watchdog`（bool，可選）覆寫該 task 的 Task WDT 預設（唔寫=跟 loop 預設） |
+| `tasks.json` | 任務管理器 | 任務登記前 | level／affinity；`prio`（1–6，可選）覆寫 loop 宣告值；`level=-1`=停用；`watchdog`（bool，可選、預設 false）覆寫該 task 的 Task WDT 預設（唔寫=false） |
 | `resources.json` | ncm / 資源表 | 掃描之後、載入之前 | 用固件預設（空表） |
 | `pixel/`（目錄） | ncm | 掃描 `pixel/effects/` | 不啟用效果 |
 

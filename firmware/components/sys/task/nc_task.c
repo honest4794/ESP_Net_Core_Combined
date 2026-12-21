@@ -576,7 +576,7 @@ static void load_cfg(void)
             s->cfg_aff[0] = t->aff[0] ? 1 : 0;
             s->cfg_aff[1] = t->aff[1] ? 1 : 0;
             s->cfg_prio = t->has_prio ? (int)t->prio : -1;
-            // watchdog 係 optional：冇寫 = 跟 loop 的固件預設（d->watchdog）。
+            // watchdog 係 optional：NORMAL/EFFECT 冇寫 = 預設 false；SYSTEM 唔讀 tasks.json。
             s->cfg_watchdog_seen = t->has_watchdog;
             s->cfg_watchdog = t->watchdog;
         }
@@ -688,7 +688,7 @@ static void append_missing_to_cfg(void)
         // key 之間冇空格、scalar array `[a,b]`、閉合 brace 4 空格。
         snprintf(obj, sizeof(obj),
                  "{\n      \"name\": \"%s\",\"level\": %d,\"affinity\": [%d,%d],"
-                 "\"prio\": %u\n    }",
+                 "\"prio\": %u,\"watchdog\": false\n    }",
                  s->name, level, a0, a1, prio);
         if (nc_cfg_append_obj("tasks", "tasks", obj)) {
             s->cfg_listed = true;
@@ -802,9 +802,12 @@ static void prepare_loops(tm_slot_t *s)
         rt->kind = (uint8_t)s->def->kind;   // 優先級治理用
         rt->enabled = true;
         rt->prio_override = (s->cfg_prio >= 0) ? s->cfg_prio : -1;
-        // watchdog 有效值：tasks.json 有寫就跟它（對 NORMAL 任務），否則跟 loop
-        // 的固件預設。SYSTEM 任務 load_cfg 唔讀 config（seen=false）→ 照源頭。
-        rt->watchdog = s->cfg_watchdog_seen ? s->cfg_watchdog : d->watchdog;
+        // watchdog 有效值：NORMAL/EFFECT tasks.json 有寫就跟它；冇寫 = 預設 false
+        // （2026-12-21 用家：預設 false）。SYSTEM 任務唔讀 tasks.json（seen=false）
+        // → 仍跟 loop firmware 預設（source .watchdog）。
+        rt->watchdog = s->cfg_watchdog_seen
+                           ? s->cfg_watchdog
+                           : (s->def->kind == NC_TASK_SYSTEM ? d->watchdog : false);
         // 完全照宣告，但核數才是硬體事實：藍圖／config 都只是「要求」。
         // 收斂在這裡（而不是在每個 xTaskCreatePinnedToCore），單核板上寫 core1
         // 只會得到一行警告，唔會在 FreeRTOS 裡 assert → reboot loop。
