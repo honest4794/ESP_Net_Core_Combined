@@ -26225,3 +26225,28 @@ records CRC。原本 §7.781 嘅限制不變。
   prototype：program 已有 7 scalar generators + 1 builtin_c RGB segment；未把 wave segment
   加入 static registry 的 value_generators（registry 的 `effects.wave` 仍有 gain/breath/wave
   schema）。未 push。
+
+### 7.868 2026-12-21（驗證：同一 program 混合 generators + builtin_c wave，並驗 output）
+
+- **用家問**：而家可唔可以將產生器同效果混合（同一 effect program），要驗證輸出。
+- **板上設定**：`effects.json` 加 `mixed_demo`（id103, `pixel_n:192`, spacing4 step1 speed1）：
+  - `tri_now`（F10/l_max4095/l_lim0/phi0，`end_Time:48`）
+  - `wave`（gain255/breath_ms400/wave_ms300，`end_Time:96`）
+  - `math_now`（F16/l_max4095/l_lim0/phi0，`end_Time:144`）
+  `/pixel/modes/mixed_demo.json` id43 mapping led64 → write rgb；registry list mixed_demo。
+- **成功載入**：`effects=3 maps=1 modes=3 list=1`；因為 reload 保留當時 mode，先用 0xF06D
+  `<id43:u16 LE>` 排隊切換，0xF06E 回 `queued:43, mode:"mixed_demo"`；0xF06B 回
+  `mode:"mixed_demo", px64`，seq 遞增。
+- **輸出驗證**（0xF06B 每0.1s 取樣35次）：
+  - scalar generator stage：RGB 三通道都有大幅值，max 約200–255，三通道總和約5500–6400；
+  - wave stage：單一 RGB channel、重複每8px pattern，例 R=[0,0,0,13,32,19,2,0] 重複，
+    通道總和約300–900；frame 內容隨時間改變（動畫），三個 regime 循環出現。
+  - 用 host 公式對 frame：一個 scalar frame 與 `tri_now` g=39 嘅預期值 match 132 個
+    positions（其餘 k 嘅 spatial phase 落入 math_now 段；`program_value` 對 wave 段回0）。
+    即係 generator 確實在混合 program 中計值，wave 段亦確實由 builtin_c renderer 畫 RGB。
+- **注意**：scalar generator 用既有 `spacing` 在整條 `program.total` 上取 phase；所以
+  `spacing=4` 時即使 active time 係 tri 段，部分 spatial positions 仍會取到 math 段數值／
+  wave 段 0（正常既有 program 語義）。如果想要每個 px 只用純 tri，應設 spacing=0（但
+  64px×RGB 全部會變成同一個值）或另設 phase 策略。
+- demo copies 更新在 `.devtmp/board_demo/`（新增 `mode_mixed_demo.json`）。板上現時 live
+  mode=mixed_demo（id43）。未 push。
