@@ -25882,3 +25882,23 @@ records CRC。原本 §7.781 嘅限制不變。
 - **驗證**：`tools/hosttest/run_all.sh` **46/46**；`task_test` 加 attach_cfg（core/prio/
   level 入 loop、[0,0] disabled、[1,1] 拒）；`pluginUnified_test` 加 v2 pause；mod_test 綠。
   未 push。
+
+### 7.853 2026-12-21（`.nct` 定期 log 測試任務 log_tick_lab；buffer 未分 SRAM／PSRAM）
+
+- 新測試模組 `modules/lab/log_tick_lab/`（`log_tick_lab.wat`＋`build.json`）：
+  ABI v2，`nc_declare` 一個 8 B OUT region（name_id=1，寫 seq/time/0xAA/count）；
+  `nc_init()` 印 `nc_init ok`；`nc_tick()` 每 50 tick（host 10 ms → 約 0.5 s）用
+  `nc_print("periodic tick count=")`＋`nc_print_i32(n)` 印一行 log。
+  用 cache 嘅 `wat2wasm` 編成 `modules/out/log_tick_lab.nct` **416 B**。
+- 上板（CP-F 輕量 `--no-project --tests` 映像，之前已 upload `plugin_v2_task_lab`）：
+  PUT `/tasks/log_tick_lab.nct`、tasks.json 加 `level:3 / affinity:[1,0] / prio:3`、reboot。
+  log tail 實錄（時間 µs）：`13807` count 1300 → `14313` 1350 → `14814` 1400 →
+  `15320` 1450（約 0.5 s 一次）；兩次 modules 都 state=2 RUNNING、bad=0；
+  `log_tick_lab.out` 讀到 `d38daad3...`，`plugin_v2_task_lab` 亦同時 RUNNING（out `d4bcaad4`）。
+- **回答「識唔識分開申請 SRAM／PSRAM」：現時唔識**。ABI v2 region 只有
+  `dir`／`align`／`name_id`／`bytes`，`flags` 保留=0；所有 region 都切自同一個
+  guest linear memory。WAMR `wamr_alloc()` 只按大小揀：allocation ≥ 24 KB 先試
+  PSRAM（大塊優先），細塊先 internal，失敗試另一邊——唔係 per-region class。
+  `.nct` 宣告 1 page（64 KB）linear memory，按 code 呢塊會由 PSRAM 出；模組無法
+  要求某個 region 用 SRAM。要做「分開申請」要擴 ABI（region flags／memory class，
+  或 host-side buffer API／多 memory）；目前未實作。
