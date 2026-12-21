@@ -69,6 +69,7 @@
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
 #include "nc_px_catalog.h"
+#include "nc_px_registry.h"
 #include "nc_cache_tbl.h"    // 統一快取狀態表（Phase A：只登記 PX_ASSETS）
 #include "nc_cache_dict.h"   // 統一 cache key 字典（Option A：.ncst ID-addressed）
 #include "nc_mode_catalog.h"   // 模式目錄：local 掃描嘅結果餵返唯一一本
@@ -102,6 +103,17 @@ static void effects_registry_snapshot(void)
         nc_cache_tbl_note_file("/cache/effects.json");
     } else {
         ESP_LOGW(TAG, "效果快照寫入失敗：%s", esp_err_to_name(e));
+    }
+    // 靜態 capability registry（有幾多 effect／value generator 類型 + param schema）；
+    // 同 effects.json / 上面的 runtime snapshot 無關，唔會跟加減資產變。
+    char rpath[96];
+    const int rn = snprintf(rpath, sizeof(rpath), "%s/cache/effect_registry.json", base);
+    if (rn > 0 && (size_t)rn < sizeof(rpath)) {
+        if (nc_px_registry_write(rpath) == ESP_OK) {
+            nc_cache_tbl_note_file("/cache/effect_registry.json");
+        } else {
+            ESP_LOGW(TAG, "effect registry 寫入失敗：%s", rpath);
+        }
     }
 }
 

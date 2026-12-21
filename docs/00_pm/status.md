@@ -25979,3 +25979,32 @@ records CRC。原本 §7.781 嘅限制不變。
   "l_max":384,"l_lim":0,"phi":0,"end_Time":256,"pulse":2047}]`,
   `playback:{"step":1,"spacing":0,"offset":0,"speed":1,"reverse":false}`；
   manifest 見到新 snapshot。未 push。
+
+### 7.857 2026-12-21（效果 capability registry：3 個 effect type／6 個 value generator，各自參數 schema；同 runtime assets 分開）
+
+- **用家再澄清**：要嘅係**類型註冊表**（有幾多個 effect／value generator、每個要輸入咩
+  參數），唔係實際已載入效果／live values。`/cache/effects.json` 繼續係 runtime asset
+  snapshot；另加新檔 `/data/cache/effect_registry.json`。
+- **新檔** `firmware/components/sw/pixel/asset/nc_px_registry.c`（header `nc_px_registry.h`），
+  `nc_px_registry_write(path)`（atomic、內容冇變唔重寫）每次開機由 paint task 寫
+  `/data/cache/effect_registry.json`、`note_file` 入 manifest。JSON 約 5,068 B。
+- **內容**（全部 `params` 有 `key/type/min/max/default/required`）：
+  - `counts.effects = 3`：`wave`（gain／breath_ms／wave_ms）、`solid`（r／g／b／frac／gain）、
+    `ramp`（gain）— source `builtin_c`, output `buffer`。*呢 3 個係
+    `components/effects/pixel_effects` 內建 engine descriptors；現行 production
+    JSON/.nce pipeline 冇 call `nc_pixel_effects_register()`，屬 legacy unwired types，
+    registry 只描述 implemented types，唔代表佢哋目前有 live output。*
+  - `counts.value_generators = 6`：`keep`（l_max/l_lim/end_Time）、`math_now`
+    （F/l_max/l_lim/phi/end_Time）、`square_wave_now` 同上、`pulse_wave`／`pulse`
+    （F/l_max/l_lim/phi/pulse/end_Time）、`starter`（end_Time）；required：keep=end_Time；
+    math_now/square_wave_now=F+end_Time；pulse_wave/pulse=F+pulse+end_Time；
+    starter=end_Time（`pulse` default 2047；`l_max/l_lim/phi` default 0）。
+    `required=true`＝正常運作要明寫（parser 對部分欄位仍用 fallback default）。
+  - runtime 嘅 JSON value-stream effect（breathe…）同 `.nce` buffer effect（rainbow_effects…）
+    係 **assets/instances**，唔計入呢兩個 count；佢哋照留 `/cache/effects.json`。
+- **驗證**：`catalog_test` 加 registry write／counts／3+6 名／param schema／唔含 runtime
+  asset／唔含 placeholder（`breathe`／`e_EXAMPLE`）→ 全 pass；`run_all.sh` 全綠。
+  ModeTest release `0x1c23a0`／1,844,128 B；OTA 成功；`/api/manifest` 22 項有
+  `/cache/effect_registry.json`；讀回 JSON parse OK：counts `{effects:3, value_generators:6}`、
+  effects `[wave,solid,ramp]`、generators `[keep,math_now,square_wave_now,pulse_wave,pulse,starter]`。
+  未 push。

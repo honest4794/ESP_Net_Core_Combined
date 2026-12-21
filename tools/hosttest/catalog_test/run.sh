@@ -17,5 +17,6 @@ mkdir -p "$OUT"
     "$PXF/asset/nc_px_asset.c" \
     "$PXF/asset/nc_px_name_dict.c" \
     "$PXF/asset/nc_px_catalog.c" \
+    "$PXF/asset/nc_px_registry.c" \
     "$T/catalog_test.c" "firmware/components/sys/cache/nc_cache_tbl.c" -o "$OUT/catalog_test"
 "$OUT/catalog_test"

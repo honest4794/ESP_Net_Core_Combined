@@ -11,6 +11,7 @@
 
 #include "nc_px_asset.h"
 #include "nc_px_catalog.h"
+#include "nc_px_registry.h"
 
 static int g_fail;
 
@@ -155,6 +156,30 @@ int main(void)
     }
     add_assets();
     check(nc_px_asset_count() == 3, "3 個效果（1 JSON ＋ 2 .nce）");
+
+    // ⓪ capability registry：types + schema，唔係 assets / live values
+    const char *regp = DIR "/effect_registry.json";
+    (void)remove(regp);
+    check(nc_px_registry_write(regp) == ESP_OK, "capability registry 寫入");
+    char *reg = read_all(regp);
+    check(reg != NULL && strstr(reg, "\"counts\": {\"effects\": 3, \"value_generators\": 6}") != NULL,
+          "registry counts：3 effects／6 value generators");
+    check(reg != NULL && strstr(reg, "\"name\": \"wave\"") != NULL &&
+          strstr(reg, "\"name\": \"solid\"") != NULL &&
+          strstr(reg, "\"name\": \"ramp\"") != NULL, "registry 列 3 個 effect");
+    check(reg != NULL && strstr(reg, "\"name\": \"math_now\"") != NULL &&
+          strstr(reg, "\"name\": \"square_wave_now\"") != NULL &&
+          strstr(reg, "\"name\": \"pulse_wave\"") != NULL &&
+          strstr(reg, "\"name\": \"pulse\"") != NULL &&
+          strstr(reg, "\"name\": \"keep\"") != NULL &&
+          strstr(reg, "\"name\": \"starter\"") != NULL, "registry 列 6 個 generator");
+    check(reg != NULL && strstr(reg, "\"key\": \"end_Time\"") != NULL &&
+          strstr(reg, "\"key\": \"F\"") != NULL &&
+          strstr(reg, "\"key\": \"pulse\"") != NULL, "registry 有 param schema");
+    check(reg != NULL && strstr(reg, "\"name\": \"breathe\"") == NULL &&
+          strstr(reg, "e_EXAMPLE") == NULL && strstr(reg, "my_gen") == NULL,
+          "registry 唔包含 runtime assets／placeholder");
+    free(reg);
 
     write_all(DIR "/effects.json", k_json);
     check(nc_px_catalog_write(DIR, lookup) == ESP_OK, "catalog_write 成功");

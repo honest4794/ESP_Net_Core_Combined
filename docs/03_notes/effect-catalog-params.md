@@ -381,3 +381,37 @@ mode JSON（亮度／白色喺 mode 一次過）：
     "ok":1,"pixel_n":64,"program":[{"type":"math_now","F":10,"l_max":384,"l_lim":0,
     "phi":0,"end_Time":256,"pulse":2047}],"playback":{"step":1,"spacing":0,"offset":0,
     "speed":1,"reverse":false},"keys":[],"params":[]}`。
+
+### 9.3 Capability registry `/data/cache/effect_registry.json`（2026-12-21）
+
+同 `effects.json`／`/cache/effects.json`（實際 assets／runtime snapshot）**分開**：
+registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或播放狀態變。
+
+```jsonc
+{
+  "version": 1,
+  "type": "effect_capability_registry",
+  "counts": {"effects": 3, "value_generators": 6},
+  "effects": [
+    {"name": "wave", "source": "builtin_c", "output": "buffer",
+     "params": [{"key":"gain","type":"u8","min":0,"max":255,"default":60,"required":false}, …]},
+    {"name": "solid", …}, {"name": "ramp", …}
+  ],
+  "value_generators": [
+    {"name": "math_now", "result": "u12",
+     "params": [{"key":"F","type":"u16","min":0,"max":65535,"default":0,"required":true},
+                 {"key":"end_Time","type":"u16","min":1,"max":65535,"required":true}, …]},
+    …
+  ]
+}
+```
+
+- **effects（3）** = `wave`／`solid`／`ramp`，來自 `components/effects/pixel_effects`
+  嘅內建 C descriptor；**legacy unwired**（`nc_pixel_effects_register()` 現時零 caller），
+  registry 只描述有實作嘅 types，唔代表佢哋有 live output。
+- **value_generators（6）** = `keep`／`math_now`／`square_wave_now`／`pulse_wave`／`pulse`／
+  `starter`；`F`、`pulse`、`end_Time` 係咪 required 跟 [effect-program-schema.md](effect-program-schema.md)。
+- 實際 assets／instances（`breathe`、`.nce` 的 `rainbow_effects`…）唔係 registry 成員；
+  佢哋照用 `/cache/effects.json`（catalog snapshot，見 §9.2）。
+- 寫入：`nc_px_registry_write(path)`（`asset/nc_px_registry.c`），paint task 開機寫，
+  `note_file("/cache/effect_registry.json")` → manifest。`catalog_test` 驗 counts／名／schema。
