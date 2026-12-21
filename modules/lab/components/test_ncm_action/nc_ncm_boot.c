@@ -59,6 +59,10 @@ static void ncm_params(const char *eff, const char *key, uint32_t v)
     if (eff == NULL || key == NULL) {
         return;
     }
+    // mode 換場時 paint 逐個 param 叫呢個 hook：順手把 live 轉去呢個效果。
+    // .nce 早已 load（ncm_effect_load 掃齊 3 個）→ select 成功；JSON effect 唔在
+    // nc_mod module 表 → nc_mod_select 回 NOT_FOUND（無副作用）。
+    (void)nc_mod_select(eff);
     if (nc_mod_set_param(eff, key, v) == ESP_OK) {
         return;                       // 已載入：即刻套
     }

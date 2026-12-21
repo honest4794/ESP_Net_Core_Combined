@@ -229,9 +229,15 @@ nc_pixel_backend_t *nc_px_backend_rmt(const nc_px_rmt_cfg_t *cfg)
         return NULL;
     }
     if (nc_hw_reserved(cfg->pin)) {
-        ESP_LOGE(TAG, "GPIO%d 是保留腳（PSRAM／flash／USB／console／strapping）→ 換腳",
-                 cfg->pin);
-        return NULL;
+        // GPIO3 在 S3 是 strapping（JTAG signal source）；boot 之後當 WS2812 資料線 OK
+        // （舊 CP-F 面板本地燈就是 GPIO3）。同 nc_i80_out.c 的 allow_strap 同一個例外，
+        // 只此一腳；其餘保留腳照樣擋。
+        if (cfg->pin != 3) {
+            ESP_LOGE(TAG, "GPIO%d 是保留腳（PSRAM／flash／USB／console／strapping）→ 換腳",
+                     cfg->pin);
+            return NULL;
+        }
+        ESP_LOGW(TAG, "GPIO3 是 strapping 腳，但當 RMT 資料線使用（CP-F WS2812）");
     }
 
     rmt_be_t *d = &s_be;

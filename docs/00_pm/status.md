@@ -26605,3 +26605,28 @@ records CRC。原本 §7.781 嘅限制不變。
   測試時發現 7.876 後 decode0 有 TWDT：`0xF064` 長 handler 5s 前冇餵狗（rx 見 rst=6）。
   已喺該 bench 的 frame loops 每 16 圈 `nc_task_beat()`（加 `task` 依賴）→ px=1200 過到
   （5.6 s）；px=2400／9600 仍會 TDWT reset（未解，用 1200 的結果）。
+
+### 7.884 2026-12-21（CP-F GPIO3 WS2812 via RMT：solid64／bar64／checker64 真機出到）
+
+- 用家：「現在來測試了 gpio3…把這些效果映射過去」。
+- 設定（runtime data）：`hardware.json` 加 `RMT {enable:1,list:[{gpio:3,mode:"tx"}]}`；
+  `driver.json` 改 `LED_WS2812 {enable:1,list:[{bus:{type:"rmt",index:0},px:64,order:"GRB",d_stay:0}]}`
+  （刪 legacy LED mock）；build sdkconfig 加 `CONFIG_NETCORE_PIXEL_RMT=y`＋
+  `CONFIG_NETCORE_PIXEL_RMT_RESOLUTION_HZ=40000000`。
+- **根因 1**：`nc_px_backend_rmt.c` 用 `nc_hw_reserved()` 擋 GPIO3（S3 strapping）→
+  `render_task` on_start 失敗（0x1005 見 `render_task started=0 loops=0`；無 push；
+  `rmt.prd` fill 0；0xF06B nodata）。fix：跟 `nc_i80_out.c` 的 `allow_strap` 先例，
+  **GPIO3 只准當 RMT 資料線**（warn），其餘保留腳照擋。
+- **根因 2**：0xF06D 轉 bar64 後 layout 係 bar64 但 ncm `live` 仍 solid64 → mailbox 出
+  solid 色。fix：`nc_ncm_boot.c` 的 `ncm_params()`（paint `apply_mode_params` 逐個 param
+  叫）加 `nc_mod_select(eff)` → `.nce` effect 轉 live；JSON effect 名 → NOT_FOUND 無副作用。
+- 真機驗（fw 29e46bcd-dirty／app d426e6fe，bench tests ids 0,3,4）：
+  - 0x1005 `render_task started=1 loops=1`；rt 有 `push`；環 `rmt.prd`；0xF06B 有 frame
+  - solid64：64 px 全 `0c22c8`（12,34,200）
+  - bar64（width16／level200／reverse1，0xF06F reload 後）：48×`00000000`＋16×`c8c8c800`
+  - checker64（cell8／level180）：8px 一組 `00000000`／`b4b4b400` 交替
+  - 最後 reboot 回 solid64：mode `nce_solid64`、seq 871、hex `0c22c8`、nce pub 8482。
+- **已知未解**：① 0xF06D 直接換場（預建 swap）第一幅仍然係上一個效果數值（mode 名已新）→
+  要 0xF06F reload 一次先正確；② `nc_mod_select` 換 live 後會 retire／釋放上一個 `.nce`
+  WAMR 資源（log「釋放 solid64_effects／WAMR 資源已回收」）→ 再轉返已 released 的 .nce
+  select 唔到，live 留原狀；一個 boot 內只能順序轉一次，reboot 會重 load 3 個 module 回 solid64。
