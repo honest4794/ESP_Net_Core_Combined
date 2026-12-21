@@ -26755,3 +26755,18 @@ records CRC。原本 §7.781 嘅限制不變。
   就 us≈1 ms、bad0 正常跑（max_us 157812 但 strikes 0）。RMT 時都見過 boot spike
   （20–45 ms）但未累到 8；I80 開機 prebuild 期更長 → 有時一次 boot 就 8 連擊。
   **未修**（可考慮：boot 頭幾秒唔計 strike／NCE 預算放寬／boot 完清 strike）。
+
+### 7.889 2026-12-22（NCE 預算 strike 開機寬限 20 s — 修「轉驅動後 boot 期 8 連超支錯殺」）
+
+- §7.888 真機測試觀察：config 一改＋reboot，pong16 喺開機期 tick wall 16–150 ms
+  （prebuild／FAT layout cache write／reload 搶 CPU），**連續 8 次超支 → bad=1**；
+  effect 停咗（snapshot 凍結，`nce pub` 唔再升）。RMT／I80 兩邊都見過；再 reboot
+  有時得（所以之前「有時慢、有時好」）。
+- 修：`nc_mod.c slot_tick()` 加 **開機寬限 20 s**（`esp_timer_get_time() < 20e6`，只
+  device build；`NC_MOD_HOST_TEST` 下 `boot_grace=false` 行為不變）：窗口內超支只記
+  `max_us`，唔計 strike／唔吵；20 s 後照舊（超支累積、爆 8 停用；正常幀照樣 reset）。
+  host `mod_test` 仍 ALL PASS。
+- 真機重測（app 新 build、I80 直驅、pong16）：reboot 後 t=20 s nce pub=951、live
+  pong16_effects、**bad0 strikes0**、us 1024、max_us 205678（boot spike 只記數字）；
+  30 s 後 pub=1853、bad0、us 1015。slice：seq 1098→1209→1252→1294、波
+  (5,0)→(2,11)→(8,4)→(10,1) 有動 ✅。

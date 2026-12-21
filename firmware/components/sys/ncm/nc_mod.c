@@ -1498,7 +1498,17 @@ static bool slot_tick(nc_mod_t *m, bool publish_hook)
     // 唔可以用嚟做預算：CCOUNT 係 core 的 free-running counter，任務被搶佔時
     // 佢照樣行（實測換場 stall 期間 wall 49 ms／cyc 11.8M = 49 ms）。
     const bool over = (dt > (int64_t)budget);
-    if (over) {
+#ifndef NC_MOD_HOST_TEST
+    // 2026-12-22：開機頭 20 s 有 prebuild／FAT cache write／reload，effect task 會被
+    // 搶佔幾十至 150 ms；連續 8 次超支會錯殺正常 NCE（pong16 真機實見 strike 8/8 → bad）。
+    // 開機窗口內只記 max_us（上面已記），唔計 strike；20 s 後照舊。
+    const bool boot_grace = (esp_timer_get_time() < 20LL * 1000 * 1000);
+#else
+    const bool boot_grace = false;
+#endif
+    if (over && boot_grace) {
+        // 開機窗口：唔計 strike（等系統 settle 後才開始算）。
+    } else if (over) {
         if (++m->strikes >= NC_MOD_BUDGET_STRIKES) {
             ESP_LOGE(TAG, "%s 連續 %u 次超支（wall %lld µs／CPU %u cyc > budget %u µs）→ 停用",
                      m->name, (unsigned)m->strikes, (long long)dt,
