@@ -35,6 +35,7 @@ typedef enum {
     NC_PX_SEG_PULSE_WAVE,        // 脈衝串
     NC_PX_SEG_PULSE,             // 單脈衝
     NC_PX_SEG_STARTER,           // 起始段
+    NC_PX_SEG_TRI_NOW,           // 三角波（同上 phase：0→mid→max→mid→min→mid）
     NC_PX_SEG_TYPE_MAX
 } nc_px_seg_type_t;
 

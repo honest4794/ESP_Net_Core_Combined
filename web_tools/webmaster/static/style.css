@@ -253,7 +253,7 @@ body.sidebar-collapsed .content { flex: 1; }
   .terminal { height: 60vh; }
 }
 
-/* ── 波形模擬器（六工具合成）── */
+/* ── 波形模擬器（七工具合成）── */
 .wave-canvas {
   width: 100%;
   height: auto;

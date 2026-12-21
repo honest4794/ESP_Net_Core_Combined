@@ -14,6 +14,9 @@
 
 #define STEPS 40000
 #define PIXELS 64
+#define FILL_VALUES (9600u * 4u)
+#define FILL_ROUNDS 100
+#define FILL_TRIALS 7
 
 static double now_us(void)
 {
@@ -26,7 +29,8 @@ static nc_px_asset_t make_asset(uint8_t type)
 {
     nc_px_asset_t a;
     memset(&a, 0, sizeof(a));
-    strcpy(a.name, "bench");
+    a.name = "bench";
+    a.name_id = NC_PX_NAME_DICT_BAD_ID;
     a.kind = NC_PX_ASSET_PROGRAM;
     a.pixel_hint = 64;
     nc_px_seg_t *sg = nc_px_asset_seg_add(&a);
@@ -49,6 +53,7 @@ static const char *type_name(uint8_t t)
     case NC_PX_SEG_PULSE_WAVE: return "pulse_wave";
     case NC_PX_SEG_PULSE: return "pulse";
     case NC_PX_SEG_STARTER: return "starter";
+    case NC_PX_SEG_TRI_NOW: return "tri_now";
     default: return "?";
     }
 }
@@ -63,6 +68,39 @@ static uint32_t fnv16(uint32_t h, uint32_t v)
     return h;
 }
 
+// 使用者要問嘅一樣：
+//   如果用 tri_now 連續填滿 9600×4 = 38,400 個 value，一個 fill 幾耐？
+// 量 nc_px_engine_program_value()（板上真正嘅 C function，host x86-64 -O2）。
+// 每次 fill 由 g=0 起算；同一份 compiled program。
+static void bench_fill(uint8_t type)
+{
+    nc_px_asset_t a = make_asset(type);
+    nc_px_prog_t p;
+    if (nc_px_engine_program_compile(&a, &p) != ESP_OK) {
+        printf("%-10s compile failed\n", type_name(type));
+        return;
+    }
+    volatile uint32_t sink = 0;
+    double best_us = 0;
+    for (int trial = 0; trial < FILL_TRIALS; trial++) {
+        const double t0 = now_us();
+        for (uint32_t r = 0; r < FILL_ROUNDS; r++) {
+            for (uint32_t i = 0; i < FILL_VALUES; i++) {
+                sink += nc_px_engine_program_value(&p, i);
+            }
+        }
+        const double dt = now_us() - t0;
+        const double per_fill = dt / (double)FILL_ROUNDS;
+        if (trial == 0 || per_fill < best_us) {
+            best_us = per_fill;
+        }
+    }
+    const double ns_per_val = best_us * 1000.0 / (double)FILL_VALUES;
+    printf("%-10s%12.2f us/fill%11.2f ns/value%14.2f Mvalues/s\n",
+           type_name(type), best_us, ns_per_val,
+           FILL_VALUES / (best_us * 1.0));   // values / microsecond = Mvalues/s
+}
+
 int main(void)
 {
     nc_px_engine_tables_init();
@@ -73,7 +111,7 @@ int main(void)
 
     static const uint8_t types[] = {
         NC_PX_SEG_KEEP, NC_PX_SEG_MATH_NOW, NC_PX_SEG_SQUARE_WAVE_NOW,
-        NC_PX_SEG_PULSE_WAVE, NC_PX_SEG_PULSE, NC_PX_SEG_STARTER,
+        NC_PX_SEG_TRI_NOW, NC_PX_SEG_PULSE_WAVE, NC_PX_SEG_PULSE, NC_PX_SEG_STARTER,
     };
     for (size_t k = 0; k < sizeof(types) / sizeof(types[0]); k++) {
         nc_px_asset_t a = make_asset(types[k]);
@@ -120,5 +158,12 @@ int main(void)
     printf("\ncompile()          %d 次 → %.2f ms（%.2f us/次）\n",
            STEPS, dtc / 1000.0, dtc / STEPS);
     printf("（程式中斷點：value_at = 段查找 + sin_q12 + 加減；frame64 = %d 次 value）\n", PIXELS);
+
+    printf("\n=== 填滿 9600×4 = %u 個 value（host x86，%d rounds × %d trials，取 min）===\n",
+           (unsigned)FILL_VALUES, FILL_ROUNDS, FILL_TRIALS);
+    printf("%-10s%20s%21s%21s\n", "type", "time/fill", "ns/value", "throughput");
+    bench_fill(NC_PX_SEG_TRI_NOW);
+    bench_fill(NC_PX_SEG_MATH_NOW);
+    printf("（4 = 四條 value stream／RGBW 四通道；如果係 9600 px × 1 值，時間除 4）\n");
     return 0;
 }

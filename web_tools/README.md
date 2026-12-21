@@ -204,7 +204,7 @@ UI 用同一套判斷（`/api/ports` 的 `board`／`suggested`）：真板有 **
 | 🗄 **快取** | **NCDICT v1 字典**（`/cache/keys.ncst`）：summary by kind／state、filter／search、entry 詳情（MODE attrs：name_id／mapping_id／assets_hash／layout_key）、Refresh／Scan／Verify／Delete（只准 dynamic／非 pinned）；冇字典（舊 firmware）有清楚提示 |
 | 🔥 固件 | **建置＋三條燒錄路徑**：第 0 卡 **Build**（repo 根 `make.py build`：板／project／`--tests`／`--fresh`，輸出即時睇，成功一鍵 OTA）；① NC4 OTA ② server 側 ESPTOOL（ROM／USJ）③ **頁面燒錄（esptool-js／Web Serial）**；晶片探測、offset／baud／erase／flashMode／flashFreq／flashSize |
 | 🧩 模式 | **四層合成預覽**（registry→mode→map→effect）＋**8×8 燈泡模擬器**（64 px RGBW＋white mix）＋**Show 全流程**（載入 `/pixel`→預覽→Build→OTA→讀 device frame） |
-| 🌊 波形 | 六工具波形模擬器：即時預覽 `effects.json` program／段編輯／存回裝置 |
+| 🌊 波形 | 七工具波形模擬器：即時預覽 `effects.json` program／段編輯／存回裝置 |
 | ⌨ 指令 | 任意 NC4 cmd + hex payload + expect；底部 `>>>` 快速指令 |
 | ⚙ **環境** | **doctor＋一鍵補齊**：開機自動檢查一次；列出 11 項工具（缺咗有咩後果、點補）、5 種「能力」（開 server／NC4 OTA／server esptool／頁面燒錄／建置 firmware）；可一鍵跑官方安裝（`deps`／`esptool`／`ESP-IDF`），輸出即時串流。 |
 | 📦 容器 | 在 IDE 檔案樹打開 `.nct`／`.nce`／`.nca` 會顯示**容器檢視器**（唔開二進位編輯器）：檔頭／manifest（kind、target、core、layer、prio、fps、px、mem、stack、budget）／meta（name、desc、usage、requires、provides）／宣告指令／payload CRC／原始位元組。 |
@@ -239,7 +239,7 @@ static/
    ├─ 85-container.js   NCM 容器檢視器（.nct／.nce／.nca）
    ├─ 86-ncbin.js       NC 機器檔檢視器（.ncst／.ncc）：NCCFGC／NCRED／NCSCHED／NCDICT／NCMANIF／NCMODES／NCNAMES／NCSTATE／NCSTORE／NCLAYOUT
    ├─ 90-env.js         環境頁（doctor＋安裝進度）
-   ├─ 95-wave.js        波形模擬器（六工具合成）
+   ├─ 95-wave.js        波形模擬器（七工具合成）
    ├─ 96-mode.js        模式預覽＋8×8 燈泡模擬器＋讀 device frame（0xF06B）
    ├─ 97-test.js        測試台（一鍵送指令 → 觀察 → 交接報告）
    └─ 99-app.js         init、deep link、鍵盤快捷鍵
@@ -313,7 +313,7 @@ pixel 子系統係**四層**，唔好混：
 
 | 層 | 檔案 | 內容 |
 |---|---|---|
-| effect | `pixel/effects/effects.json` | 波形 program（六工具）＋空間參數 |
+| effect | `pixel/effects/effects.json` | 波形 program（七工具）＋空間參數 |
 | mapping | `pixel/map/*.json` | 群組排列（`groups[].sel` 按硬體型別選燈） |
 | mode | `pixel/modes/*.json` | `map:[{group, effect, write, range}]` ＋ `mapping`／`play_loop`／`maxF` |
 | 播放清單 | `pixel/registry.json` | `list`（mode 序列）＋ `auto_play` |
@@ -367,10 +367,10 @@ curl -s -X POST http://127.0.0.1:8011/api/cmd -H 'Content-Type: application/json
 `flowLog` 會逐步寫低每一步（成功／失敗都唔會斷）。只想手動做，固件頁第 0 卡
 一樣有齊 Build／OTA；兩邊共用同一份 `BuildApi`（`61-build.js`）。
 
-## 波形模擬器（六工具合成，`#wave`）
+## 波形模擬器（七工具合成，`#wave`）
 
 左邊 rail「🌊 波形」＝離線波形預覽：讀 `program`（`keep`／`math_now`／`square_wave_now`／
-`pulse_wave`／`pulse`／`starter`），用**同 firmware 一樣嘅公式**（`nc_px_engine_program`）
+`tri_now`／`pulse_wave`／`pulse`／`starter`），用**同 firmware 一樣嘅公式**（`nc_px_engine_program`）
 即時算波表，畫整條燈鏈＋時間曲線＋段組合，50 fps 播放。**唔使連板**。
 
 | 入口 | 用法 |

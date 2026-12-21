@@ -58,15 +58,17 @@ l_range    = l_max − l_lim
 | `keep` | 常數 `l_range + l_lim`（= `l_max`；`l_max < l_lim` 時 = `l_lim`） |
 | `starter` | 0（起始黑） |
 | `math_now` | `sin(phi4 + step_phase×g)`（0..4095）× `l_range >> 12` ＋ `l_lim` |
+| `tri_now` | 同 `math_now` 同 phase 的三角波：`ph=phi4+step_phase×g`；`u=(ph+16384)&0xFFFF`、`t=min(u,65535-u)`、`tri=min((t×4096)>>15,4095)`；`(tri×l_range)>>12 + l_lim`（0→mid，¼→max，½→mid，¾→min） |
 | `square_wave_now` | `sin ≥ 2048` → `l_range`，否則 0（＋`l_lim`） |
 | `pulse_wave` | `sin ≥ pulse` → `l_range`，否則 0（＋`l_lim`）；`pulse` 係**門檻**，唔係 duty |
 | `pulse` | 以 `gap` 為週期、`width = pulse % gap` 的方波（`pulse` 係**寬度**） |
 
-## 3. 六個 type 一覽
+## 3. 七個 type 一覽
 
 | type | 用途 | 需要 `F` | 需要 `pulse` | 備註 |
 |---|---|---|---|---|
 | `math_now` | 正弦（最常用） | ✅ | — | `F` 越大越快 |
+| `tri_now` | 三角波（線性上升／下降） | ✅ | — | 同 `math_now` 同 phase；無 sin 表讀取 |
 | `square_wave_now` | 方波（50% duty） | ✅ | — | 固定 2048 門檻 |
 | `pulse_wave` | 可調門檻的脈衝 | ✅ | ✅（0..4095） | 改門檻 ≈ 改 duty，但唔係線性 |
 | `pulse` | 稀疏脈衝（每 `gap` 幀一個） | ✅ | ✅（寬度） | `width = pulse % gap` |

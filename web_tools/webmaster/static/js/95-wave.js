@@ -1,4 +1,4 @@
-/* ESP WebMaster — 波形模擬器（六工具合成）
+/* ESP WebMaster — 波形模擬器（七工具合成）
  *
  * 讀 effects.json（或單一效果／純 program 陣列），用同 firmware 一樣嘅公式
  * （nc_px_engine_program ＝ MicroPython PixelMathMethod）算波表，前端畫：
@@ -11,7 +11,7 @@
 "use strict";
 
 const WaveSim = (function () {
-  const KIND = { keep: 0, math_now: 1, square_wave_now: 2, pulse_wave: 3, pulse: 4, starter: 5 };
+  const KIND = { keep: 0, math_now: 1, square_wave_now: 2, pulse_wave: 3, pulse: 4, starter: 5, tri_now: 6 };
   const TOOLS = Object.keys(KIND);
 
   function clamp12(v) {
@@ -77,6 +77,13 @@ const WaveSim = (function () {
       let v;
       if (s.kind === 1) { v = (w * s.l_range) >> 12; }
       else if (s.kind === 2) { v = w >= 2048 ? s.l_range : 0; }
+      else if (s.kind === 6) {
+        const u = (ph + 16384) & 65535;
+        const t = u < 32768 ? u : (65535 - u);
+        let tri = Math.floor((t * 4096) / 32768);
+        if (tri > 4095) { tri = 4095; }
+        v = Math.floor((tri * s.l_range) / 4096);
+      }
       else { v = w >= s.pulse ? s.l_range : 0; }
       return v + s.l_lim;
     }
@@ -169,7 +176,7 @@ const WaveSim = (function () {
     ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, W, H);
     if (!S.wave.length) {
       ctx.fillStyle = "#8b96a5"; ctx.font = "14px ui-monospace";
-      ctx.fillText("（冇六工具 program）", pad, H / 2);
+      ctx.fillText("（冇七工具 program）", pad, H / 2);
       return;
     }
     const w = S.wave, total = S.comp.total || 1;

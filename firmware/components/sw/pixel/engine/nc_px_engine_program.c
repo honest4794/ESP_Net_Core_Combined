@@ -132,6 +132,17 @@ uint16_t nc_px_engine_program_value(const nc_px_prog_t *p, uint32_t g)
                 v = ((uint32_t)w * s->l_range) >> 12;
             } else if (s->kind == NC_PX_SEG_SQUARE_WAVE_NOW) {
                 v = (w >= 2048u) ? s->l_range : 0u;
+            } else if (s->kind == NC_PX_SEG_TRI_NOW) {
+                // 三角波：同 math_now 同 phase（0→mid，¼→max，½→mid，¾→min）。
+                // u 先轉到 [16384..49151＋wrap]；t = 0..32768 对称三角；
+                // tri = 0..4095（32768*4096>>15 = 4096 clamp）。
+                const uint32_t u = (ph + 16384u) & 0xFFFFu;
+                const uint32_t t = (u < 32768u) ? u : (65535u - u);
+                uint32_t tri = (t * 4096u) >> 15;
+                if (tri > 4095u) {
+                    tri = 4095u;
+                }
+                v = (tri * s->l_range) >> 12;
             } else {                             // NC_PX_SEG_PULSE_WAVE
                 v = (w >= s->pulse) ? s->l_range : 0u;
             }

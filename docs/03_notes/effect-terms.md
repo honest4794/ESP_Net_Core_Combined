@@ -35,7 +35,7 @@
      └─ 產生器程序 Program = 一串「段落」
             └─ 段落 Segment = 一個數值產生器 ＋ end_Time
                  └─ 數值產生器 Value generator：f(相位, 參數, 種子) → 1 個值
-                      波形類：math_now（sin）、square_wave_now、pulse_wave、pulse
+                      波形類：math_now（sin）、tri_now（三角）、square_wave_now、pulse_wave、pulse
                       非波形（未來）：noise、random、constant、lut、envelope…
 ```
 

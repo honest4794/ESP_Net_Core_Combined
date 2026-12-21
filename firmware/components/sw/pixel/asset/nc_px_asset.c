@@ -276,6 +276,7 @@ static bool seg_type_of(const char *name, uint8_t *out)
         { "pulse_wave",      NC_PX_SEG_PULSE_WAVE },
         { "pulse",           NC_PX_SEG_PULSE },
         { "starter",         NC_PX_SEG_STARTER },
+        { "tri_now",         NC_PX_SEG_TRI_NOW },
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
         if (strcmp(name, k[i].name) == 0) {

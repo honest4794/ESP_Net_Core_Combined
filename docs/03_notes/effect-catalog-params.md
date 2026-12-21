@@ -377,7 +377,7 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
 {
   "version": 1,
   "type": "effect_capability_registry",
-  "counts": {"effects": 3, "value_generators": 6},
+  "counts": {"effects": 3, "value_generators": 7},
   "effects": [
     {"name": "wave", "source": "builtin_c", "output": "buffer",
      "params": [{"key":"gain","type":"u8","min":0,"max":255,"default":60,"required":false}, …]},
@@ -395,8 +395,9 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
 - **effects（3）** = `wave`／`solid`／`ramp`，來自 `components/effects/pixel_effects`
   嘅內建 C descriptor；**legacy unwired**（`nc_pixel_effects_register()` 現時零 caller），
   registry 只描述有實作嘅 types，唔代表佢哋有 live output。
-- **value_generators（6）** = `keep`／`math_now`／`square_wave_now`／`pulse_wave`／`pulse`／
+- **value_generators（7）** = `keep`／`math_now`／`square_wave_now`／`tri_now`／`pulse_wave`／`pulse`／
   `starter`；`F`、`pulse`、`end_Time` 係咪 required 跟 [effect-program-schema.md](effect-program-schema.md)。
+  `tri_now` 同 `math_now` 同 phase（0→mid→max→mid→min），參數 schema 同 `math_now`（F required）。
 - 實際 assets／instances（`breathe`、`.nce` 的 `rainbow_effects`…）唔係 registry 成員；
   佢哋住 `/data/pixel/effects/`（catalog 成員只是舊 runtime 目錄；已無 cache snapshot）。
 - 寫入：`nc_px_registry_write(path)`（`asset/nc_px_registry.c`），paint task 開機寫，

@@ -4399,7 +4399,7 @@ static void __attribute__((unused)) on_sinbench(nc4_ctx_t *ctx, const nc4_frame_
     reply_json(ctx, NC4_CMD_HUB_RSP, j);
 }
 
-// ── 0xF064 PROGBENCH：畫波（六工具）＋ plan／scatter 的**實機**成本 ──
+// ── 0xF064 PROGBENCH：畫波（七工具）＋ plan／scatter 的**實機**成本 ──
 // payload [px:u16]（可省，預設 960）→ 回 JSON：
 //   {"px":N,"val_ns":{"keep":..,"math_now":..,...},"plan_us":..,"frame_us":..,"sram":0/1}
 // 「一個 LED 一個值」＝ val_ns 那組（每型別 10,000 次取 min）；frame 包 vals＋scatter。
@@ -4469,11 +4469,12 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
     if (px < 8) { px = 8; }
     if (px > 16384) { px = 16384; }
 
-    // [1] 六個工具：逐值成本（10,000 次取 min）
+    // [1] 七個工具：逐值成本（10,000 次取 min）
     const uint32_t iters = 10000;
     const uint32_t v_keep = prog_value_ns(NC_PX_SEG_KEEP, iters);
     const uint32_t v_math = prog_value_ns(NC_PX_SEG_MATH_NOW, iters);
     const uint32_t v_sq = prog_value_ns(NC_PX_SEG_SQUARE_WAVE_NOW, iters);
+    const uint32_t v_tri = prog_value_ns(NC_PX_SEG_TRI_NOW, iters);
     const uint32_t v_pw = prog_value_ns(NC_PX_SEG_PULSE_WAVE, iters);
     const uint32_t v_pu = prog_value_ns(NC_PX_SEG_PULSE, iters);
     const uint32_t v_st = prog_value_ns(NC_PX_SEG_STARTER, iters);
@@ -4576,10 +4577,11 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
 
     (void)snprintf(j, sizeof(j),
                    "{\"px\":%u,\"val_ns\":{\"keep\":%u,\"math_now\":%u,"
-                   "\"square\":%u,\"pulse_wave\":%u,\"pulse\":%u,\"starter\":%u},"
+                   "\"square\":%u,\"tri_now\":%u,\"pulse_wave\":%u,\"pulse\":%u,\"starter\":%u},"
                    "\"plan_us\":%u,\"frame_ns\":%u,\"sram\":%d,\"per_led\":%d,"
                    "\"canvas\":%d,\"pair12_ns\":%u,\"conv_ns\":%u,\"dither_ns\":%u}",
                    (unsigned)px, (unsigned)v_keep, (unsigned)v_math, (unsigned)v_sq,
+                   (unsigned)v_tri,
                    (unsigned)v_pw, (unsigned)v_pu, (unsigned)v_st,
                    (unsigned)plan_us, (unsigned)frame_us, sram, per_led ? 1 : 0,
                    canvas_kind, (unsigned)pair12_ns, (unsigned)conv_ns, (unsigned)dither_ns);

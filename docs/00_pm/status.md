@@ -26074,3 +26074,32 @@ records CRC。原本 §7.781 嘅限制不變。
 - **驗證**：catalog_test all pass；重建 release `0x1c1770`／1,841,008 B，OTA 成功；
   manifest 21 項，`/cache/effects.json` 唔在（直接 GET 404），`/cache/effect_registry.ncst`
   在；`/api/ncbin` 回 `kind=effect_registry, valid=True, records=9, errors=[]`。未 push。
+
+### 7.862 2026-12-21（新增 value generator `tri_now` 三角波＋9600×4 跑分）
+
+- **type**：`tri_now`（`NC_PX_SEG_TRI_NOW`，enum 加在 `starter` 後／`MAX` 前，唔改舊值）。
+  同 `math_now` 同 phase：ph=phi4+step_phase×g；`u=(ph+16384)&65535`、
+  `t=min(u,65535-u)`、`tri=min((t×4096)>>15,4095)`、`v=(tri×l_range)>>12+l_lim`
+  （0→mid，¼→max，½→mid，¾→min）。唔讀 sin 表。
+- **接線**：`seg_type_of("tri_now")`；`nc_px_engine_program_value` tri branch；
+  `nc_px_catalog.c seg_type_name`；capability registry counts `{effects:3,value_generators:7}`，
+  `tri_now` params 同 math_now：`F` required、`l_max/l_lim/phi` default0、`end_Time` required；
+  WebMaster 離線波形預覽 `95-wave.js` KIND 加 tri_now=6＋同公式 valueAt（cache-bust
+  `20261221tri1`）；`web_tools/README.md` 六工具→七工具；schema/terms docs 更新。
+- **測試**：pxProgram_test 加 tri_now JSON（解析／compile／2047→2128 上升／4093 峰／4014
+  下降／2 谷底、phi=1024 第二段 range/lim 值）；catalog_test counts7／名字 tri_now；
+  `run_all.sh` 全綠。program_bench 修復舊基準（name 指標 const 問題＋link asset/name_dict），
+  加 tri_now 行；host x86-64 -O2 量 9600×4=38,400 values：
+  `tri_now` **132.49 µs/fill（3.45 ns/value、289.83 Mvalues/s）**；
+  `math_now` 114.94 µs/fill（2.99 ns/value）。（100 rounds ×7 trials 取 min）
+- **真機跑分**：臨時無 display tests project（CP-F，pixel+content，tests ids 0,3，S3 240 MHz；
+  只用完即刪 project）寫入 0xF064 PROGBENCH；`payload=[px=9600][flags=0]` 連續三次：
+  `val_ns = {keep:253, math_now:442, square:450, tri_now:505, pulse_wave:458, pulse:275, starter:203}`。
+  **tri_now 505 ns/value → 38,400 values = 19.392 ms/fill（約 96.96% 的 20 ms／50fps 預算；
+  240 MHz 約 4.65 M cycles）**。若只係 9,600 values → 4.848 ms（24.2%）。math_now 442 ns/value →
+  38,400 = 16.973 ms（84.9%）。
+- **板上還原**：已 OTA 回 normal release ModeTest `0x1c1a30`／1,841,712 B
+  （OTA size 1,841,712），paint/effect/encode/lvgl/display tasks 起返；manifest 21，
+  `/api/ncbin effect_registry.ncst` valid，counts `{effects:3,value_generators:7}`，
+  records 含 tri_now（params value_text 有 `F:u16 0..65535 REQUIRED`／`end_Time` required）。
+  未 push。

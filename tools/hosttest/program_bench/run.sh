@@ -17,8 +17,13 @@ OUT="$T/build"
 mkdir -p "$OUT"
 
 "$CC" -std=c17 -O2 -Wall -Wextra -Werror \
-    -I"$PXF/include" -I"$SHIM" \
+    -I"firmware/components/sys/cache/include" \
+    -I"$PXF/include" -I"$SHIM" -I"tools/hosttest/pxEngine_test/include" \
+    "$PXF/asset/nc_px_json.c" \
+    "$PXF/asset/nc_px_asset.c" \
+    "$PXF/asset/nc_px_name_dict.c" \
     "$PXF/engine/nc_px_engine_tables.c" \
     "$PXF/engine/nc_px_engine_program.c" \
-    "$T/program_bench.c" -lm -o "$OUT/program_bench"
+    "$T/program_bench.c" "firmware/components/sys/cache/nc_cache_tbl.c" \
+    -lm -o "$OUT/program_bench"
 "$OUT/program_bench"

@@ -104,6 +104,7 @@ static const char *seg_type_name(uint8_t t)
     case NC_PX_SEG_PULSE_WAVE:      return "pulse_wave";
     case NC_PX_SEG_PULSE:           return "pulse";
     case NC_PX_SEG_STARTER:         return "starter";
+    case NC_PX_SEG_TRI_NOW:         return "tri_now";
     default:                        return "?";
     }
 }

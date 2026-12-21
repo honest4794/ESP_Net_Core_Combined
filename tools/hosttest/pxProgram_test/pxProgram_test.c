@@ -211,6 +211,34 @@ static void test_values(void)
     check_u32(nc_px_engine_program_value(&p, 64), 2048, "kinds：pulse_wave（l_range＋l_lim）");
 }
 
+// ── 2b. tri_now：三角波（linear rise/fall；同 math_now 同 phase 約定）──
+static void test_triangle(void)
+{
+    printf("[2b] tri_now：三角波／range／phase\n");
+    static const char *json =
+        "{\"name\":\"tri\",\"program\":["
+        "{\"type\":\"tri_now\",\"F\":10,\"l_max\":4095,\"l_lim\":0,\"phi\":0,\"end_Time\":100},"
+        "{\"type\":\"tri_now\",\"F\":10,\"l_max\":2000,\"l_lim\":100,\"phi\":1024,\"end_Time\":200}]}";
+    const nc_px_asset_t *a = add_asset(json, "tri");
+    check(a != NULL && nc_px_asset_seg(a, 0)->type == NC_PX_SEG_TRI_NOW,
+          "tri_now 解析成 NC_PX_SEG_TRI_NOW");
+    nc_px_prog_t p;
+    check(nc_px_engine_program_compile(a, &p) == ESP_OK, "tri：compile 成功");
+    // 獨立 oracle：ph = (phi<<4) + ((65536*F)/10/fs)*rel；三角波 t↔0..32768，
+    // tri=(t*4096)>>15 clamp 4095；v=(tri*l_range)>>12 + l_lim。
+    check_u32(nc_px_engine_program_value(&p, 0), 2047, "tri：g=0（phase0 → mid）");
+    check_u32(nc_px_engine_program_value(&p, 1), 2128, "tri：g=1 線性上升");
+    check_u32(nc_px_engine_program_value(&p, 25), 4093, "tri：g=25 近峰值");
+    check_u32(nc_px_engine_program_value(&p, 26), 4014, "tri：g=26 已過峰值（下降）");
+    check_u32(nc_px_engine_program_value(&p, 75), 2, "tri：g=75 近谷底");
+    check_u32(nc_px_engine_program_value(&p, 100), 1999,
+              "tri：第二段 phi=1024／l_lim=100／l_max=2000");
+    check_u32(nc_px_engine_program_value(&p, 125), 1050, "tri：第二段 g+25");
+    check_u32(nc_px_engine_program_value(&p, 150), 100, "tri：第二段谷底 = l_lim");
+    check_u32(nc_px_engine_program_value(&p, 175), 1048, "tri：第二段 g+75");
+    nc_px_engine_program_free(&p);
+}
+
 // ── 3. 一幀：時間 × 空間（Effect.frame 的索引方式）──────────────────
 static void test_frame(void)
 {
@@ -392,6 +420,7 @@ int main(int argc, char **argv)
     nc_px_engine_tables_init();
     test_compile();
     test_values();
+    test_triangle();
     test_frame();
     test_canvas();
     test_reject();
