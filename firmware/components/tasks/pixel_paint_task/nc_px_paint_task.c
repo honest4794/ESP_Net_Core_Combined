@@ -106,15 +106,23 @@ static void effects_registry_snapshot(void)
     }
     // 靜態 capability registry（有幾多 effect／value generator 類型 + param schema）；
     // 同 effects.json / 上面的 runtime snapshot 無關，唔會跟加減資產變。
+    // 用 cache subsystem 的 NCRED buffer 格式（.ncst）：32 B header＋JSON payload。
     char rpath[96];
-    const int rn = snprintf(rpath, sizeof(rpath), "%s/cache/effect_registry.json", base);
+    const int rn = snprintf(rpath, sizeof(rpath), "%s/cache/effect_registry.ncst", base);
     if (rn > 0 && (size_t)rn < sizeof(rpath)) {
         if (nc_px_registry_write(rpath) == ESP_OK) {
-            nc_cache_tbl_note_file("/cache/effect_registry.json");
+            nc_cache_tbl_note_file("/cache/effect_registry.ncst");
         } else {
             ESP_LOGW(TAG, "effect registry 寫入失敗：%s", rpath);
         }
     }
+    // v1 raw JSON 版已退役：清走舊檔／manifest entry，避免同新 .ncst 並存混亂。
+    char rold[96];
+    const int ro = snprintf(rold, sizeof(rold), "%s/cache/effect_registry.json", base);
+    if (ro > 0 && (size_t)ro < sizeof(rold)) {
+        (void)remove(rold);
+    }
+    nc_cache_tbl_forget_file("/cache/effect_registry.json");
 }
 
 // ── 統一狀態管理器：pixel 樹指紋（自動失效保險線）＋ layout 內容 key/keyed-set ──

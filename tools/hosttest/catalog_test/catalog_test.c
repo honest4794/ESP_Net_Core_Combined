@@ -12,6 +12,7 @@
 #include "nc_px_asset.h"
 #include "nc_px_catalog.h"
 #include "nc_px_registry.h"
+#include "nc_cache.h"
 
 static int g_fail;
 
@@ -158,10 +159,25 @@ int main(void)
     check(nc_px_asset_count() == 3, "3 個效果（1 JSON ＋ 2 .nce）");
 
     // ⓪ capability registry：types + schema，唔係 assets / live values
-    const char *regp = DIR "/effect_registry.json";
+    const char *regp = DIR "/effect_registry.ncst";
     (void)remove(regp);
-    check(nc_px_registry_write(regp) == ESP_OK, "capability registry 寫入");
-    char *reg = read_all(regp);
+    check(nc_px_registry_write(regp) == ESP_OK, "capability registry 寫入（NCRED）");
+    char *rawreg = read_all(regp);
+    check(rawreg != NULL && memcmp(rawreg, "NCRED", 5) == 0,
+          "registry 檔係 NCRED buffer（32 B header＋payload）");
+    free(rawreg);
+    uint8_t *payload = NULL;
+    size_t payload_len = 0;
+    check(nc_cache_load(regp, NULL, false, &payload, &payload_len, NULL) == ESP_OK,
+          "nc_cache_load 讀返 registry payload");
+    char *reg = (payload != NULL) ? (char *)malloc(payload_len + 1) : NULL;
+    if (reg != NULL) {
+        memcpy(reg, payload, payload_len);
+        reg[payload_len] = '\0';
+    }
+    free(payload);
+    check(reg != NULL && payload_len == strlen(nc_px_registry_json()) &&
+          strcmp(reg, nc_px_registry_json()) == 0, "registry payload == canonical JSON");
     check(reg != NULL && strstr(reg, "\"counts\": {\"effects\": 3, \"value_generators\": 6}") != NULL,
           "registry counts：3 effects／6 value generators");
     check(reg != NULL && strstr(reg, "\"name\": \"wave\"") != NULL &&

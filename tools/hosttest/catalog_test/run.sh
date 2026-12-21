@@ -10,7 +10,7 @@ OUT="$T/build"
 SHIM=tools/hosttest/pxLayer_test/include
 mkdir -p "$OUT"
 
-"$CC" -std=c17 -Wall -Wextra -Werror -O1 \
+"$CC" -std=c17 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -O1 \
     -I"firmware/components/sys/cache/include" \
     -I"$PXF/include" -I"$SHIM" \
     "$PXF/asset/nc_px_json.c" \
@@ -18,5 +18,6 @@ mkdir -p "$OUT"
     "$PXF/asset/nc_px_name_dict.c" \
     "$PXF/asset/nc_px_catalog.c" \
     "$PXF/asset/nc_px_registry.c" \
-    "$T/catalog_test.c" "firmware/components/sys/cache/nc_cache_tbl.c" -o "$OUT/catalog_test"
+    "$T/catalog_test.c" "firmware/components/sys/cache/nc_cache_tbl.c" \
+    "firmware/components/sys/cache/nc_cache.c" -o "$OUT/catalog_test"
 "$OUT/catalog_test"

@@ -5,13 +5,12 @@
 // 改 effect descriptor 或 generator 時要同步呢度（catalog_test 會 assert 數目／名字）。
 #include "nc_px_registry.h"
 
-#include <errno.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
+#include "nc_cache.h"          // NCRED：32 B header（magic/version/len/CRC）＋payload buffer
 
 static const char *TAG = "px_reg";
 
@@ -136,48 +135,24 @@ esp_err_t nc_px_registry_write(const char *path)
         return ESP_ERR_INVALID_ARG;
     }
     const size_t len = strlen(k_registry_json);
-    FILE *old = fopen(path, "rb");
-    if (old != NULL) {
-        char *buf = (char *)malloc(len + 1);
-        bool same = false;
-        if (buf != NULL) {
-            const size_t got = fread(buf, 1, len + 1, old);
-            same = (got == len && memcmp(buf, k_registry_json, len) == 0);
-            free(buf);
-        }
-        fclose(old);
+    // 用 cache subsystem 的 NCRED buffer 格式：32 B header（magic/version/codec/
+    // payload_len/payload_crc/hdr_crc）＋ JSON UTF-8 payload。唔再係 raw .json 檔。
+    uint8_t *old = NULL;
+    size_t old_len = 0;
+    if (nc_cache_load(path, NULL, false, &old, &old_len, NULL) == ESP_OK) {
+        const bool same = (old_len == len && memcmp(old, k_registry_json, len) == 0);
+        free(old);
         if (same) {
             return ESP_OK;
         }
     }
-    char tmp[192];
-    const int n = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    if (n < 0 || (size_t)n >= sizeof(tmp)) {
-        return ESP_ERR_INVALID_SIZE;
+    const esp_err_t e = nc_cache_save(path, NULL, k_registry_json, len);
+    if (e == ESP_OK) {
+        ESP_LOGI(TAG, "effect registry NCRED 已更新 %s（header %u B + payload %u B）",
+                 path, (unsigned)NC_CACHE_HDR_BYTES, (unsigned)len);
+    } else {
+        ESP_LOGW(TAG, "effect registry NCRED 寫入失敗 %s（%s）", path,
+                 esp_err_to_name(e));
     }
-    FILE *f = fopen(tmp, "wb");
-    if (f == NULL) {
-        return ESP_FAIL;
-    }
-    const bool wrote = (fwrite(k_registry_json, 1, len, f) == len);
-    const bool flushed = (fflush(f) == 0);
-    const bool closed = (fclose(f) == 0);
-    if (!wrote || !flushed || !closed) {
-        (void)remove(tmp);
-        return ESP_FAIL;
-    }
-    if (rename(tmp, path) != 0) {
-        if (errno != EEXIST) {
-            (void)remove(tmp);
-            return ESP_FAIL;
-        }
-        (void)remove(path);
-        if (rename(tmp, path) != 0) {
-            (void)remove(tmp);
-            return ESP_FAIL;
-        }
-    }
-    ESP_LOGI(TAG, "effect registry 已更新 %s（%u B）", path,
-             (unsigned)len);
-    return ESP_OK;
+    return e;
 }

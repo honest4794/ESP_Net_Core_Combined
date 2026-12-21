@@ -382,7 +382,7 @@ mode JSON（亮度／白色喺 mode 一次過）：
     "phi":0,"end_Time":256,"pulse":2047}],"playback":{"step":1,"spacing":0,"offset":0,
     "speed":1,"reverse":false},"keys":[],"params":[]}`。
 
-### 9.3 Capability registry `/data/cache/effect_registry.json`（2026-12-21）
+### 9.3 Capability registry `/data/cache/effect_registry.ncst`（NCRED buffer，2026-12-21）
 
 同 `effects.json`／`/cache/effects.json`（實際 assets／runtime snapshot）**分開**：
 registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或播放狀態變。
@@ -414,4 +414,9 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
 - 實際 assets／instances（`breathe`、`.nce` 的 `rainbow_effects`…）唔係 registry 成員；
   佢哋照用 `/cache/effects.json`（catalog snapshot，見 §9.2）。
 - 寫入：`nc_px_registry_write(path)`（`asset/nc_px_registry.c`），paint task 開機寫，
-  `note_file("/cache/effect_registry.json")` → manifest。`catalog_test` 驗 counts／名／schema。
+  `note_file("/cache/effect_registry.ncst")` → manifest。`catalog_test` 驗 counts／名／schema。
+- **儲存格式**：用 `nc_cache_save()／nc_cache_load()` 嘅 **NCRED buffer format**
+  （32 B little-endian header：`NCRED\0\0\0`、version 1、codec 0、payload_len 5068、
+  payload_crc、hdr_crc；之後係 UTF-8 JSON payload）。有 CRC、`.bak`、atomic tmp→rename；
+  payload 不變唔重寫。舊 raw JSON `/cache/effect_registry.json` 已退役並喺開機清走
+  （`remove`＋`forget_file`）。板上 5,100 B = 32 + 5,068，header/payload CRC 都對。

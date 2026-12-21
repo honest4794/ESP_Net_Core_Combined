@@ -26008,3 +26008,19 @@ records CRC。原本 §7.781 嘅限制不變。
   `/cache/effect_registry.json`；讀回 JSON parse OK：counts `{effects:3, value_generators:6}`、
   effects `[wave,solid,ramp]`、generators `[keep,math_now,square_wave_now,pulse_wave,pulse,starter]`。
   未 push。
+
+### 7.858 2026-12-21（capability registry 改用 NCRED 緩衝格式 `/data/cache/effect_registry.ncst`）
+
+- **用家要求**：效果 capability registry 用緩衝格式儲存。由 raw JSON 改為 cache subsystem 嘅
+  **NCRED binary buffer format**：`nc_cache_save()／nc_cache_load()`，32 B little-endian
+  header（magic `NCRED\0\0\0`、version 1、codec 0、src fields 0、payload_len 5068、
+  payload CRC32、header CRC32）＋ UTF-8 JSON payload（counts／effects／generators／params）。
+- **路徑**：`/data/cache/effect_registry.ncst`；paint task 用 `nc_px_registry_write()` 開機寫、
+  `note_file("/cache/effect_registry.ncst")` 入 manifest。舊 `/cache/effect_registry.json`
+  已退役：同一次開機 `remove()`＋`nc_cache_tbl_forget_file()` 清走，避免兩份並存。
+- **驗證**：`catalog_test` 用 `nc_cache_load` 讀返 payload，assert NCRED magic、32 B+5068 B、
+  payload 等於 canonical JSON、counts 3／6、名、schema、無 runtime asset；`run_all.sh` 全綠。
+  重建 ModeTest release `0x1c23e0`／1,844,192 B，OTA 成功；板上 `/api/file?path=/cache/
+  effect_registry.ncst` 回 5,100 B：magic `NCRED\0\0\0`、version 1／codec 0、payload_len 5068、
+  header CRC 同 payload CRC32 驗證都對，payload parse 到 counts `{effects:3,value_generators:6}`；
+  manifest 22 項有 `.ncst`、冇舊 `.json`。未 push。
