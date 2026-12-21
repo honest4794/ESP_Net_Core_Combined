@@ -68,6 +68,7 @@
 #include "nc_px_effect_hook.h"   // mode params → 效果（2026-12-03）
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
+#include "nc_px_catalog.h"
 #include "nc_cache_tbl.h"    // 統一快取狀態表（Phase A：只登記 PX_ASSETS）
 #include "nc_cache_dict.h"   // 統一 cache key 字典（Option A：.ncst ID-addressed）
 #include "nc_mode_catalog.h"   // 模式目錄：local 掃描嘅結果餵返唯一一本
@@ -82,6 +83,27 @@
 #include "nc_task.h"
 
 static const char *TAG = "px_paint";
+
+// 產生獨立效果快照 /data/cache/effects.json（所有已掃描 JSON 效果＋已載入 .nce；
+// get=NULL：.nce 的 keys/params 由 ncm 載入後再寫更豐富嘅版本）。
+static void effects_registry_snapshot(void)
+{
+    const char *base = nc_store_fs_base();
+    if (base == NULL || base[0] == '\0') {
+        return;
+    }
+    char path[96];
+    const int n = snprintf(path, sizeof(path), "%s/cache/effects.json", base);
+    if (n <= 0 || (size_t)n >= sizeof(path)) {
+        return;
+    }
+    const esp_err_t e = nc_px_catalog_snapshot_write(path, NULL);
+    if (e == ESP_OK) {
+        nc_cache_tbl_note_file("/cache/effects.json");
+    } else {
+        ESP_LOGW(TAG, "效果快照寫入失敗：%s", esp_err_to_name(e));
+    }
+}
 
 // ── 統一狀態管理器：pixel 樹指紋（自動失效保險線）＋ layout 內容 key/keyed-set ──
 static uint32_t s_px_tree_fp;
@@ -1751,6 +1773,7 @@ static esp_err_t content_reload(void)
     content_next_reset();
     const esp_err_t le = nc_px_layer_load_all(s_content.pixel_dir);
     log_tree(s_content.pixel_dir);
+    effects_registry_snapshot();     // 0 個效果都要寫（n=0），主機知目錄係空唔係壞
     xSemaphoreGive(s_plan_mtx);
     s_px_tree_fp = px_tree_fp(s_content.pixel_dir);
     s_px_tree_fp_ok = true;
@@ -1972,6 +1995,7 @@ static void content_start_pipeline(void)
     ensure_pixel_dirs(pixel_dir);          // 先建 map/、modes/（上傳/FILE_BEGIN 需要）
     const esp_err_t le = nc_px_layer_load_all(pixel_dir);
     log_tree(pixel_dir);
+    effects_registry_snapshot();     // 0 個效果都要寫（n=0），主機知目錄係空唔係壞
     s_px_tree_fp = px_tree_fp(pixel_dir);
     s_px_tree_fp_ok = true;
     layout_cache_cleanup_current();   // modes=0／le 失敗都要清走舊 layout cache

@@ -353,3 +353,18 @@ mode JSON（亮度／白色喺 mode 一次過）：
 **真機要注意（已踩）**：FatFS 的 `f_rename` 唔會覆蓋既有檔，直接
 `rename(tmp, effects.json)` 會回 `FR_EXIST` → 寫入失敗。解法：收到 `EEXIST` 時
 先 `remove(path)` 再 rename（窗口幾 ms，比寫半截檔好）。
+
+### 9.2 獨立快照檔 `/data/cache/effects.json`（2026-12-21）
+
+`effects.json` 入面嘅 `"catalog"` 仍然係原本向後兼容嘅目錄；另外提供一個**一睇到齊**嘅
+獨立快照，唔同使用者可編輯檔爭位置／唔使喺 `effects.json` 入面搵：
+
+- 路徑：`/data/cache/effects.json`，內容 = `catalog` value 本身
+  （`_comment`／`version`／`n`／`effects[]`／`examples`），純 JSON 文字。
+- 生成：`nc_px_catalog_snapshot_write(path, get)`（atomic tmp→rename；內容冇變唔重寫）。
+  - release：`pixel_paint_task` 四層載入後寫（get=NULL；0 個效果都寫 `n:0`）。
+  - tests + ncm：`catalog_update()` 喺 `.nce` 載入後再寫有 keys／params 嘅版本。
+- 寫完 `nc_cache_tbl_note_file("/cache/effects.json")` → 自動入 NCMANIF／WebMaster Files。
+- 真機：CP-F ModeTest release（`0x1c0e80`／1,838,720 B，app `76d0d602`）開機寫到
+  `n:0`；upload 一個示範 JSON 後 auto-reload → `n:1`、`effects[0].name="breathe"`，
+  manifest 見到 `/cache/effects.json`。

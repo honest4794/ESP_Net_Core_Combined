@@ -515,3 +515,33 @@ esp_err_t nc_px_catalog_write(const char *dir, nc_px_cat_lookup_t get)
     free(merged);
     return e;
 }
+
+esp_err_t nc_px_catalog_snapshot_write(const char *path, nc_px_cat_lookup_t get)
+{
+    if (path == NULL || path[0] == '\0') {
+        return ESP_ERR_INVALID_ARG;
+    }
+    char *cat = cat_build(get);
+    if (cat == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    char *old = NULL;
+    size_t old_len = 0;
+    const esp_err_t re = read_text(path, &old, &old_len);
+    if (re == ESP_OK && old != NULL && old_len == strlen(cat) &&
+        memcmp(old, cat, old_len) == 0) {
+        free(old);
+        free(cat);
+        ESP_LOGI(TAG, "效果快照冇變（%s）", path);
+        return ESP_OK;
+    }
+    free(old);
+    const esp_err_t e = write_text_atomic(path, cat);
+    if (e == ESP_OK) {
+        ESP_LOGI(TAG, "效果快照已更新 %s（%u B）", path, (unsigned)strlen(cat));
+    } else {
+        ESP_LOGW(TAG, "效果快照寫入失敗 %s（%s）", path, esp_err_to_name(e));
+    }
+    free(cat);
+    return e;
+}

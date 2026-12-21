@@ -25931,3 +25931,24 @@ records CRC。原本 §7.781 嘅限制不變。
 - **驗證**：host `run_all.sh` 46/46 綠；build `--no-project --tests --no-doctor` 成功
   `0xdf9c0`／915,904 B；已 OTA 上板（light tests image；其他正常 tasks 要 full build
   先有，full-display tests CP-F internal RAM 太緊未解決）。未 push。
+
+### 7.855 2026-12-21（效果註冊一覽：新增 `/data/cache/effects.json` 獨立快照；normal ModeTest 回復）
+
+- **用家問題**：效果註冊喺邊度查？想仿照現在 cache 建立一個檔案一次過睇。
+- **新檔**：`/data/cache/effects.json`（純 JSON；內容同 `effects.json` 的 `"catalog"` value：
+  `_comment`／`version`／`n`／`effects[]`／`examples`）。舊 `effects.json."catalog"` 保留
+  向後兼容；新檔唔會同使用者可編輯檔爭位。
+- **實作**：`nc_px_catalog_snapshot_write(path,get)`（`nc_px_catalog.c`；atomic tmp→rename，
+  相同內容唔重寫）。`pixel_paint_task` 載入四層後必定寫（get=NULL；0 個效果都寫 `n:0`）；
+  `nc_ncm_boot.c` 的 `catalog_update()` 在 `.nce` 載入後再寫有 keys／params 嘅版本
+  （`cat_lookup`）。寫完 `nc_cache_tbl_note_file("/cache/effects.json")` → 自動入 manifest。
+- **上板**：已 OTA 回 normal release ModeTest（`0x1c0e80`／1,838,720 B，app `76d0d602`，
+  fw `3e06b9d0-dirty`，h_int 9,271／h_dma 1,483，display 8 頁／launcher，正常 paint／
+  effect／encode／lvgl 等 tasks 全部起返）。開機 `/api/file?path=/cache/effects.json`
+  回 815 B、`n:0`（CP-F ModeTest seed 本身冇效果）；manifest 24 項有 `/cache/effects.json`。
+  上傳示範 `/pixel/effects/breathe_demo.json`（521 B，由 Matrix-Show 的 breathe 效果複本）
+  後 auto-reload → snapshot `n:1`、`effects[0].name = "breathe"`、manifest 仍見新檔。
+  （`.nce` 的 keys／params 在 full-display tests build 才有 ncm 填；CP-F 該 build 目前
+  internal RAM 太緊，light tests 又冇 paint，所以呢部分用 host catalog_test 驗。）
+- **驗證**：`catalog_test` 加 snapshot 寫入／內容／無變唔重寫／NULL path → 全 pass；
+  `tools/hosttest/run_all.sh` 全部通過。未 push。

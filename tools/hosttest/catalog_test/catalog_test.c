@@ -205,6 +205,28 @@ int main(void)
           "壞 JSON → 明示拒絕（唔會覆蓋原檔）");
     check(out == NULL && !changed, "壞 JSON 時冇輸出緩衝");
 
+    // ⑤ 獨立效果快照檔（/data/cache/effects.json 用）：同 catalog 內容、冇外層 member
+    add_assets();
+    const char *snap = DIR "/effects-snapshot.json";
+    (void)remove(snap);
+    check(nc_px_catalog_snapshot_write(snap, lookup) == ESP_OK, "snapshot 寫入");
+    char *s1 = read_all(snap);
+    check(s1 != NULL && strstr(s1, "\"rainbow_effects\"") != NULL &&
+          strstr(s1, "\"hue\"") != NULL && strstr(s1, "\"examples\"") != NULL,
+          "snapshot 包含 .nce keys/params 同 examples");
+    check(s1 != NULL && strstr(s1, "\"catalog\"") == NULL,
+          "snapshot 係目錄值本身（唔係 effects.json member）");
+    char *s1dup = (s1 != NULL) ? dup_str(s1) : NULL;
+    check(nc_px_catalog_snapshot_write(snap, lookup) == ESP_OK, "snapshot 第二次寫");
+    char *s2 = read_all(snap);
+    check(s1dup != NULL && s2 != NULL && strcmp(s1dup, s2) == 0,
+          "snapshot 內容冇變 → 唔重寫");
+    check(nc_px_catalog_snapshot_write(NULL, lookup) == ESP_ERR_INVALID_ARG,
+          "snapshot NULL path → INVALID_ARG");
+    free(s1);
+    free(s2);
+    free(s1dup);
+
     free(t1);
     free(t2);
     free(t3);
