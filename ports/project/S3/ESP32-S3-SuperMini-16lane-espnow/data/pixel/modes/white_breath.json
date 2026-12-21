@@ -15,9 +15,7 @@
   ],
   "map": [
     {
-      "group": "textkit.full",
-      "effect": "breathe",
-      "write": "rgb"
+      "group": "textkit.full","effect": "breathe","write": "rgb"
     }
   ]
 }

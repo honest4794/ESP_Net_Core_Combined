@@ -25773,28 +25773,54 @@ records CRC。原本 §7.781 嘅限制不變。
 - **用家要求**：`/config/tasks.json` 每個任務同一格式（`name`／`level`／`affinity`／`prio`）；
   任務管理器見到乜任務，清單就要有乜，缺就自動補；`trigger_task` 要出現；`.nct` 掃描建立嘅
   runtime 任務都要入清單。
-- **`nc_task.c`**：`append_missing_to_cfg()` 唔再跳 SYSTEM，改為行所有 `s_slots`；補寫統一一行
-  `{ "name": "...", "level": N, "affinity": [a, b], "prio": P }`。
+- **`nc_task.c`**：`append_missing_to_cfg()` 唔再跳 SYSTEM，改為行所有 `s_slots`；每條統一
+  `name`／`level`／`affinity`／`prio`。輸出形狀跟 WebMaster `formatting.py` 預設
+  （`{\n      "name": "...","level": N,"affinity": [a,b],"prio": P\n    }`）。
   - 租戶：`level:-1`、`affinity:[0,0]`、`prio=loops[0].prio`（冇 loop fallback 3）— 不變。
   - SYSTEM（`nc4`／`net`／`trigger_task`／tests build 嘅 `ncm` 等）：唯讀鏡像。
     `level=def->level`；`affinity`＝loop core 聯集（`CORE_ANY` 當兩核、冇 loop `[0,0]`）；
     `prio`＝max loop prio（冇 loop 0）。`load_cfg()` 照舊跳過 SYSTEM → config 改唔到佢。
-  - `nc_task_attach()` 成功後自動 `nc_task_sync_cfg()`；`s_cfg_added` ＋
-    `nc_task_cfg_note_added()`／`nc_task_cfg_was_added()` 記住本次開機已寫入嘅名，
-    避免 cfg snapshot 未更新而重複補寫（ncm scan 補過／config snapshot 已有都唔重複）。
-  - `nc_mod_merge_cfg()` 只處理 `.nct`（`.nce` 唔係任務，唔寫 tasks.json）；ncm declare／load
-    兩次 merge 用 `nc_task_cfg_was_added()` 去重；`prio` log 用返實際值。
+  - `nc_task_attach()` 成功後自動 `nc_task_sync_cfg()`；`tm_slot_t.cfg_listed` 記住
+    「開機 snapshot 已有／今次已補」，重複 sync 唔會再寫（per-slot flag，唔加 static array）。
+  - `nc_mod_merge_cfg()` 只讀 config、只處理 `.nct`（`.nce` 唔係任務，唔寫 tasks.json）；
+    唔再自己 append（之前 ncm declare／load 兩次 merge 會重複寫）。新 `.nct` 今次照
+    `decl.layer` 載入，attach 後由 task manager 一次過補 tenant template（level -1）。
 - **config parser**：`nc_cfg_apply_tasks()` 收 `prio 0..15`（0＝SYSTEM 冇 loop 鏡像；
   7–15＝核心保留區鏡像）。`load_cfg()` 對租戶仍然只套 1–6，其餘當冇覆寫 → 保持租戶上限 6。
+- **WebMaster 預設格式（用家要求）**：`web_tools/webmaster/formatting.py` 預設
+  `inline_max=140`／`min_depth=0`／`sort_keys=false`（compact-if-fits＋LF）。
+  - 全部 `ports/project/*/*/data/**/*.json` **198 檔**用 `format_text()` 重排
+    （189 改、9 已同；JSON 解析語意 diff **0**）。`.gitattributes` 加
+    `ports/project/*/*/data/**/*.json text eol=lf`，防 Windows autocrlf 變 CRLF 上板。
+  - firmware runtime skeleton literals（`main.c` 的 `k_min_effects_json`／
+    `k_min_pixel_registry`／`k_min_system`／`k_min_network`／`k_min_tasks`／
+    `k_min_resources`）同 `firmware/components/ui/lvgl/ui.json` 都改用預設排版；
+    `ui_spec.py baseline` 重寫（16 檔、3 字型；check OK）。
+  - `nc_task.c` 補寫 template 都跟 formatter 輸出形狀；上板 `tasks.json` 攞去
+    `format_text()` → `changed=False`。
 - **25 個 project seed `tasks.json`**：所有現有條目補齊 `prio`／缺嘅 `affinity`
   （EffectPerf 的 disabled 條目 `[0,0]`）；預設值＝loop 原本設計（lvgl 5；
   render／encode／effect_bench 6；paint／effect 5；hello 舊項 3）；`_comment` 舊
   「只列租戶／核心唔入」字句更新。
+- **記憶體插曲（重要）**：加 static `s_cfg_added[48][32]` 嘅版本令 BSS +1.5 KB →
+  上板後 `h_dma` 只 **963 B**、`FILE_SCAN` 嘅 2 KB malloc 失敗（`SHA-256 失敗`、manifest
+  消失）。試過 32-bit hash table 仍唔夠；最後拿掉所有 cache、改 per-slot `cfg_listed`，
+  BSS 回落到 163,056 B（舊 162,912，只 +144 B）→ `h_dma` 1,483 B、manifest 正常。CP-F internal DMA
+  好緊：之後唔好加 static array／大 buffer；`esp_ota_end` 亦會因 heap 緊
+  `ESP_ERR_OTA_VALIDATE_FAILED`（中途用過 WebMaster server esptool 直寫 active `ota_1`
+  救返；之後 OTA 成功）。
+- **上板（CP-F／COM11／cid 0xEAB4；用家指示自己燒錄）**：WSL2 IDF v6.1.1
+  final release **1,835,040 B（0x1c0020）**；WebMaster
+  `POST /api/firmware?apply=1&expect_chip=esp32s3` 成功（36 s）→ `status sys`：
+  fw `7095cf55-dirty`、app **`7439d0be`**、rst=3、idf v6.1.1、
+  `h_int=9,271`／`h_dma=1,483`；`/api/manifest` 自動重建 **20 檔**；
+  **10 個 device JSON 全部 `format_text changed=False`、CRLF=0**；
+  `/config/tasks.json` **9 條**（seed 5＋自動 `nc4`／`net`／`trigger_task`／`schedule`；
+  1,127 B），四欄齊全；`0x1005` 回報 9 個任務同名。
 - **驗證**：WSL2 `bash tools/hosttest/run_all.sh` → **46/46 OK**（task_test 加 SYSTEM 補寫／
   runtime attach 自動補寫／重複 sync 去重／已有 config 唔重寫；cfgstruct_test 加 prio 8／0
-  鏡像 parser；mod_test 改為 `.nct` 先入 tasks.json、`.nce` 唔入）。全部 tasks.json JSON parse
-  通過。`tools/board.py check` 仍有既有無關 error（CP-F project sdkconfig 的
-  `SPIRAM_MALLOC_ALWAYSINTERNAL`）。WSL2 `/home/user/esp/esp-idf` **IDF v6.1.1**：
-  `python3 make.py build ESP32-S3-Control-Panel-F --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor`
-  release（tests OFF）rc=0、image **1,838,176 B（0x1c0c60）**；`--tests` rc=0、image
-  **1,967,280 B（0x1e04b0）**。未上板／未 OTA；未 push。
+  鏡像 parser；mod_test 改為 `.nct` 先入 tasks.json、`.nce` 唔入）。`--tests` build rc=0、
+  image **1,963,840 B（0x1df740）**；之後重建 release 亦 rc=0。`tools/board.py check` 仍有
+  既有無關 error（CP-F project sdkconfig 的 `SPIRAM_MALLOC_ALWAYSINTERNAL`）。
+  上板狀態：OTA 完成後已連線、manifest 20 檔、全部 JSON 無需格式化、tasks.json 完整；
+  未 push。

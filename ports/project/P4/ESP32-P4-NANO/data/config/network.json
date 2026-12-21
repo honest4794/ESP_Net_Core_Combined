@@ -27,18 +27,9 @@
     "network 只 claim／用，不重複硬件。"
   ],
   "hostname": "",
-  "priority": [
-    "lan",
-    "wifi"
-  ],
+  "priority": ["lan","wifi"],
   "lan": {
-    "enable": 1,
-    "ip": {
-      "mode": "dhcp",
-      "addr": "",
-      "mask": "",
-      "gw": ""
-    }
+    "enable": 1,"ip": {"mode": "dhcp","addr": "","mask": "","gw": ""}
   },
   "wifi": {
     "enable": 0,
@@ -47,26 +38,14 @@
     "ssid_pw": "",
     "timeout_s": 60,
     "ip": {
-      "mode": "dhcp",
-      "addr": "",
-      "mask": "",
-      "gw": ""
+      "mode": "dhcp","addr": "","mask": "","gw": ""
     },
     "credentials": []
   },
   "bt": {
-    "enable": 0,
-    "profile": "none",
-    "fast": 0,
-    "name": "",
-    "pin": "",
-    "bonding": 1
+    "enable": 0,"profile": "none","fast": 0,"name": "","pin": "","bonding": 1
   },
   "espnow": {
-    "enable": 0,
-    "channel": 0,
-    "encrypt": 0,
-    "pmk": "",
-    "peers": []
+    "enable": 0,"channel": 0,"encrypt": 0,"pmk": "","peers": []
   }
 }

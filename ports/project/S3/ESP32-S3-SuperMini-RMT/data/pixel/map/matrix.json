@@ -8,6 +8,14 @@
     "所以環的事實是 64 顆、1 條 lane；group full = 全部 64 顆。"
   ],
   "groups": [
-    { "id": 1, "name": "full", "sel": [ { "type": "ws2812", "sel": ":" } ] }
+    {
+      "id": 1,
+      "name": "full",
+      "sel": [
+        {
+          "type": "ws2812","sel": ":"
+        }
+      ]
+    }
   ]
 }

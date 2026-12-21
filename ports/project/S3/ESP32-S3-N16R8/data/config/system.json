@@ -43,80 +43,45 @@
   "nc4": {
     "links": [
       {
-        "name": "usb0",
-        "kind": "usb",
-        "index": 0
+        "name": "usb0","kind": "usb","index": 0
       },
       {
-        "name": "uart0",
-        "kind": "uart",
-        "index": 0
+        "name": "uart0","kind": "uart","index": 0
       },
       {
-        "name": "wifi_tcp0",
-        "kind": "wifi_tcp",
-        "index": 0,
-        "port": 80
+        "name": "wifi_tcp0","kind": "wifi_tcp","index": 0,"port": 80
       },
       {
-        "name": "wifi_tcp1",
-        "kind": "wifi_tcp",
-        "index": 1,
-        "port": 6000
+        "name": "wifi_tcp1","kind": "wifi_tcp","index": 1,"port": 6000
       },
       {
-        "name": "wifi_tcp2",
-        "kind": "wifi_tcp",
-        "index": 2,
-        "port": 8080
+        "name": "wifi_tcp2","kind": "wifi_tcp","index": 2,"port": 8080
       },
       {
-        "name": "wifi_udp0",
-        "kind": "wifi_udp",
-        "index": 0,
-        "port": 6001
+        "name": "wifi_udp0","kind": "wifi_udp","index": 0,"port": 6001
       }
     ],
     "routes": [
       {
-        "in": "nctx",
-        "out": [
-          "decode0"
-        ]
+        "in": "nctx","out": ["decode0"]
       },
       {
-        "in": "outbound",
-        "out": []
+        "in": "outbound","out": []
       },
       {
-        "in": "usb0",
-        "out": [
-          "decode0"
-        ]
+        "in": "usb0","out": ["decode0"]
       },
       {
-        "in": "uart0",
-        "out": [
-          "decode1"
-        ]
+        "in": "uart0","out": ["decode1"]
       },
       {
-        "in": "wifi_tcp1",
-        "out": [
-          "decode0"
-        ]
+        "in": "wifi_tcp1","out": ["decode0"]
       },
       {
-        "in": "wifi_tcp2",
-        "out": [
-          "decode0"
-        ]
+        "in": "wifi_tcp2","out": ["decode0"]
       },
       {
-        "in": "wifi_udp0",
-        "out": [
-          "decode0"
-        ]
+        "in": "wifi_udp0","out": ["decode0"]
       }
     ]
   },

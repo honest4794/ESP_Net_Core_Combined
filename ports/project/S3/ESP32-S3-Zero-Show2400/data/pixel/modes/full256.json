@@ -9,9 +9,7 @@
   "white": 0,
   "map": [
     {
-      "group": "matrix.full",
-      "effect": "wave256",
-      "write": "rgb"
+      "group": "matrix.full","effect": "wave256","write": "rgb"
     }
   ]
 }

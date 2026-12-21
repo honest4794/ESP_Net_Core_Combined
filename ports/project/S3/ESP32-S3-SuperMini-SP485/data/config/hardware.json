@@ -15,22 +15,14 @@
     "phy_type": "IP101",
     "phy_addr": 1,
     "GPIO": {
-      "mdc": -1,
-      "mdio": -1,
-      "ref_clk": -1,
-      "spi": -1,
-      "cs": -1,
-      "rst": -1,
-      "int": -1
+      "mdc": -1,"mdio": -1,"ref_clk": -1,"spi": -1,"cs": -1,"rst": -1,"int": -1
     }
   },
   "PIN": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SPI": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "RMT": {
     "_comment": [
@@ -42,18 +34,15 @@
     "enable": 1,
     "list": [
       {
-        "gpio": 48,
-        "mode": "tx"
+        "gpio": 48,"mode": "tx"
       }
     ]
   },
   "I2C": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "I80": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "UART": {
     "_comment": "SP485：UART1，baudrate 由 config 決定（跟協議無關）。慣例：真正預設 9600、一般部署 115200（本 project 預設）；大批資料傳輸前用戶可以手動調高（實測 3 Mbps 穩定、44.9 KB/s；4 Mbps 邊緣、5 Mbps 會掉幀），完成後改返 115200。",
@@ -68,49 +57,32 @@
         "invert_tx": false,
         "invert_rx": false,
         "GPIO": {
-          "tx": 10,
-          "rx": 11,
-          "en": 9
+          "tx": 10,"rx": 11,"en": 9
         }
       }
     ]
   },
   "I2S": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "PWM": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SDIO": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "ENC": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "XL9555": {
-    "enable": 0,
-    "bus": {
-      "type": "i2c",
-      "index": -1
-    },
-    "addr": "0x20",
-    "list": []
+    "enable": 0,"bus": {"type": "i2c","index": -1},"addr": "0x20","list": []
   },
   "USB": {
     "_comment": "S3：USB D-／D+ = GPIO19／20；S3 只有一條 FS PHY，硬件要在 phy:\"usj-fs\" 或 phy:\"otg-fs\" 二選一（同一對腳，只能一個）。現時這塊板用 usj-fs。轉另一個人格就改這裡的 phy 再 rebuild；system.json 的 link 寫 {kind:\"usb\",index:0} 會自動跟（hardware.json 的 USB 段 firmware 未 parse，改它無效）。",
     "enable": 1,
     "list": [
       {
-        "phy": "usj-fs",
-        "enable": 1,
-        "GPIO": {
-          "dm": 19,
-          "dp": 20
-        }
+        "phy": "usj-fs","enable": 1,"GPIO": {"dm": 19,"dp": 20}
       }
     ]
   }

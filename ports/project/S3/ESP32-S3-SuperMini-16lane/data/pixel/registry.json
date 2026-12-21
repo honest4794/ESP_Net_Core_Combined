@@ -7,11 +7,5 @@
     "mode JSON 的 play_loop 係死欄位（firmware 只解析、冇用）；循環係 program phase modulo total。",
     "同步測試期間唔會頻繁送 MODE_SET；MODE_SET 只係『取代當前 mode』，之後仍然會按 auto_play 繼續切。"
   ],
-  "list": [
-    "sync_breath_r",
-    "sync_breath_g",
-    "sync_breath_b",
-    "sync_rainbow",
-    "sync_dark"
-  ]
+  "list": ["sync_breath_r","sync_breath_g","sync_breath_b","sync_rainbow","sync_dark"]
 }

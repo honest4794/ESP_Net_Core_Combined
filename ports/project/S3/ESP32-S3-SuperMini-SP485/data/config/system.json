@@ -32,46 +32,24 @@
   "nc4": {
     "links": [
       {
-        "name": "usb0",
-        "kind": "usb",
-        "index": 0
+        "name": "usb0","kind": "usb","index": 0
       },
       {
-        "name": "uart0",
-        "kind": "uart",
-        "index": 0,
-        "rx": {
-          "region": 4128,
-          "chunk": 256,
-          "slots": 16,
-          "budget": 8
-        }
+        "name": "uart0","kind": "uart","index": 0,"rx": {"region": 4128,"chunk": 256,"slots": 16,"budget": 8}
       }
     ],
     "routes": [
       {
-        "in": "nctx",
-        "out": [
-          "decode0"
-        ]
+        "in": "nctx","out": ["decode0"]
       },
       {
-        "in": "outbound",
-        "out": []
+        "in": "outbound","out": []
       },
       {
-        "in": "usb0",
-        "out": [
-          "decode0",
-          "uart0"
-        ]
+        "in": "usb0","out": ["decode0","uart0"]
       },
       {
-        "in": "uart0",
-        "out": [
-          "decode0",
-          "usb0"
-        ]
+        "in": "uart0","out": ["decode0","usb0"]
       }
     ]
   }

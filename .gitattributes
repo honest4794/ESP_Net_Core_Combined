@@ -19,3 +19,11 @@
 # （症狀：`Missing closing '}' in statement block`）。BOM 由編輯器／工具保持，
 # 呢行只鎖行尾；唔要 `text=auto`（會把既有檔案一次過重新正規化）。
 *.ps1   text eol=crlf
+
+# project/data 係原樣嵌進 firmware、開機 seed 到裝置的檔案；WebMaster 的
+# JSON 格式化預設輸出 LF。鎖 LF 先唔會因為 Windows autocrlf 令裝置第一次
+# 開 IDE 就要再撳「格式化」。
+ports/project/*/*/data/**/*.json text eol=lf
+# 系統預設 ui.json 由 main/CMakeLists 原樣嵌進 firmware、seed 到 /data/ui/ui.json；
+# 同樣鎖 LF，令裝置第一個 `/ui/ui.json` 就同 WebMaster 格式化輸出逐字節一致。
+firmware/components/ui/lvgl/ui.json text eol=lf

@@ -8,6 +8,8 @@
   "mapping": "matrix",
   "white": 0,
   "map": [
-    {"group": "matrix.full", "effect": "breathe", "write": "rgb"}
+    {
+      "group": "matrix.full","effect": "breathe","write": "rgb"
+    }
   ]
 }

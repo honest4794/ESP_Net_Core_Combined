@@ -11,13 +11,7 @@
     "enable": 1,
     "list": [
       {
-        "bus": {
-          "type": "i80",
-          "index": 0
-        },
-        "px": 64,
-        "order": "GRB",
-        "d_stay": 0
+        "bus": {"type": "i80","index": 0},"px": 64,"order": "GRB","d_stay": 0
       }
     ]
   },

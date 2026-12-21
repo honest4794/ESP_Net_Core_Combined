@@ -8,12 +8,6 @@
   "hostname": "",
   "priority": ["wifi"],
   "wifi": {
-    "enable": 0,
-    "mode": "sta",
-    "ssid": "",
-    "ssid_pw": "",
-    "timeout_s": 60,
-    "ip": { "mode": "dhcp" },
-    "credentials": []
+    "enable": 0,"mode": "sta","ssid": "","ssid_pw": "","timeout_s": 60,"ip": {"mode": "dhcp"},"credentials": []
   }
 }

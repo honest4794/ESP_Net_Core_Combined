@@ -27,51 +27,30 @@
   "nc4": {
     "links": [
       {
-        "name": "uart0",
-        "kind": "uart",
-        "index": 0
+        "name": "uart0","kind": "uart","index": 0
       },
       {
-        "name": "eth_tcp1",
-        "kind": "eth_tcp",
-        "index": 1,
-        "port": 6000
+        "name": "eth_tcp1","kind": "eth_tcp","index": 1,"port": 6000
       },
       {
-        "name": "wifi_tcp1",
-        "kind": "wifi_tcp",
-        "index": 1,
-        "port": 6001
+        "name": "wifi_tcp1","kind": "wifi_tcp","index": 1,"port": 6001
       }
     ],
     "routes": [
       {
-        "in": "nctx",
-        "out": [
-          "decode0"
-        ]
+        "in": "nctx","out": ["decode0"]
       },
       {
-        "in": "outbound",
-        "out": []
+        "in": "outbound","out": []
       },
       {
-        "in": "uart0",
-        "out": [
-          "decode0"
-        ]
+        "in": "uart0","out": ["decode0"]
       },
       {
-        "in": "eth_tcp1",
-        "out": [
-          "decode1"
-        ]
+        "in": "eth_tcp1","out": ["decode1"]
       },
       {
-        "in": "wifi_tcp1",
-        "out": [
-          "decode1"
-        ]
+        "in": "wifi_tcp1","out": ["decode1"]
       }
     ]
   },

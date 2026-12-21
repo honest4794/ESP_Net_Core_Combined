@@ -10,22 +10,10 @@
   ],
   "tasks": [
     {
-      "name": "lvgl_task",
-      "level": 4,
-      "affinity": [
-        1,
-        0
-      ],
-      "prio": 5
+      "name": "lvgl_task","level": 4,"affinity": [1,0],"prio": 5
     },
     {
-      "name": "render_task",
-      "level": 4,
-      "affinity": [
-        0,
-        1
-      ],
-      "prio": 6
+      "name": "render_task","level": 4,"affinity": [0,1],"prio": 6
     }
   ]
 }

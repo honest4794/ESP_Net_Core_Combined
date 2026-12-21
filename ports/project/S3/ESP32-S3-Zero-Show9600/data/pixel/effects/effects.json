@@ -7,12 +7,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -27,12 +22,7 @@
       "pixel_n": 9600,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -47,12 +37,7 @@
       "pixel_n": 38400,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -67,12 +52,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -87,12 +67,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -107,12 +82,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -127,12 +97,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -147,12 +112,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -167,12 +127,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -187,12 +142,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -207,12 +157,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -227,12 +172,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -247,12 +187,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -267,12 +202,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -287,12 +217,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -307,12 +232,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -327,12 +247,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -347,12 +262,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -367,12 +277,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -387,12 +292,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -407,12 +307,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -427,12 +322,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -447,12 +337,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -467,12 +352,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -487,12 +367,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -507,12 +382,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -527,12 +397,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -547,12 +412,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -567,12 +427,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -587,12 +442,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -607,12 +457,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -627,12 +472,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -647,12 +487,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -667,12 +502,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -687,12 +517,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -707,12 +532,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -727,12 +547,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -747,12 +562,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -767,12 +577,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -787,12 +592,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -807,12 +607,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -827,12 +622,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -847,12 +637,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 8,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 8,"l_max": 384,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -861,11 +646,8 @@
       "speed": 1,
       "reverse": false
     }
-  ]
-,
+  ],
   "catalog": {
-    "_comment": "開機掃描後自動生成（按掃描次序；預設空 = 未掃描；手改會被下次開機覆蓋）",
-    "version": 1,
-    "n": 0,
-    "effects": []
-  }}
+    "_comment": "開機掃描後自動生成（按掃描次序；預設空 = 未掃描；手改會被下次開機覆蓋）","version": 1,"n": 0,"effects": []
+  }
+}

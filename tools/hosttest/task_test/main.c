@@ -250,7 +250,7 @@ int main(void)
     CHECK(cfg_stub_appended(0) != NULL &&
           strstr(cfg_stub_appended(0), "\"name\": \"alpha\"") != NULL &&
           strstr(cfg_stub_appended(0), "\"level\": 0") != NULL &&
-          strstr(cfg_stub_appended(0), "\"affinity\": [1, 0]") != NULL &&
+          strstr(cfg_stub_appended(0), "\"affinity\": [1,0]") != NULL &&
           strstr(cfg_stub_appended(0), "\"prio\": 3") != NULL,
           "SYSTEM 條目照固件宣告鏡像：%s",
           cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
@@ -295,7 +295,7 @@ int main(void)
     CHECK(cfg_stub_appended(1) != NULL &&
           strstr(cfg_stub_appended(1), "\"name\": \"fire26\"") != NULL &&
           strstr(cfg_stub_appended(1), "\"level\": -1") != NULL &&
-          strstr(cfg_stub_appended(1), "\"affinity\": [0, 0]") != NULL &&
+          strstr(cfg_stub_appended(1), "\"affinity\": [0,0]") != NULL &&
           strstr(cfg_stub_appended(1), "\"prio\": 3") != NULL,
           "runtime 條目預設關閉＋prio：%s",
           cfg_stub_appended(1) ? cfg_stub_appended(1) : "(null)");
@@ -340,7 +340,7 @@ int main(void)
           cfg_stub_appended_count());
     CHECK(cfg_stub_appended(0) != NULL &&
           strstr(cfg_stub_appended(0), "\"level\": -1") != NULL &&
-          strstr(cfg_stub_appended(0), "\"affinity\": [0, 0]") != NULL &&
+          strstr(cfg_stub_appended(0), "\"affinity\": [0,0]") != NULL &&
           strstr(cfg_stub_appended(0), "\"prio\": 2") != NULL,
           "補寫的條目係四欄齊全、預設 (0,0)、prio=loop 預設：%s",
           cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
@@ -410,21 +410,6 @@ int main(void)
         CHECK(cfg_stub_appended_count() == 0,
               "config 已有 fire26 → 唔再補（實際 %d）", cfg_stub_appended_count());
         CHECK(nc_task_detach("fire26") == ESP_OK, "detach effect");
-    }
-
-    case_begin("config：掃描器先補寫 .nct → sync_cfg 唔會重複補");
-    {
-        nc_task_reset();
-        cfg_stub_clear();
-        nc_task_register(&s_mod_tenant);
-        CHECK(!nc_task_cfg_was_added("tenant"), "未補寫前 = false");
-        nc_task_cfg_note_added("tenant");         // 模擬 nc_mod_merge_cfg 已寫入
-        CHECK(nc_task_cfg_was_added("tenant"), "note 之後 = true");
-        (void)nc_task_declare_all();
-        CHECK(cfg_stub_appended_count() == 0,
-              "已由掃描器補過 → sync_cfg 不再寫（實際 %d）", cfg_stub_appended_count());
-        nc_task_reset();
-        CHECK(!nc_task_cfg_was_added("tenant"), "reset 清走記錄");
     }
 
     printf("\n%s（%d 個失敗）\n", s_fail ? "FAILED" : "ALL PASS", s_fail);

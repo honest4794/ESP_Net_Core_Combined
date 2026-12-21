@@ -18,27 +18,18 @@
   "nc4": {
     "links": [
       {
-        "name": "usb0",
-        "kind": "usb",
-        "index": 0
+        "name": "usb0","kind": "usb","index": 0
       }
     ],
     "routes": [
       {
-        "in": "nctx",
-        "out": [
-          "decode0"
-        ]
+        "in": "nctx","out": ["decode0"]
       },
       {
-        "in": "outbound",
-        "out": []
+        "in": "outbound","out": []
       },
       {
-        "in": "usb0",
-        "out": [
-          "decode0"
-        ]
+        "in": "usb0","out": ["decode0"]
       }
     ]
   },

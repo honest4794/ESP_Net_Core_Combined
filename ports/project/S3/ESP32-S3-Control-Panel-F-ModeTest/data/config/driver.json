@@ -10,8 +10,7 @@
   "TFT": {
     "enable": 1,
     "bus": {
-      "type": "spi",
-      "index": 0
+      "type": "spi","index": 0
     },
     "profile": "ST7789",
     "width": 240,
@@ -21,19 +20,14 @@
     "invert": 0,
     "init_variant": 0,
     "pipeline": {
-      "slots": 2,
-      "tile_lines": 16
+      "slots": 2,"tile_lines": 16
     }
   },
   "APA102": {
     "enable": 0,
     "list": [
       {
-        "bus": {
-          "type": "spi",
-          "index": 1
-        },
-        "profile": "APA102"
+        "bus": {"type": "spi","index": 1},"profile": "APA102"
       }
     ]
   },
@@ -41,11 +35,7 @@
     "enable": 0,
     "list": [
       {
-        "bus": {
-          "type": "i2c",
-          "index": 0
-        },
-        "profile": "PCA9685"
+        "bus": {"type": "i2c","index": 0},"profile": "PCA9685"
       }
     ]
   },
@@ -56,54 +46,25 @@
     "enable": 0,
     "list": [
       {
-        "bus": {
-          "type": "i2s",
-          "index": -1
-        },
-        "GPIO": {
-          "xsmt": null
-        },
-        "profile": "PCM5102"
+        "bus": {"type": "i2s","index": -1},"GPIO": {"xsmt": null},"profile": "PCM5102"
       }
     ]
   },
   "GT1151Q": {
-    "enable": 0,
-    "bus": {
-      "type": "i2c",
-      "index": -1
-    },
-    "int": null,
-    "profile": "GT1151Q"
+    "enable": 0,"bus": {"type": "i2c","index": -1},"int": null,"profile": "GT1151Q"
   },
   "HUSB238": {
-    "enable": 0,
-    "bus": {
-      "type": "i2c",
-      "index": -1
-    },
-    "profile": "HUSB238"
+    "enable": 0,"bus": {"type": "i2c","index": -1},"profile": "HUSB238"
   },
   "uartMotor": {
     "enable": 0,
     "list": [
       {
-        "bus": {
-          "type": "uart",
-          "index": -1
-        },
-        "profile": "UART_MOTOR"
+        "bus": {"type": "uart","index": -1},"profile": "UART_MOTOR"
       }
     ]
   },
   "LED": {
-    "_comment": [
-      "測試用：mock 後端（只計數，唔驅動任何腳位）。"
-    ],
-    "enable": 1,
-    "backend": "mock",
-    "lanes": 1,
-    "px": 64,
-    "format": "ws2812"
+    "_comment": ["測試用：mock 後端（只計數，唔驅動任何腳位）。"],"enable": 1,"backend": "mock","lanes": 1,"px": 64,"format": "ws2812"
   }
 }

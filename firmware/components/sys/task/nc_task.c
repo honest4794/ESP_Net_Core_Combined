@@ -53,6 +53,7 @@ typedef struct {
 
     // tasks.json 的覆寫（開機讀一次）
     bool cfg_seen;             // config 有這個名字
+    bool cfg_listed;           // 開機 snapshot 有／今次已補寫（只為補寫去重，唔影響 config 語義）
     int  cfg_level;            // -1 = 不啟動
     int  start_err;            // 啟動失敗的原因（ESP 錯誤碼；0 = 冇失敗）
     int  cfg_aff[2];           // [core0, core1]；-1 = 沒寫
@@ -69,42 +70,6 @@ typedef struct {
 static tm_slot_t s_slots[NC_TASK_MAX];
 static prov_slot_t s_provs[NC_PROVIDE_MAX];
 static int s_count;
-
-// 本次開機已經寫入 tasks.json 的名字。cfg snapshot 喺 load_cfg 已經讀定，之後
-// 喺 nc_mod_merge_cfg（.nct 掃描）補寫嘅名字 snapshot 唔會見到；靠呢張表
-// 令 nc_task_sync_cfg／append_missing_to_cfg 唔會同一開機重複補寫。
-#define NC_TASK_CFG_ADDED_MAX 48   // s_slots(20)＋掃描器可以先補嘅 .nct(最多 16) 有餘
-static char s_cfg_added[NC_TASK_CFG_ADDED_MAX][32];
-static int s_cfg_added_n;
-
-static bool cfg_added_this_boot(const char *name)
-{
-    for (int i = 0; i < s_cfg_added_n; i++) {
-        if (strcmp(s_cfg_added[i], name) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static void cfg_added_note(const char *name)
-{
-    if (name == NULL || cfg_added_this_boot(name) || s_cfg_added_n >= NC_TASK_CFG_ADDED_MAX) {
-        return;
-    }
-    snprintf(s_cfg_added[s_cfg_added_n], sizeof(s_cfg_added[0]), "%s", name);
-    s_cfg_added_n++;
-}
-
-void nc_task_cfg_note_added(const char *name)
-{
-    cfg_added_note(name);
-}
-
-bool nc_task_cfg_was_added(const char *name)
-{
-    return name != NULL && cfg_added_this_boot(name);
-}
 
 // ───────────────────────── 名字表 ─────────────────────────
 
@@ -334,8 +299,6 @@ void nc_task_reset(void)
     s_count = 0;
     s_npost = 0;
     s_post_ran = false;
-    s_cfg_added_n = 0;
-    memset(s_cfg_added, 0, sizeof(s_cfg_added));
 }
 
 esp_err_t nc_task_post_register(nc_task_post_fn fn)
@@ -569,6 +532,7 @@ static void load_cfg(void)
     for (int i = 0; i < s_count; i++) {
         tm_slot_t *s = &s_slots[i];
         s->cfg_seen = false;
+        s->cfg_listed = false;
         s->cfg_level = s->def->level;
         // 租戶：用戶未設定 = (0,0) = 唔跑。核心：-1 = 唔受 config 管（照 C 宣告）。
         s->cfg_aff[0] = s->cfg_aff[1] = (s->def->kind == NC_TASK_SYSTEM) ? -1 : 0;
@@ -600,6 +564,7 @@ static void load_cfg(void)
         {
             const nc_task_cfg_t *t = match;
             s->cfg_seen = true;
+            s->cfg_listed = true;
             // config 冇寫 level → 用固件宣告（has_level 就是為此存在；
             // 直接當 0 會把「漏寫」變成「強制 level 0」，行為會靜靜改變）。
             s->cfg_level = t->has_level ? t->level : s->def->level;
@@ -673,15 +638,13 @@ static void append_missing_to_cfg(void)
     const nc_tasks_cfg_t *cfg = nc_cfg_tasks();
     for (int i = 0; i < s_count; i++) {
         tm_slot_t *s = &s_slots[i];
-        if (!s->used || s->cfg_seen) {
+        if (!s->used || s->cfg_listed) {
             continue;
         }
         // Runtime 任務係 load_cfg 之後才 insert：開機 snapshot 有佢就唔好再補。
         if (cfg != NULL && cfg_find(cfg, s->name) != NULL) {
+            s->cfg_listed = true;
             continue;
-        }
-        if (cfg_added_this_boot(s->name)) {
-            continue;                       // ncm 掃描器（或前一次 sync）已經寫過
         }
         const nc_task_t *t = s->def;
         const bool sys = (t->kind == NC_TASK_SYSTEM);
@@ -698,12 +661,15 @@ static void append_missing_to_cfg(void)
             prio = (unsigned)t->loops[0].prio;         // 租戶：loop 原本設計
         }
         char obj[160];
+        // 同 WebMaster `formatting.py` 預設（compact-if-fits）同一形狀，咁補寫完
+        // 開 IDE 唔使再撳「格式化」：4 空格 object、6 空格 members 一行、
+        // key 之間冇空格、scalar array `[a,b]`、閉合 brace 4 空格。
         snprintf(obj, sizeof(obj),
-                 "{ \"name\": \"%s\", \"level\": %d, \"affinity\": [%d, %d], "
-                 "\"prio\": %u }",
+                 "{\n      \"name\": \"%s\",\"level\": %d,\"affinity\": [%d,%d],"
+                 "\"prio\": %u\n    }",
                  s->name, level, a0, a1, prio);
         if (nc_cfg_append_obj("tasks", "tasks", obj)) {
-            cfg_added_note(s->name);
+            s->cfg_listed = true;
             if (!sys && !s->runtime) {
                 s->cfg_seen = true;      // 同舊行為：靜態租戶補過就當已見
             }

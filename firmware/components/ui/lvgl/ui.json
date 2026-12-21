@@ -6,22 +6,13 @@
   "page_cache": 3,
   "categories": [
     {
-      "id": "pixel",
-      "title": "燈效",
-      "icon": "lightbulb",
-      "order": 20
+      "id": "pixel","title": "燈效","icon": "lightbulb","order": 20
     },
     {
-      "id": "network",
-      "title": "網絡",
-      "icon": "wifi",
-      "order": 30
+      "id": "network","title": "網絡","icon": "wifi","order": 30
     },
     {
-      "id": "system",
-      "title": "系統",
-      "icon": "settings",
-      "order": 40
+      "id": "system","title": "系統","icon": "settings","order": 40
     }
   ],
   "on_end": "stop"

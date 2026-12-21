@@ -81,7 +81,8 @@
 2. **`append_missing_to_cfg()`**：所有已登記任務（含 SYSTEM 同 runtime `.nct`）缺條目 → 補一條
    四欄齊全嘅 `{ "name", "level", "affinity", "prio" }` 到陣列尾端（只加不改）。
    租戶寫 `level:-1`／`[0,0]`／loop 預設 prio；SYSTEM 寫 C 宣告鏡像。
-   `nc_task_attach()` 會自動 `nc_task_sync_cfg()`；同一次開機靠 `nc_task_cfg_was_added()` 去重。
+   `nc_task_attach()` 會自動 `nc_task_sync_cfg()`；`tm_slot_t.cfg_listed` 記住 snapshot 已有／
+   今次已補，同一次開機重複 sync 唔會再寫。`nc_mod_merge_cfg()` 只讀 config，唔自己 append。
 3. **`declare_one()`**：把 `mem[]` 和 `declare()` 的結果合併（上限 8 項），逐項
    `nc_plan_declare({service=任務名, name, level, cls, bytes, align})`。
    - 宣告失敗（重名）→ 印 `ESP_LOGE`，這一項不算，**其他項照宣告**。

@@ -326,11 +326,11 @@ extern const uint8_t preset_ui_end[]   asm("_binary_preset_ui_json_end");
 // /pixel/registry.json 骨架：合法但空（auto_play=0 唔會自己播）。
 // on_end／hold_ms 只係把可用旋鈕寫出來，值同「缺欄位時的預設」一樣。
 static const char k_min_pixel_registry[] =
-    "{\n  \"auto_play\": 0,\n  \"on_end\": \"loop\",\n  \"hold_ms\": 0,\n  \"list\": []\n}\n";
+    "{\n  \"auto_play\": 0,\"on_end\": \"loop\",\"hold_ms\": 0,\"list\": []\n}\n";
 
 // 效果檔的空骨架：掃描器認得 effects.json（多個效果）＋ catalog 會回寫這裡。
 static const char k_min_effects_json[] =
-    "{\n  \"version\": 1,\n  \"effects\": []\n}\n";
+    "{\n  \"version\": 1,\"effects\": []\n}\n";
 
 // 每個目錄一份說明：目錄唔係空，用戶一睇就知要擺乜、格式係點。
 // 掃描器只讀 *.json／*.nce，README.md 唔會被當成內容。
@@ -463,19 +463,19 @@ static void seed_text(const char *path, const char *text)
 
 #if !NETCORE_HAS_PRESET_SYSTEM
 static const char k_min_system[] =
-    "{\n  \"version\": 1,\n  \"cID\": \"\",\n  \"frame_interval_ms\": 20,\n  \"num_pixels\": 0\n}\n";
+    "{\n  \"version\": 1,\"cID\": \"\",\"frame_interval_ms\": 20,\"num_pixels\": 0\n}\n";
 #endif
 #if !NETCORE_HAS_PRESET_NETWORK
 static const char k_min_network[] =
-    "{\n  \"version\": 1,\n  \"hostname\": \"\",\n  \"priority\": [\"lan\"]\n}\n";
+    "{\n  \"version\": 1,\"hostname\": \"\",\"priority\": [\"lan\"]\n}\n";
 #endif
 #if !NETCORE_HAS_PRESET_TASKS
 static const char k_min_tasks[] =
-    "{\n  \"version\": 1,\n  \"tasks\": []\n}\n";
+    "{\n  \"version\": 1,\"tasks\": []\n}\n";
 #endif
 #if !NETCORE_HAS_PRESET_RESOURCES
 static const char k_min_resources[] =
-    "{\n  \"version\": 1,\n  \"resources\": []\n}\n";
+    "{\n  \"version\": 1,\"resources\": []\n}\n";
 #endif
 
 // 目錄結構也是「出廠內容」的一部分：config/ 與 pixel/effects/ 先建好，

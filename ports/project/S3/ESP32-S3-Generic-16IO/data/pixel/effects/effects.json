@@ -7,12 +7,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 512,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 512
+          "type": "math_now","F": 10,"l_max": 512,"l_lim": 0,"phi": 0,"end_Time": 512
         }
       ],
       "step": 1,
@@ -27,12 +22,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 512,
-          "end_Time": 512
+          "type": "square_wave_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 512,"end_Time": 512
         }
       ],
       "step": 1,
@@ -47,13 +37,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "pulse_wave",
-          "F": 10,
-          "l_max": 320,
-          "l_lim": 0,
-          "phi": 1024,
-          "end_Time": 256,
-          "pulse": 2048
+          "type": "pulse_wave","F": 10,"l_max": 320,"l_lim": 0,"phi": 1024,"end_Time": 256,"pulse": 2048
         }
       ],
       "step": 1,
@@ -68,13 +52,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "pulse",
-          "F": 10,
-          "l_max": 448,
-          "l_lim": 0,
-          "phi": 1536,
-          "end_Time": 1024,
-          "pulse": 500
+          "type": "pulse","F": 10,"l_max": 448,"l_lim": 0,"phi": 1536,"end_Time": 1024,"pulse": 500
         }
       ],
       "step": 1,
@@ -89,12 +67,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "keep",
-          "F": 10,
-          "l_max": 256,
-          "l_lim": 16,
-          "phi": 2048,
-          "end_Time": 2048
+          "type": "keep","F": 10,"l_max": 256,"l_lim": 16,"phi": 2048,"end_Time": 2048
         }
       ],
       "step": 1,
@@ -109,12 +82,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "starter",
-          "F": 10,
-          "l_max": 0,
-          "l_lim": 0,
-          "phi": 2560,
-          "end_Time": 512
+          "type": "starter","F": 10,"l_max": 0,"l_lim": 0,"phi": 2560,"end_Time": 512
         }
       ],
       "step": 1,
@@ -129,12 +97,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 3072,
-          "end_Time": 256
+          "type": "math_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 3072,"end_Time": 256
         }
       ],
       "step": 1,
@@ -149,12 +112,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 320,
-          "l_lim": 0,
-          "phi": 3584,
-          "end_Time": 1024
+          "type": "square_wave_now","F": 10,"l_max": 320,"l_lim": 0,"phi": 3584,"end_Time": 1024
         }
       ],
       "step": 1,
@@ -169,13 +127,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "pulse_wave",
-          "F": 10,
-          "l_max": 448,
-          "l_lim": 0,
-          "phi": 64,
-          "end_Time": 1024,
-          "pulse": 2048
+          "type": "pulse_wave","F": 10,"l_max": 448,"l_lim": 0,"phi": 64,"end_Time": 1024,"pulse": 2048
         }
       ],
       "step": 1,
@@ -190,13 +142,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "pulse",
-          "F": 10,
-          "l_max": 288,
-          "l_lim": 0,
-          "phi": 768,
-          "end_Time": 2048,
-          "pulse": 500
+          "type": "pulse","F": 10,"l_max": 288,"l_lim": 0,"phi": 768,"end_Time": 2048,"pulse": 500
         }
       ],
       "step": 1,
@@ -211,12 +157,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 256,
-          "l_lim": 0,
-          "phi": 1280,
-          "end_Time": 4096
+          "type": "math_now","F": 10,"l_max": 256,"l_lim": 0,"phi": 1280,"end_Time": 4096
         }
       ],
       "step": 1,
@@ -231,12 +172,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 1792,
-          "end_Time": 512
+          "type": "square_wave_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 1792,"end_Time": 512
         }
       ],
       "step": 1,
@@ -251,12 +187,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "keep",
-          "F": 10,
-          "l_max": 512,
-          "l_lim": 0,
-          "phi": 2304,
-          "end_Time": 2048
+          "type": "keep","F": 10,"l_max": 512,"l_lim": 0,"phi": 2304,"end_Time": 2048
         }
       ],
       "step": 1,
@@ -271,13 +202,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "pulse_wave",
-          "F": 10,
-          "l_max": 256,
-          "l_lim": 0,
-          "phi": 2816,
-          "end_Time": 4096,
-          "pulse": 2048
+          "type": "pulse_wave","F": 10,"l_max": 256,"l_lim": 0,"phi": 2816,"end_Time": 4096,"pulse": 2048
         }
       ],
       "step": 1,
@@ -292,12 +217,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 320,
-          "l_lim": 0,
-          "phi": 3328,
-          "end_Time": 8192
+          "type": "math_now","F": 10,"l_max": 320,"l_lim": 0,"phi": 3328,"end_Time": 8192
         }
       ],
       "step": 1,
@@ -312,12 +232,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 448,
-          "l_lim": 0,
-          "phi": 3840,
-          "end_Time": 16384
+          "type": "square_wave_now","F": 10,"l_max": 448,"l_lim": 0,"phi": 3840,"end_Time": 16384
         }
       ],
       "step": 1,
@@ -332,12 +247,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 512,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 512
+          "type": "math_now","F": 10,"l_max": 512,"l_lim": 0,"phi": 0,"end_Time": 512
         }
       ],
       "step": 1,
@@ -352,12 +262,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 512,
-          "end_Time": 512
+          "type": "square_wave_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 512,"end_Time": 512
         }
       ],
       "step": 1,
@@ -372,13 +277,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "pulse_wave",
-          "F": 10,
-          "l_max": 320,
-          "l_lim": 0,
-          "phi": 1024,
-          "end_Time": 512,
-          "pulse": 2048
+          "type": "pulse_wave","F": 10,"l_max": 320,"l_lim": 0,"phi": 1024,"end_Time": 512,"pulse": 2048
         }
       ],
       "step": 1,
@@ -393,12 +292,7 @@
       "pixel_n": 256,
       "program": [
         {
-          "type": "keep",
-          "F": 10,
-          "l_max": 256,
-          "l_lim": 0,
-          "phi": 1536,
-          "end_Time": 512
+          "type": "keep","F": 10,"l_max": 256,"l_lim": 0,"phi": 1536,"end_Time": 512
         }
       ],
       "step": 1,
@@ -413,12 +307,7 @@
       "pixel_n": 64,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 448,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 10,"l_max": 448,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -433,12 +322,7 @@
       "pixel_n": 64,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 512,
-          "end_Time": 256
+          "type": "square_wave_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 512,"end_Time": 256
         }
       ],
       "step": 1,
@@ -453,13 +337,7 @@
       "pixel_n": 64,
       "program": [
         {
-          "type": "pulse_wave",
-          "F": 10,
-          "l_max": 320,
-          "l_lim": 0,
-          "phi": 1024,
-          "end_Time": 256,
-          "pulse": 2048
+          "type": "pulse_wave","F": 10,"l_max": 320,"l_lim": 0,"phi": 1024,"end_Time": 256,"pulse": 2048
         }
       ],
       "step": 1,
@@ -474,12 +352,7 @@
       "pixel_n": 64,
       "program": [
         {
-          "type": "keep",
-          "F": 10,
-          "l_max": 256,
-          "l_lim": 0,
-          "phi": 1536,
-          "end_Time": 256
+          "type": "keep","F": 10,"l_max": 256,"l_lim": 0,"phi": 1536,"end_Time": 256
         }
       ],
       "step": 1,
@@ -494,12 +367,7 @@
       "pixel_n": 16,
       "program": [
         {
-          "type": "math_now",
-          "F": 10,
-          "l_max": 448,
-          "l_lim": 0,
-          "phi": 0,
-          "end_Time": 256
+          "type": "math_now","F": 10,"l_max": 448,"l_lim": 0,"phi": 0,"end_Time": 256
         }
       ],
       "step": 1,
@@ -514,12 +382,7 @@
       "pixel_n": 16,
       "program": [
         {
-          "type": "square_wave_now",
-          "F": 10,
-          "l_max": 384,
-          "l_lim": 0,
-          "phi": 512,
-          "end_Time": 256
+          "type": "square_wave_now","F": 10,"l_max": 384,"l_lim": 0,"phi": 512,"end_Time": 256
         }
       ],
       "step": 1,
@@ -534,13 +397,7 @@
       "pixel_n": 16,
       "program": [
         {
-          "type": "pulse",
-          "F": 10,
-          "l_max": 320,
-          "l_lim": 0,
-          "phi": 1024,
-          "end_Time": 256,
-          "pulse": 3
+          "type": "pulse","F": 10,"l_max": 320,"l_lim": 0,"phi": 1024,"end_Time": 256,"pulse": 3
         }
       ],
       "step": 1,
@@ -555,12 +412,7 @@
       "pixel_n": 16,
       "program": [
         {
-          "type": "keep",
-          "F": 10,
-          "l_max": 256,
-          "l_lim": 0,
-          "phi": 1536,
-          "end_Time": 256
+          "type": "keep","F": 10,"l_max": 256,"l_lim": 0,"phi": 1536,"end_Time": 256
         }
       ],
       "step": 1,
@@ -569,11 +421,8 @@
       "speed": 1,
       "reverse": false
     }
-  ]
-,
+  ],
   "catalog": {
-    "_comment": "開機掃描後自動生成（按掃描次序；預設空 = 未掃描；手改會被下次開機覆蓋）",
-    "version": 1,
-    "n": 0,
-    "effects": []
-  }}
+    "_comment": "開機掃描後自動生成（按掃描次序；預設空 = 未掃描；手改會被下次開機覆蓋）","version": 1,"n": 0,"effects": []
+  }
+}

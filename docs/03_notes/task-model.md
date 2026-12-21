@@ -77,7 +77,7 @@
 ④ 資源 commit → start_all → boot（按 layer 開 loop）
 ⑤ 掃 .nct / .nce：/data/pixel/effects/（效果）+ /data/tasks/（任務）
      └─ 掃到的 .nct attach 成任務 → nc_task_attach() 自動 nc_task_sync_cfg()
-        （ncm 掃描器喺 declare 已補寫 .nct 條目；同一次開機唔會重複）
+        （tm_slot_t.cfg_listed 去重；nc_mod_merge_cfg 只讀 config，唔再自己 append）
 ```
 
 ---
@@ -118,8 +118,9 @@ SYSTEM 任務（唯讀鏡像）。`tasks.json` 缺任何已登記任務 → 開�
 - SYSTEM 缺條目（例如 `trigger_task`、`nc4`、`net`、tests build 嘅 `ncm`）：唯讀鏡像。
   `level`＝C 宣告；`affinity`＝loop core 聯集（`CORE_ANY` 當兩核）；`prio`＝max loop prio
   （冇 loop = 0）。**config 仍然改唔到 SYSTEM**，只係令清單同任務管理器一致。
-- `.nct` 掃描器（`nc_mod_merge_cfg`）只補 `.nct`，`.nce` 唔入 tasks.json；
-  同一次開機 ncm declare／load 兩次掃描靠 `nc_task_cfg_was_added` 去重。
+- `.nct` 掃描器（`nc_mod_merge_cfg`）只讀 config／只處理 `.nct`，唔再自己 append
+  （之前 declare／load 兩次 merge 會重複寫）；`.nct` attach 之後由 `nc_task_sync_cfg()`
+  一次過補 tenant template（level -1…）。`.nce` 唔係任務，唔入 tasks.json。
 
 ---
 

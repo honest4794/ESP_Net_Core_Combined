@@ -1015,29 +1015,10 @@ int nc_mod_merge_cfg(nc_mod_scan_t *scan)
         if (!seen) {
             e->level = e->probe.decl.layer;
             e->aff[0] = e->aff[1] = 0;
-#ifndef NC_MOD_HOST_TEST
-            // 預設「唔開啟」（level -1）；模組的 core 建議寫入 affinity：
-            //   建議 1 → [0,1]；建議 0 → [1,0]；不限 → [1,1]；不講 → [0,0]。
-            // 用家之後改 level／affinity 就有最終決定權。
-            const int pc = e->probe.decl.core;
-            const char *aff = (pc == 1) ? "[0, 1]" : (pc == 0) ? "[1, 0]" : "[0, 0]";
-            char obj[192];
-            const uint32_t prio = (e->probe.decl.prio > 0)
-                                      ? (uint32_t)e->probe.decl.prio : 3u;
-            snprintf(obj, sizeof(obj),
-                     "{ \"name\": \"%s\", \"level\": -1, \"affinity\": %s, "
-                     "\"prio\": %u }",
-                     e->probe.name, aff, (unsigned)prio);
-            // ncm_declare 同 ncm_load_tasks 都會行呢度；同一次開機（cfg snapshot 未更新）
-            // 補過就唔好再補，否則同一個 .nct 會喺 tasks.json 出現兩次。
-            if (!nc_task_cfg_was_added(e->probe.name)) {
-                if (nc_cfg_append_obj("tasks", "tasks", obj)) {
-                    nc_task_cfg_note_added(e->probe.name);   // 同一次開機 sync_cfg 唔好再補
-                    ESP_LOGI(TAG, "cfg 補寫 %s（level -1，affinity %s，prio %u）",
-                             e->probe.name, aff, (unsigned)prio);
-                }
-            }
-#endif
+            // tasks.json 條目由任務管理器喺 nc_task_attach() 後統一補（nc_task_sync_cfg）；
+            // 呢度唔再自己 append —— 之前 declare／load 兩次 merge 會寫兩次，且令 .nce
+            // 同 SYSTEM 任務嘅補寫邏輯分裂。新 .nct 今次開機照 decl.layer 載入，
+            // attach 後由 task manager 補一條 tenant template（level -1）。
         }
         // 模組的 level 決定「載不載入」；affinity 先存著（將來每模組一個 loop 才用）。
         e->enabled = (e->level >= 0);

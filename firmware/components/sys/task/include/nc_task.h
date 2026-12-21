@@ -175,10 +175,6 @@ esp_err_t nc_task_register(const nc_task_t *task);
 // 補寫：把「固件有／runtime attach 了、但 tasks.json 沒有」的任務補進去
 // （所有 s_slots：NORMAL／EFFECT 可設定；SYSTEM 只係唯讀鏡像）。
 int nc_task_sync_cfg(void);
-// ncm 掃描器喺 load_cfg 之後自己寫入 .nct 條目時通知管理器，
-// 令之後 attach 嘅 nc_task_sync_cfg 唔會同一開機重複補寫。
-void nc_task_cfg_note_added(const char *name);
-bool nc_task_cfg_was_added(const char *name);
 
 // ② 宣告資源 → nc_plan（同時跑帳本檢查：重名 / 接線）
 int nc_task_declare_all(void);

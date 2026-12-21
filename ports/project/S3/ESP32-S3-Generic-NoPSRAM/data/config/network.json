@@ -6,10 +6,6 @@
   ],
   "version": 1,
   "wifi": {
-    "enable": 0,
-    "ssid": "",
-    "ssid_pw": "",
-    "timeout_s": 60,
-    "mode": "sta"
+    "enable": 0,"ssid": "","ssid_pw": "","timeout_s": 60,"mode": "sta"
   }
 }

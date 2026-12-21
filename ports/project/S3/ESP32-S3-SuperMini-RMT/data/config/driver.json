@@ -11,10 +11,7 @@
     "enable": 1,
     "list": [
       {
-        "bus": { "type": "rmt", "index": 0 },
-        "px": 1,
-        "order": "GRB",
-        "d_stay": 0
+        "bus": {"type": "rmt","index": 0},"px": 1,"order": "GRB","d_stay": 0
       }
     ]
   }

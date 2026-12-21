@@ -8,17 +8,9 @@
     "esp_hosted 的 SDIO 腳位由 build 時的 CONFIG_ESP_HOSTED_P4_DEV_BOARD_FUNC_BOARD 決定，不在這份檔。"
   ],
   "hostname": "",
-  "priority": [
-    "wifi"
-  ],
+  "priority": ["wifi"],
   "lan": {
-    "enable": 0,
-    "ip": {
-      "mode": "dhcp",
-      "addr": "",
-      "mask": "",
-      "gw": ""
-    }
+    "enable": 0,"ip": {"mode": "dhcp","addr": "","mask": "","gw": ""}
   },
   "wifi": {
     "enable": 1,
@@ -27,26 +19,14 @@
     "ssid_pw": "netcore123",
     "timeout_s": 120,
     "ip": {
-      "mode": "dhcp",
-      "addr": "",
-      "mask": "",
-      "gw": ""
+      "mode": "dhcp","addr": "","mask": "","gw": ""
     },
     "credentials": []
   },
   "bt": {
-    "enable": 0,
-    "profile": "none",
-    "fast": 0,
-    "name": "",
-    "pin": "",
-    "bonding": 1
+    "enable": 0,"profile": "none","fast": 0,"name": "","pin": "","bonding": 1
   },
   "espnow": {
-    "enable": 0,
-    "channel": 0,
-    "encrypt": 0,
-    "pmk": "",
-    "peers": []
+    "enable": 0,"channel": 0,"encrypt": 0,"pmk": "","peers": []
   }
 }
