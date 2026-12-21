@@ -474,6 +474,7 @@ static esp_err_t attach_module(nc_mod_t *slot)
     };
     slot->task = (nc_task_t){
         .name = slot->name,
+        .is_task = true,              // runtime .nct 任務都要入 tasks.json
         .kind = (nc_task_kind_t)slot->decl.kind,
         .level = slot->level,   // 合併後的 level（-1 = 停用；attach 是 runtime）
         .mem = NULL, .nmem = 0, // 記憶體來自 ncm.arena，不進 plan

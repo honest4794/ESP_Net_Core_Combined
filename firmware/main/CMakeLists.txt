@@ -250,8 +250,8 @@ idf_component_register(
               drv_uart drv_pwm drv_sd bus_core bus_uart hw trigger_task
                    nc4 mem config ota_action task core bus_net store state nclog file_action
                    cache
-                   # 定時排程（tasks/schedule）：/schedule.json → 虛擬線 sched
-                   schedule
+                   # 定時排程（tasks/schedule_task）：/schedule.json → 虛擬線 sched
+                   schedule_task
                    # render_task＝公用輸出層（推送／渲染；Kconfig 沒開時回 NULL）
                    render_task
                    esp_driver_usb_serial_jtag

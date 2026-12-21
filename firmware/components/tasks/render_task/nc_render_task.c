@@ -1555,6 +1555,7 @@ static const nc_task_loop_t s_push_loops[] = {
 // pixel_paint_task 之後才找得到環）。真正的 submit 在 push loop。
 static const nc_task_t s_task = {
     .name = "render_task",
+    .is_task = true,
     .kind = NC_TASK_NORMAL,
     .level = 4,
     .order = 10,
@@ -1613,6 +1614,7 @@ static const nc_task_loop_t s_lcd_loops[] = {
 
 static const nc_task_t s_lcd_task = {
     .name = "render_task",
+    .is_task = true,
     .kind = NC_TASK_NORMAL,
     .level = 4,
     .order = 10,

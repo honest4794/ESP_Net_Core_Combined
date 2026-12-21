@@ -592,6 +592,7 @@ static const nc_task_loop_t s_loops[] = {
 
 static const nc_task_t s_task = {
     .name = "pixel_effect_task",      // 2026-11-25 正名（tasks.json 舊名 effect 由 alias 讀）
+    .is_task = true,
     .kind = NC_TASK_NORMAL,
     .level = 4,
     .order = 22,

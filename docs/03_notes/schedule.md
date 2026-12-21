@@ -1,4 +1,4 @@
-# 定時排程（schedule）：`/schedule.json` − 本機來源 `nctx`
+# 定時排程（schedule_task）：`/schedule.json` − 本機來源 `nctx`
 
 > **狀態（2026-12-01 晚）**：**已落地並真機驗證**——`nc_sched_fmt.c`（格式層，host test
 > 50 項）、`nc_sched_task.c`（讀檔／快取／1 ms task）、`nctx` bus（main B10 建立，routing.md §2.1）、
@@ -53,7 +53,7 @@
 `nctx`。）
 
 ```
-schedule task ──push 整幀──► nc4_bus("nctx") ──► decodeN（本地執行）
+schedule_task ──push 整幀──► nc4_bus("nctx") ──► decodeN（本地執行）
                                        └──► routes[].out 的 link（轉寄）
 ```
 
@@ -86,7 +86,7 @@ schedule task ──push 整幀──► nc4_bus("nctx") ──► decodeN（本
 5. 舊 `schedule.ncc`（＋`.ncc.bak`／`schedule.tmp`）開機清走＋`forget_file("/cache/schedule.ncc")`；
    新 `.ncst` 寫好／讀到後亦會再清一次（defense in depth）。
 
-格式（詳見 `firmware/components/tasks/schedule/include/nc_sched_fmt.h`）：
+格式（詳見 `firmware/components/tasks/schedule_task/include/nc_sched_fmt.h`）：
 
 | 區 | 大細 | 內容 |
 |---|---|---|

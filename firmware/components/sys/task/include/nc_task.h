@@ -134,6 +134,10 @@ typedef struct nc_task {
     nc_task_kind_t kind;
     int level;               // 小的先宣告、先啟動
     int order;               // 同 level 的次序（小的先）；0 = 未指定，排最後
+    // 「任務」嘅明確定義：firmware/components/tasks/<name>_task 嘅 task component
+    // （＋ runtime 掃描 attach 嘅 .nct）。只有 is_task 嘅 s_slots 會自動入
+    // tasks.json；main 嘅 nc4／net、tests 嘅 ncm、lab 工具等其他 service 唔算。
+    bool is_task;
 
     // 資源
     const nc_task_res_t *mem; // 靜態需求（可留空）

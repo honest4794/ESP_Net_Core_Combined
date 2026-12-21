@@ -1198,6 +1198,7 @@ static const nc_task_claim_t s_claims[] = {
 
 static const nc_task_t s_task = {
     .name = "lvgl_task",
+    .is_task = true,
     .kind = NC_TASK_NORMAL,
     .level = 4,
     .order = 20,

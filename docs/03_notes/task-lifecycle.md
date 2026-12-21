@@ -76,11 +76,14 @@
 管理器依序做四件事：
 
 1. **`load_cfg()`**：讀 `/data/config/tasks.json`，租戶只取 `level` / `affinity` / `prio`（1–6）。
-   - `SYSTEM` 任務**跳過**：唔受 config 管，照 C 宣告跑（佢喺 tasks.json 嘅條目只係唯讀鏡像）；
+   - `SYSTEM` 任務**跳過**：唔受 config 管，照 C 宣告跑（只有 `is_task` 中嘅 SYSTEM
+     `trigger_task` 會列鏡像條目）；
    - 租戶：`affinity` 未設定 = `(0,0)`；`level` 未設定 = C 宣告的值。
-2. **`append_missing_to_cfg()`**：所有已登記任務（含 SYSTEM 同 runtime `.nct`）缺條目 → 補一條
+2. **`append_missing_to_cfg()`**：所有 `is_task` 任務（`firmware/components/tasks/*` 嘅 task
+   component＋runtime `.nct`）缺條目 → 補一條
    四欄齊全嘅 `{ "name", "level", "affinity", "prio" }` 到陣列尾端（只加不改）。
-   租戶寫 `level:-1`／`[0,0]`／loop 預設 prio；SYSTEM 寫 C 宣告鏡像。
+   `nc4`／`net`／`ncm` 等非 task service 唔會入。租戶寫 `level:-1`／`[0,0]`／loop 預設 prio；
+   `trigger_task`（SYSTEM、`is_task`）寫 C 宣告鏡像（level 2／[1,0]／prio 6，config 改唔到）。
    `nc_task_attach()` 會自動 `nc_task_sync_cfg()`；`tm_slot_t.cfg_listed` 記住 snapshot 已有／
    今次已補，同一次開機重複 sync 唔會再寫。`nc_mod_merge_cfg()` 只讀 config，唔自己 append。
 3. **`declare_one()`**：把 `mem[]` 和 `declare()` 的結果合併（上限 8 項），逐項

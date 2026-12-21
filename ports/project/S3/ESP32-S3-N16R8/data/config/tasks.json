@@ -1,13 +1,13 @@
 {
   "version": 1,
   "_comment": [
-    "Tasks 層：列出任務管理器所有已登記任務（含 SYSTEM 唯讀鏡像；佢哋照固件宣告跑，config 唔會套用）。缺的條目開機自動補寫（只加不改）。",
+    "Tasks 層：列出 firmware/components/tasks 嘅 task component（nc_task_t.is_task）＋ runtime .nct；nc4／net 等 core service 唔入。缺的條目開機自動補寫（只加不改）。",
     "name：任務名（固件或 .nct 宣告的名字）",
     "level：-1 = 唔啟動；同一 level 內按註冊次序",
-    "prio：每個條目都有。租戶可改 1–6（7–15 保留區只准核心）；SYSTEM 條目係固件宣告鏡像（7–15／0＝冇 loop），config 唔會套用。",
+    "prio：每個條目都有，只可 1–6；0／7–15 一律 invalid。租戶 config 會套用；trigger_task 係 SYSTEM 鏡像，config 唔會套用。",
     "affinity：[core0, core1]，只可以有一個 1；(0,0) = 唔跑",
     "未設定 = (0,0)：冇寫 affinity、或者成條條目都冇，一律當 (0,0)（on_start 照跑、loop 唔開）",
-    "缺席的條目：固件任務或掃描到嘅 `.nct` 有、呢度冇 → 開機會自動補寫（只加不改）；租戶補寫條目寫 level -1＋[0, 0]（預設關閉）、SYSTEM 就照固件宣告鏡像。`.nce` 唔係任務，唔入呢個檔。"
+    "缺席的條目：is_task 嘅 task component 或掃描到嘅 `.nct` 有、呢度冇 → 開機會自動補寫（只加不改）；租戶補寫條目寫 level -1＋[0, 0]（預設關閉）、trigger_task（SYSTEM、is_task）照固件宣告鏡像。`.nce` 唔係任務，唔入呢個檔。"
   ],
   "tasks": [
     {

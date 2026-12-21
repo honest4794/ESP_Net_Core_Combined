@@ -129,7 +129,7 @@ set(_nc_extra_dirs
     "${CMAKE_CURRENT_LIST_DIR}/components/tasks/pixel_paint_task"
     # 定時排程（/schedule.json → 虛擬線 sched）：開機冇檔就生成空範本、idle；
     # 跑唔跑由 tasks.json 的 affinity 決定（同其他租戶任務一樣）。
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/schedule"
+    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/schedule_task"
     # 模式目錄（NCMODES）：local 掃描同 remote 查詢都寫入同一本；0x3101／0x3107 由它答。
     "${CMAKE_CURRENT_LIST_DIR}/components/sys/mode")
 # effect_bench：純效果效能（0xF065），**測試／量測專用**。

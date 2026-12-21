@@ -70,10 +70,10 @@
 ② 登記核心任務（nc4 / net / core / ncm）
 ③ nc_task_declare_all()
      ├─ 讀 tasks.json
-     ├─ 核心任務：唔套用 config（照 C 宣告），但清單會自動列唯讀鏡像
+     ├─ 核心任務（kind=SYSTEM）：唔套用 config，照 C 宣告；非 is_task 唔入清單
      ├─ 租戶：cfg 有 → level / affinity 用 cfg；冇 → 用 C 預設
      ├─ level = -1 → 唔 declare、唔啟動
-     └─ 冇寫的任何任務（含 SYSTEM／trigger_task）→ 自動補寫入 tasks.json（只加不改）
+     └─ 冇寫的任何 is_task 任務（component tasks／runtime .nct）→ 自動補寫入 tasks.json
 ④ 資源 commit → start_all → boot（按 layer 開 loop）
 ⑤ 掃 .nct / .nce：/data/pixel/effects/（效果）+ /data/tasks/（任務）
      └─ 掃到的 .nct attach 成任務 → nc_task_attach() 自動 nc_task_sync_cfg()
@@ -84,9 +84,13 @@
 
 ## 4. `tasks.json`
 
-列出**任務管理器 `s_slots` 見到嘅所有任務**：NORMAL／EFFECT 租戶（可設定）＋
-SYSTEM 任務（唯讀鏡像）。`tasks.json` 缺任何已登記任務 → 開機自動補寫
-（包括 runtime `.nct` 掃描出嚟嘅任務）。`.nce` 唔係任務，唔會入呢個檔。
+只列**明確標記 `nc_task_t.is_task == true` 嘅任務**：
+`firmware/components/tasks/<name>_task/` 嘅 task component（`lvgl_task`、`pixel_encode_task`、
+`pixel_effect_task`、`pixel_paint_task`、`render_task`、`schedule_task`、`trigger_task`）
+＋ runtime 掃到 `.nct` attach 嘅任務（`nc_mod.c` 設 `is_task=true`）。
+`nc4`／`net`（main.c 核心）、`ncm`（tests 載入器）、lab 工具（例如 `effect_bench`）
+**唔係 task，唔會自動入呢個檔**。`.nce` 唔係任務。`tasks.json` 缺任何 `is_task` 任務 →
+開機／attach 後自動補寫。
 
 ```jsonc
 {
@@ -101,23 +105,23 @@ SYSTEM 任務（唯讀鏡像）。`tasks.json` 缺任何已登記任務 → 開�
 |---|---|
 | `name` | 任務名（固件宣告或 `.nct` manifest 的名字） |
 | `level` | `-1` = 唔啟動；同一 level 內按**註冊次序** |
-| `affinity` | `[core0, core1]`；租戶只可以有一個 `1`、`[0,0]` = 唔跑；SYSTEM 鏡像可以 `[1,1]`（多 loop／CORE_ANY） |
-| `prio` | 每個條目都有。租戶可改 1–6（＝宣告 loop 預設）；SYSTEM 鏡像照 C 宣告（7–15 保留區；0＝冇 loop），config 唔會套用 |
+| `affinity` | `[core0, core1]`；只可以 `[0,0]`（唔跑）或者一個 `1`。**`[1,1]` 非法**：parser `invalid++` 並把整條 affinity 設回 `(0,0)`，唔會幫佢揀一核 |
+| `prio` | 每個條目都有，1–6（＝宣告 loop 預設）；0／7–15 一律 `invalid`，唔會套用 |
 
 **未設定 = `[0,0]`**：租戶任務冇寫 `affinity`（或者成條條目都冇）就當 `(0,0)` →
 `on_start` 照跑、`loops` 唔開（`started = 1`、`running = 0`）。
 核心（`kind = system`）唔受影響，照 C 宣告跑。
 `null` 或缺格一樣當 `0`（唔係 `1`）：`[null, 1]` = 只准 core 1。
 
-**補寫規則**（用戶冇機會知道嘅嘢才補）：固件任務（含 SYSTEM）或掃描到 `.nct`、
-`tasks.json` 冇 → 開機／attach 時補喺陣列尾端，**只加不改**，永不覆蓋用戶寫過的值。
+**補寫規則**（用戶冇機會知道嘅嘢才補）：`is_task` task component 或 runtime `.nct`、
+`tasks.json` 冇 → 開機／attach 後補喺陣列尾端，**只加不改**，永不覆蓋用戶寫過的值。
 所有條目固定四欄 `name`／`level`／`affinity`／`prio`：
 
 - 租戶缺條目：`level=-1`、`affinity=[0,0]`、`prio` 跟 loop 宣告（冇 loop fallback 3）→ 預設關閉；
   要跑就自己改成 `[1,0]` 或 `[0,1]`。
-- SYSTEM 缺條目（例如 `trigger_task`、`nc4`、`net`、tests build 嘅 `ncm`）：唯讀鏡像。
-  `level`＝C 宣告；`affinity`＝loop core 聯集（`CORE_ANY` 當兩核）；`prio`＝max loop prio
-  （冇 loop = 0）。**config 仍然改唔到 SYSTEM**，只係令清單同任務管理器一致。
+- 唯一 `is_task` 但 `kind=SYSTEM` 嘅係 `trigger_task`：清單模板照 C 宣告
+  （`level=2`、`affinity=[1,0]`、`prio=6`）；但 `load_cfg()` 照舊跳過 SYSTEM，
+  **config 仍然改唔到佢**，呢條係清單鏡像。`is_task` 但 loop 跨兩核會拒絕寫（唔生成 [1,1]）。
 - `.nct` 掃描器（`nc_mod_merge_cfg`）只讀 config／只處理 `.nct`，唔再自己 append
   （之前 declare／load 兩次 merge 會重複寫）；`.nct` attach 之後由 `nc_task_sync_cfg()`
   一次過補 tenant template（level -1…）。`.nce` 唔係任務，唔入 tasks.json。

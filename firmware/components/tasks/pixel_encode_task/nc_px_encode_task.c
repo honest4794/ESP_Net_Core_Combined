@@ -60,6 +60,7 @@ static const nc_task_loop_t s_loops[] = {
 
 static const nc_task_t s_task = {
     .name = "pixel_encode_task",
+    .is_task = true,
     .kind = NC_TASK_NORMAL,
     .level = 4,
     .order = 11,                      // render_task order 10 先 on_start（環／節拍已就緒）

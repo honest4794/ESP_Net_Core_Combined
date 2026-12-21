@@ -7,8 +7,8 @@ SHIM="$ROOT/tools/hosttest/pxLayer_test/include"
 OUT="$T/build"
 mkdir -p "$OUT"
 cc -std=c17 -Wall -Wextra -Werror -O2 \
-   -I"$ROOT/firmware/components/tasks/schedule/include" \
+   -I"$ROOT/firmware/components/tasks/schedule_task/include" \
    -I"$SHIM" \
-   "$ROOT/firmware/components/tasks/schedule/nc_sched_fmt.c" \
+   "$ROOT/firmware/components/tasks/schedule_task/nc_sched_fmt.c" \
    "$T/sched_test.c" -o "$OUT/sched_test"
 "$OUT/sched_test"

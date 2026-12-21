@@ -135,6 +135,7 @@ static const nc_task_provide_t s_effect_prov[] = {
 };
 static const nc_task_t s_mod_effect = {
     .name = "fire26", .kind = NC_TASK_EFFECT, .level = 5,
+    .is_task = true,                 // runtime .nct 等價物：要入 tasks.json
     .provides = s_effect_prov,
     .nprovides = sizeof(s_effect_prov) / sizeof(s_effect_prov[0]),
 };
@@ -156,6 +157,7 @@ static const nc_task_loop_t s_tenant_loops[] = {
 };
 static const nc_task_t s_mod_tenant = {
     .name = "tenant", .kind = NC_TASK_NORMAL, .level = 1,
+    .is_task = true,
     .loops = s_tenant_loops, .nloops = 1,
 };
 
@@ -166,10 +168,12 @@ static const nc_task_loop_t s_alias_loops[] = {
 };
 static const nc_task_t s_mod_alias = {
     .name = "pixel_effect_task", .kind = NC_TASK_NORMAL, .level = 1,
+    .is_task = true,
     .loops = s_alias_loops, .nloops = 1,
 };
 static const nc_task_t s_mod_alias_off = {
     .name = "pixel_encode_task", .kind = NC_TASK_NORMAL, .level = 1,
+    .is_task = true,
     .loops = s_alias_loops, .nloops = 1,
 };
 
@@ -245,15 +249,9 @@ int main(void)
     CHECK(declared == 1, "只宣告 1 塊記憶體（實際 %d）", declared);
     CHECK(mod_stub_plan_count() == 1 && strcmp(mod_stub_plan_name(0), "alpha.buf.mem") == 0,
           "plan 裡是 alpha.buf.mem");
-    CHECK(cfg_stub_appended_count() == 1,
-          "SYSTEM alpha 缺席都要自動補寫（實際 %d 條）", cfg_stub_appended_count());
-    CHECK(cfg_stub_appended(0) != NULL &&
-          strstr(cfg_stub_appended(0), "\"name\": \"alpha\"") != NULL &&
-          strstr(cfg_stub_appended(0), "\"level\": 0") != NULL &&
-          strstr(cfg_stub_appended(0), "\"affinity\": [1,0]") != NULL &&
-          strstr(cfg_stub_appended(0), "\"prio\": 3") != NULL,
-          "SYSTEM 條目照固件宣告鏡像：%s",
-          cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
+    CHECK(cfg_stub_appended_count() == 0,
+          "SYSTEM alpha 唔係 task component；唔自動入 tasks.json（實際 %d 條）",
+          cfg_stub_appended_count());
     mod_stub_plan_dump();
 
     case_begin("帳本：接線獨占衝突 → 後者不算");
@@ -290,17 +288,17 @@ int main(void)
     CHECK(nc_task_attach(&s_mod_effect) == ESP_OK, "effect attach 成功");
     CHECK(nc_task_started("fire26"), "started");
     CHECK(nc_task_count() == 5, "表上有 5 個");
-    CHECK(cfg_stub_appended_count() == 2,
+    CHECK(cfg_stub_appended_count() == 1,
           "runtime attach 後自動補入 tasks.json（實際 %d 條）", cfg_stub_appended_count());
-    CHECK(cfg_stub_appended(1) != NULL &&
-          strstr(cfg_stub_appended(1), "\"name\": \"fire26\"") != NULL &&
-          strstr(cfg_stub_appended(1), "\"level\": -1") != NULL &&
-          strstr(cfg_stub_appended(1), "\"affinity\": [0,0]") != NULL &&
-          strstr(cfg_stub_appended(1), "\"prio\": 3") != NULL,
+    CHECK(cfg_stub_appended(0) != NULL &&
+          strstr(cfg_stub_appended(0), "\"name\": \"fire26\"") != NULL &&
+          strstr(cfg_stub_appended(0), "\"level\": -1") != NULL &&
+          strstr(cfg_stub_appended(0), "\"affinity\": [0,0]") != NULL &&
+          strstr(cfg_stub_appended(0), "\"prio\": 3") != NULL,
           "runtime 條目預設關閉＋prio：%s",
-          cfg_stub_appended(1) ? cfg_stub_appended(1) : "(null)");
+          cfg_stub_appended(0) ? cfg_stub_appended(0) : "(null)");
     (void)nc_task_sync_cfg();
-    CHECK(cfg_stub_appended_count() == 2, "再 sync 唔會重複補寫（實際 %d）",
+    CHECK(cfg_stub_appended_count() == 1, "再 sync 唔會重複補寫（實際 %d）",
           cfg_stub_appended_count());
     CHECK(nc_provide_find("fire26.info") != NULL, "租戶的 provide 也登記了");
     CHECK(nc_task_detach("fire26") == ESP_OK, "detach 成功");

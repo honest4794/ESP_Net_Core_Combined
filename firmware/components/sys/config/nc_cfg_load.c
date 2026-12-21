@@ -1561,14 +1561,14 @@ esp_err_t nc_cfg_apply_tasks(const cJSON *root, nc_tasks_cfg_t *out, nc_cfg_stat
             st->invalid++;      // 型別錯／超範圍 → 當冇寫
         }
 
-        // prio：0 = 冇 loop 嘅 SYSTEM 鏡像；1–6 = 租戶可覆寫（load_cfg 再檢一次；
-        // runtime 仍會再夾一次，縱深防禦）；7–15 = 核心保留區，只可能係 SYSTEM
-        // 鏡像值（load_cfg 跳過 SYSTEM，唔會套用）。型別錯／超範圍 → 當冇寫。
+        // prio（可選）：冇寫 → 用 loop 宣告值；寫錯型別／超範圍 → 當冇寫。
+        // 上界 = NC_CFG_TASK_PRIO_MAX（6）= NC_PRIO_OTHERS_MAX：保留區 7–15
+        // 只准核心，config 唔可以搶核心優先級（runtime 仍會再夾一次，縱深防禦）。
         const cJSON *pr = item(it, "prio");
         if (pr == NULL) {
             st->defaulted++;
-        } else if (cJSON_IsNumber(pr) && pr->valueint >= 0 &&
-                   pr->valueint <= NC_CFG_TASK_PRIO_SNAPSHOT_MAX) {
+        } else if (cJSON_IsNumber(pr) && pr->valueint >= 1 &&
+                   pr->valueint <= NC_CFG_TASK_PRIO_MAX) {
             t.prio = (uint8_t)pr->valueint;
             t.has_prio = true;
         } else {
@@ -1588,6 +1588,13 @@ esp_err_t nc_cfg_apply_tasks(const cJSON *root, nc_tasks_cfg_t *out, nc_cfg_stat
                 } else {
                     st->invalid++;  // 非 0/1 一律當 0（唔准跑嗰核）
                 }
+            }
+            // [1,1] 係不合法輸入（一個租戶任務只可以跑一核）：整條 affinity 當無效，
+            // 寫返 (0,0)（最安全：唔跑）＋invalid++；唔好靜靜幫佢揀一核。
+            if (t.aff[0] && t.aff[1]) {
+                st->invalid++;
+                t.aff[0] = false;
+                t.aff[1] = false;
             }
         }
 

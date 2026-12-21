@@ -13,14 +13,14 @@
 |---|---|---|
 | 1 | 任務 ID | 用戶睇到嘅係 `name`；內部用註冊次序排序（同 level 內先註冊先跑） |
 | 2 | `.nct` / `.nce` 名字 | 存在 manifest 裡面（要加 `name` 欄位），唔再由檔名推導 |
-| 3 | 任務清單 | 固件任務同 `.nct` / `.nce` 任務全部列在同一個 `tasks.json` |
+| 3 | 任務清單 | `nc_task_t.is_task` 嘅 task component（`firmware/components/tasks/*`）＋ runtime `.nct` 全部列在同一個 `tasks.json`；`nc4`／`net` 等 core service 唔算 task，`.nce` 係效果唔入 |
 | 4 | config 有、固件冇 | 無視 |
 | 5 | 固件有、config 冇 | **已實作**：補寫入 config（加在下面，唔覆蓋）；runtime attach 的 `.nct` / `.nce` 亦同 |
 | 6 | 補寫時機 | 每次開機都做，係開機程序一部分 |
 | 7 | 有冇 enable 開關 | **冇**。只有 `level` 同 `affinity` |
 | 8 | `level = -1` | 當佢唔存在（唔 declare、唔啟動、唔報） |
 | 9 | `affinity = (0,0)` | 條目照報，但 `running = false`；**呢個亦係預設值** —— 用戶未設定（冇條目 / 冇寫 `affinity` / 寫 `null`）一律當 `(0,0)`，唔會偷偷跑 |
-| 10 | `affinity = (1,1)` | 禁止（一個任務唔可以同時跑兩核）；程式會 warning，然後照宣告嘅核跑 |
+| 10 | `affinity = (1,1)` | 禁止（一個任務唔可以同時跑兩核）；parser 當整條 affinity 無效 → `(0,0)`＋`invalid++`（唔會幫佢揀一核，亦唔會寫入 config） |
 | 11 | `prio` | 唔入 config，固件決定；**之後再微調**（等睇到實際效果先） |
 | 12 | `stack` | **任務自己宣告需求，管理器決定並分配**；唔入 config |
 | 13 | `.nct` 撞固件任務名 | **以 `.nct` 為準，覆蓋固件嗰個**（前提：緩衝區管理冇衝突） |
@@ -31,7 +31,7 @@
 | 18 | 效果與任務同名 | **兩個命名空間**，`effect:fire` 同 `task:fire` 唔算撞；用戶自己撈亂唔關系統事 |
 | 19 | 改 config 何時生效 | **開機一次**。唔監察 config 改動，要重開機（用戶自己斷電） |
 | 21 | `.nct` / `.nce` 掃描 | **已實作**：`/data/pixel/effects/` + `/data/tasks/`，掃到就 attach 成任務 |
-| 22 | 核心（房東） | SYSTEM 任務唔受 config 管；`nc4` 兩核、`ncm` 已標 SYSTEM |
+| 22 | 核心（房東） | SYSTEM 任務唔受 config 管；`nc4` 兩核、`ncm` 已標 SYSTEM；只有 `trigger_task` 例外地 `is_task=true`（清單鏡像，config 仍唔套用） |
 | 20 | detach／熱替換 | **未來升級項**：記憶體釋放與再管理，寫進計劃，唔係今次 |
 
 ---

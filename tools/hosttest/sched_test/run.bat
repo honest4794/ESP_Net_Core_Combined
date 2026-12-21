@@ -5,7 +5,7 @@ REM
 REM   run.bat            build + run (auto pick cl / gcc)
 REM   run.bat cl|gcc     pick compiler
 REM
-REM  Pure C: firmware/components/tasks/schedule/nc_sched_fmt.c (no ESP-IDF).
+REM  Pure C: firmware/components/tasks/schedule_task/nc_sched_fmt.c (no ESP-IDF).
 REM ===========================================================================
 setlocal EnableExtensions
 cd /d "%~dp0\..\..\.."

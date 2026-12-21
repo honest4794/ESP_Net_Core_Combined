@@ -571,11 +571,7 @@ static void load_cfg(void)
             // 未寫的核一律當 0：未設定 = 唔准跑嗰核（同舊行為）。
             s->cfg_aff[0] = t->aff[0] ? 1 : 0;
             s->cfg_aff[1] = t->aff[1] ? 1 : 0;
-            // 0 = SYSTEM 鏡像「冇 loop」；7–15 = 核心保留區鏡像 —— 兩者都唔可以
-            // 當成租戶覆寫（舊版 parser 直接當 invalid；現在 parser 收但這裡擋）。
-            s->cfg_prio = (t->has_prio && t->prio >= 1 &&
-                           t->prio <= NC_CFG_TASK_PRIO_MAX)
-                              ? (int)t->prio : -1;
+            s->cfg_prio = t->has_prio ? (int)t->prio : -1;
         }
     }
 
@@ -641,6 +637,11 @@ static void append_missing_to_cfg(void)
         if (!s->used || s->cfg_listed) {
             continue;
         }
+        // 「任務」＝ components/tasks 嘅正式 task component（＋runtime .nct attach，
+        // attach_module 會設 is_task=true）。nc4／net／ncm／lab 工具唔係任務 → 唔入。
+        if (!s->def->is_task) {
+            continue;
+        }
         // Runtime 任務係 load_cfg 之後才 insert：開機 snapshot 有佢就唔好再補。
         if (cfg != NULL && cfg_find(cfg, s->name) != NULL) {
             s->cfg_listed = true;
@@ -659,6 +660,12 @@ static void append_missing_to_cfg(void)
             prio = (unsigned)declared_loop_prio(t);   // 冇 loop = 0
         } else if (t->loops != NULL && t->nloops > 0) {
             prio = (unsigned)t->loops[0].prio;         // 租戶：loop 原本設計
+        }
+        if (a0 && a1) {
+            // [1,1] 唔係合法輸入（一個任務一核）；多 loop SYSTEM 任務唔應該標 is_task。
+            // 寧願唔寫，都唔好喺 tasks.json 生成非法條目。
+            ESP_LOGE(TAG, "%s：is_task 但 loop 跨兩核（唔支援 [1,1]）→ 唔補寫", s->name);
+            continue;
         }
         char obj[160];
         // 同 WebMaster `formatting.py` 預設（compact-if-fits）同一形狀，咁補寫完

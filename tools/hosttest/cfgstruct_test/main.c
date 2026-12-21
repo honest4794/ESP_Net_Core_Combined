@@ -418,18 +418,20 @@ int main(void)
     ok("bench_a 冇 level", !tasks.tasks[1].has_level);
     ok("bench_a aff=(0,1)", !tasks.tasks[1].aff[0] && tasks.tasks[1].aff[1]);
     ok("bad_aff 2 → 當 0 且 invalid", !tasks.tasks[2].aff[0] && ts.invalid > 0);
-    // tasks.json 而家會鏡像 SYSTEM 任務：保留區 prio（7–15）同冇 loop 嘅 0 要收，
-    // 但 load_cfg 只會對租戶套用 1–6（nc_task.c 有閘）。
+    // 嚴格租戶 schema：affinity [1,1] 唔合法（整條當無效 → (0,0)）；
+    // prio 只收 1..6（0／7–15 都 invalid，唔再為 SYSTEM 鏡像放寬）。
     ts = parse_tasks(
         "{\"version\":1,\"tasks\":["
-        "{\"name\":\"nc4\",\"level\":0,\"affinity\":[1,1],\"prio\":8},"
-        "{\"name\":\"net\",\"level\":1,\"affinity\":[0,0],\"prio\":0}"
+        "{\"name\":\"bad\",\"affinity\":[1,1],\"prio\":8},"
+        "{\"name\":\"ok\",\"affinity\":[1,0],\"prio\":6}"
         "]}",
         &tasks);
-    ok("SYSTEM 鏡像 prio 8 / 0 收、唔算 invalid",
-       ts.invalid == 0 && tasks.n_tasks == 2 &&
-       tasks.tasks[0].has_prio && tasks.tasks[0].prio == 8 &&
-       tasks.tasks[1].has_prio && tasks.tasks[1].prio == 0);
+    ok("[1,1] affinity → 整條 (0,0)＋invalid；prio 8 → 唔收",
+       tasks.n_tasks == 2 && ts.invalid == 2 &&
+       !tasks.tasks[0].aff[0] && !tasks.tasks[0].aff[1] &&
+       !tasks.tasks[0].has_prio &&
+       tasks.tasks[1].aff[0] && !tasks.tasks[1].aff[1] &&
+       tasks.tasks[1].has_prio && tasks.tasks[1].prio == 6);
 
     printf("[14] tasks 空 → 全部用固件宣告\n");
     ts = parse_tasks("{\"version\":1,\"tasks\":[]}", &tasks);
@@ -853,10 +855,11 @@ int main(void)
            strcmp(ms.routes[0].out[1], "TCP") == 0);
         ok("單核：decode10 唔會當成 decode1",
            strcmp(ms.routes[2].out[0], "decode10") == 0);
-        ok("單核：2 條任務搬核（a、c；b 本來就喺 core0）", m1.tasks == 2);
+        ok("雙核：c 非法 (1,1) 已被 parser 清零", !mt.tasks[2].aff[0] && !mt.tasks[2].aff[1]);
+        ok("單核：1 條任務搬核（a；b 本來就喺 core0，c 非法已清零）", m1.tasks == 1);
         ok("單核：a (0,1) → (1,0)", mt.tasks[0].aff[0] && !mt.tasks[0].aff[1]);
         ok("單核：b (1,0) 不動", mt.tasks[1].aff[0] && !mt.tasks[1].aff[1]);
-        ok("單核：c 非法 (1,1) → (1,0)", mt.tasks[2].aff[0] && !mt.tasks[2].aff[1]);
+        ok("單核：c 非法 (1,1) 仍 (0,0)", !mt.tasks[2].aff[0] && !mt.tasks[2].aff[1]);
         ok("單核：d 未寫 (0,0) 仍然唔跑（合併 ≠ 幫你開任務）",
            !mt.tasks[3].aff[0] && !mt.tasks[3].aff[1]);
         const nc_cfg_merge_t again = nc_cfg_merge_cores_in(&ms, &mt, 1);

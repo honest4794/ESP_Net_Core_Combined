@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "RMT 驗收（S3-SuperMini 板載 1 px）：tasks.json 列出管理器所有任務（含 SYSTEM 唯讀鏡像）；config 只改到租戶。",
+    "RMT 驗收（S3-SuperMini 板載 1 px）：tasks.json 只列 components/tasks 嘅 is_task task component＋runtime .nct；config 只改到租戶。",
     "四層四任務：pixel_effect（core0）→ paint（core1）→ encode（core1）→ render（core1）。",
     "affinity [a,b] = [准唔准跑 core0, 准唔准跑 core1]（見 nc_cfg_types.h: bool aff[2] // [core0, core1]）。",
     "所以 [0,1]＝只准 core1、[1,0]＝只准 core0、[0,0]＝唔跑、[1,1]＝唔合法（只會照固件宣告）。",

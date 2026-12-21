@@ -594,16 +594,23 @@ esp_Net-Core/
 
 - **核心（房東）**：`nc4`、`net`、`core`；`kind=NC_TASK_SYSTEM`；
   （NCM 引擎自 2026-11-28 起係測試 component，唔喺核心清單。）
-  C 宣告；`tasks.json` 會自動列出佢哋做唯讀鏡像（照 C 宣告，config 改唔到）。
+  C 宣告；**唔係 tasks.json 定義嘅 task**，唔會自動入清單。
+- **任務（明確判定）**：`nc_task_t.is_task == true` —— `firmware/components/tasks/<name>_task`
+  嘅 task component（`lvgl_task`／`pixel_encode_task`／`pixel_effect_task`／
+  `pixel_paint_task`／`render_task`／`schedule_task`／`trigger_task`），
+  以及 runtime `.nct` attach（`nc_mod.c` 設 `is_task=true`）。main 嘅 `nc4`／`net`、
+  tests 嘅 `ncm`、lab 工具（例如 `effect_bench`）唔係 task。
 - **租戶**：一般任務、`.nct` 載入的模組；`kind=NC_TASK_NORMAL`／`EFFECT`；
-  `tasks.json` 管 `level`／`affinity`。
+  `tasks.json` 管 `level`／`affinity`／`prio`（1–6）。`trigger_task` 係
+  `is_task=true` 但 `kind=SYSTEM`：清單會列（照 C 宣告鏡像），`load_cfg` 仍然唔套用 config。
 - `level=-1` = 唔啟動；同一 level 按註冊次序。
-- `affinity=[core0,core1]`，只可以一個 1；`[0,0]` = 唔跑。
+- `affinity=[core0,core1]`，只可以一個 1；`[0,0]` = 唔跑；**`[1,1]` 係非法**
+  （parser 當整條 affinity 無效 → 寫返 `(0,0)`＋`invalid++`，唔會靜靜揀一核）。
 - **未設定 = `[0,0]`**：條目缺失／冇寫 affinity → `on_start` 照跑、loop 唔開。
-- 所有 `s_slots`（含 SYSTEM、runtime `.nct`）缺 `tasks.json` 條目都會自動補寫，
+- 所有 `is_task`（含 `trigger_task`、runtime `.nct`）缺 `tasks.json` 條目都會自動補寫，
   **只加不改**；每個條目固定四欄 `name`／`level`／`affinity`／`prio`。
-  租戶新條目 `level=-1`、`affinity=[0,0]`、`prio` 跟 loop 宣告；SYSTEM 條目係
-  唯讀鏡像（declared level、loop core 聯集、max loop prio；冇 loop `prio=0`）。
+  租戶新條目 `level=-1`、`affinity=[0,0]`、`prio` 跟 loop 宣告；`trigger_task`（SYSTEM）
+  係 declared 鏡像（level 2／[1,0]／prio 6）但 config 改唔到佢。
 - Pixel 四層四任務（2026-11-25 正名）：`pixel_effect_task`（效果值）→
   `pixel_paint_task`（抖動＋配對）→ `pixel_encode_task`（編碼）→ `render_task`（公用推送／渲染）。
   `render_task` order 10 先 on_start（建立環／lane／節拍），其餘按 order 跟；
@@ -802,8 +809,10 @@ python3 tools/ota.py --port /dev/cu.usbmodemXXXX \
   見 §8.1，OTA 即 factory reset）。
 - `wiring.json` 在 build 時生成 `nc_port.c`；改完要跑
   `python3 tools/sync_hardware_presets.py`（如有）。
-- `tasks.json` 自動列出全部 `s_slots`（含 SYSTEM 唯讀鏡像、runtime `.nct`；四欄齊全）；
-  config 只影響租戶，核心任務照 C 宣告。
+- `tasks.json` 只自動列 `nc_task_t.is_task==true` 嘅 task component（`firmware/components/tasks/*`）
+  同 runtime `.nct`；四欄齊全。`nc4`／`net`／`ncm`／lab 工具唔入；config 只影響租戶，
+  `trigger_task`（SYSTEM、is_task）照 C 宣告鏡像但 config 改唔到。`affinity [1,1]`、`prio 0/7–15`
+  都係非法輸入（parser 當 invalid）。
 - `system.json` 的 `links[].enable` 控制通道存在性；未 enable = 唔宣告緩衝、唔建 bus。
 - `system.json` 的 **`links[].echo: 1`** = 一線半雙工的回音抑制（TX／RX 同一條線時，
   自己送出的幀會被自己的 RX 收回；`nc4_link` 用 `(長度, CRC)` 認出並整幀丟棄）。

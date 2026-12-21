@@ -25768,25 +25768,33 @@ records CRC。原本 §7.781 嘅限制不變。
 - **驗證**：rebuild ordinary（app **a78a1ae2**／fw 29d4957c-dirty／idf v6.1.1）→ OTA 後 factory reset → 重上 config（cID 0011、hardware、driver、tasks 用 `render_task`）＋ seed pixel → boot；CP confirm 由新 catalog 出 **0x0103 → 0x3105，3s ESP_OK**；ordinary `0x3103`：mode 3，elapsed **640→1480→2340→3040 / 3200、running=1**（之前 mode1 都 960→1660→2360→3060）→ 進度真係走、唔再卡 total。CP `cfg.modes` src2 n=3；`test_lvgl` 22、host 46/46、Web 415 skip1。
 - 未做：CAN／其他 GPIO 係咪有實燈，要人手／相機確認；軟件觀察（step 前進＋i80 ready 16-lane 9600）正常。
 
-### 7.851 2026-12-21（tasks.json 全任務自動鏡像：四欄統一＋SYSTEM 唯讀＋runtime `.nct`）
+### 7.851 2026-12-21（tasks.json＝明確定義 task component；四欄統一；WebMaster 預設格式；CP-F 上板）
 
-- **用家要求**：`/config/tasks.json` 每個任務同一格式（`name`／`level`／`affinity`／`prio`）；
-  任務管理器見到乜任務，清單就要有乜，缺就自動補；`trigger_task` 要出現；`.nct` 掃描建立嘅
-  runtime 任務都要入清單。
-- **`nc_task.c`**：`append_missing_to_cfg()` 唔再跳 SYSTEM，改為行所有 `s_slots`；每條統一
-  `name`／`level`／`affinity`／`prio`。輸出形狀跟 WebMaster `formatting.py` 預設
-  （`{\n      "name": "...","level": N,"affinity": [a,b],"prio": P\n    }`）。
+- **task 定義（用家指正）**：唔係所有 `s_slots`，亦唔係 SYSTEM 都列。task＝
+  `firmware/components/tasks/<name>_task/` 嘅 task component（`nc_task_t.is_task=true`）：
+  `lvgl_task`／`render_task`／`pixel_encode_task`／`pixel_paint_task`／
+  `pixel_effect_task`／`trigger_task`／`schedule_task`；另外 runtime `.nct` attach
+  （`nc_mod.c` 設 `is_task=true`）。`nc4`／`net`（main.c 核心）、tests `ncm`、
+  lab 工具（`effect_bench`）唔係 task，唔會自動入 tasks.json。
+- **`nc_task.c`**：`nc_task_t.is_task` 新增明確標記（每個 components/tasks task 宣告設 true）；
+  `append_missing_to_cfg()` 只行 `s->def->is_task` 嘅 slot；每條統一四欄、輸出形狀跟
+  WebMaster `formatting.py` 預設（`{\n      "name": "...","level": N,"affinity": [a,b],"prio": P\n    }`）。
   - 租戶：`level:-1`、`affinity:[0,0]`、`prio=loops[0].prio`（冇 loop fallback 3）— 不變。
-  - SYSTEM（`nc4`／`net`／`trigger_task`／tests build 嘅 `ncm` 等）：唯讀鏡像。
-    `level=def->level`；`affinity`＝loop core 聯集（`CORE_ANY` 當兩核、冇 loop `[0,0]`）；
-    `prio`＝max loop prio（冇 loop 0）。`load_cfg()` 照舊跳過 SYSTEM → config 改唔到佢。
+  - `trigger_task` 係唯一 is_task SYSTEM：清單模板照 C 宣告（level 2／[1,0]／prio 6），
+    `load_cfg()` 照舊跳過 SYSTEM → config 唔會套用，只係清單鏡像。
   - `nc_task_attach()` 成功後自動 `nc_task_sync_cfg()`；`tm_slot_t.cfg_listed` 記住
     「開機 snapshot 已有／今次已補」，重複 sync 唔會再寫（per-slot flag，唔加 static array）。
   - `nc_mod_merge_cfg()` 只讀 config、只處理 `.nct`（`.nce` 唔係任務，唔寫 tasks.json）；
     唔再自己 append（之前 ncm declare／load 兩次 merge 會重複寫）。新 `.nct` 今次照
     `decl.layer` 載入，attach 後由 task manager 一次過補 tenant template（level -1）。
-- **config parser**：`nc_cfg_apply_tasks()` 收 `prio 0..15`（0＝SYSTEM 冇 loop 鏡像；
-  7–15＝核心保留區鏡像）。`load_cfg()` 對租戶仍然只套 1–6，其餘當冇覆寫 → 保持租戶上限 6。
+- **config parser（嚴格修正）**：上一輪為列 SYSTEM 而放寬到 `prio 0..15` 係錯，已撤回；
+  `nc_cfg_apply_tasks()` 只收 `prio 1..6`（`NC_CFG_TASK_PRIO_MAX`）。`affinity` 只收
+  `[0,0]` 或單一 `1`；**`[1,1]` → 整條 affinity 當無效 → `(0,0)`＋`invalid++`**
+  （唔會靜靜幫佢揀一核）。補寫端亦有守門：`is_task` 而 loop 跨兩核就拒絕寫。
+- **`schedule` → `schedule_task`（用家要求）**：目錄改名 `firmware/components/tasks/schedule_task/`；
+  component 名、`nc_task_t.name`、CMake extra path／main `PRIV_REQUIRES`、
+  `sched_test` 路徑一齊改。`/data/schedule.json` 內容同 cache kind `schedule` 唔改
+  （唔郁資料格式）。上板 tasks.json 自動補 `schedule_task`。
 - **WebMaster 預設格式（用家要求）**：`web_tools/webmaster/formatting.py` 預設
   `inline_max=140`／`min_depth=0`／`sort_keys=false`（compact-if-fits＋LF）。
   - 全部 `ports/project/*/*/data/**/*.json` **198 檔**用 `format_text()` 重排
@@ -25810,17 +25818,19 @@ records CRC。原本 §7.781 嘅限制不變。
   `ESP_ERR_OTA_VALIDATE_FAILED`（中途用過 WebMaster server esptool 直寫 active `ota_1`
   救返；之後 OTA 成功）。
 - **上板（CP-F／COM11／cid 0xEAB4；用家指示自己燒錄）**：WSL2 IDF v6.1.1
-  final release **1,835,040 B（0x1c0020）**；WebMaster
-  `POST /api/firmware?apply=1&expect_chip=esp32s3` 成功（36 s）→ `status sys`：
-  fw `7095cf55-dirty`、app **`7439d0be`**、rst=3、idf v6.1.1、
+  final release **1,835,248 B（0x1c00f0）**；WebMaster
+  `POST /api/firmware?apply=1&expect_chip=esp32s3` 成功（38 s）→ `status sys`：
+  fw `2934965e-dirty`、app **`7481dadd`**、rst=3、idf v6.1.1、
   `h_int=9,271`／`h_dma=1,483`；`/api/manifest` 自動重建 **20 檔**；
   **10 個 device JSON 全部 `format_text changed=False`、CRLF=0**；
-  `/config/tasks.json` **9 條**（seed 5＋自動 `nc4`／`net`／`trigger_task`／`schedule`；
-  1,127 B），四欄齊全；`0x1005` 回報 9 個任務同名。
-- **驗證**：WSL2 `bash tools/hosttest/run_all.sh` → **46/46 OK**（task_test 加 SYSTEM 補寫／
-  runtime attach 自動補寫／重複 sync 去重／已有 config 唔重寫；cfgstruct_test 加 prio 8／0
-  鏡像 parser；mod_test 改為 `.nct` 先入 tasks.json、`.nce` 唔入）。`--tests` build rc=0、
-  image **1,963,840 B（0x1df740）**；之後重建 release 亦 rc=0。`tools/board.py check` 仍有
-  既有無關 error（CP-F project sdkconfig 的 `SPIRAM_MALLOC_ALWAYSINTERNAL`）。
-  上板狀態：OTA 完成後已連線、manifest 20 檔、全部 JSON 無需格式化、tasks.json 完整；
-  未 push。
+  `/config/tasks.json` **7 條**：seed 5＋自動 `trigger_task`（level 2、[1,0]、prio 6）＋
+  `schedule_task`（level -1、[0,0]、prio 6）；**冇 `nc4`／`net`**，所有 affinity 都係
+  `[0,0]` 或單一 `1`、prio 全部 1–6；`format_text changed=False`。
+  `0x1005` 照舊回報 9 個執行任務（含 runner 級 `nc4`／`net`；佢哋唔屬 tasks.json）。
+- **驗證**：WSL2 `bash tools/hosttest/run_all.sh` → **46/46 OK**（task_test 加 `is_task`
+  過濾、runtime `.nct` 補寫、重複 sync 去重、已有 config 唔重寫；cfgstruct_test 加
+  `[1,1]` → (0,0)＋invalid、prio 8 唔收；mod_test 改為 `.nct` 先入 tasks.json、`.nce` 唔入）。
+  `--tests` build rc=0、image **1,964,048 B（0x1df810）**；之後重建 release 亦 rc=0
+  （1,835,248 B／0x1c00f0）。`tools/board.py check` 仍有既有無關 error（CP-F project
+  sdkconfig 的 `SPIRAM_MALLOC_ALWAYSINTERNAL`）。上板狀態：OTA 完成後已連線、manifest
+  20 檔、全部 JSON 無需格式化、tasks.json 7 條正確；未 push。

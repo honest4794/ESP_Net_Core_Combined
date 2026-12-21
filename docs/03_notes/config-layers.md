@@ -579,8 +579,9 @@ DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time
 
 ### `tasks.json`
 
-> 自動列出**任務管理器見到嘅全部任務**：租戶（可設定）＋ SYSTEM 唯讀鏡像
-> （見 [task-model.md](task-model.md)）；runtime 掃描出嚟嘅 `.nct` 都會補入。
+> 只自動列 `nc_task_t.is_task == true` 嘅 task component
+> （`firmware/components/tasks/<name>_task/`，含 `trigger_task`）＋runtime `.nct`；
+> `nc4`／`net`／`ncm`／lab 工具唔入。詳見 [task-model.md](task-model.md)。
 
 ```jsonc
 {
@@ -592,12 +593,13 @@ DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time
 ```
 
 - `level`：`-1` = 唔啟動；同一 level 內按註冊次序。
-- `affinity`：`[core0, core1]`，只可以有一個 `1`；`[0,0]` = 唔跑。
+- `affinity`：`[core0, core1]`，只可以 `[0,0]`（唔跑）或一個 `1`；**`[1,1]` 係非法**
+  （parser 當整條 affinity 無效 → `(0,0)`＋`invalid++`）。
   **2026-11-19 起 `[0,0]` 與 `level:-1` 完全等價**：唔 declare、唔 gather、
   唔 `on_start` —— 環與後端都唔會建，`plan` 也不會記它的帳（`slot_will_run()`）。
-- `prio`：每個條目都有；租戶 1–6，SYSTEM 鏡像照 C 宣告（7–15；0＝冇 loop）。
-- 缺席的條目：所有已登記任務（含 SYSTEM／runtime `.nct`）開機會自動補寫
-  （只加不改；四欄齊全）。SYSTEM 條目只係鏡像，config 唔會套用。
+- `prio`：每個條目都有，1–6；0／7–15 一律 `invalid`，唔會套用。
+- 缺席的條目：所有 `is_task` 任務（task component／runtime `.nct`）開機／attach 後自動補寫
+  （只加不改；四欄齊全）。`trigger_task` 係 SYSTEM，只係鏡像，config 唔會套用。
 
 ### 5.1 `pixel/`：效果自己的樹（DATA 平面）
 

@@ -675,7 +675,8 @@ static const nc_task_loop_t s_loops[] = {
 };
 
 static const nc_task_t s_task = {
-    .name = "schedule",
+    .name = "schedule_task",
+    .is_task = true,
     .kind = NC_TASK_NORMAL,
     .level = 4,
     .order = 60,

@@ -104,7 +104,7 @@
 #include "nc4_router.h"
 #include "nc_task.h"
 #include "nc_prio.h"
-#include "nc_schedule.h"       // 定時排程的虛擬線 sched（tasks/schedule）
+#include "nc_schedule.h"       // 定時排程的虛擬線 sched（tasks/schedule_task）
 #include "nc_render.h"         // 公用輸出層 render_task（tasks/render_task）
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -3714,7 +3714,7 @@ static void link_apply_echo(void)
 
 // ── 本機來源 `nctx` 的 bus（2026-12-01）──────────────────────────────
 // routing.md §2.1：本機產生的幀走 `nctx`（舊專案叫 `self`；`vbus` 已明確移除，
-// 因為「一條總線」同 `self` 的語意重疊）。定時排程（components/tasks/schedule）
+// 因為「一條總線」同 `self` 的語意重疊）。定時排程（components/tasks/schedule_task）
 // 係第一個 producer：把預先 pack 好的整幀 push 入來，decodeN 當普通來源消費，
 // 出口由 `{ "in": "nctx", "out": [...] }` 決定 —— 路由政策／ADDR 過濾／echo 抑制
 // 全部沿用，唔會變成第二套規則。
