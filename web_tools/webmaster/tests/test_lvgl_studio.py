@@ -909,3 +909,14 @@ def test_espnow_settings_line_pairing_and_remote_mode_flow_are_wired():
     # espnow rx task 要 internal stack：handler 會寫 NVS／FAT（PSRAM stack 寫 flash 會 assert）。
     assert "MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT" in esp_c
     assert "esp_task_stack_is_sane_cache_disabled" in esp_c or "internal stack" in esp_c.lower()
+
+
+def test_lvgl_display_loop_ms_clock_does_not_truncate_microseconds_first():
+    """長時間跑（71.58 分鐘）LVGL 凍結：先 cast 32-bit µs 再 /1000 → now 歸零 → vTaskDelay 4.29e6ms。"""
+    repo = Path(__file__).resolve().parents[3]
+    src = (repo / "firmware" / "components" / "tasks" / "lvgl_task" /
+           "nc_lvgl_task.c").read_text(encoding="utf-8")
+    assert "const uint32_t now = (uint32_t)esp_timer_get_time() / 1000" not in src, "先截 32-bit µs 再做除法（71.58 分鐘 wrap）"
+    dl = src[src.index("static void display_loop(void *arg)"):src.index("// ── 生產者 ↔ render 的頁交接")]
+    assert "const uint32_t now = tick_ms();" in dl
+    assert "vTaskDelay(pdMS_TO_TICKS(next - now))" in dl

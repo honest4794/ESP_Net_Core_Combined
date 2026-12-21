@@ -25247,7 +25247,7 @@ records CRC。原本 §7.781 嘅限制不變。
 - **firmware C（`nc_ui_spec.c`）**：`control_panel` 頁 id 特判 → `pixel_controller`（`s_cp_page`、`nc_cp_on_page_loaded`、slider soak、comment）；`nc_ui_load()` 無效 start fallback → `pixel_controller`；`nc_ui_page_back()` 唔再跳已刪嘅 launcher（留喺主頁）；`input_soak` 期望 `pixel_controller`。
 - **驗證**：`python3 tools/ui_spec.py check` → PASS **9 pages、0 error／warning**；`check-baseline` OK（17 檔／3 字型）；host `run_all.sh` **46/46**。macOS `idf=v6.1.1` ModeTest build → rc=0（85 s）、image **1,696,336 B（0x19e250）**、sha256 `9ef3753c9e5432fc5b75d52b40e23a3182f0072c533c0e705f8c2b425d7b8c96`、`fw=d30cb8d4-dirty`／`app=1e9a3222`；28 warnings（既有 deprecation／unused 類）。
 - **上板**：WebMaster `/api/firmware?apply=1&expect_chip=esp32s3` OTA 33.34 s applied；factory reset 後 `/data` 20 檔；再 upload 返 5 個 pixel 檔（effects／matrix map／color／white80／registry）→ modes n=2、mode 257 播放；`status display.ui`：**page=pixel_controller、pages=9、widgets=46、nav=0、errors=0**；display src=cache、fail=0；`enc_delta=+1` 有 `ENC delta=+1 pos=1` log（CP 計時卡／模式卡 log 正常）。
-- **備註（open）**：上一個 image 開機約 7.2h 後 UI 停（`lvgl_loop`／`swdraw` run 唔郁、draws 唔郁、lv_n 凍結、fps 0）；reboot 後回復。原因未明（疑同 §7.799 TLSF heap 有關，未證）。
+- **備註（open → 已於 §7.874 修）**：上一個 image 開機約 7.2h 後 UI 停（`lvgl_loop`／`swdraw` run 唔郁、draws 唔郁、lv_n 凍結、fps 0）；reboot 後回復。原因未明（疑同 §7.799 TLSF heap 有關，未證）。→ 2026-12-21 §7.874：實際係 `now` 先截 32-bit µs 再 /1000 造成 71.58 分鐘 wrap + vTaskDelay 4.29M ms。已改 `tick_ms()` 上板。
 - **未做**：未重跑 mode matrix／長時間 soak；`web_tools/ui_design` 工具工作區（獨立 snapshot）未同步。
 
 
@@ -26408,3 +26408,16 @@ records CRC。原本 §7.781 嘅限制不變。
 - **板上還原**：normal release `sha 95674ebb…4f15`／1,846,080 B；重新上載 board_demo，
   `mixed_demo px64 seq=1376` live；registry counts assets3（tri_bar/wave_score/mixed_demo）。
   臨時 Bench project 已刪。未 push。
+
+### 7.874 2026-12-21（長時間跑 LVGL 凍結：`(uint32_t)esp_timer_get_time() / 1000` 先截 32-bit µs 再除 → 每 71.58 分鐘 now 歸零 → vTaskDelay ~71.6 分鐘）
+
+- **用家回報**：更新前版本做長時間測試，長時間運行後 LV（LVGL UI）冇反應、失去連接。要查新版本有冇修／有冇更嚴重。
+- **現場（2026-12-21 20:07；CP 0x9830，up_s=43211＝12h、rst=1 power-on）**：USB `status` 仍然即時答（decode0 正常），但 `display.ui`：**lv_n=806061 兩秒唔郁、fps=0、draws=25507 唔郁**；`lv_us=38554`、`it_us=89990`、`it_avg_us=53280`（正常 ~5 ms loop）。即係只係 LVGL UI 停，唔係 USB／連線 crash。
+- **GDB 直擊（OpenOCD esp_usb_jtag + ELF）**：`lvgl_loop` 停喺 `vTaskDelay(xTicksToDelay=4294887)`；`display_loop` frame：**next=4297282、now≈2395** → `next-now=4,294,887`（≈71.6 分鐘，1000 Hz）。18 個 FreeRTOS task 全部可見、狀態正常。
+- **根因**：`nc_lvgl_task.c` `display_loop` 嘅
+  `const uint32_t now = (uint32_t)esp_timer_get_time() / 1000u;`
+  係**先截 32-bit µs 再 /1000**（唔係先除）：`now` 每 2^32 µs＝**4294.967 s（71 min 35 s）**就跳返 0，但 `next` 仍然係 ~4,294,967；`(int32_t)(next-now)` 依然係正 → `vTaskDelay(pdMS_TO_TICKS(4294967))`。醒來後 now 加返 ≈4294972（mod P）＝ next 追唔上：每次 loop 嘅差值都仲係約 4294972 ms → **再 sleep 71.6 分鐘，無限重複**。UI 就係咁「過咗 71 分鐘就死」；之前 7.2h 後才睇到係因為每次只蠕動一格。
+  - 歷史：此句由 `e4d797d0`（12-09）引入。**舊 CP（84fff8a9-dirty／app e43d43e9）與新 HEAD（e7751c50-dirty）都有** → 新版本冇修復；同一個 bug，唔係新改動引入／更嚴重。全 firmware `grep` 只有呢一句係先 cast 32-bit µs 再除。
+- **修**：改 `const uint32_t now = tick_ms();`（`tick_ms()` 早已存在＝`(uint32_t)(esp_timer_get_time() / 1000)`，先 64-bit 除；49.7 日 wrap 由 `(int32_t)(next-now)` 正常處理）。加 regression gate `test_lvgl_display_loop_ms_clock_does_not_truncate_microseconds_first`。
+- **上板**：build CP（HEAD+fix）image **2,253,440 B**、sha256 `36a85237e27ea5c5ef38b98040d4584c58cbba35ac9a557090a6b449b605b04e`；OTA 39.27s（ota-20261221-201421）；`fw=e7751c50-dirty`、**app=5db4d65b**、idf v6.1.1。OTA 後 factory reset → 已重做 now.scan → pick0→target17、bound1、peers2；remote.fetch_list/details → n=3 names 齊（rgb_breath160／rainbow256／white_breath160）。
+- **驗證**：OTA 後 up=74s：lv_n 10547→10951（2 秒 +404）、`it_avg_us=5992`（唔再 53 ms）、errors0、page launcher；`net` links ESPNOW txq4 txrun1。`test_lvgl_studio` **23 passed**。**未等足 72 分鐘自然到 wrap 再確認**（結論由現場 GDB 數值＋算術吻合得出）。

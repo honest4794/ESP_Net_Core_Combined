@@ -954,7 +954,14 @@ static void display_loop(void *arg)
             }
         }
         const int64_t it_t0 = esp_timer_get_time();
-        const uint32_t now = (uint32_t)esp_timer_get_time() / 1000u;
+        // 先除 1000 再 cast：之前寫 `(uint32_t)esp_timer_get_time() / 1000u`
+        // 係先截 32-bit µs（每 4294.967 s 歸零）再除 → now 每 71.58 分鐘跳返 0，
+        // 而 next 仲係 ~4,294,967 → (int32_t)(next-now) 變成 ~4,294,967 正數
+        // → vTaskDelay(4,294,967 ms) 再永遠重複：LVGL 開機約 1h11m 後凍結、
+        // lv_n／draws／fps 全部唔郁（2026-12-21 以 GDB 在板捉到
+        // xTicksToDelay=4294887、next=4297282、now≈2395 證實）。
+        // tick_ms() 係 `(uint32_t)(esp_timer_get_time() / 1000)`（先 64-bit 除）。
+        const uint32_t now = tick_ms();
         // 唔再因為 pipeline 未 drain 而 skip lv_timer_handler()：
         // LVGL 的動畫 timer 同 render 同一個 call，skip 會令動畫計時停頓、
         // 之後一次過跳幾步（用家見到「跳過餘下渲染」）。幼邊框已經大幅減少
