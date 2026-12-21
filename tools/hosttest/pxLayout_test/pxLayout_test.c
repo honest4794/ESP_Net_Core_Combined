@@ -1065,6 +1065,49 @@ static void test_apply_range(void)
     nc_px_layout_free(&lay);
 }
 
+// ── [16] .nce 緩衝值數：mode.params.pixel_n 在配對（build layout）前生效 ──
+static void test_nce_pixel_n(void)
+{
+    printf("[16] .nce pixel_n：配對前邏輯值數\n");
+    nc_px_asset_t a;
+    make_asset(&a, "nceA", 64);
+    a.kind = NC_PX_ASSET_NCE;             // 阻值由信箱提供，唔 compile program
+    nc_px_asset_tbl_t assets = { .n = 1, .cap = 1,
+                                 .item = (nc_px_asset_t[]){ a } };
+    const nc_px_hw_inv_t inv[] = { { .hw = NC_PX_HW_WS2812, .base = 0, .px = 16 } };
+    nc_px_group_sel_t sel[] = { { .hw = NC_PX_HW_WS2812, .slice = ":" } };
+    nc_px_group_t group = { .id = 1, .name = "full", .sel = sel, .nsel = 1 };
+    nc_px_map_t map = { .id = 1, .name = "mock16", .group = &group, .ngroups = 1 };
+    nc_px_mode_entry_t en = {
+        .group = "full", .effect = "nceA", .write = NC_PX_WRITE_R,
+    };
+    nc_px_mode_t mode = { .id = 1, .name = "m", .nentry = 1, .entry = &en };
+    nc_px_layout_t lay;
+
+    s_test_nce_values = 64;               // 信箱 bytes＝64 values
+    nc_px_layout_set_nce_values(test_nce_fn);
+    check(nc_px_layout_build(&mode, &map, &assets, inv, 1, &lay) == ESP_OK,
+          "冇 pixel_n：照信箱值數");
+    check(lay.aprog[0].nv == 64, "冇 pixel_n：nv = 信箱 64");
+    nc_px_layout_free(&lay);
+
+    mode.nparam = 1;
+    mode.param[0].effect_id = a.name_id;
+    mode.param[0].key_id = nc_px_name_dict_global_intern("pixel_n", 7);
+    mode.param[0].value = 8;              // 只取 64 個 mailbox values 的頭 8 個
+    check(nc_px_layout_build(&mode, &map, &assets, inv, 1, &lay) == ESP_OK,
+          "pixel_n=8：build layout 成功");
+    check(lay.aprog[0].nv == 8, "pixel_n=8：配對用 nv = 8（配對前已生效）");
+    nc_px_layout_free(&lay);
+
+    mode.param[0].value = 100;            // 大過 mailbox：夾返 64
+    check(nc_px_layout_build(&mode, &map, &assets, inv, 1, &lay) == ESP_OK,
+          "pixel_n=100 > mailbox：build 成功");
+    check(lay.aprog[0].nv == 64, "pixel_n 大過信箱：夾返 mailbox 64");
+    nc_px_layout_free(&lay);
+    nc_px_layout_set_nce_values(NULL);
+}
+
 int main(void)
 {
     test_single_chain();
@@ -1082,6 +1125,7 @@ int main(void)
     test_cache_key();
     test_cache_file_key();
     test_overlap();
+    test_nce_pixel_n();
     printf("\n%s（%d 個失敗）\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
     return g_fail ? 1 : 0;
 }

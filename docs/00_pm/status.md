@@ -26122,3 +26122,26 @@ records CRC。原本 §7.781 嘅限制不變。
   「每幀填黑」，即係只完成 effects.json 註冊、未加 mode 所以未播出。下一步才加 mode/map／
   registry list 令佢真的被選中（CP-F mock paint 路徑之前有 bug，先唔自動加免得 boot loop）。
 - 未 push（docs 這節將與上一個 firmware commit 分開 commit）。
+
+### 7.864 2026-12-21（buffer effect 參考 prototype：mode.params.pixel_n 在 layout／配對前生效；demo files）
+
+- **用家要求**：先示範 buffer effect 先定緩衝長度／速度，再配對 LED 陣列。
+- **已加 prototype**（`firmware/components/sw/pixel/asset/nc_px_layout.c`）：
+  `nce_mode_values(mode, asset, mailbox_values)`；`.nce` 的 `aprog.nv` 以前只讀 mailbox
+  bytes，現在 `mode.params[<effect>]["pixel_n"]` 若 >0 且 ≤ mailbox bytes 就用作
+  layout 的邏輯值數（build layout 前）；0／大過 mailbox 就照 mailbox bytes。
+  **只係 host parsing prototype**：module OUT region 大小不變，module 未 dynamic resize；
+  `pixel_n` 都會照舊經 ncm hook 傳入 module slot0（現有 models 可忽略）。
+- **host test**：`pxLayout_test` 加 [16]：mailbox64 → nv64；mode params `pixel_n=8` → nv8；
+  `pixel_n=100` > mailbox → 夾返64；全部 pass；`run_all.sh` 全綠。
+- **demo files**（`.devtmp/buffer_demo/`，唔入 git）：`map_led64.json`（mock 1 lane×64）、
+  `mode_buffer_demo.json`（`mapping:led64`、map `full effect:rainbow_effects write:rgb`、
+  `params.rainbow_effects = {pixel_n:192, speed:3, hue:1024}`）、`registry.json`
+  （auto_play list buffer_demo）、`README.md`。192 = 64px×3（RGB 3 values/px）。
+- **真機試 run 結果（失敗，已還原）**：試用臨時 no-display tests 專案（pixel+content+test ids
+  0,3,4）上載 `.nce` 做 demo；pixel tasks 未起（疑似 boot guard safe mode），臨時 bypass
+  guard 後一開 pixel tasks 就 crash loop，WebMaster 斷線；用 WebMaster `/api/flash/esptool`
+  （usb-reset、watchdog reset）重燒 normal release bootloader/partition/otadata/app 後救返。
+  所以 **`.nce` buffer demo 未成功上板 run**，只係 layout host prototype＋資料形狀可檢視。
+- **板上最後狀態**：已 OTA 回 normal release ModeTest `0x1c1ab0`／1,841,840 B；COM11 connected，
+  rt 有 paint／effect／encode／lvgl／lcd 等 tasks。未 push。

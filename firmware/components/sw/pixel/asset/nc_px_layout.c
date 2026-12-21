@@ -359,6 +359,34 @@ static void layout_compute_excl(nc_px_layout_t *l)
     lfree(own);
 }
 
+// Prototype（2026-12-21）：`.nce` 嘅邏輯值數可以由 mode.params 嘅 pixel_n 指定，
+// 在 build layout／配對之前就決定 nv；實際信箱 bytes 仍然係上限（唔可以讀超過）。
+// 目前只 prototype；pixel_n=0 或大過 mailbox 時照用 mailbox bytes。
+static uint32_t nce_mode_values(const nc_px_mode_t *mode, const nc_px_asset_t *asset,
+                                uint32_t mailbox_values)
+{
+    if (mode == NULL || asset == NULL || mailbox_values == 0) {
+        return mailbox_values;
+    }
+    const char *an = nc_px_name_dict_global_str(asset->name_id);
+    if (an == NULL) {
+        return mailbox_values;
+    }
+    uint32_t nv = mailbox_values;
+    for (uint32_t i = 0; i < mode->nparam; i++) {
+        const char *en = nc_px_name_dict_global_str(mode->param[i].effect_id);
+        const char *kn = nc_px_name_dict_global_str(mode->param[i].key_id);
+        if (en != NULL && kn != NULL && strcmp(en, an) == 0 &&
+            strcmp(kn, "pixel_n") == 0) {
+            const uint32_t want = mode->param[i].value;
+            if (want > 0 && want <= mailbox_values) {
+                nv = want;
+            }
+        }
+    }
+    return nv;
+}
+
 esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
                              const nc_px_asset_tbl_t *assets,
                              const nc_px_hw_inv_t *inv, uint32_t ninv,
@@ -550,12 +578,13 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
             if (src[e].asset->kind == NC_PX_ASSET_NCE) {
                 // `.nce`：值流由插件填（信箱），唔 compile program。
                 // 值數由信箱大小決定；未接／未 init → 照舊 skip（有計數，唔會靜默）。
-                const uint32_t nv = (s_nce_values != NULL) ? s_nce_values() : 0u;
+                uint32_t nv = (s_nce_values != NULL) ? s_nce_values() : 0u;
                 if (nv == 0) {
                     out->skipped++;
                     out->skip_prog++;
                     continue;
                 }
+                nv = nce_mode_values(mode, src[e].asset, nv);
                 out->aprog[ai].nv = nv;
                 memset(&out->aprog[ai].prog, 0, sizeof(out->aprog[ai].prog));
             } else {
