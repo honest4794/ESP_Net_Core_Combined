@@ -26379,3 +26379,32 @@ records CRC。原本 §7.781 嘅限制不變。
   memory 有關，未定論。tests ModeTest 同 no-display Bench 都中；已刪 Bench project。
   最後已 OTA 回上述 normal release，demo 正常（`mixed_demo`）。NCE board output
   未 claim 通過；下一步要 debug tests-image crash 再上板驗真效果。
+
+### 7.873 2026-12-21（NCE 真機隔離驗證成功：0xF089 NCETEST；params + output 都核對）
+
+- **新增 tests-only `0xF089 NCETEST`**（`test_action`；不經 NCM 開機掃描）：payload ASCII
+  `"<absolute path> name=<module> key=value ... [reg=1]"`。首次用
+  `nc_plugin_set_backend(nc_plugin_wamr_backend())`＋64KB arena `nc_mod_init()`；
+  `nc_mod_load(path)` → `nc_mod_select(name)` → `nc_mod_set_param()` → `nc_mod_tick()`
+  ×2 → `nc_mod_region_ptr(name,0)` 讀 OUT0 → hex 回覆。可選 `reg=1` 以
+  `nc_px_registry_write_scan()`＋NCM param lookup 寫 registry。
+  `test_action` CMake 加 `ncm plugin` 依賴。此路徑**唔會**令 NCM 自動掃 `.nce` 而 crash。
+- **驗證映像**：tmp no-display Bench tests（`--tests --tests-ids=0,3 --no-wifi`；冇
+  `test_ncm_action`），raw flash app0x20000 + ota_data；WAMR backend 可用。
+  三個 `.nce` 放 `/data/pixel/effects/`（此映像冇 NCM boot scan），command load 成功。
+- **真機 output（0xF089，`/api/cmd` 回 0xF004 JSON）**：
+  - solid64_effects：r=12 g=34 b=200 pixel_n=192 → 192 B 全 `0c22c8`；
+    再設 r=1 g=2 b=3 → 全 `010203`；**參數改動即時反映 output**。
+  - bar64_effects：reverse=1 width=16 level=200 → px0/47 = `000000`，px48/63=`c8c8c8`。
+  - checker64_effects：cell=8 level=180 → px0=`000000`、px8=`b4b4b4`、px16=`000000`、
+    px56=`b4b4b4`。
+  → 實機 WAMR load／NCETEST params／tick／OUT region 全部正確。**NCE 真機 output 已驗**。
+- **Registry `.nce` schema**：host catalog_test 以 lookup 測試 assets／hue params 通過；
+  tests image NCM 曾 log `registry（含 .nce schema）：assets=6 → ESP_OK`（之後才 crash）。
+  Isolated probe 的 `reg=1` 成功寫 registry（NCRED 5,846 B）但當時 paint 任務因 boot guard
+  安全模式被跳過 → assets=0，未能在呢條路徑實讀 `.nce` params；NCE board output 則已由
+  上述 command 直接驗到。NCM auto-load crash 仍未 root-cause（backtrace
+  `cached_vals` line448 或 `nc_px_name_dict_load` abort）；唔再阻塞 NCE 單元輸出驗證。
+- **板上還原**：normal release `sha 95674ebb…4f15`／1,846,080 B；重新上載 board_demo，
+  `mixed_demo px64 seq=1376` live；registry counts assets3（tri_bar/wave_score/mixed_demo）。
+  臨時 Bench project 已刪。未 push。

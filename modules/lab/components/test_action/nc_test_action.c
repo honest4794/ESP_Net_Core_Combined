@@ -57,6 +57,9 @@
 #include "nc_px_layout.h"
 #include "nc_px_show.h"
 #include "nc_pixel_effects.h"
+#include "nc_mod.h"
+#include "nc_plugin.h"
+#include "nc_px_registry.h"
 #endif
 #include "nc_uart_drv.h"
 #include "nc_buf.h"
@@ -4813,6 +4816,166 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
 #endif  // NC_TEST_ALLOW_3（pixel 測試組）
 #endif  // CONFIG_NETCORE_PIXEL
 
+// 0xF089 NCE 隔離測試：唔經 NCM 開機掃描，直接由測試 command load 一個 .nce，
+// 設 params、tick、讀 OUT region。payload 係 ASCII：
+//   "<absolute path> name=<module name> key=value ..."
+// 用於 debug tests-image NCM crash 之前，先獨立驗 plugin/WAMR + NCE 輸出。
+#define NC4_CMD_NCETEST 0xF089
+static bool nce_test_cat_lookup(const char *name, nc_px_cat_head_t *head,
+                                nc_px_cat_param_t *param, uint8_t cap)
+{
+    uint32_t px = 0;
+    bool ok = false;
+    uint8_t n = 0;
+    if (!nc_mod_param_head(name, &px, &ok, &n)) {
+        return false;
+    }
+    if (head != NULL) {
+        head->ok = ok;
+        head->px = (uint16_t)((px > 0xFFFFu) ? 0xFFFFu : px);
+        head->nparam = n;
+    }
+    if (param == NULL || cap == 0) {
+        return true;
+    }
+    for (uint8_t i = 0; i < n && i < cap; i++) {
+        nc_mod_param_t p;
+        if (!nc_mod_param_at(name, i, &p)) {
+            break;
+        }
+        param[i].slot = i;
+        param[i].type = (p.type == NC_PX_CAT_TYPE_COLOR || p.type <= NC_PX_CAT_TYPE_BOOL)
+                            ? p.type : NC_PX_CAT_TYPE_U16;
+        param[i].min = p.min;
+        param[i].max = p.max;
+        param[i].def = p.def;
+        memcpy(param[i].key, p.key, sizeof(param[i].key));
+    }
+    return true;
+}
+
+static void on_ncetest(nc4_ctx_t *ctx, const nc4_frame_t *f)
+{
+    static char j[1536];
+    static void *arena;
+    static bool ready;
+    char in[128];
+    if (f->len == 0 || f->len >= sizeof(in)) {
+        reply_json(ctx, NC4_CMD_HUB_RSP, "{\"ok\":0,\"err\":\"payload\"}");
+        return;
+    }
+    memcpy(in, f->data, f->len);
+    in[f->len] = '\0';
+    if (!ready) {
+        const nc_plugin_backend_t *be = nc_plugin_wamr_backend();
+        esp_err_t e = (be != NULL) ? nc_plugin_set_backend(be) : ESP_ERR_NOT_SUPPORTED;
+        if (e == ESP_OK) {
+            arena = heap_caps_malloc(65536, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            if (arena == NULL) {
+                arena = heap_caps_malloc(65536, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            }
+            e = (arena != NULL) ? nc_mod_init(arena, 65536) : ESP_ERR_NO_MEM;
+        }
+        if (e != ESP_OK) {
+            (void)snprintf(j, sizeof(j), "{\"ok\":0,\"stage\":\"init\",\"err\":%d}", (int)e);
+            reply_json(ctx, NC4_CMD_HUB_RSP, j);
+            return;
+        }
+        ready = true;
+    }
+    char *save = NULL;
+    char *path = strtok_r(in, " ", &save);
+    if (path == NULL) {
+        reply_json(ctx, NC4_CMD_HUB_RSP, "{\"ok\":0,\"err\":\"path\"}");
+        return;
+    }
+    char name[24] = "";
+    const char *base = strrchr(path, '/');
+    base = (base != NULL) ? base + 1 : path;
+    (void)snprintf(name, sizeof(name), "%s", base);
+    char *dot = strrchr(name, '.');
+    if (dot != NULL) {
+        *dot = '\0';
+    }
+    char *tok;
+    while ((tok = strtok_r(NULL, " ", &save)) != NULL) {
+        if (strncmp(tok, "name=", 5) == 0) {
+            (void)snprintf(name, sizeof(name), "%s", tok + 5);
+            break;
+        }
+    }
+    esp_err_t e = nc_mod_load(path);
+    if (e != ESP_OK) {
+        (void)snprintf(j, sizeof(j), "{\"ok\":0,\"stage\":\"load\",\"err\":%d,\"nerr\":\"%s\"}",
+                       (int)e, nc_plugin_wamr_last_error());
+        reply_json(ctx, NC4_CMD_HUB_RSP, j);
+        return;
+    }
+    e = nc_mod_select(name);
+    if (e != ESP_OK) {
+        (void)snprintf(j, sizeof(j), "{\"ok\":0,\"stage\":\"select\",\"err\":%d,\"name\":\"%s\"}",
+                       (int)e, name);
+        reply_json(ctx, NC4_CMD_HUB_RSP, j);
+        return;
+    }
+    // first pass: name= token (the tokenizer consumed it); second pass: params from a copy.
+    // Reconstruct params from f->data directly (skip path/name tokens).
+    char params[128];
+    memcpy(params, f->data, f->len);
+    params[f->len] = '\0';
+    char *psave = NULL;
+    char *p = strtok_r(params, " ", &psave);
+    p = strtok_r(NULL, " ", &psave);
+    bool reg = false;
+    for (; p != NULL; p = strtok_r(NULL, " ", &psave)) {
+        if (strncmp(p, "name=", 5) == 0) {
+            continue;
+        }
+        if (strcmp(p, "reg=1") == 0) {
+            reg = true;
+            continue;
+        }
+        char *eq = strchr(p, '=');
+        if (eq == NULL) {
+            continue;
+        }
+        *eq = '\0';
+        (void)nc_mod_set_param(name, p, (uint32_t)strtoul(eq + 1, NULL, 0));
+    }
+    (void)nc_mod_tick();
+    (void)nc_mod_tick();
+    const uint8_t *out = NULL;
+    uint32_t bytes = 0;
+    e = nc_mod_region_ptr(name, 0, &out, &bytes);
+    if (e != ESP_OK || out == NULL) {
+        (void)snprintf(j, sizeof(j), "{\"ok\":0,\"stage\":\"out\",\"err\":%d}", (int)e);
+        reply_json(ctx, NC4_CMD_HUB_RSP, j);
+        return;
+    }
+    if (reg) {
+        // isolated verified module → simulate NCM's post-scan registry write.
+        // Use the loaded module's own params schema via nc_mod_param_*.
+        const esp_err_t re = nc_px_registry_write_scan("/data/cache/effect_registry.ncst",
+                                                       nce_test_cat_lookup);
+        ESP_LOGI("nce.test", "registry scan+nce schema → %s（asset count %d）",
+                 esp_err_to_name(re), nc_px_asset_count());
+    }
+    if (bytes > 256) {
+        bytes = 256;
+    }
+    size_t off = (size_t)snprintf(j, sizeof(j),
+                                  "{\"ok\":1,\"name\":\"%s\",\"bytes\":%u,\"hex\":\"",
+                                  name, (unsigned)bytes);
+    for (uint32_t i = 0; i < bytes && off + 2 < sizeof(j); i++) {
+        off += (size_t)snprintf(j + off, sizeof(j) - off, "%02x", out[i]);
+    }
+    if (off + 2 < sizeof(j)) {
+        j[off++] = '"';
+        j[off++] = '}';
+        j[off] = '\0';
+    }
+    reply_json(ctx, NC4_CMD_HUB_RSP, j);
+}
 // ── 註冊 ──
 
 
@@ -6637,6 +6800,7 @@ static const nc_action_t k_actions[] = {
     { NC4_CMD_PROGBENCH, on_progbench, "test" },
 #endif
 #endif
+    { NC4_CMD_NCETEST, on_ncetest, "test" },
     { NC4_CMD_RX_BENCH, on_rx_bench, "test" },
     { NC4_CMD_RX_RESULT, on_rx_result, "test" },
     { NC4_CMD_RX_NOOP, on_rx_noop, "test" },
