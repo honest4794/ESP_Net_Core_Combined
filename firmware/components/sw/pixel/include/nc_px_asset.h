@@ -36,6 +36,7 @@ typedef enum {
     NC_PX_SEG_PULSE,             // 單脈衝
     NC_PX_SEG_STARTER,           // 起始段
     NC_PX_SEG_TRI_NOW,           // 三角波（同上 phase：0→mid→max→mid→min→mid）
+    NC_PX_SEG_WAVE,              // builtin_c wave（RGB buffer；用 gain/breath_ms/wave_ms）
     NC_PX_SEG_TYPE_MAX
 } nc_px_seg_type_t;
 
@@ -47,6 +48,9 @@ typedef struct {
     uint16_t phi;       // 相位偏移 0..4095
     uint16_t end_f;     // MP 的 end_Time：**絕對幀、必須嚴格遞增**；最後一段 = 波長
     uint16_t pulse;     // pulse／pulse_wave 的 12-bit 門檻（缺省 2047，與 MP 一致）
+    uint8_t  gain;      // NC_PX_SEG_WAVE：nc_px_engine_params_t.gain（缺省 60）
+    uint16_t breath_ms; // NC_PX_SEG_WAVE：呼吸週期（缺省 4000）
+    uint16_t wave_ms;   // NC_PX_SEG_WAVE：波浪週期（缺省 3000）
 } nc_px_seg_t;
 
 // ═══════════════════════ 一個效果資產 ═══════════════════════

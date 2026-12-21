@@ -25,6 +25,7 @@
 
 #include "nc_pipeline.h"
 #include "nc_px_engine.h"   // nc_px_engine_tables_init（正弦／gamma 表）
+#include "nc_pixel_effects.h"   // builtin_c program segments：nc_pixel_effects_register()
 #include "nc_prio.h"
 #include "nc_px_effect_hook.h"   // 效果插件 tick（ncm 載入器註冊）
 #include "nc_px_nce.h"     // .nce 值流信箱
@@ -387,6 +388,63 @@ static uint32_t cached_vals(uint32_t i, uint32_t step, uint16_t *out, uint32_t c
         }
         return n;
     }
+    // 2026-12-21 prototype：JSON program 可以將 builtin_c wave 當作 segment
+    // （type:"wave"，gain/breath_ms/wave_ms；end_Time 到就換下一段參數）。
+    // 一個 wave segment 交 px×3 RGB values（8.8 renderer → >>4 入 12-bit pool）。
+    const nc_px_prog_t *prog = &ap->prog;
+    if (prog->n > 0 && prog->total > 0) {
+        const uint32_t speed = (a->speed == 0) ? 1 : a->speed;
+        uint32_t g = ((step / speed) * (uint32_t)a->step + (uint32_t)a->offset);
+        g %= prog->total;
+        const nc_px_prog_seg_t *sg = NULL;
+        for (uint16_t si = 0; si < prog->n; si++) {
+            if (g < prog->seg[si].end) {
+                sg = &prog->seg[si];
+                break;
+            }
+        }
+        if (sg != NULL && sg->kind == NC_PX_SEG_WAVE) {
+            // wave 係整幅 RGB buffer：nv 要 = px × 3（pixel_n=192 → 64 px）。
+            if (n < 3u || (n % 3u) != 0) {
+                memset(out, 0, (size_t)n * sizeof(uint16_t));
+                return n;
+            }
+            const nc_px_engine_desc_t *d = nc_px_engine_find(NC_PX_EFF_WAVE);
+            if (d == NULL || d->render == NULL) {
+                memset(out, 0, (size_t)n * sizeof(uint16_t));
+                return n;
+            }
+            const uint32_t px = n / 3u;
+            nc_px_engine_params_t ep;
+            memset(&ep, 0, sizeof(ep));
+            ep.gain = sg->gain;
+            ep.breath_ms = sg->breath_ms;
+            ep.wave_ms = sg->wave_ms;
+            nc_px_engine_in_t in;
+            memset(&in, 0, sizeof(in));
+            in.px = px;
+            in.w = px;
+            in.h = 1;
+            in.zone = 0;
+            // 每段由 0 計 local time（end_Time 換段 → 呼吸／波 phase 重新開始，變奏明顯）。
+            in.now_us = (int64_t)(g - sg->start) * (int64_t)NC_PX_ENGINE_STEP_US;
+            in.params = &ep;
+            d->render(NULL, &in, out);
+            for (uint32_t j = 0; j < n; j++) {
+                out[j] = (uint16_t)(out[j] >> 4);      // 8.8 → 12-bit
+            }
+            if (a->reverse) {                       // 反向：反轉 px 次序（RGB 三值一組）
+                for (uint32_t lo = 0, hi = px - 1u; lo < hi; lo++, hi--) {
+                    for (uint32_t c = 0; c < 3u; c++) {
+                        const uint16_t t = out[lo * 3u + c];
+                        out[lo * 3u + c] = out[hi * 3u + c];
+                        out[hi * 3u + c] = t;
+                    }
+                }
+            }
+            return n;
+        }
+    }
     if (s_wave[i] == NULL) {
         return nc_px_aprog_vals(ap, step, out, n);
     }
@@ -412,6 +470,7 @@ static void effect_loop(void *arg)
     if (s_mtx == NULL) {
         s_mtx = xSemaphoreCreateMutex();
     }
+    nc_pixel_effects_register();    // 冪等：令 builtin_c wave/solid/ramp descriptors 真係入 registry
     // 效果器叫 ncm 掃描／載入效果插件（一次性；ncm 之後只提供 API）。
     const nc_px_effect_load_fn_t load = nc_px_effect_load_hook();
     if (load != NULL) {

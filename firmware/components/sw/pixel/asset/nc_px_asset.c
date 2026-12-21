@@ -277,6 +277,7 @@ static bool seg_type_of(const char *name, uint8_t *out)
         { "pulse",           NC_PX_SEG_PULSE },
         { "starter",         NC_PX_SEG_STARTER },
         { "tri_now",         NC_PX_SEG_TRI_NOW },
+        { "wave",            NC_PX_SEG_WAVE },
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
         if (strcmp(name, k[i].name) == 0) {
@@ -336,6 +337,14 @@ static bool parse_seg(nc_px_js_t *j, nc_px_seg_t *seg, bool *ok)
                 seg_num(j, 65535u, &seg->end_f, ok);
             } else if (strcmp(key, "pulse") == 0) {
                 seg_num(j, 4095u, &seg->pulse, ok);
+            } else if (strcmp(key, "gain") == 0) {
+                uint16_t v = 0;
+                seg_num(j, 255u, &v, ok);
+                seg->gain = (uint8_t)v;
+            } else if (strcmp(key, "breath_ms") == 0) {
+                seg_num(j, 65535u, &seg->breath_ms, ok);
+            } else if (strcmp(key, "wave_ms") == 0) {
+                seg_num(j, 65535u, &seg->wave_ms, ok);
             } else if (!nc_px_js_skip(j)) {
                 return false;
             }
@@ -367,6 +376,9 @@ static bool parse_program(nc_px_js_t *j, nc_px_asset_t *a, bool *ok)
         nc_px_seg_t seg;
         memset(&seg, 0, sizeof(seg));
         seg.pulse = 2047;                     // MP 的 `seg.get("pulse", 2047)`
+        seg.gain = 60;                        // builtin_c wave defaults（同 nc_px_engine）
+        seg.breath_ms = 4000;
+        seg.wave_ms = 3000;
         if (!parse_seg(j, &seg, ok)) {
             return false;
         }

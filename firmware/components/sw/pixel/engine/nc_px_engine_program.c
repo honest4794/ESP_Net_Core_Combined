@@ -83,6 +83,9 @@ esp_err_t nc_px_engine_program_compile(const nc_px_asset_t *a, nc_px_prog_t *out
         c->width = (uint32_t)(s->pulse % c->gap);
         c->pulse = s->pulse;
         c->kind = s->type;
+        c->gain = s->gain;
+        c->breath_ms = s->breath_ms;
+        c->wave_ms = s->wave_ms;
         prev = end;
     }
     out->n = a->nseg;
@@ -115,6 +118,7 @@ uint16_t nc_px_engine_program_value(const nc_px_prog_t *p, uint32_t g)
         case NC_PX_SEG_KEEP:
             return (uint16_t)(s->l_range + s->l_lim);
         case NC_PX_SEG_STARTER:
+        case NC_PX_SEG_WAVE:                 // 整塊 RGB buffer，唔係純量 generator
             return 0;
         case NC_PX_SEG_PULSE: {
             const uint32_t rel = g - s->start;

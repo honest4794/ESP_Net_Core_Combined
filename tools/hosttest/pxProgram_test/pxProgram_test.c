@@ -239,6 +239,34 @@ static void test_triangle(void)
     nc_px_engine_program_free(&p);
 }
 
+// ── 2c. wave segment：builtin_c wave 嘅參數＋end_Time 分段（prototype）──
+static void test_wave_segment(void)
+{
+    printf("[2c] wave segment：gain/breath_ms/wave_ms + end_Time 邊界\n");
+    static const char *json =
+        "{\"name\":\"wave_seg_demo\",\"program\":["
+        "{\"type\":\"wave\",\"gain\":60,\"breath_ms\":4000,\"wave_ms\":3000,\"end_Time\":128},"
+        "{\"type\":\"wave\",\"gain\":180,\"breath_ms\":500,\"wave_ms\":700,\"end_Time\":256}]}";
+    const nc_px_asset_t *a = add_asset(json, "wave_seg_demo");
+    check(a != NULL && nc_px_asset_seg(a, 0) != NULL &&
+          nc_px_asset_seg(a, 0)->type == NC_PX_SEG_WAVE, "wave 段型別解析");
+    check(a != NULL && nc_px_asset_seg(a, 0)->gain == 60 &&
+          nc_px_asset_seg(a, 0)->breath_ms == 4000 &&
+          nc_px_asset_seg(a, 0)->wave_ms == 3000, "wave 參數 1：gain／breath_ms／wave_ms");
+    check(a != NULL && nc_px_asset_seg(a, 1)->gain == 180 &&
+          nc_px_asset_seg(a, 1)->breath_ms == 500 &&
+          nc_px_asset_seg(a, 1)->wave_ms == 700, "wave 參數 2：下一段可換參數");
+    nc_px_prog_t p;
+    check(nc_px_engine_program_compile(a, &p) == ESP_OK, "wave：compile 成功");
+    check(p.n == 2 && p.total == 256 && p.seg[0].start == 0 && p.seg[0].end == 128 &&
+          p.seg[1].start == 128 && p.seg[1].end == 256, "wave：end_Time 絕對邊界");
+    check(p.seg[0].kind == NC_PX_SEG_WAVE && p.seg[0].gain == 60 &&
+          p.seg[0].breath_ms == 4000 && p.seg[0].wave_ms == 3000 &&
+          p.seg[1].gain == 180 && p.seg[1].breath_ms == 500 &&
+          p.seg[1].wave_ms == 700, "wave：compile 保留兩段參數");
+    nc_px_engine_program_free(&p);
+}
+
 // ── 3. 一幀：時間 × 空間（Effect.frame 的索引方式）──────────────────
 static void test_frame(void)
 {
@@ -421,6 +449,7 @@ int main(int argc, char **argv)
     test_compile();
     test_values();
     test_triangle();
+    test_wave_segment();
     test_frame();
     test_canvas();
     test_reject();

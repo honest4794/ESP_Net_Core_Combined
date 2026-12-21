@@ -75,6 +75,25 @@ l_range    = l_max − l_lim
 | `starter` | 開頭黑幾幀 | — | — | 值 = 0 |
 | `keep` | 保持上一段終值 | — | — | 值 = `l_max`（因為 range+lim） |
 
+### 3.1 `wave`：builtin_c wave 作 program segment（2026-12-21 prototype）
+
+`program[].type = "wave"` 唔係數值產生器；佢係直接跑舊 builtin_c `render_wave()`
+嘅 **RGB buffer segment**。欄位：
+
+| 欄位 | 意思 | 預設 |
+|---|---|---:|
+| `gain` | 0..255 | 60 |
+| `breath_ms` | 呼吸週期 ms | 4000 |
+| `wave_ms` | 波浪週期 ms | 3000 |
+| `time`（由 step／speed／offset 計） | 每段 local time 由 0 計 | — |
+| `end_Time` | 絕對 frame；到界就換下一段（參數可以唔同 → 變奏） | 必要 |
+
+- 效果 `pixel_n` 要等於 `px × 3`（64 px → 192）；pair 用 `write:"rgb"`，每個 px 取 3 個 value。
+- `cached_vals` 依 active segment 呼叫 `nc_px_engine_find(NC_PX_EFF_WAVE)->render()`，
+  將 8.8 RGB 轉 `>>4` 做 12-bit pool values。`reverse` 會反轉 px 次序。
+- 需要 `nc_pixel_effects_register()` 先登記 builtin_c descriptors（2026-12-21 起由
+  pixel_effect_task 開機 call）。
+
 ## 4. 驗證／失敗模式（現況）
 
 | 情況 | 行為 |

@@ -26190,3 +26190,38 @@ records CRC。原本 §7.781 嘅限制不變。
 - **限制**：CP-F ModeTest 的 LED backend 係 **mock**（只計數、唔推實體腳），所以冇實體
   燈可睇；frame 要經 `0xF06B`／WebMaster 睇。呢個 demo 係 JSON 實作，不是 `.nce`
   buffer module；`.nce` 実機 run 仍受 NCM/tests 映像問題未解（上節）。未 push。
+
+### 7.867 2026-12-21（`wave` builtin_c 作 program segment：`end_Time` 分段改參數，板上 live demo）
+
+- **用家定案**：builtin_c `wave` 可以用同樣 effects.json program 格式，利用 segment
+  `end_Time` 到界改參數做變奏（先試 prototype）。
+- **新 segment type `wave`**（`NC_PX_SEG_WAVE`）：parser 收 `gain`（0..255，預設60）、
+  `breath_ms`（預設4000）、`wave_ms`（預設3000）、`end_Time`（必要、絕對遞增）；
+  `nc_px_seg_t`／`nc_px_prog_seg_t` 加對應欄位；compile 保留每段值。
+  `nc_px_engine_program_value()` 對 wave 回 0（唔係純量 generator）。
+- **effect task**：`pixel_effect_task` CMake 加 `pixel_effects`，開機／loop 前 call
+  `nc_pixel_effects_register()`（之前零 caller）。`cached_vals()` 對 active segment
+  kind==WAVE：nv 要 = px×3（pixel_n=192 →64px）；用該段 `gain/breath/wave_ms` 呼叫
+  `nc_px_engine_find(NC_PX_EFF_WAVE)->render()`；`now_us = (g−seg.start)×20ms` 每段
+  local time 由0計（end_Time 到界 phase 重新開始 → 變奏）；RGB 8.8 → `>>4` 入 pool；
+  reverse 反轉 px。pair 用 `write:"rgb"` 正常消費 3 values/px。
+- **host test**：`pxProgram_test` 加 [2c] wave：parse type、三段 gain/breath/wave、預設值、
+  compile 保留兩段參數、end_Time 絕對邊界 → pass；`run_all.sh` 全綠。
+- **板上 demo**：OTA normal release `0x1c2160`（1,843,552 B）；上載
+  - `/pixel/effects/effects.json`：`wave_score`（pixel_n192），program:
+    `{type:"wave",gain:150,breath_ms:4000,wave_ms:3000,end_Time:256}`、
+    `{gain:220,breath_ms:1200,wave_ms:900,end_Time:512}`、
+    `{gain:255,breath_ms:400,wave_ms:300,end_Time:768}`（step1 speed1 offset0）；
+    同時保留 `tri_bar` effect。
+  - `/pixel/modes/wave_score.json` id42 mapping led64，`led64.full→wave_score, write:"rgb"`；
+    `/pixel/modes/tri_bar.json` id41 保留；`/pixel/registry.json` auto_play list ["wave_score"]。
+  - reload log：`effects=2 maps=1 modes=2 list=1`、`mode=wave_score auto_play=1`、
+    `layout：px=64 jobs=1 runs=1 aprog=1`、`plan gen=1：1 條值流（192 值）`、
+    mode mirror step=0/768。
+  - `0xF06B`：mode wave_score px64 seq 遞增，frame 有非零 RGB；連續取樣見到顏色
+    R→G→B 輪流、亮度峰值約 9→35 後再 reset（對應三個 gain/breath/wave 段），
+    frame 內容持續變（動畫）。已將 demo copy 到 `.devtmp/board_demo/`（含 mode_wave_score.json）。
+- **限制**：CP-F ModeTest LED backend 仍係 mock，冇實體燈；`.nce` 未 run 到。Wave 為
+  prototype：program 已有 7 scalar generators + 1 builtin_c RGB segment；未把 wave segment
+  加入 static registry 的 value_generators（registry 的 `effects.wave` 仍有 gain/breath/wave
+  schema）。未 push。

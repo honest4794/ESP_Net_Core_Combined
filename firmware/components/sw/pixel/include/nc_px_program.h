@@ -40,6 +40,9 @@ typedef struct {
     uint32_t width;         // pulse 型：pulse % gap
     uint16_t pulse;         // pulse_wave 的門檻（12-bit；缺省 2047）
     uint8_t  kind;          // nc_px_seg_type_t
+    uint8_t  gain;          // NC_PX_SEG_WAVE：builtin_c wave 嘅 gain（0..255）
+    uint16_t breath_ms;     // NC_PX_SEG_WAVE：呼吸週期
+    uint16_t wave_ms;       // NC_PX_SEG_WAVE：波浪週期
 } nc_px_prog_seg_t;
 
 typedef struct {
