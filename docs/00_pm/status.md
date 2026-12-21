@@ -26581,3 +26581,27 @@ records CRC。原本 §7.781 嘅限制不變。
 - cache bust：`85-container.js?v=20261221b`／`86-ncbin.js?v=20261221a6`；WebMaster
   restart、兩塊板重連。WebMaster 424 passed／1 skipped；新增 UI source gate 2 條。
   已上 board 驗 `/api/container` solid64_effects：v2、core -2、reserved 0/0、warnings []。
+
+### 7.883 2026-12-21（UI 只留兩類：效果 Effect／數值產生器；唔再分內建 vs 外部＋真機重跑 SRAM/PSRAM buffer 對照）
+
+- 用家：registry UI 應該只有兩類——**效果**同**算法（數值產生器）**，唔好再分
+  「已掃描 assets／內建 types／外部內部」；`kind`／`source`（json／.nce／builtin_c）只係
+  metadata。又要求真機重跑「內部 vs 外部（SRAM／PSRAM）速度」。
+- **86-ncbin.js**：counts 改 `效果：6`（3 assets＋3 builtin）＋`數值產生器：7`；
+  只有兩段：`效果（Effect）· 6 個`（assets 卡＋builtin_c 卡同列，卡尾只留實作 tag）
+  之後 `數值產生器（Value generator）· 7 個`；刪「已掃描效果 assets（實際可用）」
+  「內建效果 types（builtin_c 引擎實作）」兩個 section 同 ⚠ 對立字句（保留
+  「算法唔係效果」提示）；details 仍預設摺起；index：`86-ncbin.js?v=20261221a7`。
+  test 改 `test_effect_registry_ui_two_types_effect_vs_generator_collapsed`。
+- **真機 0xF064 PROGBENCH（px=1200，payload b004，bench app 304a53b1／fw 0487c5dc-dirty）**：
+  同一算法、同一 n=1200 值，只改 buffer heap class，ns／frame：
+  - valw（program_levels 寫值）sram 601,206／ps 601,220
+  - genbuf 7 型 s→p：keep 353,866→353,860；math_now 601,240→601,193；
+    square 608,046→608,086；tri 694,653→694,666；pulse_wave 623,293→623,093；
+    pulse 404,866→404,826；starter 343,800→343,813（全部 <0.04%）
+  - pair_apply12 讀 values 293,306→293,066；layout apply 192,153→192,126；
+    wave 188,980→189,020；program metadata 601,233→601,220（<0.08%）
+  → **SRAM／PSRAM 冇可量到嘅分別**，唔需要特別分內外；同 §7.869–§7.870 結論一致。
+  測試時發現 7.876 後 decode0 有 TWDT：`0xF064` 長 handler 5s 前冇餵狗（rx 見 rst=6）。
+  已喺該 bench 的 frame loops 每 16 圈 `nc_task_beat()`（加 `task` 依賴）→ px=1200 過到
+  （5.6 s）；px=2400／9600 仍會 TDWT reset（未解，用 1200 的結果）。

@@ -64,6 +64,7 @@
 #include "nc_uart_drv.h"
 #include "nc_buf.h"
 #include "nc_hub.h"
+#include "nc_task.h"   // nc_task_beat：decode0 7.876 起的 TWDT 要定時餵
 
 static const char *TAG = "test_action";
 
@@ -4473,6 +4474,7 @@ static uint32_t prog_buffer_ns(const nc_px_prog_t *p, uint16_t *dst, uint32_t n,
     for (int r = 0; r < 3; r++) {
         const int64_t t0 = esp_timer_get_time();
         for (uint32_t f = 0; f < frames; f++) {
+            if ((f & 15u) == 0u) nc_task_beat();   // TWDT：decode0 有訂閱（7.876）
             nc_px_engine_program_levels(p, &pl, f, dst, n);
         }
         const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
@@ -4491,6 +4493,7 @@ static uint32_t pair_buffer_ns(const nc_px_job_t *job, const uint16_t *vals,
     for (int r = 0; r < 3; r++) {
         const int64_t t0 = esp_timer_get_time();
         for (uint32_t f = 0; f < frames; f++) {
+            if ((f & 15u) == 0u) nc_task_beat();   // TWDT：decode0 有訂閱（7.876）
             nc_px_pair_apply12(job, vals, (uint16_t)nv, dst);
         }
         const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
@@ -4510,6 +4513,7 @@ static uint32_t layout_buffer_ns(const nc_px_layout_t *l, uint16_t *vals,
     for (int r = 0; r < 3; r++) {
         const int64_t t0 = esp_timer_get_time();
         for (uint32_t f = 0; f < frames; f++) {
+            if ((f & 15u) == 0u) nc_task_beat();   // TWDT：decode0 有訂閱（7.876）
             nc_px_layout_apply_range(l, vp, dst, 0, px);
         }
         const uint32_t ns = (uint32_t)((esp_timer_get_time() - t0) * 1000LL /
@@ -4543,6 +4547,7 @@ static uint32_t wave_buffer_ns(uint16_t *dst, uint32_t px, uint32_t frames)
     for (int r = 0; r < 3; r++) {
         const int64_t t0 = esp_timer_get_time();
         for (uint32_t f = 0; f < frames; f++) {
+            if ((f & 15u) == 0u) nc_task_beat();   // TWDT：decode0 有訂閱（7.876）
             in.now_us = (int64_t)f * 20000LL;
             d->render(NULL, &in, dst);
         }
@@ -4610,6 +4615,7 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
         memset(canvas, 0, (size_t)px * 4u);
         const int64_t t0 = esp_timer_get_time();
         for (uint32_t i = 0; i < frames; i++) {
+            if ((i & 15u) == 0u) nc_task_beat();
             nc_px_show_frame(&s_bpp, i, canvas);
         }
         const int64_t dt = esp_timer_get_time() - t0;
@@ -4649,6 +4655,7 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
         const uint16_t nv = nc_px_job_vals(&s_bpp.job[0], 0, vals, 256);
         int64_t t0 = esp_timer_get_time();
         for (uint32_t i = 0; i < frames; i++) {
+            if ((i & 15u) == 0u) nc_task_beat();
             nc_px_pair_apply12(&s_bpp.job[0], vals, nv, c12);
         }
         pair12_ns = (uint32_t)((esp_timer_get_time() - t0) * 1000 / (int64_t)frames);
@@ -4656,6 +4663,7 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
         int32_t err[4] = { 0, 0, 0, 0 };
         t0 = esp_timer_get_time();
         for (uint32_t i = 0; i < frames; i++) {
+            if ((i & 15u) == 0u) nc_task_beat();
             nc_px_canvas12_to_8(c12, c8, px * 4u, false, err);
         }
         conv_ns = (uint32_t)((esp_timer_get_time() - t0) * 1000 / (int64_t)frames);
@@ -4663,6 +4671,7 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
         int32_t err2[4] = { 0, 0, 0, 0 };
         t0 = esp_timer_get_time();
         for (uint32_t i = 0; i < frames; i++) {
+            if ((i & 15u) == 0u) nc_task_beat();
             nc_px_canvas12_to_8(c12, c8, px * 4u, true, err2);
         }
         dither_ns = (uint32_t)((esp_timer_get_time() - t0) * 1000 / (int64_t)frames);
@@ -4714,8 +4723,9 @@ static void __attribute__((unused)) on_progbench(nc4_ctx_t *ctx, const nc4_frame
                     nc_px_engine_program_free(&gp);
                 }
                 // 7 個 generator ×2 buffer ×3 repeat ×30 frames 可能超過 5 s task WDT；
-                // 每個 type 之間讓一次（唔計時）畀 idle task 餵狗。
+                // 7.876 後 decode0 有訂閱 TWDT → 要 nc_task_beat()（vTaskDelay 唔會 reset）。
                 vTaskDelay(pdMS_TO_TICKS(1));
+                nc_task_beat();
             }
             if (dst12 != NULL) {
                 pair_sram = pair_buffer_ns(&s_bpp.job[0], v_sram, n, dst12, frames);

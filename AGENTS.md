@@ -1764,3 +1764,5 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 > **2026-12-21 7.881 WebMaster 誤報**：`UI payload 長度 8480 B ≠ 4+8224×220`／`第 39 筆 page 被截斷` = server process（12-18 起）未重啟，舊 ncbin 將 `effect_registry.ncst` NCRED 當 UI page 解（本地 parse kind=effect_registry valid）。restart `run.py --port 8011 --no-open` 後正常（valid、records 10、errors []）；ver!=2 warning 搬入 UI 分支。改 webmaster/*.py 後要 restart。見 status §7.881。
 
 > **2026-12-21 7.882 effect_registry／.nce 檢視器 UI**：已掃描 assets 排最前（`[效果] 名稱 · .nce 外掛 · values · params`）→ 內建效果 types → 算法／數值產生器，各有 ⚠ 提示；cards 預設摺起；asset 卡有「效果名稱」；85-container.js 加效果名稱（stem）／core -2 文案／v2 budget 預設 16000／reserved 0/0（container.py v2 加 reserved），唔再見 undefined；index cache-bust b／a6；WebMaster 424 passed／1 skipped。見 status §7.882。
+
+> **2026-12-21 7.883 effect_registry UI 只兩類**：效果（Effect）＝3 assets＋3 builtin_c 同列；數值產生器（Value generator）＝7；唔再分已掃描／內建。細節 collapsed，tag 只作 metadata，index 86-ncbin.js a7。真機 0xF064 px=1200 重跑 SRAM vs PSRAM：valw 601206/601220ns、genbuf 七型差 <0.04%、pair/layout/wave/prog <0.08% → 冇分別。7.876 後 decode0 TWDT：0xF064 加 nc_task_beat（px1200 過；2400/9600 仍 rst6 未解）。見 status §7.883。
