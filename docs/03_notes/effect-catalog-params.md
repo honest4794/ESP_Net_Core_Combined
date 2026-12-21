@@ -357,34 +357,20 @@ mode JSON（亮度／白色喺 mode 一次過）：
 `rename(tmp, effects.json)` 會回 `FR_EXIST` → 寫入失敗。解法：收到 `EEXIST` 時
 先 `remove(path)` 再 rename（窗口幾 ms，比寫半截檔好）。
 
-### 9.2 獨立快照檔 `/data/cache/effects.json`（2026-12-21）
+### 9.2（已撤回）獨立快照檔 `/data/cache/effects.json`
 
-`effects.json` 入面嘅 `"catalog"` 仍然係原本向後兼容嘅目錄；另外提供一個**一睇到齊**嘅
-獨立快照，唔同使用者可編輯檔爭位置／唔使喺 `effects.json` 入面搵：
-
-- 路徑：`/data/cache/effects.json`，內容 = `catalog` value 本身
-  （`_comment`／`version`／`n`／`effects[]`），純 JSON 文字。
-- 生成：`nc_px_catalog_snapshot_write(path, get)`（atomic tmp→rename；內容冇變唔重寫）。
-  - release：`pixel_paint_task` 四層載入後寫（get=NULL；0 個效果都寫 `n:0`）。
-  - tests + ncm：`catalog_update()` 喺 `.nce` 載入後再寫有 keys／params 嘅版本。
-- 寫完 `nc_cache_tbl_note_file("/cache/effects.json")` → 自動入 NCMANIF／WebMaster Files。
-- 真機：CP-F ModeTest release（`0x1c0e80`／1,838,720 B，app `76d0d602`）開機寫到
-  `n:0`；upload 一個示範 JSON 後 auto-reload → `n:1`、`effects[0].name="breathe"`，
-  manifest 見到 `/cache/effects.json`。
-- **每個效果顯示咩參數**（2026-12-21 補）：
-  - JSON 值流效果：`pixel_n`、`program[]`（每段 `type`＋`F`／`l_max`／`l_lim`／`phi`／
-    `end_Time`／`pulse`，即數值產生器參數）、`playback`（`step`／`spacing`／`offset`／
-    `speed`／`reverse`）；`keys`／`params` 空（JSON 定義本身就係效果）。
-  - `.nce` 緩衝效果：`keys[]`＋`params[]`（`slot/key/type/min/max/def`；標準 6 個由
-    firmware 內建，extras 自述）；`output` = `buffer`。
-  - 實機 `breathe` snapshot：`{"name":"breathe","kind":"json","output":"value_stream",
-    "ok":1,"pixel_n":64,"program":[{"type":"math_now","F":10,"l_max":384,"l_lim":0,
-    "phi":0,"end_Time":256,"pulse":2047}],"playback":{"step":1,"spacing":0,"offset":0,
-    "speed":1,"reverse":false},"keys":[],"params":[]}`。
+曾短暫加過一個 runtime asset snapshot `/cache/effects.json`（同 `effects.json."catalog"`
+相同內容）。2026-12-21 用家定案：**只要 static capability registry**（§9.3）；
+`/cache/effects.json` 唔需要、同 registry 混亂。已移除
+`nc_px_catalog_snapshot_write()` 同所有 writer／test；paint task 開機用
+`remove()`＋`nc_cache_tbl_forget_file()` 清走舊檔同 manifest entry。
+原本 `/data/pixel/effects/effects.json` 入面嘅 `"catalog"` member（tests+ncm 的
+向後兼容 runtime 目錄，`cat_build` 仍有 JSON program/playback 詳細）保留，但唔再另拍
+一份 cache snapshot。
 
 ### 9.3 Capability registry `/data/cache/effect_registry.ncst`（NCRED buffer，2026-12-21）
 
-同 `effects.json`／`/cache/effects.json`（實際 assets／runtime snapshot）**分開**：
+同 `effects.json` 入面 `"catalog"`（runtime assets 目錄）**分開**：
 registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或播放狀態變。
 
 ```jsonc
@@ -412,7 +398,7 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
 - **value_generators（6）** = `keep`／`math_now`／`square_wave_now`／`pulse_wave`／`pulse`／
   `starter`；`F`、`pulse`、`end_Time` 係咪 required 跟 [effect-program-schema.md](effect-program-schema.md)。
 - 實際 assets／instances（`breathe`、`.nce` 的 `rainbow_effects`…）唔係 registry 成員；
-  佢哋照用 `/cache/effects.json`（catalog snapshot，見 §9.2）。
+  佢哋住 `/data/pixel/effects/`（catalog 成員只是舊 runtime 目錄；已無 cache snapshot）。
 - 寫入：`nc_px_registry_write(path)`（`asset/nc_px_registry.c`），paint task 開機寫，
   `note_file("/cache/effect_registry.ncst")` → manifest。`catalog_test` 驗 counts／名／schema。
 - **儲存格式**：用 `nc_cache_save()／nc_cache_load()` 嘅 **NCRED buffer format**

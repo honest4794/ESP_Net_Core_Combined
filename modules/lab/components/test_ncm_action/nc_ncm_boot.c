@@ -31,7 +31,6 @@
 #include "nc_px_nce.h"
 #include "nc_px_catalog.h"
 #include "nc_px_asset.h"
-#include "nc_cache_tbl.h"
 #endif
 #if CONFIG_NETCORE_CONTENT
 #include "nc_px_effect_hook.h"   // 效果器每圈叫：插件 tick（ncm 只做載入）
@@ -424,17 +423,6 @@ static bool catalog_update(void)
     }
     const esp_err_t e = nc_px_catalog_write(dir, cat_lookup);
     ESP_LOGI(TAG, "目錄：assets=%d → %s", nc_px_asset_count(), esp_err_to_name(e));
-    // 獨立快照（主機／人一次過睇全部已註冊效果）：同 "catalog" 同一份內容，
-    // 但唔同使用者可編輯嘅 effects.json 爭位置；ncm 已載入 → 有 .nce keys/params。
-    char snap[96];
-    const int sn = snprintf(snap, sizeof(snap), "%s/cache/effects.json", base);
-    if (sn > 0 && (size_t)sn < sizeof(snap)) {
-        const esp_err_t se = nc_px_catalog_snapshot_write(snap, cat_lookup);
-        if (se == ESP_OK) {
-            nc_cache_tbl_note_file("/cache/effects.json");
-        }
-        ESP_LOGI(TAG, "效果快照：%s → %s", snap, esp_err_to_name(se));
-    }
     return true;
 }
 #endif

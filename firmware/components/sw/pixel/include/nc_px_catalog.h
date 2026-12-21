@@ -62,12 +62,6 @@ typedef bool (*nc_px_cat_lookup_t)(const char *name, nc_px_cat_head_t *head,
 // 其他 = 讀／寫／併入失敗（呼叫端只 log，唔好令開機失敗）。
 esp_err_t nc_px_catalog_write(const char *dir, nc_px_cat_lookup_t get);
 
-// 生成獨立快照檔（例如 /data/cache/effects.json）：內容同 effects.json 的 "catalog" value
-// （version／n／effects[]／examples）；一次過看全部已掃描效果，唔使喺可編輯檔入面搵。
-// 內容冇變 → 唔重寫（零 flash 磨損）；先 .tmp 再 rename；唔會改 effects.json。
-// get 可為 NULL（.nce 的 params/keys 會留空；ncm 載入後 call 有 get 嘅版本可補返）。
-esp_err_t nc_px_catalog_snapshot_write(const char *path, nc_px_cat_lookup_t get);
-
 // 純函式（host 測試直接叫）：把目錄文字 cat（JSON 值，例如 {"version":1,...}）
 // 併入 effects.json 文字。*changed = false 代表已有完全相同內容（*out = NULL）。
 // 成功時 *out = malloc 的新文字（caller free）。

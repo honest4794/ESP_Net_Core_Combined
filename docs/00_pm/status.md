@@ -26058,3 +26058,19 @@ records CRC。原本 §7.781 嘅限制不變。
 - **驗證**：`node --check 86-ncbin.js` OK；live served JS 11,339 B 有 `_ncBinRenderEffectRegistry`，
   live `/api/ncbin` 仍回 3 effect＋6 generator valid true。Python parser 無再改。
   需要 browser refresh 載入新 static JS（硬 refresh 一次最穩）。未 push。
+
+### 7.861 2026-12-21（退役 runtime asset snapshot `/cache/effects.json`；只剩 capability registry）
+
+- **用家問**：`/cache/effects.json` 係唔係已唔需要（因為 `effect_registry.ncst` 做好了）。
+  **係**：registry 係 static types/schema；`effects.json` snapshot 係早前做嘅 loaded-assets
+  runtime 目錄，今次用家要嘅 capability registry 唔需要佢，留低只會混淆。
+- **移除**：`nc_px_catalog_snapshot_write()`（API／impl／host test）＋ paint task 的
+  `/cache/effects.json` writer；ncm `catalog_update()` 唔再寫 snapshot（原本寫
+  `/pixel/effects/effects.json."catalog"` 保留，`cat_build` 仍有 program/playback 詳細）。
+  paint task 開機用 `remove()`＋`nc_cache_tbl_forget_file("/cache/effects.json")` 清走舊檔／
+  manifest entry（同時保留清走舊 raw `/cache/effect_registry.json`）。
+- **仍未變**：唯一 registry 係 `/data/cache/effect_registry.ncst`（NCRED buffer，3 effect types
+  ＋6 value generators＋參數 schema）。
+- **驗證**：catalog_test all pass；重建 release `0x1c1770`／1,841,008 B，OTA 成功；
+  manifest 21 項，`/cache/effects.json` 唔在（直接 GET 404），`/cache/effect_registry.ncst`
+  在；`/api/ncbin` 回 `kind=effect_registry, valid=True, records=9, errors=[]`。未 push。

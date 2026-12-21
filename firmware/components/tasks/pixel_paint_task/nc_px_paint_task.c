@@ -68,7 +68,6 @@
 #include "nc_px_effect_hook.h"   // mode params → 效果（2026-12-03）
 #include "nc_px_layer.h"
 #include "nc_px_layer_scan.h"
-#include "nc_px_catalog.h"
 #include "nc_px_registry.h"
 #include "nc_cache_tbl.h"    // 統一快取狀態表（Phase A：只登記 PX_ASSETS）
 #include "nc_cache_dict.h"   // 統一 cache key 字典（Option A：.ncst ID-addressed）
@@ -85,28 +84,15 @@
 
 static const char *TAG = "px_paint";
 
-// 產生獨立效果快照 /data/cache/effects.json（所有已掃描 JSON 效果＋已載入 .nce；
-// get=NULL：.nce 的 keys/params 由 ncm 載入後再寫更豐富嘅版本）。
-static void effects_registry_snapshot(void)
+// 寫靜態 capability registry（3 effect types＋6 value generators＋參數 schema）。
+// 用 cache subsystem 的 NCRED buffer 格式（.ncst）：32 B header＋JSON payload。
+// （以前嘅 runtime asset snapshot /cache/effects.json 已退役，唔再寫。）
+static void effect_registry_write(void)
 {
     const char *base = nc_store_fs_base();
     if (base == NULL || base[0] == '\0') {
         return;
     }
-    char path[96];
-    const int n = snprintf(path, sizeof(path), "%s/cache/effects.json", base);
-    if (n <= 0 || (size_t)n >= sizeof(path)) {
-        return;
-    }
-    const esp_err_t e = nc_px_catalog_snapshot_write(path, NULL);
-    if (e == ESP_OK) {
-        nc_cache_tbl_note_file("/cache/effects.json");
-    } else {
-        ESP_LOGW(TAG, "效果快照寫入失敗：%s", esp_err_to_name(e));
-    }
-    // 靜態 capability registry（有幾多 effect／value generator 類型 + param schema）；
-    // 同 effects.json / 上面的 runtime snapshot 無關，唔會跟加減資產變。
-    // 用 cache subsystem 的 NCRED buffer 格式（.ncst）：32 B header＋JSON payload。
     char rpath[96];
     const int rn = snprintf(rpath, sizeof(rpath), "%s/cache/effect_registry.ncst", base);
     if (rn > 0 && (size_t)rn < sizeof(rpath)) {
@@ -116,13 +102,20 @@ static void effects_registry_snapshot(void)
             ESP_LOGW(TAG, "effect registry 寫入失敗：%s", rpath);
         }
     }
-    // v1 raw JSON 版已退役：清走舊檔／manifest entry，避免同新 .ncst 並存混亂。
-    char rold[96];
-    const int ro = snprintf(rold, sizeof(rold), "%s/cache/effect_registry.json", base);
-    if (ro > 0 && (size_t)ro < sizeof(rold)) {
-        (void)remove(rold);
+    // 退役檔清走 + manifest forget：
+    //   /cache/effect_registry.json = v1 raw JSON registry
+    //   /cache/effects.json = 之前 runtime asset snapshot（已由靜態 registry 取代）
+    char old[96];
+    const int o1 = snprintf(old, sizeof(old), "%s/cache/effect_registry.json", base);
+    if (o1 > 0 && (size_t)o1 < sizeof(old)) {
+        (void)remove(old);
     }
     nc_cache_tbl_forget_file("/cache/effect_registry.json");
+    const int o2 = snprintf(old, sizeof(old), "%s/cache/effects.json", base);
+    if (o2 > 0 && (size_t)o2 < sizeof(old)) {
+        (void)remove(old);
+    }
+    nc_cache_tbl_forget_file("/cache/effects.json");
 }
 
 // ── 統一狀態管理器：pixel 樹指紋（自動失效保險線）＋ layout 內容 key/keyed-set ──
@@ -1793,7 +1786,7 @@ static esp_err_t content_reload(void)
     content_next_reset();
     const esp_err_t le = nc_px_layer_load_all(s_content.pixel_dir);
     log_tree(s_content.pixel_dir);
-    effects_registry_snapshot();     // 0 個效果都要寫（n=0），主機知目錄係空唔係壞
+    effect_registry_write();
     xSemaphoreGive(s_plan_mtx);
     s_px_tree_fp = px_tree_fp(s_content.pixel_dir);
     s_px_tree_fp_ok = true;
@@ -2015,7 +2008,7 @@ static void content_start_pipeline(void)
     ensure_pixel_dirs(pixel_dir);          // 先建 map/、modes/（上傳/FILE_BEGIN 需要）
     const esp_err_t le = nc_px_layer_load_all(pixel_dir);
     log_tree(pixel_dir);
-    effects_registry_snapshot();     // 0 個效果都要寫（n=0），主機知目錄係空唔係壞
+    effect_registry_write();
     s_px_tree_fp = px_tree_fp(pixel_dir);
     s_px_tree_fp_ok = true;
     layout_cache_cleanup_current();   // modes=0／le 失敗都要清走舊 layout cache
