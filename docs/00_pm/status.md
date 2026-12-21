@@ -26145,3 +26145,23 @@ records CRC。原本 §7.781 嘅限制不變。
   所以 **`.nce` buffer demo 未成功上板 run**，只係 layout host prototype＋資料形狀可檢視。
 - **板上最後狀態**：已 OTA 回 normal release ModeTest `0x1c1ab0`／1,841,840 B；COM11 connected，
   rt 有 paint／effect／encode／lvgl／lcd 等 tasks。未 push。
+
+### 7.865 2026-12-21（廢除 value-stream effect 分類：只有 Effect，全部輸出 buffer；source／kind 只係內部 tag）
+
+- **用家定案**：唔再將 effect 分「值流效果／緩衝效果」。效果只有**一個分類**，所有 effect
+  輸出都係 buffer；buffer 長度／排列由用家配置（`pixel_n`、map `write`／`range`），
+  registry／UI 只可留**內部實作 tag**（`source`／`kind`）＋推薦用預設值，唔可以當成
+  官方分類或硬性類型。舊「值流效果」名詞已從 canonical [effect-terms.md](../03_notes/effect-terms.md)
+  移除；`kind: json`／`nce` 只係 implementation metadata。
+- **實作**：`nc_px_catalog.c` 及 `nc_px_registry.c` 移除 JSON `output: value_stream`／
+  `output: buffer` field（全部 effect 同一分類）；`nc_px_catalog.c` seg_type_name／
+  registry 仍保留 `source`／`kind` internal tag；WebMaster `_ncBinRegistryCard` 只顯示
+  source（唔再顯示 source→output），index cache-bust `86-ncbin.js?v=20261221a4`。
+- **順手修 bug**：ASan 發現 `nc_px_catalog_merge()` 無 catalog 插入路徑 malloc 少 1 B
+  （多寫 '\n'），會 heap-buffer-overflow；改成 `malloc(len+seplen+clen+2)`；catalog_test
+  重跑全 pass。
+- **驗證**：host `run_all.sh` 全綠；rebuild normal release ModeTest `0x1c1a60`／1,841,760 B；
+  OTA 成功（app size 1,841,760）。板上 `/cache/effect_registry.ncst` 5,662 B
+  （payload 5,630），`/api/ncbin` effect_registry valid；JSON 已冇 `output` 欄位；
+  counts `{effects:3,value_generators:7}`，effect entry 只有 `name/source/description/params`；
+  generator list 有 `tri_now`。COM11 connected，paint/effect/lvgl 等 tasks 正常。未 push。

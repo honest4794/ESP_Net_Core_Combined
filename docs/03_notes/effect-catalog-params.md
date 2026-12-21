@@ -8,6 +8,12 @@
 > [ncm-loader.md](ncm-loader.md)、[behavior-taxonomy.md](behavior-taxonomy.md) §3、
 > status §7.554（外置效果實測）。
 
+> **2026-12-21 用家最新定案**：效果只有**一個分類**，全部效果輸出都係 **buffer**；
+> 唔再有「值流效果（value-stream effect）」獨立分類。`kind: "json"`／`"nce"` 只係
+> **內部實作標籤**，`output: value_stream／buffer` 已由 catalog／registry 移除。
+> 下面舊章節提到「值流效果」只係舊稱，應讀作「`kind=json` 的 effect」；
+> 詳細用字見 [effect-terms.md](effect-terms.md)。
+
 ---
 
 ## 1. 現況（2026-12-03）
@@ -338,8 +344,9 @@ mode JSON（亮度／白色喺 mode 一次過）：
   `rainbow_effects`）；`program[].type` = **數值產生器（value generator）**名（例如
   `math_now`），唔係效果。舊 catalog 混入嘅 `"examples": {"effect":"e_EXAMPLE",
   "generator":"my_gen"}` 只係文件佔位，**已由 generated catalog 同 snapshot 刪除**
-  （示範只留喺文件）。`kind` = 交付格式 `json`／`nce`；`output` = `value_stream`
-  （JSON 值流效果）／`buffer`（`.nce` 緩衝效果）。
+  （示範只留喺文件）。**2026-12-21 用家定案：廢除 value-stream／buffer 二分類；所有效果
+  同一分類、輸出都係 buffer。** `kind`（`json`／`nce`）只係內部實作標籤，唔係 effect
+  類型；舊 `output` field 已移除。詳細用字見 [effect-terms.md](effect-terms.md)。
 - **字典表**：`keys` 陣列就係「名 → slot」的字典（次序 = slot 次序）。用戶 JSON
   用名、runtime 只存 slot（ID）——名本身冇次序，所以目錄要保存這份次序表。
 - **成員意義**：`_comment` = 純說明（parser 忽略）；`version` = catalog **格式**版本
@@ -379,7 +386,7 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
   "type": "effect_capability_registry",
   "counts": {"effects": 3, "value_generators": 7},
   "effects": [
-    {"name": "wave", "source": "builtin_c", "output": "buffer",
+    {"name": "wave", "source": "builtin_c",
      "params": [{"key":"gain","type":"u8","min":0,"max":255,"default":60,"required":false}, …]},
     {"name": "solid", …}, {"name": "ramp", …}
   ],
@@ -403,11 +410,11 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
 - 寫入：`nc_px_registry_write(path)`（`asset/nc_px_registry.c`），paint task 開機寫，
   `note_file("/cache/effect_registry.ncst")` → manifest。`catalog_test` 驗 counts／名／schema。
 - **儲存格式**：用 `nc_cache_save()／nc_cache_load()` 嘅 **NCRED buffer format**
-  （32 B little-endian header：`NCRED\0\0\0`、version 1、codec 0、payload_len 5068、
+  （32 B little-endian header：`NCRED\0\0\0`、version 1、codec 0、payload_len 5630、
   payload_crc、hdr_crc；之後係 UTF-8 JSON payload）。有 CRC、`.bak`、atomic tmp→rename；
   payload 不變唔重寫。舊 raw JSON `/cache/effect_registry.json` 已退役並喺開機清走
-  （`remove`＋`forget_file`）。板上 5,100 B = 32 + 5,068，header/payload CRC 都對。
+  （`remove`＋`forget_file`）。payload 5,630 B＋32 B header = 5,662 B，header/payload CRC 都對。
 - **WebMaster**：`/api/ncbin?path=/cache/effect_registry.ncst` 會先驗 NCRED header/CRC，
   再以 payload `"type":"effect_capability_registry"` 分流去 `kind="effect_registry"`；
-  顯示 3 筆 effect＋6 筆 value_generator（每筆 `value_text` 列 `key:type min..max default` /
+  顯示 3 筆 effect＋7 筆 value_generator（每筆 `value_text` 列 `key:type min..max default` /
   `REQUIRED`），唔會再當成 UI registry 的 220 B page record 去 parse。

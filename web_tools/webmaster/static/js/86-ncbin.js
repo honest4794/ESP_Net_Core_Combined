@@ -76,7 +76,7 @@ function _ncBinRegistryCard(item, kind) {
   const card = _el("details");
   card.open = true;
   const tail = kind === "effect"
-    ? `${item.source || "?"} → ${item.output || "?"}`
+    ? `${item.source || "?"}`                 // internal implementation tag only
     : `${item.result || "u12"} · value generator`;
   card.appendChild(_el("summary", "mono", `${item.name || "?"} · ${tail}`));
   if (item.description) {

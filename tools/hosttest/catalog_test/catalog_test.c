@@ -196,6 +196,8 @@ int main(void)
     check(reg != NULL && strstr(reg, "\"name\": \"breathe\"") == NULL &&
           strstr(reg, "e_EXAMPLE") == NULL && strstr(reg, "my_gen") == NULL,
           "registry 唔包含 runtime assets／placeholder");
+    check(reg != NULL && strstr(reg, "\"output\"") == NULL,
+          "registry 唔再分 value_stream／buffer，effect 只有單一分類");
     free(reg);
 
     write_all(DIR "/effects.json", k_json);
@@ -213,10 +215,8 @@ int main(void)
     check(t1 != NULL && strstr(t1, "\"type\": \"math_now\"") != NULL &&
           strstr(t1, "\"end_Time\": 160") != NULL,
           "JSON 效果列 program：type=數值產生器 math_now + 參數");
-    check(t1 != NULL && strstr(t1, "\"output\": \"value_stream\"") != NULL,
-          "JSON＝值流效果 output=value_stream");
-    check(t1 != NULL && strstr(t1, "\"output\": \"buffer\"") != NULL,
-          ".nce＝緩衝效果 output=buffer");
+    check(t1 != NULL && strstr(t1, "\"output\"") == NULL,
+          "唔再分 output value_stream／buffer：全部 effect 同一分類");
     check(t1 != NULL && strstr(t1, "\"playback\"") != NULL &&
           strstr(t1, "\"pixel_n\": 64") != NULL, "JSON 效果 playback／pixel_n");
 

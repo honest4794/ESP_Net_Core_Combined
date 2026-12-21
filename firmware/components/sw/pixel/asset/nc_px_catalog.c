@@ -144,8 +144,7 @@ static char *cat_build(nc_px_cat_lookup_t get)
             if (emitted > 0) {
                 sb_addf(&b, ",");
             }
-            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"nce\","
-                        " \"output\": \"buffer\", \"ok\": %d",
+            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"nce\", \"ok\": %d",
                     name, (known && h.ok) ? 1 : 0);
             if (known && h.px != 0) {
                 sb_addf(&b, ", \"px\": %u", (unsigned)h.px);
@@ -171,8 +170,7 @@ static char *cat_build(nc_px_cat_lookup_t get)
             if (emitted > 0) {
                 sb_addf(&b, ",");
             }
-            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"json\","
-                        " \"output\": \"value_stream\", \"ok\": 1"
+            sb_addf(&b, "\n      {\"name\": \"%s\", \"kind\": \"json\", \"ok\": 1"
                         ",\n       \"pixel_n\": %u,\n       \"program\": [",
                     name, (unsigned)a->pixel_hint);
             for (uint16_t s = 0; s < a->nseg; s++) {
@@ -392,7 +390,8 @@ esp_err_t nc_px_catalog_merge(const char *json, size_t len, const char *cat,
     const char *sep = empty_root ? "\n  \"catalog\": " : ",\n  \"catalog\": ";
     const size_t seplen = strlen(sep);
     const size_t clen = strlen(cat);
-    char *r = (char *)malloc(len + seplen + clen + 1);
+    // +1 = 額外插入嘅 '\n'，+1 = NUL（之前漏咗 '\n' 嗰 byte，ASan 捉到寫過界）。
+    char *r = (char *)malloc(len + seplen + clen + 2);
     if (r == NULL) {
         return ESP_ERR_NO_MEM;
     }

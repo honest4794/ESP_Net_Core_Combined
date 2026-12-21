@@ -128,7 +128,7 @@
 - **`status fx` 唔再需要**：檔案本身就是目錄。
 - 示範效果：`pulse_effects`（extras：`freq`／`width`）＋ `rainbow_effects`（`hue`）。
 
-### 4.2 值流效果引用 generator
+### 4.2 JSON effect（kind=json）引用 generator
 
 program 多一個段落類型：
 
