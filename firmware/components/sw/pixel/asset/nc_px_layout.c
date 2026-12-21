@@ -48,6 +48,10 @@ void nc_px_layout_set_nce_values(uint32_t (*fn)(void))
 
 #if defined(ESP_PLATFORM)
 #include "esp_heap_caps.h"
+#include "esp_log.h"
+#define PX_LAYOUT_WARN(...) ESP_LOGW("px_layout", __VA_ARGS__)
+#else
+#define PX_LAYOUT_WARN(...) do { } while (0)
 #endif
 
 // run 數少過呢個數就唔讀 flat 表，直接照 run 寫（見 apply_runs 上面的說明）。
@@ -580,6 +584,9 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
                 // 值數由信箱大小決定；未接／未 init → 照舊 skip（有計數，唔會靜默）。
                 uint32_t nv = (s_nce_values != NULL) ? s_nce_values() : 0u;
                 if (nv == 0) {
+                    PX_LAYOUT_WARN("NCE skip_prog：%s mailbox nv=0（hook %s）",
+                                   nc_px_name_dict_global_str(src[e].asset->name_id),
+                                   s_nce_values != NULL ? "set" : "NULL");
                     out->skipped++;
                     out->skip_prog++;
                     continue;
@@ -590,6 +597,9 @@ esp_err_t nc_px_layout_build(const nc_px_mode_t *mode, const nc_px_map_t *map,
             } else {
                 out->aprog[ai].nv = src[e].asset->pixel_hint ? src[e].asset->pixel_hint : 1;
                 if (nc_px_engine_program_compile(src[e].asset, &out->aprog[ai].prog) != ESP_OK) {
+                    PX_LAYOUT_WARN("skip_prog：%s compile fail（kind=%u nseg=%u）",
+                                   nc_px_name_dict_global_str(src[e].asset->name_id),
+                                   (unsigned)src[e].asset->kind, (unsigned)src[e].asset->nseg);
                     out->skipped++;
                     out->skip_prog++;
                     continue;

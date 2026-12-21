@@ -26545,3 +26545,5 @@ records CRC。原本 §7.781 嘅限制不變。
 - **收尾**：驗完重建 CP-F default release（2,254,848 B／sha256 `ca673041…c07e`／
   **app=a5dfc15a**／fw=29ce62ab-dirty）→ WebMaster OTA 44.69 s → display en=1、
   page=launcher、pages=8、errors=0、draws=21、fail=0。temp bench project 已刪。
+
+**7.880 後續真機追驗（22:20）**：加 `px_layout` skip 診斷 log（`NCE skip_prog：<name> mailbox nv=0（hook set）`／compile-fail kind/nseg；只 ESP_PLATFORM）再去重複上載 `.nce` churn（每次觸發 reload）：常見 `FILE_END` 回覆 timeout（40s）→ 之後 `FILE_BEGIN err_busy`（s_sess 未清、30s 過期）；一次重開見 **rst=4**（§7.872 之類 panic 重現），之後 boot auto-reload 照 work（plan gen=1、0xF06B 0c22c8…）。panic backtrace 未捉到（raw capture 一次冇再 panic），**未 root cause**。正常開機／0xF06B／reload 流程 OK。host 46/46 再過。
