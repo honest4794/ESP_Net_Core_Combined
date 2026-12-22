@@ -10,11 +10,12 @@
 ;;
 ;; OUT region 0 = 256 px × 3 B = 768 B（row-major y*W+x，RGB byte 直出）；
 ;;   實際用 W×H px（W×H ≤ 256；預設 8×8），其餘 bytes 每 tick 清 0。
-;; extras（slot 6..9，次序）：
+;; extras（slot 6..10，次序）：
 ;;   width      2..64 def 8
 ;;   height     2..64 def 8      （W*H > 256 → height = 256/W）
 ;;   ball_speed 1..8  def 3      （每步 interval = 120000/speed µs）
 ;;   jitter     0..8  def 4      （0 = 唔微調：固定 2:1 斜線；4 = 每次撞牆 50% 機會 ±4 subpx）
+;;   brightness 0..255 def 85    （0 = 全黑；85 ≈ 1/3 光；255 = 原本全光）
 ;; x − y 冇固定 parity（y 速度唔係 1 px）：撞角唔會被避開／亦唔會必然出現；
 ;; 一旦撞角：兩軸同時反轉，只當一次碰撞。
 (module
@@ -31,7 +32,7 @@
   ;; state @ 32768（i32）：
   ;; 32768 x16 | 32772 y16 | 32776 vx | 32780 vy | 32784 last_step_us
   ;; 32788 interval_us | 32792 color_idx | 32796 steps | 32800 bounces
-  ;; 32804 W | 32808 H | 32812 rng | 32816 jitter
+  ;; 32804 W | 32808 H | 32812 rng | 32816 jitter | 32820 brightness
 
   (func $abs (param $v i32) (result i32)
     (if (result i32) (i32.lt_s (local.get $v) (i32.const 0))
@@ -59,10 +60,11 @@
     (i32.store (i32.const 32800) (i32.const 0)))
 
   ;; 每 tick 讀 params（nc_init 早過 host 寫 params；用戶改參數即時生效）。
-  ;; 尺寸變 → reset_ball。W/H clamp：2..64、W*H ≤ 256；ball_speed 1..8；jitter 0..8。
+  ;; 尺寸變 → reset_ball。W/H clamp：2..64、W*H ≤ 256；ball_speed 1..8；jitter 0..8；
+  ;; brightness 0..255（乘落 palette 再 /255，0 = 黑）。
   (func $load_params
     (local $w i32) (local $h i32) (local $oldw i32) (local $oldh i32)
-    (local $sp i32) (local $jt i32)
+    (local $sp i32) (local $jt i32) (local $br i32)
     (local.set $oldw (i32.load (i32.const 32804)))
     (local.set $oldh (i32.load (i32.const 32808)))
     (local.set $w (i32.load16_u (i32.add (global.get $par) (i32.const 14))))
@@ -87,7 +89,11 @@
     ;; jitter = slot 9（params + 20）
     (local.set $jt (i32.load16_u (i32.add (global.get $par) (i32.const 20))))
     (if (i32.gt_u (local.get $jt) (i32.const 8)) (then (local.set $jt (i32.const 8))))
-    (i32.store (i32.const 32816) (local.get $jt)))
+    (i32.store (i32.const 32816) (local.get $jt))
+    ;; brightness = slot 10（params + 22）
+    (local.set $br (i32.load16_u (i32.add (global.get $par) (i32.const 22))))
+    (if (i32.gt_u (local.get $br) (i32.const 255)) (then (local.set $br (i32.const 255))))
+    (i32.store (i32.const 32820) (local.get $br)))
 
   ;; 一步：subpixel 移動 → 超界鏡像反彈 → 撞邊轉色 → 50% 機會 ±jitter 微調 |vy|。
   (func $step
@@ -151,10 +157,10 @@
     (i32.store (i32.const 32796)
       (i32.add (i32.load (i32.const 32796)) (i32.const 1))))
 
-  ;; 畫：清空 768 B → 只畫一粒（round(x16/16), round(y16/16)）→ 8 色 palette。
+  ;; 畫：清空 768 B → 只畫一粒（round(x16/16), round(y16/16)）→ 8 色 palette × brightness / 255。
   (func $draw
     (local $i i32) (local $o i32) (local $ci i32) (local $p i32)
-    (local $x i32) (local $y i32) (local $w i32)
+    (local $x i32) (local $y i32) (local $w i32) (local $br i32)
     (local.set $i (i32.const 0))
     (block $cd
       (loop $cl
@@ -167,15 +173,17 @@
     (local.set $x (i32.shr_u (i32.add (i32.load (i32.const 32768)) (i32.const 8)) (i32.const 4)))
     (local.set $y (i32.shr_u (i32.add (i32.load (i32.const 32772)) (i32.const 8)) (i32.const 4)))
     (local.set $ci (i32.load (i32.const 32792)))
+    (local.set $br (i32.load (i32.const 32820)))
     (local.set $p (i32.add (i32.const 4096) (i32.mul (local.get $ci) (i32.const 3))))
     (local.set $o (i32.add (global.get $out)
       (i32.mul (i32.add (i32.mul (local.get $y) (local.get $w)) (local.get $x))
                (i32.const 3))))
-    (i32.store8 (local.get $o) (i32.load8_u (local.get $p)))
+    (i32.store8 (local.get $o)
+      (i32.div_u (i32.mul (i32.load8_u (local.get $p)) (local.get $br)) (i32.const 255)))
     (i32.store8 (i32.add (local.get $o) (i32.const 1))
-                (i32.load8_u (i32.add (local.get $p) (i32.const 1))))
+                (i32.div_u (i32.mul (i32.load8_u (i32.add (local.get $p) (i32.const 1))) (local.get $br)) (i32.const 255)))
     (i32.store8 (i32.add (local.get $o) (i32.const 2))
-                (i32.load8_u (i32.add (local.get $p) (i32.const 2)))))
+                (i32.div_u (i32.mul (i32.load8_u (i32.add (local.get $p) (i32.const 2))) (local.get $br)) (i32.const 255))))
 
   (func (export "nc_declare") (result i32)
     ;; region 0: OUT 256 px × 3 B = 768 B
@@ -183,16 +191,16 @@
     (i32.store8 (i32.const 33) (i32.const 0))
     (i32.store16 (i32.const 34) (i32.const 1))
     (i32.store (i32.const 36) (i32.const 768))
-    ;; region 1: IN params 2 + 2×10 = 22 B（6 標準 + 4 extras）
+    ;; region 1: IN params 2 + 2×11 = 24 B（6 標準 + 5 extras）
     (i32.store8 (i32.const 48) (i32.const 0))
     (i32.store8 (i32.const 49) (i32.const 0))
     (i32.store16 (i32.const 50) (i32.const 0xFFFF))
-    (i32.store (i32.const 52) (i32.const 22))
-    ;; region 2: OUT extras schema 4 + 4×9 + names(6+7+11+7=31) = 71 B
+    (i32.store (i32.const 52) (i32.const 24))
+    ;; region 2: OUT extras schema 4 + 5×9 + names(6+7+11+7+11=42) = 91 B
     (i32.store8 (i32.const 64) (i32.const 1))
     (i32.store8 (i32.const 65) (i32.const 0))
     (i32.store16 (i32.const 66) (i32.const 0xFFFE))
-    (i32.store (i32.const 68) (i32.const 71))
+    (i32.store (i32.const 68) (i32.const 91))
     (i32.const 3))
 
   (func (export "nc_bind") (result i32)
@@ -202,52 +210,65 @@
     (i32.const 0))
 
   (func (export "nc_init") (result i32)
-    ;; extras schema: count=4, version=1
-    (i32.store (global.get $sch) (i32.const 0x00010004))
-    ;; entry0 width @+4: name_off 40, min 2, max 64, def 8, type u16
-    (i32.store16 (i32.add (global.get $sch) (i32.const 4)) (i32.const 40))
+    ;; extras schema: count=5, version=1
+    (i32.store (global.get $sch) (i32.const 0x00010005))
+    ;; entry0 width @+4: name_off 49, min 2, max 64, def 8, type u16
+    (i32.store16 (i32.add (global.get $sch) (i32.const 4)) (i32.const 49))
     (i32.store16 (i32.add (global.get $sch) (i32.const 6)) (i32.const 2))
     (i32.store16 (i32.add (global.get $sch) (i32.const 8)) (i32.const 64))
     (i32.store16 (i32.add (global.get $sch) (i32.const 10)) (i32.const 8))
     (i32.store8 (i32.add (global.get $sch) (i32.const 12)) (i32.const 0))
-    ;; entry1 height @+13: name_off 46, min 2, max 64, def 8
-    (i32.store16 (i32.add (global.get $sch) (i32.const 13)) (i32.const 46))
+    ;; entry1 height @+13: name_off 55, min 2, max 64, def 8
+    (i32.store16 (i32.add (global.get $sch) (i32.const 13)) (i32.const 55))
     (i32.store16 (i32.add (global.get $sch) (i32.const 15)) (i32.const 2))
     (i32.store16 (i32.add (global.get $sch) (i32.const 17)) (i32.const 64))
     (i32.store16 (i32.add (global.get $sch) (i32.const 19)) (i32.const 8))
     (i32.store8 (i32.add (global.get $sch) (i32.const 21)) (i32.const 0))
-    ;; entry2 ball_speed @+22: name_off 53, min 1, max 8, def 3
-    (i32.store16 (i32.add (global.get $sch) (i32.const 22)) (i32.const 53))
+    ;; entry2 ball_speed @+22: name_off 62, min 1, max 8, def 3
+    (i32.store16 (i32.add (global.get $sch) (i32.const 22)) (i32.const 62))
     (i32.store16 (i32.add (global.get $sch) (i32.const 24)) (i32.const 1))
     (i32.store16 (i32.add (global.get $sch) (i32.const 26)) (i32.const 8))
     (i32.store16 (i32.add (global.get $sch) (i32.const 28)) (i32.const 3))
     (i32.store8 (i32.add (global.get $sch) (i32.const 30)) (i32.const 0))
-    ;; entry3 jitter @+31: name_off 64, min 0, max 8, def 4
-    (i32.store16 (i32.add (global.get $sch) (i32.const 31)) (i32.const 64))
+    ;; entry3 jitter @+31: name_off 73, min 0, max 8, def 4
+    (i32.store16 (i32.add (global.get $sch) (i32.const 31)) (i32.const 73))
     (i32.store16 (i32.add (global.get $sch) (i32.const 33)) (i32.const 0))
     (i32.store16 (i32.add (global.get $sch) (i32.const 35)) (i32.const 8))
     (i32.store16 (i32.add (global.get $sch) (i32.const 37)) (i32.const 4))
     (i32.store8 (i32.add (global.get $sch) (i32.const 39)) (i32.const 0))
-    ;; names: "width\0" @40
-    (i32.store (i32.add (global.get $sch) (i32.const 40)) (i32.const 0x74646977))
-    (i32.store16 (i32.add (global.get $sch) (i32.const 44)) (i32.const 0x0068))
-    ;; "height\0" @46
-    (i32.store (i32.add (global.get $sch) (i32.const 46)) (i32.const 0x67696568))
-    (i32.store16 (i32.add (global.get $sch) (i32.const 50)) (i32.const 0x7468))
-    (i32.store8 (i32.add (global.get $sch) (i32.const 52)) (i32.const 0))
-    ;; "ball_speed\0" @53
-    (i32.store (i32.add (global.get $sch) (i32.const 53)) (i32.const 0x6c6c6162))
-    (i32.store (i32.add (global.get $sch) (i32.const 57)) (i32.const 0x6570735f))
-    (i32.store16 (i32.add (global.get $sch) (i32.const 61)) (i32.const 0x6465))
-    (i32.store8 (i32.add (global.get $sch) (i32.const 63)) (i32.const 0))
-    ;; "jitter\0" @64
-    (i32.store (i32.add (global.get $sch) (i32.const 64)) (i32.const 0x7474696a))
-    (i32.store16 (i32.add (global.get $sch) (i32.const 68)) (i32.const 0x7265))
-    (i32.store8 (i32.add (global.get $sch) (i32.const 70)) (i32.const 0))
-    ;; 初始 state：W=H=8、jitter=4、last=0、interval=40000（speed 3）；reset_ball 計 pos/vel/color/rng。
+    ;; entry4 brightness @+40: name_off 80, min 0, max 255, def 85
+    (i32.store16 (i32.add (global.get $sch) (i32.const 40)) (i32.const 80))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 42)) (i32.const 0))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 44)) (i32.const 255))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 46)) (i32.const 85))
+    (i32.store8 (i32.add (global.get $sch) (i32.const 48)) (i32.const 0))
+    ;; names: "width\0" @49
+    (i32.store (i32.add (global.get $sch) (i32.const 49)) (i32.const 0x74646977))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 53)) (i32.const 0x0068))
+    ;; "height\0" @55
+    (i32.store (i32.add (global.get $sch) (i32.const 55)) (i32.const 0x67696568))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 59)) (i32.const 0x7468))
+    (i32.store8 (i32.add (global.get $sch) (i32.const 61)) (i32.const 0))
+    ;; "ball_speed\0" @62
+    (i32.store (i32.add (global.get $sch) (i32.const 62)) (i32.const 0x6c6c6162))
+    (i32.store (i32.add (global.get $sch) (i32.const 66)) (i32.const 0x6570735f))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 70)) (i32.const 0x6465))
+    (i32.store8 (i32.add (global.get $sch) (i32.const 72)) (i32.const 0))
+    ;; "jitter\0" @73
+    (i32.store (i32.add (global.get $sch) (i32.const 73)) (i32.const 0x7474696a))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 77)) (i32.const 0x7265))
+    (i32.store8 (i32.add (global.get $sch) (i32.const 79)) (i32.const 0))
+    ;; "brightness\0" @80
+    (i32.store (i32.add (global.get $sch) (i32.const 80)) (i32.const 0x67697262))
+    (i32.store (i32.add (global.get $sch) (i32.const 84)) (i32.const 0x656e7468))
+    (i32.store16 (i32.add (global.get $sch) (i32.const 88)) (i32.const 0x7373))
+    (i32.store8 (i32.add (global.get $sch) (i32.const 90)) (i32.const 0))
+    ;; 初始 state：W=H=8、jitter=4、brightness=85、last=0、interval=40000（speed 3）；
+    ;; reset_ball 計 pos/vel/color/rng。
     (i32.store (i32.const 32804) (i32.const 8))
     (i32.store (i32.const 32808) (i32.const 8))
     (i32.store (i32.const 32816) (i32.const 4))
+    (i32.store (i32.const 32820) (i32.const 85))
     (i32.store (i32.const 32784) (i32.const 0))
     (i32.store (i32.const 32788) (i32.const 40000))
     (call $reset_ball)

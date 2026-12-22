@@ -10,7 +10,8 @@
 //   · vx = ±16 (1 px/step); vy = ±{4,8,12} (0.25–0.75 px/step)
 //   · wall contact → colour +1 (mod 8), both axes at a corner count once
 //   · non-corner contact → 50% chance to nudge |vy| by ±jitter (clamp 4..12)
-//   · width/height (W*H ≤ 256), ball_speed, jitter read every tick; W/H change resets ball
+//   · width/height (W*H ≤ 256), ball_speed, jitter, brightness read every tick;
+//     W/H change resets ball; brightness scales RGB by brightness/255 (0 = black)
 //   · default 8×8 roams the whole grid (not a fixed diagonal); 16×16 supported
 "use strict";
 import fs from "node:fs";
@@ -55,10 +56,10 @@ async function newGuest() {
   eq(regions[0].bytes, 768, "OUT region = 256 px * 3 B");
   eq(regions[1].dir, 0, "region1 dir IN");
   eq(regions[1].name, 0xffff, "region1 name = params");
-  eq(regions[1].bytes, 22, "params region = 2 + 2*10");
+  eq(regions[1].bytes, 24, "params region = 2 + 2*11");
   eq(regions[2].dir, 1, "region2 dir OUT");
   eq(regions[2].name, 0xfffe, "region2 name = extras schema");
-  eq(regions[2].bytes, 71, "schema region = 4 + 4*9 + 31");
+  eq(regions[2].bytes, 91, "schema region = 4 + 5*9 + 42");
 
   let cursor = 160;
   for (let i = 0; i < nreg; i++) {
@@ -72,15 +73,16 @@ async function newGuest() {
   eq(ex.nc_init(), 0, "nc_init");
 
   // extras schema written by nc_init
-  eq(u16(mem, SCH), 4, "extras count");
+  eq(u16(mem, SCH), 5, "extras count");
   eq(u16(mem, SCH + 2), 1, "schema version");
   const want = [
-    { name: "width", nameOff: 40, min: 2, max: 64, def: 8 },
-    { name: "height", nameOff: 46, min: 2, max: 64, def: 8 },
-    { name: "ball_speed", nameOff: 53, min: 1, max: 8, def: 3 },
-    { name: "jitter", nameOff: 64, min: 0, max: 8, def: 4 },
+    { name: "width", nameOff: 49, min: 2, max: 64, def: 8 },
+    { name: "height", nameOff: 55, min: 2, max: 64, def: 8 },
+    { name: "ball_speed", nameOff: 62, min: 1, max: 8, def: 3 },
+    { name: "jitter", nameOff: 73, min: 0, max: 8, def: 4 },
+    { name: "brightness", nameOff: 80, min: 0, max: 255, def: 85 },
   ];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const e = SCH + 4 + i * 9;
     eq(u16(mem, e), want[i].nameOff, `extras[${i}] name_off`);
     eq(u16(mem, e + 2), want[i].min, `extras[${i}] min`);
@@ -91,22 +93,22 @@ async function newGuest() {
     for (let k = SCH + want[i].nameOff; k < SCH + regions[2].bytes && mem[k] !== 0; k++) name += String.fromCharCode(mem[k]);
     eq(name, want[i].name, `extras[${i}] name`);
   }
-  eq(SCH + 64 + 7, SCH + regions[2].bytes, "schema ends at jitter NUL");
+  eq(SCH + 80 + 11, SCH + regions[2].bytes, "schema ends at brightness NUL");
 
-  function setParams({ pixelN = 192, width = 8, height = 8, speed = 3, jitter = 4 } = {}) {
+  function setParams({ pixelN = 192, width = 8, height = 8, speed = 3, jitter = 4, brightness = 85 } = {}) {
     mem.fill(0, PAR, PAR + regions[1].bytes);
-    mem[PAR + 0] = 10;         // count
+    mem[PAR + 0] = 11;         // count
     mem[PAR + 1] = 0;          // version
-    const slots = [pixelN, 1, 0, 1, 0, 0, width, height, speed, jitter];
+    const slots = [pixelN, 1, 0, 1, 0, 0, width, height, speed, jitter, brightness];
     for (let i = 0; i < slots.length; i++) w16(mem, PAR + 2 + i * 2, slots[i]);
   }
   return { ex, mem, OUT, PAR, SCH, regions, setParams };
 }
 
 // ── independent reference model ──────────────────────────────────────────────
-function makeModel(W, H, speed, jitter) {
+function makeModel(W, H, speed, jitter, brightness = 85) {
   return {
-    W, H, speed, jitter,
+    W, H, speed, jitter, brightness,
     x16: (W >> 1) * 16, y16: (H >> 1) * 16,
     vx: 16, vy: 8, color: 0, last: 0,
     interval: Math.floor(120000 / speed),
@@ -118,7 +120,7 @@ function resetBall(m) {
   m.vx = 16; m.vy = 8; m.color = 0; m.rng = 0x12345678;
   m.steps = 0; m.bounces = 0;
 }
-function applyModelParams(m, { width, height, speed, jitter }) {
+function applyModelParams(m, { width, height, speed, jitter, brightness }) {
   let w = width, h = height;
   if (w < 2) w = 2; if (w > 64) w = 64;
   if (h < 2) h = 2; if (h > 64) h = 64;
@@ -129,6 +131,7 @@ function applyModelParams(m, { width, height, speed, jitter }) {
   m.speed = Math.max(1, Math.min(8, speed));
   m.interval = Math.floor(120000 / m.speed);
   m.jitter = Math.max(0, Math.min(8, jitter));
+  if (brightness !== undefined) m.brightness = Math.max(0, Math.min(255, brightness));
 }
 function modelStep(m) {
   let nx = m.x16 + m.vx, ny = m.y16 + m.vy;
@@ -179,9 +182,10 @@ function checkFrame(g, m, seq, t) {
   ok(lit === 1, `seq=${seq} t=${t}: exactly one lit px (got ${lit})`);
   const c = modelCell(m);
   ok(lx === c.x && ly === c.y, `seq=${seq} t=${t}: pixel (${lx},${ly}) != model (${c.x},${c.y})`);
-  const want = PALETTE[m.color];
+  const full = PALETTE[m.color];
+  const want = full.map((c) => Math.floor((c * m.brightness) / 255));
   ok(!!rgb && rgb[0] === want[0] && rgb[1] === want[1] && rgb[2] === want[2],
-    `seq=${seq} t=${t}: rgb ${rgb} != palette[${m.color}]=${want}`);
+    `seq=${seq} t=${t}: rgb ${rgb} != palette[${m.color}]×${m.brightness}/255=${want}`);
   ok(c.x >= 0 && c.x < m.W && c.y >= 0 && c.y < m.H, `model cell in bounds (${c.x},${c.y})`);
 }
 
@@ -365,10 +369,45 @@ async function scenarioWrap() {
   console.log("  [wrap ] u32 µs wrap OK");
 }
 
-// ── scenario 8: `pixel_n=192` with 8×8 leaves the other 64 px black ──────────
-// (covered by checkFrame: it scans all 256 px and requires exactly one lit.)
-// Also check an 8×8 frame after 16×16 has no 16×16 leftovers (fresh guest each
-// scenario already guarantees that; resize scenario cleared/reset via model).
+// ── scenario 8: brightness scales RGB (255 full; 85 ≈ 1/3; 0 = black; >255 clamp) ──
+async function scenarioBrightness() {
+  const g = await newGuest();
+  g.setParams({ pixelN: 192, width: 8, height: 8, speed: 3, jitter: 4, brightness: 255 });
+  const m = makeModel(8, 8, 3, 4, 255);
+  let seq = 0, t = 0;
+  for (; t <= 800000; t += TICK) {
+    modelTick(m, t); eq(g.ex.nc_tick(seq, t), 0, "brightness 255");
+    checkFrame(g, m, seq, t); seq++;
+  }
+  // 85 ≈ 1/3：max channel 應該係 85（255→85）
+  g.setParams({ pixelN: 192, width: 8, height: 8, speed: 3, jitter: 4, brightness: 85 });
+  applyModelParams(m, { width: 8, height: 8, speed: 3, jitter: 4, brightness: 85 });
+  let maxc = 0;
+  for (; t <= 1600000; t += TICK) {
+    modelTick(m, t); eq(g.ex.nc_tick(seq, t), 0, "brightness 85");
+    checkFrame(g, m, seq, t); seq++;
+    for (let i = 0; i < 768; i++) if (g.mem[g.OUT + i] > maxc) maxc = g.mem[g.OUT + i];
+  }
+  ok(maxc === 85, `brightness=85 → max RGB channel = 85 (got ${maxc})`);
+  // 0 → 全部黑
+  g.setParams({ pixelN: 192, width: 8, height: 8, speed: 3, jitter: 4, brightness: 0 });
+  applyModelParams(m, { width: 8, height: 8, speed: 3, jitter: 4, brightness: 0 });
+  for (; t <= 1800000; t += TICK) {
+    modelTick(m, t); eq(g.ex.nc_tick(seq, t), 0, "brightness 0"); seq++;
+    let any = 0;
+    for (let i = 0; i < 768; i++) any |= g.mem[g.OUT + i];
+    ok(any === 0, `brightness=0 → all black (seq=${seq})`);
+  }
+  // 300 → clamp 255（full）
+  g.setParams({ pixelN: 192, width: 8, height: 8, speed: 3, jitter: 4, brightness: 300 });
+  applyModelParams(m, { width: 8, height: 8, speed: 3, jitter: 4, brightness: 300 });
+  eq(m.brightness, 255, "brightness 300 clamps to 255");
+  for (; t <= 2400000; t += TICK) {
+    modelTick(m, t); eq(g.ex.nc_tick(seq, t), 0, "brightness clamp 300");
+    checkFrame(g, m, seq, t); seq++;
+  }
+  console.log(`  [bright] 255 full, 85 → max ${maxc}, 0 → black, 300 → 255`);
+}
 
 const r = await scenarioDefault();
 await scenario16();
@@ -376,6 +415,7 @@ await scenarioNonSquareAndClamp();
 await scenarioJitter();
 await scenarioResize();
 await scenarioSpeed();
+await scenarioBrightness();
 await scenarioWrap();
 
 console.log(JSON.stringify({ pass, fail, default8: { steps: r.m.steps, bounces: r.m.bounces, corners: r.m.corners } }));
