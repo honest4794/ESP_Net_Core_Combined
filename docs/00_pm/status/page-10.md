@@ -752,6 +752,12 @@
 - 沿用 tri_now，F=5 配 phi 3072／1024。移除額外 sin 查表，C 及 WebMaster 驗過範例。修復 pxMap_bench 舊資料結構。
 - env=macOS idf=- dev_idf=- board=- cid=- fw=- app=- img=unknown git=c022cf9f（基線）。host 47/47。值流 38,400 值 × 100 輪 × 7 組，改前後 tri_now checksum 1C488025。舊 show 配對量測 64／960／9600 px × 1／4 jobs（fixture 另有兩種未識別 motor 段，未測馬達）。夜鶯 host P01–P08 及 RGB 診斷通過。未上板，RS485、50 fps、總延遲 <20 ms 未驗。
 
+<a id="7-926"></a>
+
+### 7.926 2026-12-23（夜鶯跨板效果對映）
+
+- [移植計劃](../nightingale-migration.md#跨板效果) 補逐段覆寫及同步驗收。更正製作標準中 Slave 3 RGB1 嘅虛擬長度與各板時間基準。只改文件，未實作 cross.*，未上板。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

@@ -36,6 +36,15 @@
 
 另查 20261207 FauxPainting Desert（d6bcda8c5）的 rgbBreath_swipe_palette、v2，同 HiNu（1473e2240）的 RGBBreathSwipePaletteV3Cross、randomFlashFixedCountCross。建議首批先做純色、明確熄燈、線性與正弦呼吸、色盤掃光、眼睛啟動及 SpecificColorPattern，方便逐幀對色。第二批做推進器、渦輪、火焰、GN Drive、隨機閃光。先核對實際 track 引用及參數，再決定共用模組。Normal／Repair 各自保存，唔套用 PGU 分組。
 
+## 跨板效果
+
+目前 [mode_request](../../firmware/components/tasks/render_task/nc_px_content.c) 收到 MODE_SET 後按本機時間加 start_delay_ms 排隊。[值流](../../firmware/components/tasks/pixel_effect_task/nc_px_effect_task.c) 有本地 step、offset、spacing、reverse。[0x3104](../01_protocol/commands.md) 的 elapsed_ms 由步數計，唔係共用時鐘。現有程式未解析夜鶯 cross.*。
+
+- [ ] **設定器分板**。讀來源 config/project.json 的 crossGroups，再解析 [storyMode_2.json](https://github.com/Zion-Gundam-Light-Team/fastLED/blob/928fa833fcc98dfb144277f0e051c7d545946aaf/firmware/shared/src/storymode/storyMode_2.json#L1098) 的 effect ref、逐段 params 覆寫、track 起點及 clip 時鐘。跟 [patterns_cross_effects.cpp](https://github.com/Zion-Gundam-Light-Team/fastLED/blob/928fa833fcc98dfb144277f0e051c7d545946aaf/firmware/shared/src/patterns/patterns_cross_effects.cpp#L5423) 展開 slaveMasks，Slave N 對應 1 << (N−1)，再由接線表對應 CID 及本地輸出。唔用 CID 當 bit 編號。驗證名單、陣列長度、燈數與方向，缺對映就報錯。
+- [ ] **每板只算自己嘅燈**。共用效果版本、全局路徑長度、演出起點及必要嘅隨機種子。各板保存所屬虛擬區間同實體 map，保留平行分支及一板多輸出。等距週期波可將虛擬起點乘 spacing 加入 offset 再按週期取餘。非等距、分叉彗星及全局固定數量閃光要依來源規則另作 .nce 或預算事件表，核實 ABI。唔逐幀經 RS485 傳 RGB。
+- [ ] **Master 對時**。上載後逐 CID 核對共同演出版本及各板資產摘要，預載完成才廣播 0x3105。廣播無 ACK，另做單播確認。驗證時鐘漂移、丟幀、遲加入及重新同步。當前相對延遲只對齊起播，持續同步方式待實測。
+- [ ] **對照案例**。冰藍中心擴散嘅 Slave 3 RGB1 在 show 16500 ms 啟動，虛擬起點 0、長度 100、實接 44 粒。Slave 2 RGB1 在 18000 ms 啟動，clip 覆寫加入 mask 2，起點 36、長度 70。下一段同一雙翼起點改為 120。對照原版逐幀驗證入場、交界、回彈及末幀。量同步偏差先扣除設計指定嘅時間差。
+
 ## 移植次序與驗收
 
 - [ ] **接線及資料**。讀 config/project.json、master.json、slave<N>.json 及接線表，逐板核對 CID、RGB slot、段方向、色序、亮度及電流上限。例 S1 RGB1 有 189 粒、GBR、brightness 60、3000 mA。腳位歸 hardware，LED bus 歸 driver，部位歸 pixel/map。分開 standalone 和 Master 投影，拒絕未知 key、越界或遺漏 PCA／GPIO／motor，列出未支援項先阻止部署。
