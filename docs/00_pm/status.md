@@ -27145,3 +27145,37 @@ records CRC。原本 §7.781 嘅限制不變。
     該 project 嘅 task core／deadline 重評（可將 I2C ISR 搬 core／自定 priority
     或 async）。AI 可以幫手寫 async，但 async 限制（同 bus 一個 async device、
     ISR callback、buffer 生命週期、線速上限）仍然係結構性，唔係「寫得快」就消失。
+
+### 7.900 2026-12-22（真 66-byte ACK write 入 render_task：ISR 次數／時長／其他渲染任務）
+
+- 用家質疑：之前只係 scan（NACK probes）／vTaskDelay 模擬，唔係真正 66-byte ACK
+  write；亦未量 effect／paint／encode 同 ISR 時間。補做：
+  - 臨時 IDF `i2c_master.c` wrapper 用 `esp_timer_get_time()` 量 **I2C ISR**（包括
+    wrapper 本身 overhead）；臨時 `lane_submit` 每 frame 真正做
+    `nc_i2c_drv_write(0, 0x6B, 66 bytes)`（QMI8658 ACK；同 PCA 16ch 66 bytes 同線長；
+    收到 I80 submit 之後，sync）；測完已還原原 IDF／原 firmware（app `770fd389`）。
+  - 實測 10.02s：`render.frames` +501＝**50.02 fps**；`tx_us`（I80 submit＋I2C
+    write 全段）last **1913 µs**（理論線速 66×9/400k=1.485 ms；sync 分 chunk
+    wakeup／I80 加埋約 1.9 ms）。
+  - **ISR 次數**：10.02s 內 ISR n +1500、frames +501 → **2.99 次/frame**
+    （≈3：ESP32-S3 I2C FIFO=32B；66-byte write 拆成 31+32+3 三段，唔係每 byte
+    一次 interrupt）。
+  - **ISR 時長**：avg **5.43 µs**、max **15 µs**；ISR 總時間 +8148 µs／10.02s
+    ＝**0.08% 單核**（包括 wrapper 量時間 overhead）。其餘 99.9% 唔係 ISR。
+  - **其他渲染任務**（對照 10s baseline → 66B write stress）：
+    `eff avg 36.0→39.8 µs`、`pair avg 82.0→100.5 µs`（+18.5 µs／frame，
+    絕對值細；可能係 core1 上 push／paint 排程開銷）；`F082 avg 19999 µs`、
+    `sd 260 µs`、`max 21570`、`bad0`、`late1`（baseline late0；10s 一次）、
+    `starved 103`（baseline 105）；`enc_us` last 700 µs（baseline 771）。
+    即其他渲染任務冇實質退化、FPS 50.02 不變；只有一個 late flag。
+  - 對照 scan stress（523 次／10s）：`eff 36.0→36.0`、`pair 82.0→82.0`、
+    `F082 sd 354→348`、FPS 49.98→50.08；「密集 scan ISR」都未見 effect／pair 退化。
+- **callback 澄清**：現時 sync 版本**冇 async callback**；上面量嘅係 IDF 內部
+  **I2C ISR**（每 66B transaction 3 次）。IDF async 嘅 `on_trans_done` 只會
+  **每 transaction 一次**，喺 ISR context；內容由我們寫（只 give semaphore／
+  set flag，估計 ~1–2 µs，未實作未量）。唔可以將 ISR 5.43 µs 當 callback 時間，
+  亦唔可以將 1.9 ms wire time 當 ISR 時間。
+- **判斷**：真 66-byte sync write（每 frame 1.9 ms）下，其他渲染任務（effect／
+  paint／encode）冇實質影響、50 fps 保持；ISR 負擔 0.08% 單核，唔係 CPU／中斷
+  樽頸；主要代價仍然係 render_task 自己 blocked ~1.9 ms/frame。對「中斷敏感」
+  任務嘅風險低（現時冇硬實時任務）；CP-F TFT／RMT／motor 等另計。
