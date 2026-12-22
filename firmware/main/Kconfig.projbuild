@@ -131,7 +131,7 @@ menu "esp_Net-Core"
     config NETCORE_CONTENT
         bool "檔案驅動 show 任務（/data/pixel 四層：effects／map／modes／registry）"
         depends on NETCORE_PIXEL
-        default n
+        default y
         help
             加入 production 的四層管線（2026-11-25 四任務正名）：
             · pixel_effect_task：只 evaluate program 波形值（50 fps）；

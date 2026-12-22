@@ -13,8 +13,9 @@
 
 前提：
 
-- 板係 **`--tests` 映像**（本例子用 `fw=4308f150`／`app=b545dc6c`、idf v6.1.1）。
-  ⚠ NCM／WAMR（`.nce` loader）只喺 `NC_ENABLE_TESTS` 先編；**normal release 冇 NCM，載入唔到 `.nce`**。
+- 板係 **2026-12-22 起嘅 Matrix 映像**（default `ESP32-S3-Matrix` project build）：
+  **release** `fw=398b34b4-dirty`／app `2307712f`（1,054,032 B）或者 **tests** app `ddcbe5c2`（1,081,712 B）都得。
+  `--tests` 只多 0xF0xx 測試指令；NCE／NCM／WAMR 已入 release。
 - WebMaster 已經行緊（預設 `http://127.0.0.1:8011`），板 connected（例如 COM5）。
 
 ```bash

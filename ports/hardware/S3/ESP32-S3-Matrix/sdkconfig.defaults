@@ -57,3 +57,10 @@ CONFIG_NETCORE_PIXEL_SPI=n
 # 建置開關在 **project 層**：ports/project/<chip>/<board>/sdkconfig.defaults
 #   加 CONFIG_NETCORE_WIFI=y 才會編入（這塊板的 project 目前冇加 → 關）。
 # 執行期再有一層：project/data/config/network.json 的 wifi.enable。
+
+# ── pixel 內容管線（2026-12-22：Matrix 用 default project 都 build 到 pixel／NCE）──
+# 之前呢兩項住 Matrix-LED-Textkit project（已刪）；現在 pixel 係核心功能 → 搬入硬件基準。
+#   · main task 8 KB：paint on_start／mode 解析要用（3,072 B 會爆棧 → 任務起唔到）
+#   · I80 packed 波形固定 PSRAM：同其他 Show／Textkit 板一致
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_NETCORE_PIXEL_PACK_PSRAM=y

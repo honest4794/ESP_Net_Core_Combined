@@ -1,4 +1,4 @@
-// nc_ncm_boot.c — ncm 的開機接線（**測試能力**；release 完全唔編）。
+// nc_ncm_boot.c — ncm 的開機接線（2026-12-22 由 test 搬入 production；NCM／WAMR 係基礎能力）。
 //
 // 2026-11-28 由 main.c 搬出來（見 docs/00_pm/gap-review.md §6.4.1）：
 //   · 插件工具（解碼＋運行）住 `sw/plugin`，完全唔識 main／task；

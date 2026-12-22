@@ -1009,7 +1009,7 @@ def test_nce_effect_auto_load_prio_and_mailbox_reload_are_wired():
     被 nc_mod_load_cfg 的 prio<1 檢查拒收 → loaded=0），paint 見到 mailbox 0→N 要
     自動 reload layout（否則開機 layout 用 nv=0 skip_prog → 永遠 fallback）。"""
     repo = Path(__file__).resolve().parents[3]
-    boot = (repo / "modules" / "lab" / "components" / "test_ncm_action" /
+    boot = (repo / "firmware" / "components" / "sys" / "ncm_boot" /
             "nc_ncm_boot.c").read_text(encoding="utf-8")
     fn = boot[boot.index("static void ncm_effect_load(void)"):]
     fn = fn[:fn.index("// 效果器每圈叫")]

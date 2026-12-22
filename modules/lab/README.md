@@ -12,7 +12,7 @@
 
 ```
 modules/lab/
-├── components/     ← C 測試組件（test_action、test_ncm_action、effect_bench…）
+├── components/     ← C 測試組件（test_action、effect_bench…；ncm_boot 已搬去 components/sys/ncm_boot）
 ├── data/           ← 測試資產（diag 模式、測試 map…）
 └── README.md
 ```
@@ -61,7 +61,7 @@ lab 已由 working tree 移除（git 歷史仍然搵得返；要重跑就 `git s
 
 **保留**（第一個 release 仍然用／被引用）：
 
-- `components/`（`--tests` 映像＋EffectPerf 用：`test_action`／`test_ncm_action`／`effect_bench`）
+- `components/`（`--tests` 映像＋EffectPerf 用：`test_action`／`effect_bench`；`ncm_boot` 2026-12-22 搬去 `firmware/components/sys/ncm_boot/`，已係 release 基礎能力）
 - `native_effects_lab/`（hosttest `pxEngine_test` 要 compile 嘅 breath／zone1）
 - `data/`（diag 測試資產）、`feed_test_mode.py`（WebMaster 餵測試 mode）
 - `api_cost_lab/`、`bench_compare_lab/`、`plugin_v2_lab/`、`plugin_v2_task_lab/`、

@@ -1,7 +1,6 @@
-# 測試映像專用（NC_ENABLE_TESTS=ON）；release 完全唔會讀呢份。
-# WAMR 只在 tests 建置有（sw/plugin＋sys/ncm，component manager 才 fetch）。
-# 放喺共通 sdkconfig.defaults 會令每個 release configure 出幾十行
-# "unknown kconfig symbol"（WAMR Kconfig 根本唔在 build graph）。
+# 檔名 legacy（原本 tests-only）；**2026-12-22 起 S3 全部 build（release 都）讀呢份**——
+# NCM／WAMR／.nce 已係系統基礎能力。非 S3 冇 WAMR component，就唔加。
+# 內容：WASM 執行引擎（WAMR；NCM 外部任務用）只開解譯器。
 #
 # ── WASM 執行引擎（WAMR；ncm 外部任務用）────────────────────────
 # 只要解譯器：AOT／WASI libc／pthread／app-framework 全部關掉。

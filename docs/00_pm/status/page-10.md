@@ -648,6 +648,48 @@
   開 `NC_ENABLE_NCM`，release 先真係載入到 `.nce`。未做（§0.7 待辦①）。
 - AGENTS §0.7 已更新呢兩點。
 
+<a id="7-921"></a>
+
+### 7.921 2026-12-22（NCE／NCM／WAMR 入 release；`tasks.json` 做 build-time task 開關；Matrix 可重建 pixel＋NCE）
+
+- 用家定案：NCM／WAMR 係系統基礎能力（唔使 `--tests`、唔使開關）；`tasks.json` 要列齊全部 task；
+  build 跟 `tasks.json`：ports `level:-1` → 唔 build／板上見唔到；board runtime `level:-1` → 關閉。
+- **Build 改動**：
+  - `firmware/CMakeLists.txt`：`sw/plugin` 一律加入；`sys/ncm` 唔再 `EXCLUDE_COMPONENTS`；
+    **`components/sys/ncm_boot/`**（由 `modules/lab/components/test_ncm_action/` 搬入，22 KB、WHOLE_ARCHIVE）。
+    S3 全部 build 讀 WAMR defaults＋patch（`sdkconfig.tests.defaults` 檔名 legacy）；非 S3 plugin stub。
+  - task components：build 讀 `ports/project/<...>/data/config/tasks.json`（CMake string(JSON)）→ `NC_TASK_OFF`；
+    `level==-1` → 該 component 唔加入；缺 entry／`--no-project` → 舊行為加入；`lvgl_task` 同跟。
+    `firmware/main/CMakeLists.txt` 嘅 trigger／schedule／render REQUIRES 跟 `NC_TASK_OFF`；`main.c` 嘅
+    schedule/render include／call 加 `NC_TASK_NO_*` guard。
+  - `Kconfig NETCORE_CONTENT default y`；Matrix hardware 加 `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192`、
+    `CONFIG_NETCORE_PIXEL_PACK_PSRAM=y`（原先喺已刪 LED-Textkit project）；Matrix `system.json` usb0 **msc 1→0**；
+    Matrix tasks.json：render/encode/paint/effect 4、trigger 2、lvgl -1、schedule -1。
+  - **14 個 default project tasks.json 全部列齊 7 個 task**（render_task／pixel_encode_task／pixel_paint_task／
+    pixel_effect_task／lvgl_task／trigger_task／schedule_task；保留既有 level，缺嘅補 -1/預設）。canonical JSON。
+- **Build 數字**（default `ESP32-S3-Matrix` project，idf v6.1.1）：
+  - tests `fw=398b34b4-dirty`／app `ddcbe5c2`：**1,081,712 B**（sha `6c8f3c16…`）；
+    **release app `2307712f`：1,054,032 B**（sha `70fc5d82…`）。
+  - 舊 tests 1,089,968 → 新 tests **−8,256 B**；舊 release 950,416 → 新 release **+103,616 B（+10.9%）**；
+    **release→tests 而家只差 +27,680 B**（0xF0xx tests）。
+  - 備份：`artifacts/backup/matrix_release_new_398b34b4_20261222.bin`、`matrix_tests_new_398b34b4_20261222.bin`
+    （舊 `matrix_tests_4308f150_20261222.bin`、`matrix_release_ab592876_20261222.bin` 仍留）。
+- **真機**（Matrix 64 px，COM5）：
+  - 第一次 OTA default Matrix build：`system.json` msc=1 → storage `usb`、FAT 交 host → `/pixel` 讀唔到；
+    改 msc 0 再 OTA。再發現 main stack 3,072 → `render/encode/paint/effect started=0`、`rst=4`；
+    補 stack 8192＋`PACK_PSRAM=y` 後 0x1005 四 task started1。
+  - **release 映像**：`0x1005` 見 render_task／pixel_encode_task／pixel_paint_task／pixel_effect_task started1，
+    **冇 lvgl_task／schedule_task**（tasks.json level=-1 → 唔 build 真生效）；`ncm` 有登記（無 `.nce` 時 started0）。
+  - 上載 `example/matrix-dvd8/pixel/` 12 檔 → reboot → **`mode=dvd8`**；`status ncm` live `dvd_effects`、backend wamr、
+    **bad0 strikes0**、us 692、p `[192,1,0,1,0,0]` np5；`nce` pub 830 px 768；`0xF079` jobs1 runs1 naprog1 **skipped0**；
+    40 張 snapshot 每張 1 粒非黑／dvd8、8 色、29 cells；`rst=3`。**→ NCE 唔使 `--tests` 都用到。**
+  - 現時板上：**release** `fw=398b34b4-dirty`／app `2307712f`；`/pixel`＝example 12 檔；`/config`＝Matrix default seed。
+- **AGENTS/docs**：§0.7 改「已實作」；header／§5／§7／§10.7／鐵律 11/13／故障表更新；
+  `example/README.md`、`example/matrix-dvd8/README.md`、`modules/effects/dvd_effects/README.md`、`modules/lab/README.md`
+  由「`--tests` 先有 NCE」改「2026-12-22 起 release 都有」；plugin/sdkconfig 註解更新。
+- 未做：`CONFIG_NETCORE_PIXEL` 未開到全部板（CP-F／SuperMini／N16R8 等）；AOT 未定仍唔包；
+  `schedule_task` 所有 default 預設 -1（要用就改 level＋rebuild）；未 push。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

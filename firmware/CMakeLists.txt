@@ -27,6 +27,37 @@ endif()
 set(ENV{NC_PORT} "${PORT}")
 set(ENV{NC_PROJECT} "${PROJECT}")
 
+# ── 2026-12-22 用家定案：task 嘅 build 跟 project 嘅 tasks.json ──
+# 所有 default project 嘅 tasks.json 都列齊全部 task：
+#   · 條目 level == -1 → 呢個 task component **唔加入 build**（板上 status tasks 見唔到）
+#   · 條目 level >= 0 → 加入 build（跑唔跑再由 runtime level／affinity 定）
+#   · 冇 tasks.json（--no-project）→ 跟舊行為，全部 task component 加入
+# 注意：tasks.json 缺一條 task 時仍然「加入」（backward compat）；新 project 請列齊。
+set(NC_TASK_COMPONENT_NAMES lvgl_task pixel_effect_task pixel_paint_task pixel_encode_task render_task schedule_task trigger_task)
+set(NC_TASK_OFF "")
+if(NC_PROJECT_DIR AND EXISTS "${NC_PROJECT_DIR}/data/config/tasks.json")
+    file(READ "${NC_PROJECT_DIR}/data/config/tasks.json" _nc_tasks_json)
+    string(JSON _nc_tasks_n ERROR_VARIABLE _nc_tasks_err LENGTH "${_nc_tasks_json}" tasks)
+    if(_nc_tasks_err)
+        message(WARNING "tasks.json 讀唔到 tasks 陣列：${_nc_tasks_err}")
+    else()
+        math(EXPR _nc_tasks_last "${_nc_tasks_n} - 1")
+        if(_nc_tasks_n GREATER 0)
+            foreach(_i RANGE ${_nc_tasks_last})
+                string(JSON _nc_tname ERROR_VARIABLE _nc_name_err GET "${_nc_tasks_json}" tasks ${_i} name)
+                string(JSON _nc_tlevel ERROR_VARIABLE _nc_lv_err GET "${_nc_tasks_json}" tasks ${_i} level)
+                if(NOT _nc_name_err AND NOT _nc_lv_err AND "${_nc_tlevel}" STREQUAL "-1")
+                    list(APPEND NC_TASK_OFF "${_nc_tname}")
+                endif()
+            endforeach()
+        endif()
+    endif()
+endif()
+if(NC_TASK_OFF)
+    list(REMOVE_DUPLICATES NC_TASK_OFF)
+    message(STATUS "tasks.json level=-1 → 唔編 task：${NC_TASK_OFF}")
+endif()
+
 # 建置設定（SDKCONFIG_DEFAULTS）＝ 共通預設 → 硬體板覆蓋 → project 覆蓋（後者勝）。
 # project 主要是 runtime 設定（project.json ＋ data/config）；但同一塊硬體可以掛
 # 不同的外接組合（例如 SuperMini ＋ LED Textkit 佔 GPIO1–5），那組腳位是 build-time
@@ -65,7 +96,9 @@ endif()
 option(NC_ENABLE_TESTS "測試元件（components/<層>/test_*）" OFF)
 # WAMR Kconfig 只喺 tests（sw/plugin＋sys/ncm）先存在；相關 defaults 亦只
 # 喺 tests 追加，release configure 唔會再出「unknown kconfig symbol」。
-if(NC_ENABLE_TESTS AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
+# 2026-12-22：NCM／WAMR 係基礎能力 → S3 全部 build（無論 tests／release）都讀 WAMR 預設；
+# 非 S3 只用 stub，所以唔加入（WAMR Kconfig 唔存在）。
+if((NC_ENABLE_TESTS OR IDF_TARGET STREQUAL "esp32s3") AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
 endif()
 # 測試 ID（分類；**只在 NC_ENABLE_TESTS=ON 時有意義**）：
@@ -120,22 +153,22 @@ set(_nc_extra_dirs
     # 一個域一個 component：components/sw/effects/<域>_effects/。
     # 規則見 docs/03_notes/behavior-taxonomy.md §2.0（引擎 vs 實作）／§3。
     "${CMAKE_CURRENT_LIST_DIR}/components/sw/effects/pixel_effects"
-    # ── 任務（生產任務，不是測試）──
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/trigger_task"
-    # pixel 管線四層四任務（2026-11-25）：
-    #   pixel_effect_task（效果值）→ pixel_paint_task（抖動＋配對）→
-    #   pixel_encode_task（編碼）→ render_task（公用推送／渲染，唔屬 pixel 系列）。
-    # 舊 pixel_task（8×8 內建引擎）已退役：它只是測試用生產者，唔再擴充。
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/render_task"
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/pixel_encode_task"
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/pixel_effect_task"
-    # paint 由 CONFIG_NETCORE_CONTENT 開關；關閉時 .c 內容為空、不登記任何東西。
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/pixel_paint_task"
-    # 定時排程（/schedule.json → 虛擬線 sched）：開機冇檔就生成空範本、idle；
-    # 跑唔跑由 tasks.json 的 affinity 決定（同其他租戶任務一樣）。
-    "${CMAKE_CURRENT_LIST_DIR}/components/tasks/schedule_task"
     # 模式目錄（NCMODES）：local 掃描同 remote 查詢都寫入同一本；0x3101／0x3107 由它答。
     "${CMAKE_CURRENT_LIST_DIR}/components/sys/mode")
+
+# ── 任務（生產任務）：邊個 task component 加入，睇上面 NC_TASK_OFF（project tasks.json）──
+# pixel 管線四層四任務（2026-11-25）：pixel_effect_task → pixel_paint_task →
+# pixel_encode_task → render_task（公用推送／渲染）；另有 trigger_task／schedule_task；
+# lvgl_task 喺 NC_DISPLAY block 加入（同樣跟 NC_TASK_OFF）。
+foreach(_t IN LISTS NC_TASK_COMPONENT_NAMES)
+    if(_t STREQUAL "lvgl_task")
+        continue()
+    endif()
+    list(FIND NC_TASK_OFF "${_t}" _off)
+    if(_off EQUAL -1)
+        list(APPEND _nc_extra_dirs "${CMAKE_CURRENT_LIST_DIR}/components/tasks/${_t}")
+    endif()
+endforeach()
 # effect_bench：純效果效能（0xF065），**測試／量測專用**。
 # 只有建置 EffectPerf project 才加入 component；production／Show 映像連目錄都唔掃。
 # 用 NC_PROJECT 環境變數（builder 每次 idf.py 都會帶）判定，避免 CONFIG_* 未載入
@@ -144,17 +177,11 @@ if(DEFINED ENV{NC_PROJECT} AND "$ENV{NC_PROJECT}" MATCHES "EffectPerf")
     list(APPEND _nc_extra_dirs
          "${CMAKE_CURRENT_LIST_DIR}/../modules/lab/components/effect_bench")
 endif()
-# 外部任務宿主：插件工具（sw/plugin）＋載入器（sys/ncm）。只喺 NC_ENABLE_TESTS 編，
-# 唔編譯、唔 link、唔 fetch WAMR 依賴（components/sw/plugin/idf_component.yml）。
-# 注意：一定要放喺 components 之下第二層（components/*/...）—— IDF 會自動把
-# components/ 第一層有 CMakeLists.txt 的目錄當 component，放第一層會連 release
-# 都拉入嚟（C3/P4 冇 WAMR rule → resolve 失敗）。
-if(NC_ENABLE_TESTS)
-    # 先插件工具（解碼＋運行），再載入器（政策）。
-    list(APPEND _nc_extra_dirs
-         "${CMAKE_CURRENT_LIST_DIR}/components/sw/plugin"
-         "${CMAKE_CURRENT_LIST_DIR}/components/sys/ncm")
-endif()
+# 外部任務宿主（2026-12-22 用家定案：NCM／WAMR／.nce 係系統基礎能力，release 都要有）：
+#   sw/plugin（WAMR 解碼／執行；非 S3 用 stub）＋ sys/ncm／sys/ncm_boot（components/sys 自動掃到）。
+# 唔再只喺 NC_ENABLE_TESTS 才加入；--tests 只加測試指令／lab components。
+list(APPEND _nc_extra_dirs
+     "${CMAKE_CURRENT_LIST_DIR}/components/sw/plugin")
 # 測試元件：唔逐一列出 —— 名字 `test_` 開頭就係登記。
 # 位置由後綴決定（test_*_action 在 action/、test_*_tasks 在 tasks/），
 # 所以新增測試元件只要放對層、叫對名，唔使再改呢個檔。
@@ -190,8 +217,11 @@ if(NC_DISPLAY)
     # LCD 面板層（panel init／rotation／亮度／rect submit）係軟件 → components/sw；
     # 純硬體（SPI／I80 匯流排）住 components/driver，唔含面板邏輯。
     list(APPEND _nc_extra_dirs "${CMAKE_CURRENT_LIST_DIR}/components/sw/tft")
-    # 任務層（同 pixel_*_task 一樣住 components/tasks）。
-    list(APPEND _nc_extra_dirs "${CMAKE_CURRENT_LIST_DIR}/components/tasks/lvgl_task")
+    # 任務層（同 pixel_*_task 一樣住 components/tasks）；同樣跟 tasks.json level=-1 過濾。
+    list(FIND NC_TASK_OFF "lvgl_task" _lvgl_off)
+    if(_lvgl_off EQUAL -1)
+        list(APPEND _nc_extra_dirs "${CMAKE_CURRENT_LIST_DIR}/components/tasks/lvgl_task")
+    endif()
     message(STATUS "顯示：TFT＋LVGL 已加入建置")
 endif()
 set(EXTRA_COMPONENT_DIRS ${_nc_extra_dirs})
@@ -205,12 +235,8 @@ if(NC_STACK_ANALYSIS)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstack-usage -fcallgraph-info=su")
 endif()
 
-# ncm 住喺 components/sys/ 之下 → IDF 一定會掃到（release 都係）。佢 REQUIRES
-# plugin（tests-only），所以 release 要用 IDF 官方機制排除，否則 configure 會
-# 「Failed to resolve component 'plugin' required by component 'ncm'」。
-if(NOT NC_ENABLE_TESTS)
-    list(APPEND EXCLUDE_COMPONENTS ncm)
-endif()
+# ncm／ncm_boot 住喺 components/sys/ 之下 → IDF 一定會掃到（2026-12-22 起 release 都有；
+# plugin 亦已一律加入，唔再需要 EXCLUDE_COMPONENTS ncm）。
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(esp_net_core)
@@ -221,7 +247,7 @@ project(esp_net_core)
 # 已補過唔會再改（唔會令 WAMR 每次 configure 都重新編譯）。
 # 詳情同四個補丁位見 tools/patch_wamr.py 頂部註解。
 set(_nc_wamr_dir "${CMAKE_CURRENT_LIST_DIR}/managed_components/espressif__wasm-micro-runtime")
-if(NOT CMAKE_SCRIPT_MODE_FILE AND NC_ENABLE_TESTS AND EXISTS "${_nc_wamr_dir}")
+if(NOT CMAKE_SCRIPT_MODE_FILE AND EXISTS "${_nc_wamr_dir}")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         execute_process(

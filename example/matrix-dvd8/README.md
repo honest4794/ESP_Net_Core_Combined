@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | 板 | **ESP32-S3-Matrix**：64 顆 WS2812B 串成一條鏈，資料腳 **GPIO14**（8×8、row-major `y*8+x`） |
-| 映像 | **`--tests` 映像** `fw=4308f150`／`app=b545dc6c`、idf v6.1.1（NCM／WAMR 只喺 `NC_ENABLE_TESTS` 才編；normal release 載入唔到 `.nce`） |
+| 映像 | 2026-12-22 起：default `ESP32-S3-Matrix` project 嘅 **release**（`fw=398b34b4-dirty`／app `2307712f`，1,054,032 B）或 **tests**（app `ddcbe5c2`，1,081,712 B）；idf v6.1.1。NCE／NCM／WAMR 已入 release，`--tests` 只多 0xF0xx 測試指令 |
 | mode | `dvd8`（id 72）、`mapping: matrix`、`registry.list = ["dvd8"]` |
 | 效果 | NCE `dvd_effects`（abi 2、wasm、1964 B；sha256 `0ba3f306…d60ce7f2`） |
 
@@ -67,7 +67,7 @@ python example/matrix-dvd8/upload.py --no-reboot     # 只上載（上載完都�
    預設 `brightness=85`（≈ 1/3 光、max channel 85）——唔會刺眼。
 
 > 上載唔會刪走板上多餘嘅檔；如果你之前加過其他 `.nce`／mode 唔緊要（registry 已指 `dvd8`）。
-> 想 100% 乾淨：用 `--tests` 映像重新 factory reset，或者手動刪 `/pixel` 舊檔再上載。
+> 想 100% 乾淨：重新 OTA 同一個映像（換 app hash → factory reset）或手動刪 `/pixel` 舊檔再上載。
 > ⚠ 正常程序係 **上載完 → reboot**；唔好靠熱 reload。呢個映像有「pixel 檔變 → 自動 reload」
 > 嘅舊行為；所以 `upload.py` 喺有 `.nce` 運行緊嗰陣會先清 `.nce`＋reboot 再上載
 > （試過直接熱上載 12 個檔會 `rst=4`／`plan 冇有效 job`）。手動上載就最好先熄燈／清 `.nce`。

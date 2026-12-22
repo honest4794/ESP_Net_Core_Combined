@@ -10,7 +10,9 @@
     "render            ：公用輸出層，DMA 完成還格＋submit 送燈（核心 1；擁有環／lane／節拍）。",
     "舊名 effect／pair 由 nc_task.c 的 alias 讀取（render 就係現名），OTA 後不會被關掉。",
     "",
-    "affinity [0,1] = 只在 core1；[1,0] = 只在 core0（只可以有一個 1）。"
+    "affinity [0,1] = 只在 core1；[1,0] = 只在 core0（只可以有一個 1）。",
+    "",
+    "2026-12-22 用家定案：列齊全部 task（全部都一樣）。build 會讀呢個檔：level=-1 → 該 task 唔 build／板上見唔到；runtime level=-1 → 關閉。"
   ],
   "tasks": [
     {
@@ -24,6 +26,15 @@
     },
     {
       "name": "pixel_effect_task","level": 4,"affinity": [1,0],"prio": 5,"watchdog": false
+    },
+    {
+      "name": "lvgl_task","level": -1,"affinity": [1,0],"prio": 5,"watchdog": false
+    },
+    {
+      "name": "trigger_task","level": 2,"affinity": [1,0],"prio": 6,"watchdog": false
+    },
+    {
+      "name": "schedule_task","level": -1,"affinity": [0,0],"prio": 6,"watchdog": false
     }
   ]
 }

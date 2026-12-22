@@ -76,7 +76,7 @@ group；本 repo 以前 pong16 用過 `matrix16.full`，要按實際 16×16 接�
   - 8×8→16×16→8×8 動態改尺寸（centre reset）；`ball_speed` 動態改 interval 唔 reset；
     0／99 clamp 做 1／8；brightness 255 全光／85 最大 channel 85／0 全黑／300 clamp 255；
     t 過 32-bit µs wrap。
-- 真機（Matrix 64 px，**`--tests` 映像** — NCM／WAMR 只喺 `NC_ENABLE_TESTS` 才編）：
+- 真機（Matrix 64 px；2026-12-22 起 default `ESP32-S3-Matrix` project 嘅 **release** 映像已包 NCE／NCM／WAMR）：
   mode `dvd8`（id72）、registry `["dvd8"]`、`dvd_effects.nce`＋`dvd8.json`（brightness=85）；
   **upload 完 reboot** → 0xF06B slice [0,64) 逐張讀：見 status §7.915。
 - ⚠ NCE 檔案要一次過放好再 reboot；熱 upload/reload 搶佔會 8×超支錯殺 effect（見 §7.913）。
