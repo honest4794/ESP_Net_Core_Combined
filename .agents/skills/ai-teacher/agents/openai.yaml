@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Teacher"
+  short_description: "從 branch commits 教初學者理解程式，全程只讀"
+  default_prompt: "Use $ai-teacher to help me understand what this branch changed and the programming concepts behind it, without modifying anything."

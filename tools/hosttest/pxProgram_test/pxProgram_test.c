@@ -239,6 +239,35 @@ static void test_triangle(void)
     nc_px_engine_program_free(&p);
 }
 
+static void test_linear_breath(void)
+{
+    char json[1024];
+    FILE *file = fopen("example/triangle/tri_breath.json", "rb");
+    check(file != NULL, "tri_breath：讀取交付範例");
+    if (!file) return;
+    size_t n = fread(json, 1, sizeof(json), file);
+    bool complete = feof(file) && !ferror(file);
+    fclose(file);
+    check(complete && nc_px_asset_add_json(json, n, "tri_breath") == ESP_OK,
+          "tri_breath：解析半周升降");
+    nc_px_prog_t p;
+    if (nc_px_engine_program_compile(nc_px_asset_find("tri_breath"), &p) != ESP_OK) {
+        check(false, "tri_breath：編譯");
+        return;
+    }
+    check_u32(p.total, 100, "tri_breath：一周 100 格");
+    check_u32(nc_px_engine_program_value(&p, 50), 4094, "tri_breath：Q12 峰值");
+    // 每格理想增量 4095/50，整數相位取整後最多差 4 級。
+    bool linear = true;
+    for (unsigned i = 0; i <= 100; ++i) {
+        int want = (int)(i <= 50 ? i : 100 - i) * 4095 / 50;
+        int error = nc_px_engine_program_value(&p, i) - want;
+        if (error < -4 || error > 4) linear = false;
+    }
+    check(linear, "tri_breath：F=5 線性升降，回到起點");
+    nc_px_engine_program_free(&p);
+}
+
 // ── 2c. wave segment：builtin_c wave 嘅參數＋end_Time 分段（prototype）──
 static void test_wave_segment(void)
 {
@@ -449,6 +478,7 @@ int main(int argc, char **argv)
     test_compile();
     test_values();
     test_triangle();
+    test_linear_breath();
     test_wave_segment();
     test_frame();
     test_canvas();

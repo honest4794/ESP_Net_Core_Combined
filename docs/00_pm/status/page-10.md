@@ -744,6 +744,14 @@
 - `v0.1.0` tag 移到新 commit 並重建 release artifact（SHA／app／size 見 GitHub Release）。
   原 release assets 已替換；main 仍係唯一 branch。
 
+<a id="7-925"></a>
+
+### 7.925 2026-12-23（夜鶯移植計劃、專案 skills、三角波半周）
+
+- [移植計劃](../nightingale-migration.md)及[製作標準](../../storymode製作標準.md)。StoryMode、Master USB 及工具仍待移植。
+- 沿用 tri_now，F=5 配 phi 3072／1024。移除額外 sin 查表，C 及 WebMaster 驗過範例。修復 pxMap_bench 舊資料結構。
+- env=macOS idf=- dev_idf=- board=- cid=- fw=- app=- img=unknown git=c022cf9f（基線）。host 47/47。值流 38,400 值 × 100 輪 × 7 組，改前後 tri_now checksum 1C488025。舊 show 配對量測 64／960／9600 px × 1／4 jobs（fixture 另有兩種未識別 motor 段，未測馬達）。夜鶯 host P01–P08 及 RGB 診斷通過。未上板，RS485、50 fps、總延遲 <20 ms 未驗。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

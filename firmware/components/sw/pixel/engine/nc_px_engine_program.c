@@ -130,23 +130,18 @@ uint16_t nc_px_engine_program_value(const nc_px_prog_t *p, uint32_t g)
             // 相位只取低 16 位；乘積用 64-bit 避免 step_phase × rel 溢出（MP 是大整數）。
             const uint32_t ph = (uint32_t)(((uint64_t)s->phi4 +
                                             (uint64_t)s->step_phase * rel) & 65535u);
+            if (s->kind == NC_PX_SEG_TRI_NOW) {
+                // 同正弦共用相位，折返後 t 最大 32767，右移 3 位直接得到 Q12。
+                const uint32_t u = (ph + 16384u) & 65535u;
+                const uint32_t t = (u < 32768u) ? u : (65535u - u);
+                return (uint16_t)(s->l_lim + (((t >> 3) * s->l_range) >> 12));
+            }
             const uint16_t w = nc_px_engine_sin_lin(ph);
             uint32_t v;
             if (s->kind == NC_PX_SEG_MATH_NOW) {
                 v = ((uint32_t)w * s->l_range) >> 12;
             } else if (s->kind == NC_PX_SEG_SQUARE_WAVE_NOW) {
                 v = (w >= 2048u) ? s->l_range : 0u;
-            } else if (s->kind == NC_PX_SEG_TRI_NOW) {
-                // 三角波：同 math_now 同 phase（0→mid，¼→max，½→mid，¾→min）。
-                // u 先轉到 [16384..49151＋wrap]；t = 0..32768 对称三角；
-                // tri = 0..4095（32768*4096>>15 = 4096 clamp）。
-                const uint32_t u = (ph + 16384u) & 0xFFFFu;
-                const uint32_t t = (u < 32768u) ? u : (65535u - u);
-                uint32_t tri = (t * 4096u) >> 15;
-                if (tri > 4095u) {
-                    tri = 4095u;
-                }
-                v = (tri * s->l_range) >> 12;
             } else {                             // NC_PX_SEG_PULSE_WAVE
                 v = (w >= s->pulse) ? s->l_range : 0u;
             }

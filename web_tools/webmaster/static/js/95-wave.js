@@ -73,17 +73,15 @@ const WaveSim = (function () {
         return s.l_lim + (((rel + s.phi4) % s.gap) <= s.width ? s.l_range : 0);
       }
       const ph = (s.phi4 + s.step_phase * rel) % 65536;
+      if (s.kind === KIND.tri_now) {
+        const u = (ph + 16384) & 65535;
+        const t = Math.min(u, 65535 - u);
+        return s.l_lim + (((t >> 3) * s.l_range) >> 12);
+      }
       const w = wave01(ph);
       let v;
       if (s.kind === 1) { v = (w * s.l_range) >> 12; }
       else if (s.kind === 2) { v = w >= 2048 ? s.l_range : 0; }
-      else if (s.kind === 6) {
-        const u = (ph + 16384) & 65535;
-        const t = u < 32768 ? u : (65535 - u);
-        let tri = Math.floor((t * 4096) / 32768);
-        if (tri > 4095) { tri = 4095; }
-        v = Math.floor((tri * s.l_range) / 4096);
-      }
       else { v = w >= s.pulse ? s.l_range : 0; }
       return v + s.l_lim;
     }
@@ -271,7 +269,7 @@ const WaveSim = (function () {
       </tr>`;
     }).join("");
     box.innerHTML = `<table><thead><tr><th>#</th><th>type</th><th>end_Time</th>
-      <th>l_max</th><th>l_lim</th><th>F</th><th>phi</th><th></th></tr></thead>
+      <th>l_max</th><th>l_lim</th><th title="tri_now 每段半周用 F=5，線性升用 phi=3072，降用 phi=1024">F</th><th>phi</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table>`;
     box.querySelectorAll("tr[data-i]").forEach((tr) => {
       const i = parseInt(tr.dataset.i, 10);

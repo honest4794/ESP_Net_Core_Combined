@@ -33,12 +33,14 @@
 | key | 型別 | 範圍 | 預設 | 邊個 type 用 | 意思 |
 |---|---|---|---|---|---|
 | `type` | string | 內建 6 個名＋外掛 generator 名 | — | 全部 | **數值產生器名稱**：`math_now`… 或 `.nce` generator 名；未知 → 整個資產拒絕 |
-| `F`（別名 `f`） | u16 | 0..65535 | 0 | math／square／pulse_wave／pulse | 相位增量（每幀幾多 1/10 步） |
+| `F`（別名 `f`） | u16 | 0..65535 | 0 | math／tri／square／pulse_wave／pulse | 週期波每段 F/10 周，pulse 另見 gap |
 | `l_max` | u16 | 0..4095 | 0 | 全部（starter 除外） | 上限（12-bit） |
 | `l_lim` | u16 | 0..4095 | 0 | 全部（starter 除外） | 下限／offset；`l_range = l_max − l_lim` |
-| `phi` | u16 | 0..4095 | 0 | math／square／pulse_wave／pulse | 相位偏移（compile 時 `phi << 4` → 16-bit） |
+| `phi` | u16 | 0..4095 | 0 | math／tri／square／pulse_wave／pulse | 相位偏移（compile 時 `phi << 4` → 16-bit） |
 | `end_Time` | u16 | 1..65535，**嚴格遞增** | — | 全部 | **絕對結束幀**；波長 = 最後一段的 `end_Time` |
 | `pulse` | u16 | 0..4095 | 2047 | pulse_wave／pulse | ⚠ 語義 overload，見下 |
+
+[三角波呼吸 JSON](../../example/triangle/tri_breath.json) 可喺 WebMaster 波形頁打開。每段半周寫整數 `F=5`（0.5 周），由谷底線性上升用 `phi=3072`，由峰值下降用 `phi=1024`。兩段各 50 格、每幀一步，50 fps 時完整頻率為 0.5 Hz。結束格唔包含在該段，下一段由峰值起步。Q12 相乘右移後滿幅峰值係 4094。上板需將效果加入目標 effects、由 mode 引用及 reboot。
 
 **compile 後**（`nc_px_engine_program.c`）：
 

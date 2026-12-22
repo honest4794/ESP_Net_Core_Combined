@@ -1,0 +1,53 @@
+# 夜鶯 RGB 與 StoryMode 移植計劃
+
+2026-12-23 · 目標 ESP_Net_Core_Combined dev_honest（基線 c022cf9f），來源 20261126_Nightingale dev_1213_Nightingale_Vios3（928fa833f）。本輪交付計劃、專案規則與三角波，暫不做 MP4 預覽。以下未勾項目尚未移植或驗收。
+
+## 現有程式入口
+
+| 要改嘅功能 | 先睇呢度 |
+|---|---|
+| JSON 段名、F、phi | [nc_px_asset.c](../../firmware/components/sw/pixel/asset/nc_px_asset.c) |
+| 三角波、正弦及段落時間 | [nc_px_engine_program_value](../../firmware/components/sw/pixel/engine/nc_px_engine_program.c) 及 [WebMaster 波形](../../web_tools/webmaster/static/js/95-wave.js) |
+| 12-bit 值流、抖動配對 | [effect](../../firmware/components/tasks/pixel_effect_task/nc_px_effect_task.c)、[paint](../../firmware/components/tasks/pixel_paint_task/nc_px_paint_task.c)、[layout](../../firmware/components/sw/pixel/asset/nc_px_layout.c) |
+| 模式管理、編碼、送燈 | [nc_px_content.c](../../firmware/components/tasks/render_task/nc_px_content.c)、[encode](../../firmware/components/tasks/pixel_encode_task/nc_px_encode_task.c)、[render](../../firmware/components/tasks/render_task/nc_render_task.c) |
+| 指令路由及檔案操作 | [nc4_router.c](../../firmware/components/sys/nc4/nc4_router.c)、[nc4_file.py](../../tools/nc4_file.py) |
+
+## 本輪
+
+- [x] 比對來源、近期演出與本庫 [program 格式](../03_notes/effect-program-schema.md)。用現有七個 generator 之一 tri_now，保留既有相位和整數 F。每段 0.5 周寫 F=5，phi=3072 線性升、1024 線性降，F=10 行一周。F 唔係 Hz。兩段各 50 格、step=1、speed=1、50 fps 即兩秒一周。
+- [x] 提供可直接用嘅 JSON、驗證升降同循環、移走多餘正弦查表。
+- [x] 合併 Nightingale AGENTS 主要規則、.agents、製作標準與量測依據。今次用 chinese-simple-replies、fastled-project-guide、project-automation-rules、fastled-cross-repo-delivery。ai-teacher、git-pr、house-storymode-design 只移植，今次無教學、PR 或房屋演出。
+- [x] 跑全套 host、值流壓測、夜鶯 P01–P08。實機驗收獨立記錄。
+
+## 先移植邊啲效果
+
+按每個 config/master.json 的 story.led 逐項找 firmware/shared/src/storymode/storyMode_*.json，忽略行註解，每幕相同 RGB key 只計一次。三份清單各 13 項（包括 test），共用素材多，數字代表檔案有定義，唔代表實機播放次數。
+
+| RGB key | Desert 44779b24e | Nightingale 928fa833f | Artifact U5 96b35801f |
+|---|---:|---:|---:|
+| Off |12|12|12|
+| SpecificColorPattern |11|11|11|
+| On (current color) |12|10|10|
+| Gundam Eye Wake |10|10|10|
+| Footplate V2 |7|10|10|
+| Turbine V3 |9|9|9|
+| Tunnel Fire |8|8|8|
+| GN Drive Normal |7|7|7|
+
+另查 20261207 FauxPainting Desert（d6bcda8c5）的 rgbBreath_swipe_palette、v2，同 HiNu（1473e2240）的 RGBBreathSwipePaletteV3Cross、randomFlashFixedCountCross。建議首批先做純色、明確熄燈、線性與正弦呼吸、色盤掃光、眼睛啟動及 SpecificColorPattern，方便逐幀對色。第二批做推進器、渦輪、火焰、GN Drive、隨機閃光。先核對實際 track 引用及參數，再決定共用模組。Normal／Repair 各自保存，唔套用 PGU 分組。
+
+## 移植次序與驗收
+
+- [ ] **接線及資料**。讀 config/project.json、master.json、slave<N>.json 及接線表，逐板核對 CID、RGB slot、段方向、色序、亮度及電流上限。例 S1 RGB1 有 189 粒、GBR、brightness 60、3000 mA。腳位歸 hardware，LED bus 歸 driver，部位歸 pixel/map。分開 standalone 和 Master 投影，拒絕未知 key、越界或遺漏 PCA／GPIO／motor，列出未支援項先阻止部署。
+- [ ] **原生 RGB**。以 config/validation/storyMode_usb_breath_tricolor.json 做首個對照。用 nc_px_engine_program_value 的 12-bit 值流，亮度及 envelope 用寬整數合成，保留低位至 paint 抖動，直接寫環。避開 CRGB、8-bit 中間值及另有 gamma 的舊畫布路徑。用低亮漸變比較原值、子幀平均、燈具光度及停階長度，分辨量化、gamma、掉幀影響。唔全域改 gamma。
+- [ ] **資產**。依 example/matrix-dvd8/pixel 組 effects、map、modes、registry.json。已有 generator 的新組合只傳 JSON。新算法用 modules/effects 下的 .nce，經 tools/ncm_build.py 打包，核對 manifest、ABI、值數與記憶體。獨立任務先驗證 .nct 的 host API、tasks.json level／affinity、超時及停用，無需要就沿用 render_task 管模式。唔另開逐幀 scheduler。
+- [ ] **演出**。由 develop、awakening_3、core_pulse 做兩板 fixture，後者另作測試。解析來源註解及 duration 表達式，按 stable key 保留次序、群組延遲、淡入淡出、restAfter、30 秒休息政策及停止條件，test 的 0 時長獨立核實。累計毫秒邊界轉 20 ms 格，避免逐段捨入漂移。顯式 Off 先熄燈。預建下一幕，Master 廣播共同起點，Slave 本地算幀，核對 mode/step/gen、首尾、重播、離線重入及 timer。
+- [ ] **Master USB**。對照 tools/configurator/device.py 的 MC/1、tools/colorpicker/ui/lcrpc.js，逐命令映射 NC4，先驗證兩端幀長、CRC、位址及轉寄能力。識別 Master 和在線 CID，逐板備份、預檢空間、FAT ownership、分塊確認 offset、校驗讀回。busy 有界重試，斷線保留舊版。模組及內容先寫、registry 最後，重啟後讀回版本、status tasks/ncm，失敗復原整套。NC4 FILE 用 /pixel/effects、/tasks，毋須 /data 前綴。Firmware OTA 另測，換版會清資料。
+- [ ] **Configurator、ColorPicker、診斷**。沿用 WebMaster，設定器由 schema 匯入及驗證接線、投影、playlist，顯示差異先寫。控制器按 registry 提供色盤、速度、亮度、參數，USB/Web 同一請求與 applied 讀回，驗 preset 儲存及 playlist 恢復。診斷逐 CID 分開 configured、online、ack、實際播放，列 CRC、逾時、queue、記憶體、重啟原因。逐路試色限流，退出還原。量測指令限 tests 映像。涉及 FastLED 客戶端時再核對 catalog、schema、renderer、生成檔及 Pages。
+
+## 壓測及硬性門檻
+
+- [ ] 先讀 [三板驗收](acceptance-3board-2026-12-01.md)、[FPS](../02_guides/fps-stability.md)、[測試](../02_guides/testing.md) 及[來源紀錄](../02_guides/nightingale-nc4.md)。舊 accept3.py 已移除。記 tenv stamp、映像 SHA、板 MAC、線長、負載及線速。同板同映像每組三輪。
+- [ ] 重現 8 月 RS485 三板，Master → S1 → S2，115200 8N1 半雙工、硬件 RTS。另跑 12 月 AO3400 單線反相 TX，唔混合結果。對照 T01，S1、S2、交替各 100／1000／10000 次 MODE_GET，零壞幀及逾時。再做 T03 停播、T04 查詢、T09、C06、T05 同步 100 次及停播。T 指令屬來源 Master，NC4 要按機能對映。另量正常演出、監測、上下載預檢、斷線恢復及一小時連播，唔用暫停排程的測試當演出證明。
+- [ ] **50 fps 且每筆總延遲 <20,000 µs**。同一時基擷取 USB 立即命令起點、UART、兩板 LED DATA 及光電訊號，以最遲一板可見變化作終點，包含排隊、傳輸、計算、編碼及 latch。掃遍整個幀期，另量預排 cue 到實際輸出及雙板偏差（100 次 ≤5 ms），分開報檔案 RTT。記 min／median／p95／p99／max，任何超限或漏樣都唔通過。用 fps_trace.py、fps_longrun.py 及實際完成幀序號查每秒 50 個視覺幀，唔計重送及抖動子幀，零漏幀，核對 checksum、bus_ok、starved、overrun。
+- [ ] 若超限，先分段定位。只等下次 20 ms tick 已可能耗盡預算，立即命令要驗事件喚醒及最早安全提交。削減輪詢、預編譯、重用值流、預建 layout，線路瓶頸再試並行 lane。每改一項重跑同組，唔降 fps 或放寬門檻。

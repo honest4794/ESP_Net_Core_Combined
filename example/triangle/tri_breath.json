@@ -1,0 +1,11 @@
+{
+  "name": "tri_breath",
+  "pixel_n": 1,
+  "step": 1,
+  "speed": 1,
+  "spacing": 0,
+  "program": [
+    {"type":"tri_now","F":5,"phi":3072,"l_lim":0,"l_max":4095,"end_Time":50},
+    {"type":"tri_now","F":5,"phi":1024,"l_lim":0,"l_max":4095,"end_Time":100}
+  ]
+}
