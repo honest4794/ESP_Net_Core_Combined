@@ -514,6 +514,23 @@ int main(void)
     hs = parse_hw("{\"version\":1,\"RMT\":{\"enable\":0,\"list\":[{\"gpio\":48}]}}", &hw);
     ok("enable=0 → n_rmt=0", hw.n_rmt == 0);
 
+    printf("[19c] hardware：PWM 精度／d_stay（2026-12-22；dStay 舊名相容）\n");
+    hs = parse_hw("{\"version\":1,\"PWM\":{\"enable\":1,\"list\":["
+                  "{\"GPIO\":21,\"freq\":5000,\"resolution\":10,\"duty\":512,\"d_stay\":300},"
+                  "{\"GPIO\":22,\"duty\":4095,\"dStay\":2048},"
+                  "{\"GPIO\":-1}]}}", &hw);
+    ok("n_pwm=2（GPIO=-1 唔算一條）", hw.n_pwm == 2);
+    ok("pwm0：freq=5000、resolution=10、duty=512、d_stay=300",
+       hw.pwm[0].freq_hz == 5000 && hw.pwm[0].resolution_bits == 10 &&
+       hw.pwm[0].duty == 512 && hw.pwm[0].d_stay == 300);
+    ok("pwm1：舊 dStay=2048 仍然讀到、resolution 預設 12",
+       hw.pwm[1].d_stay == 2048 && hw.pwm[1].resolution_bits == 12);
+    ok("零 invalid", hs.invalid == 0);
+    hs = parse_hw("{\"version\":1,\"PWM\":{\"enable\":1,\"list\":["
+                  "{\"GPIO\":23,\"resolution\":8,\"d_stay\":300}]}}", &hw);
+    ok("d_stay > max_duty(8-bit 255) → 0 + invalid",
+       hw.n_pwm == 1 && hw.pwm[0].d_stay == 0 && hs.invalid > 0);
+
     printf("[22] system：nc4.pool 已移除（2026-11-14）→ 只計 unknown，不影響解析\n");
     {
         // 舊檔仍然讀得入：pool 當未知鍵（unknown++），links／routes 照常。

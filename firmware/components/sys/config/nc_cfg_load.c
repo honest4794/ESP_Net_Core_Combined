@@ -821,7 +821,9 @@ static void apply_pwm(const cJSON *root, nc_hardware_cfg_t *out, nc_cfg_stat_t *
         e.resolution_bits = (uint8_t)get_int(it, "resolution", 12, 1, 14, st);
         const uint32_t max_duty = (1u << e.resolution_bits) - 1u;
         e.duty = (uint16_t)get_int(it, "duty", 0, 0, (int32_t)max_duty, st);
-        e.d_stay = (uint16_t)get_int(it, "dStay", 0, 0, (int32_t)max_duty, st);
+        // 2026-12-22：新 canon 係 d_stay（對齊 LED 系列／mpy dStay）；舊 dStay 仍然接受。
+        e.d_stay = (uint16_t)get_int(it, (item(it, "d_stay") != NULL) ? "d_stay" : "dStay",
+                                     0, 0, (int32_t)max_duty, st);
         get_str(it, "label", e.label, sizeof(e.label), "", st);
         out->pwm[out->n_pwm++] = e;
     }

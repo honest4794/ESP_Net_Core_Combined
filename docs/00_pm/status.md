@@ -26966,3 +26966,39 @@ records CRC。原本 §7.781 嘅限制不變。
   config 形狀，未 parse／未 backend；`PWM.list` 係 hardware LEDC。對齊方向待
   用家拍板：硬件 PWM 做唯一 physical owner，LED_PWM 引用 channel？精度
   （resolution）／起始值（duty／d_stay）由邊層擁有？
+
+### 7.895 2026-12-22（Hardware PWM 加 `d_stay`／精度；I2C／PCA／LCD 支援盤點）
+
+- **Hardware PWM `d_stay`（按用家，參考 mpy）**：
+  - runtime parser `nc_cfg_load.c apply_pwm()`：canonical key 改讀 `d_stay`；
+    舊 `dStay` 仍然接受（新舊並存，prefer `d_stay`）。`resolution`（1–14 bit，
+    精度，預設 12）／`freq`／`duty`（開機初始值）本來已有；`d_stay` 範圍
+    0–max_duty，超範圍 → 0＋invalid。
+  - `ncportgen.py` 產生 `.d_stay` 同樣 prefer `d_stay`、fallback `dStay`。
+  - 所有 `ports/**` 的 `PWM.list` placeholder item（26 個 wiring／project
+    hardware 檔）補齊 `freq:1000`／`resolution:12`／`duty:0`／`d_stay:0`；
+    全部 `enable=0`，semantics 不變。`hw-pwm-uart.md` 更新 example／欄位說明。
+  - 測試：`cfgstruct_test` **261/261**（新 test：resolution=10、duty=512、
+    d_stay=300；舊 dStay=2048；d_stay > max_duty → 0＋invalid）；
+    `test_led_schema` 加 ncportgen PWM d_stay 測試；host `run_all` **46/46**。
+  - Matrix build `906.8 KB`（`0xe2b20`）、OTA：`fw=af5cade2-dirty`、
+    `app=1673d91b`；LED 仍然正常：3 s 150 幀、avg **19999 µs**、bad0 late0、
+    `submitted=done=1710`、fail0 under0。pixel baseline 已重新上傳。
+- **盤點：現時 I2C／PCA／LCD 支援（確認結果：都未有）**：
+  - `I2C` 只在 hardware JSON known-key 清單＋影子；**未 typed**（`nc_hw_types` 冇
+    `nc_i2c_cfg_t`、`apply_i2c` 冇）、**冇 `drv_i2c`**、冇 `esp_driver_i2c`
+    dependency；Matrix／CP-F 雖然 `I2C.enable=1`，現時只係文件影子，
+    唔會裝 bus、唔會 scan。
+  - LCD：新 firmware 移除 esp_lcd 後，TFT 只有 **SPI／I80**，冇 I2C LCD bus；
+    old mpy 的 `lcd_bus.I2CBus` 未 port。
+  - `PCA9685`（legacy device）／`LED_PCA9685`／`LED_PWM`／`LED_APA102`：只有
+    config 形狀，未 parse／未 driver／未 backend；`ncportgen` 目前只讀
+    `LED_WS2812`／legacy `LED`。PixelLab PWM page 的 `pca.available` 硬寫 0；
+    `pca.scan`／`pca.pick` UI hook 只 log「未接」；pixel／render task 冇 I2C／
+    PCA backend。
+  - 參考：mpy 有 `slave/driver/i2c_drv.py`（scan）、`pca9685_drv.py`＋
+    `lib/hw/pca9685.py`（12-bit、`dStay`、W 通道→duty、0x70 ALLCALL）；
+    `lcd_bus.I2CBus` 在 old mpy。
+  - **結論**：要「完成 PCA PWM」唔係加 JSON 欄位就得，要由 I2C typed＋driver
+    開始，再做 PCA9685 driver／scan，再決定接口係 `LED_PCA9685` 播放 backend
+    定 PixelLab PCA 頁（scan／target／channel／output）。待用家拍板範圍。

@@ -80,7 +80,7 @@
     "enable": 0,
     "list": [
       {
-        "GPIO": null
+        "GPIO": null,"freq": 1000,"resolution": 12,"duty": 0,"d_stay": 0
       }
     ]
   },

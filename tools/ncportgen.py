@@ -309,7 +309,8 @@ def gen_hardware(wiring: dict) -> tuple[str, dict]:
             "        { "
             f".pin = {pin(it.get('GPIO'))}, .freq_hz = {num(it.get('freq'), 1000)}u, "
             f".resolution_bits = {bits}, .duty = {num(it.get('duty'))}, "
-            f".d_stay = {num(it.get('dStay'))}, .label = {cstr(it.get('label') or '')} }},")
+            f".d_stay = {num(it.get('d_stay', it.get('dStay')))}, "
+            f".label = {cstr(it.get('label') or '')} }},")
     if len(items) > MAX["pwm"]:
         raise GenError(f"PWM 有 {len(items)} 條可用，上限 {MAX['pwm']}")
     summary["counts"]["pwm"] = len(items)

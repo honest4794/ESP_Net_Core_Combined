@@ -170,6 +170,33 @@ def main() -> int:
         ok("錯誤訊息講「一條 channel 一條線」",
            "一條 channel" in (p.stderr + p.stdout), (p.stderr + p.stdout)[-200:])
 
+        # ── 1c. PWM：精度（resolution）／初始 duty／d_stay（新 canon；dStay 舊名）──
+        print("ncportgen：PWM resolution／duty／d_stay")
+        pwm_hw = tmp / "pwm_hw"
+        pwm_hw.mkdir(parents=True, exist_ok=True)
+        (pwm_hw / "board.json").write_text(json.dumps(
+            {"name": "PwmBoard", "chip": "esp32s3", "flash": {"size_mb": 4},
+             "psram": {}, "cpu_mhz": 240, "console": "uart0"}, ensure_ascii=False),
+            encoding="utf-8")
+        (pwm_hw / "wiring.json").write_text(json.dumps(
+            {"version": 1, "PWM": {"enable": 1, "list": [
+                {"GPIO": 21, "freq": 5000, "resolution": 10,
+                 "duty": 512, "d_stay": 300},
+                {"GPIO": 22, "resolution": 8, "duty": 100, "dStay": 77},
+            ]}}, ensure_ascii=False), encoding="utf-8")
+        (pwm_hw / "driver.json").write_text('{"version":1}', encoding="utf-8")
+        p = subprocess.run(
+            [PY, str(ROOT / "tools" / "ncportgen.py"),
+             "--hardware", str(pwm_hw), "--out", str(tmp / "pwm_out")],
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        ok("pwm 生成成功", p.returncode == 0, p.stderr.strip())
+        c = (tmp / "pwm_out" / "nc_port.c").read_text(encoding="utf-8")
+        ok("n_pwm = 2", ".n_pwm = 2," in c)
+        ok("pwm0：resolution 10、duty 512、d_stay 300",
+           ".resolution_bits = 10, .duty = 512, .d_stay = 300," in c)
+        ok("pwm1：dStay 舊名都讀到（77）、resolution 8",
+           ".resolution_bits = 8, .duty = 100, .d_stay = 77," in c)
+
         # ── 2. project 覆寫 pixel → board 的 LED 段讓位 ──
         print("ncportgen：project 覆寫 pixel（Show2400）")
         p = gen("S3/ESP32-S3-Zero", tmp / "z2400", "S3/ESP32-S3-Zero-Show2400")

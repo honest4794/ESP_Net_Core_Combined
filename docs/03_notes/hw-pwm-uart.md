@@ -14,7 +14,7 @@
 ```json
 {
   "PIN":  { "enable": 1, "list": [ { "GPIO": 14, "label": "test_in", "mode": "IN", "pull": "UP" } ] },
-  "PWM":  { "enable": 1, "list": [ { "GPIO": 21, "freq": 1000, "resolution": 12, "duty": 0, "dStay": 2048, "label": "test_pwm" } ] },
+  "PWM":  { "enable": 1, "list": [ { "GPIO": 21, "freq": 1000, "resolution": 12, "duty": 0, "d_stay": 2048, "label": "test_pwm" } ] },
   "UART": { "enable": 1, "list": [ {
       "id": 1, "baudrate": 115200, "rxbuf": 4096, "txbuf": 4096,
       "en_settle_ms": 1,
@@ -25,10 +25,12 @@
 
 - `PIN`：舊專案 `{GPIO,label,mode,pull,initial}`；2026-12-18 起由 `main` B05 的
   `gpio_boot()` 直接套用（舊 `hw_gpio` owner task 已退役）。現時全部 project 都 `enable=0`。
-- `PWM`：舊專案只有 `GPIO`；新增可選 `freq`／`resolution`／`duty`／`label`。
-  **預設 12-bit：duty 0–4095**（以前 MicroPython 的 10-bit 只是假解析度）。
-  `dStay` = 停止／歸零時回到的中性值（舊專案 dStay；燈 0、motor 2048）。
-  預設 0；範圍 0–max_duty。
+- `PWM`：舊專案只有 `GPIO`；新增可選 `freq`／`resolution`（精度）／`duty`（開機初始值）／
+  `d_stay`（停止／歸零時回到的中性值；2026-12-22 前叫 `dStay`，仍然接受）／`label`。
+  **預設 12-bit：duty 0–4095**（以前 MicroPython 的 10-bit 只是假解析度）；`resolution` 1–14。
+  `d_stay` 預設 0；範圍 0–max_duty；`duty` 同樣 clamp 到 max_duty。
+  `PWM.list` 示例而家喺 `wiring.json` 亦預填 `freq:1000`／`resolution:12`／`duty:0`／`d_stay:0`，
+  啟用時直接改數值就得。
 - `UART`：照舊專案：`id`／`baudrate`／`rxbuf`／`txbuf`／`en_settle_ms`／`GPIO{tx,rx,en}`。
   `en >= 0` = RS485 DE；`-1` = 純 UART。
 
