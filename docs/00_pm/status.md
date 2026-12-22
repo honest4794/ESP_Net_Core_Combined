@@ -13,29 +13,29 @@
 
 ## 最新一節
 
-- [7.914 2026-12-22（`pong8_effects` → `dvd_effects`：DVD 式單像素彈跳，W×H／speed／jitter 可調）](status/page-10.md#7-914)
-- [7.915 2026-12-22（`dvd_effects` 加 `brightness`；NCE 建置／上載規則釐清）](status/page-10.md#7-915)
 - [7.916 2026-12-22（大掃除 ①：`ports/project` 只留 14 個硬件 default project）](status/page-10.md#7-916)
 - [7.917 2026-12-22（文件大掃除：`status.md` 分頁系統）](status/page-10.md#7-917)
 - [7.918 2026-12-22（`example/matrix-dvd8` 完整範例；`modules/lab` 一次性 lab 大掃除）](status/page-10.md#7-918)
 - [7.919 2026-12-22（AGENTS.md 重整：326 KB → 86 KB；刪歷史堆疊、更新現況、§0.7 方向）](status/page-10.md#7-919)
 - [7.920 2026-12-22（§0.7 澄清：build 唔讀 `tasks.json`；NCE 要連 `test_ncm_action` 一齊搬）](status/page-10.md#7-920)
 - [7.921 2026-12-22（NCE／NCM／WAMR 入 release；`tasks.json` 做 build-time task 開關；Matrix 可重建 pixel＋NCE）](status/page-10.md#7-921)
+- [7.922 2026-12-22（v0.1.0 release prep：fresh-clone host tests、status gate、script mode、入口文件）](status/page-10.md#7-922)
+- [7.923 2026-12-22（用家定案：雙 decoder shared-static 列 v0.1.0 known limitation；先發第一版）](status/page-10.md#7-923)
 
 ## 頁碼表
 
 | 頁 | § 範圍 | 日期 | 節數 | 大細 |
 |---|---|---|---:|---:|
-| [page-01.md](status/page-01.md) | §7.1–§7.100 | 2026-11-03 – 2026-11-18 | 100 | 248 KB |
-| [page-02.md](status/page-02.md) | §7.101–§7.200 | 2026-11-18 – 2026-11-24 | 95 | 204 KB |
-| [page-03.md](status/page-03.md) | §7.201–§7.300 | 2026-11-24 – 2026-11-27 | 99 | 197 KB |
-| [page-04.md](status/page-04.md) | §7.301–§7.400 | 2026-11-27 – 2026-11-29 | 96 | 123 KB |
-| [page-05.md](status/page-05.md) | §7.401–§7.500 | 2026-11-29 – 2026-11-30 | 101 | 169 KB |
-| [page-06.md](status/page-06.md) | §7.501–§7.600 | 2026-11-30 – 2026-12-06 | 100 | 222 KB |
-| [page-07.md](status/page-07.md) | §7.601–§7.700 | 2026-12-06 – 2026-12-07 | 101 | 156 KB |
-| [page-08.md](status/page-08.md) | §7.701–§7.800 | 2026-12-08 – 2026-12-18 | 100 | 296 KB |
-| [page-09.md](status/page-09.md) | §7.801–§7.900 | 2026-12-18 – 2026-12-22 | 99 | 225 KB |
-| [page-10.md](status/page-10.md) | §7.901–§7.921 | 2026-12-22 – 2026-12-22 | 21 | 52 KB |
+| [page-01.md](status/page-01.md) | §7.1–§7.100 | 2026-11-03 – 2026-11-18 | 100 | 244 KB |
+| [page-02.md](status/page-02.md) | §7.101–§7.200 | 2026-11-18 – 2026-11-24 | 95 | 201 KB |
+| [page-03.md](status/page-03.md) | §7.201–§7.300 | 2026-11-24 – 2026-11-27 | 99 | 193 KB |
+| [page-04.md](status/page-04.md) | §7.301–§7.400 | 2026-11-27 – 2026-11-29 | 96 | 120 KB |
+| [page-05.md](status/page-05.md) | §7.401–§7.500 | 2026-11-29 – 2026-11-30 | 101 | 166 KB |
+| [page-06.md](status/page-06.md) | §7.501–§7.600 | 2026-11-30 – 2026-12-06 | 100 | 218 KB |
+| [page-07.md](status/page-07.md) | §7.601–§7.700 | 2026-12-06 – 2026-12-07 | 101 | 153 KB |
+| [page-08.md](status/page-08.md) | §7.701–§7.800 | 2026-12-08 – 2026-12-18 | 100 | 292 KB |
+| [page-09.md](status/page-09.md) | §7.801–§7.900 | 2026-12-18 – 2026-12-22 | 99 | 223 KB |
+| [page-10.md](status/page-10.md) | §7.901–§7.923 | 2026-12-22 – 2026-12-22 | 23 | 54 KB |
 
 ## 全 § 目錄
 
@@ -957,7 +957,7 @@
 - [7.899 2026-12-22（I2C ISR core／中斷敏感任務盤點＋core0 stress）](status/page-09.md#7-899)
 - [7.900 2026-12-22（真 66-byte ACK write 入 render_task：ISR 次數／時長／其他渲染任務）](status/page-09.md#7-900)
 
-**page-10.md · §7.901–§7.921**
+**page-10.md · §7.901–§7.923**
 
 - [7.901 2026-12-22（`drv_i2c` async submit worker：省 render_task ~1.8ms/frame）](status/page-10.md#7-901)
 - [7.902 2026-12-22（統一講清楚：線速／sync 等待／async 等待；100k×4 PCA 唔係 50fps）](status/page-10.md#7-902)
@@ -980,6 +980,8 @@
 - [7.919 2026-12-22（AGENTS.md 重整：326 KB → 86 KB；刪歷史堆疊、更新現況、§0.7 方向）](status/page-10.md#7-919)
 - [7.920 2026-12-22（§0.7 澄清：build 唔讀 `tasks.json`；NCE 要連 `test_ncm_action` 一齊搬）](status/page-10.md#7-920)
 - [7.921 2026-12-22（NCE／NCM／WAMR 入 release；`tasks.json` 做 build-time task 開關；Matrix 可重建 pixel＋NCE）](status/page-10.md#7-921)
+- [7.922 2026-12-22（v0.1.0 release prep：fresh-clone host tests、status gate、script mode、入口文件）](status/page-10.md#7-922)
+- [7.923 2026-12-22（用家定案：雙 decoder shared-static 列 v0.1.0 known limitation；先發第一版）](status/page-10.md#7-923)
 
 ---
 

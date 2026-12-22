@@ -18,7 +18,7 @@ ESP32-P4（另有 S3 port）上的 **NC4 通訊核心**：多條傳輸通道 →
 esp_Net-Core/
 │
 ├─ README.md                    ← 你在這裡
-├─ make.py                      ← 建置入口（python3 make.py p4）
+├─ make.py                      ← 建置入口（python3 make.py <board>）
 ├─ ★ 建置啟動腳本（repo 根；同網頁工具分開）
 │  ├─ build.sh                  macOS／Linux：建置／燒錄／健檢
 │  └─ make.bat                  Windows：同上（= python make.py）
@@ -35,14 +35,16 @@ esp_Net-Core/
 │
 ├─ firmware/                    ──【原始碼層】ESP-IDF 工程本體，可獨立 build ──
 │  ├─ CMakeLists.txt            IDF 工程根（idf.py 在這裡跑）
-│  ├─ main/                     裝配 + 目前還住在 main.c 的業務邏輯
+│  ├─ main/                     開機裝配（main.c）＋ ESP-NOW／Wi-Fi 連線
 │  ├─ components/               可重用元件（路徑＝層，名字後綴＝種類）
-│  │  ├─ sys/                   nc4（framing/解碼）、mem、task（型別+loop）、task_manager、transport
-│  │  ├─ action/                *_action：指令表（file／ota／test）
-│  │  ├─ tasks/                 *_tasks：任務（trigger_task 骨架、pixel、render）
-│  │  ├─ host/ncm/              外部任務宿主（loader＋WAMR 引擎；NC_ENABLE_NCM）
-│  │                            測試＝名字 test_*（同層，冇 dev/）；OFF 時唔編譯、唔存在
-│  ├─ components/ui/lvgl/       UI 設計正式版本 snapshot（data only；非 IDF component；build 唯一來源；冇 targets／variants；runtime 喺 tasks/lvgl_task）
+│  │  ├─ sys/                   nc4、mem、task、config、cache、state、store、mode、ncm／ncm_boot、core、hw、nclog
+│  │  ├─ sw/                    pixel（codec／ring／layout）、effects、plugin（.nct／.nce＋WAMR）、tft
+│  │  ├─ tasks/                 pixel_effect、pixel_paint、pixel_encode、render、lvgl、schedule、trigger
+│  │  ├─ action/                *_action：file／hw／ota
+│  │  ├─ driver/                ESP 內建周邊：drv_i80／spi／rmt／uart／usb／sd／i2c／pwm
+│  │  ├─ exdriver/              外部硬件 driver：drv_ws2812／apa102／pca9685／enc
+│  │  ├─ bus/                   bus_core／bus_net／bus_uart
+│  │  └─ ui/lvgl/               UI 設計正式版本 snapshot（data only；runtime 喺 tasks/lvgl_task）
 │  ├─ sdkconfig.defaults        共通建置配置（晶片層）
 │  ├─ partitions.csv            分割表
 │  └─ build/  managed_components/  sdkconfig  ← 生成物，不進 git
@@ -62,7 +64,7 @@ esp_Net-Core/
 │     ├─ scripts.py             啟動腳本清單：分類 × 平台（UI「啟動」頁的來源）
 │     ├─ formatting.py          JSON 格式化（server 係唯一真相）
 │     ├─ container.py           .nct／.nce／.nca 容器解析
-│     └─ static/                index.html ＋ js/（12 個模組，零 build step）
+│     └─ static/                index.html ＋ js/（24 個模組，零 build step）
 ├─ modules/                    ──【外掛模組層】獨立編譯（唔屬於 firmware）──
 │  ├─ tasks/                   任務模組，leaf 以 _tasks 結尾 → out/<name>.nct
 │  ├─ actions/                 指令模組，leaf 以 _actions 結尾（build.json cmds）
@@ -116,7 +118,7 @@ esp_Net-Core/
 | 實際的 C 程式 | `firmware/main/`、`firmware/components/` |
 | 這塊板子要什麼 | `ports/hardware/<chip>/<board>/`（硬體）＋ `ports/project/<chip>/<board>/`（項目） |
 | 怎麼操作板子 | [tools/README.md](tools/README.md) |
-| **打開網頁工作臺（WebMaster）** | Windows：雙擊 `web_tools\WebMaster.bat`；macOS：雙擊 `web_tools/WebMaster.command`；Linux：`./web_tools/web.sh` → http://127.0.0.1:8010/ |
+| **打開網頁工作臺（WebMaster）** | Windows：雙擊 `web_tools\WebMaster.bat`；macOS：雙擊 `web_tools/WebMaster.command`；Linux：`./web_tools/web.sh` → http://127.0.0.1:8011/ |
 | 燒錄有三條路（NC4 OTA／server esptool／頁面燒錄） | 見 [web_tools/README.md](web_tools/README.md) 的「燒錄：三條路徑」 |
 | 環境缺咩、點裝 ESP-IDF | UI 左邊「環境」頁；或 `GET /api/env` |
 | 網頁工具的文件／API／全部程式 | [web_tools/README.md](web_tools/README.md)（**唯一入口**） |
@@ -144,8 +146,10 @@ esp_Net-Core/
   睇實際生效值：`python run.py --print-config` 或 UI「啟動」頁的**目前設定**卡。
 - 上面呢張表喺 UI 都有（**啟動** 頁會自動偵測你嘅平台並排前、其他平台變暗、卡片有位置徽章）。
 
-⚠️ `docs/03_notes/component-layout.md` 描述的是**目標架構**（hw/sys/sw/action/tasks/ui/schema 七區）。
-**目前實作只有 `sys/` 與 `app/` 兩區**，其餘仍在 `firmware/main/main.c` 裡。讀那份文件時請分清楚「終點」與「現況」。
+組件分區已經拆成 `sys/`、`sw/`、`tasks/`、`driver/`、`exdriver/`、`action/`、`bus/`、`ui/`；
+逐檔歸類見 [`docs/03_notes/file-placement.md`](docs/03_notes/file-placement.md) 與 `AGENTS.md` §3。
+`firmware/main/main.c` 仍然負責開機裝配、status 與連線 glue；`component-layout.md` 是早期目標稿，
+實際邊界以現有 code 為準。
 
 ---
 
@@ -232,12 +236,13 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
 
 ## 5. 現況
 
-**最新狀態（2026-12-18）**：全部數字／已定案架構／未做事項以
+**最新狀態（2026-12-22）**：全部數字／已定案架構／未做事項以
 [docs/00_pm/status.md](docs/00_pm/status.md) 為準（快照）；快取系統以
 [docs/03_notes/cache-files.md](docs/03_notes/cache-files.md) 為最終權威。
 
-- **平台**：主要驗證平台係 **CP-F（ESP32-S3）ModeTest**＋NC4 USB／WebMaster；另有
-  ESP32-P4-ETH／C3 port。IDF **v6.1.1** 三環境統一；OTA＝factory reset（換版抹 `/data`）。
+- **平台**：主要驗證平台係 **ESP32-S3-Matrix**（pixel／NCE）＋ **ESP32-S3-Control-Panel-F**
+  （LVGL／ESP-NOW UI）＋ NC4 USB／WebMaster；另有 P4-ETH／C3 port，各板實測程度見 status。
+  IDF **v6.1.1** 三環境統一；OTA＝factory reset（換版抹 `/data`）。
 - **NC4／網絡**：USB composite（MSC＋CDC）、解碼器／通道框架／OTA／記憶體原語、UI（LVGL
   Studio＋真 LVGL wasm）、TFT／pixel 管線已落地；詳細現況與量測見 status。
 - **Component 收斂（2026-12-18）**：cache 子系統收成 `sys/cache`（NCRED 檔層＋狀態表＋字典）；
@@ -250,10 +255,25 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
   （4 位 hex，例：`layout_0001.ncst`；舊未補零名 boot 清走）、
   NCLAYOUT ver 5、same-mode_id 覆寫唔再累積）。`store.ncst` 權威 DB／pinned；`sys/cache` 的
   `nc_cache_tbl` registry／diagnostics（7 slots）；NCMANIF CRC／validate／reconcile；cache 檔自動入索引（SET／DEL）；
-  cfg snapshot ver 2、UI NCRED ver 2；host 46 支（權威＝`tools/hosttest/run_all.sh`）。
+  cfg snapshot ver 2、UI NCRED ver 2；host 47 支（權威＝`tools/hosttest/run_all.sh`）。
   WebMaster 快取頁＋`/api/cache*` 配套工具；最終 build／上板數字見 status §7.780–§7.784
   （layout 檔名 4 位 hex 補正見 §7.781；機器檔檢視器見 §7.782；cache close-out 見 §7.783）；
-  快取階段已收尾；下一階段 state producer／控制範圍方向見 `docs/00_pm/state-ownership-plan.md`（草案）。
+快取階段已收尾；下一階段 state producer／控制範圍方向見 `docs/00_pm/state-ownership-plan.md`（草案）。
+
+## 6. v0.1.0 已知限制
+
+v0.1.0 係 **developer preview**；完整 release 內容／升級提醒見 [`CHANGELOG.md`](CHANGELOG.md)。
+以下係最影響使用者嘅限制：
+
+- **雙 decoder 並行下的 handler shared static**：S3 Mini-Nano／N16R8、P4 ETH／NANO／WIFI6-DB
+  有 `decode1` route；兩個 decoder 同時處理重疊 command 時，部分 handler 會共用 mutable static。
+  呢個係已接受 known limitation，詳情同 workaround 見
+  [`docs/03_notes/dual-decoder-reentrancy.md`](docs/03_notes/dual-decoder-reentrancy.md)。
+- **安全**：network link 冇認證／TLS；OTA 冇簽章、冇 rollback；換 image 會 factory reset `/data`。
+  只可以喺可信 lab 用，**唔好放上網**。
+- **可靠性**：TLSF heap corruption／`rst=4` 仍有 OPEN 個案；熱上載 12 檔會 timeout／panic，
+  example 用「清 `.nce` → reboot → 上載 → reboot」避開。
+- **0xF06B SHOWFRAME**：非 default px 數（約 313–315 px 配長 mode name）有回覆長度邊界隱患。
 
 **歷史基準（唔係現況）**：ESP32-P4 乙太網早期量測（2026-11）純 TCP 7.4／7.1 MB/s；
 NC4 over TCP PUSH 收斂模式 **6.0–6.4 MB/s**（1K/4K/8K 差距 <3%），跨核 hub 交換 2.0 µs/次、

@@ -10,7 +10,7 @@
   - Windows：雙擊 `web_tools\WebMaster.bat`（或 `.\web_tools\web.ps1`）
   - macOS：雙擊 `web_tools/WebMaster.command`（或 `./web_tools/web.sh`）
   - Linux：`./web_tools/web.sh`
-  - → http://127.0.0.1:8010/ ；文件：[web_tools/README.md](../web_tools/README.md)
+  - → http://127.0.0.1:8011/ ；文件：[web_tools/README.md](../web_tools/README.md)
 - 建置／燒錄／看板：`python3 make.py`（見 `make.py --help`）
 - 對設備說話：`tools/nc4.py --port …`
 - 量測：`tools/bench/`；主機端測試：`tools/hosttest/`
@@ -164,7 +164,7 @@ python3 tools/sync_hardware_presets.py           # 重寫 project/data/config/ha
 | `matrix.py --port … stats\|effect\|dither\|color\|gain\|fps\|zone\|zmask` | ✅ | **8×8 WS2812 矩陣**（`0xF060`）：切效果（第一區／呼吸／波浪／單色／色階）、抖動開關、每區 rate+phase、看實測 fps／late／tx_us。見 [rgb-matrix-dither](../docs/03_notes/rgb-matrix-dither.md) |
 | `pipeline_stats.py --via http://127.0.0.1:8011 [--reset] [--burn 3] [--json]` | ✅ | 讀三任務分段計時（0xF071）：effect／pair／apply／white／commit／latency／render；可 reset 或跑 N 秒 effect 極限 burn。見 [show-pipeline.md](../docs/00_pm/show-pipeline.md) |
 | `show_verify.py --via http://127.0.0.1:8011 [--white 80] [--json]` | ✅ | 讀 `0xF06B` live frame（64 px ×4 B hex），驗每顆 R/G/B/W ≥ 80% 白 floor（預設 204），印 min/max 與前 8 顆；`--json` 回原始資料。見 [show-pipeline.md](../docs/00_pm/show-pipeline.md) |
-| `show_upload.py --via http://127.0.0.1:8011 [--check] [--reboot]` | ✅ | **Show 的 `/pixel` 四層內容**：先在本機驗 effects／map／modes／registry（JSON、`end_Time` 嚴格遞增、mode 引用的 group／effect 名存在、`white` 0..100），再逐檔 PUT `/api/file?path=/pixel/...`（只 5 個檔，不覆蓋其他檔）；`--check` 只檢查、`--base` 改目標目錄、`--reboot` 重開載入。內容見 [data/pixel/README.md](../ports/project/S3/ESP32-S3-Matrix-Show/data/pixel/README.md) |
+| `show_upload.py --via http://127.0.0.1:8011 [--check] [--reboot]` | ✅ | **Show 的 `/pixel` 四層內容**：先在本機驗 effects／map／modes／registry（JSON、`end_Time` 嚴格遞增、mode 引用的 group／effect 名存在、`white` 0..100），再逐檔 PUT `/api/file?path=/pixel/...`（只 5 個檔，不覆蓋其他檔）；`--check` 只檢查、`--base` 改目標目錄、`--reboot` 重開載入。內容見 [example/matrix-dvd8/pixel/README.md](../example/matrix-dvd8/pixel/README.md) |
 | `pipe_bench.py --via http://127.0.0.1:8011 --px 9600 --mode wwww\|rgb\|w` | ✅ | **9,600 值全流程**（`0xF069`）：gen／pair range／pair table／pair random／conv／full；量出 1 值/px 13.5 ms（67.7%）、3 值/px 24.2 ms（120.8%）。見 [effect-perf §10](../docs/00_pm/effect-perf.md#L315) |
 | `psram_bench.py --via http://127.0.0.1:8011 --size-kb 64,256,512,1024` | ✅ | **PSRAM 純搬運量測**（`0xF067`，EffectPerf 映像）：internal／PSRAM 的 memset／read／memcpy、cold read／writeback、internal↔PSRAM 混合、1/4/16/64 KB chunk 讀。見 [effect-perf §9](../docs/00_pm/effect-perf.md#L268) |
 | `effect_bench.py --via http://127.0.0.1:8011 --px 64,960,9600` | ✅ | **純效果管線量測**（`0xF065`，EffectPerf 映像）：program 逐值／逐幀、8／12-bit 配對、12→8 捨入／抖動、internal／PSRAM／混合、分塊、多 job。`--via` 經 WebMaster（UI 同一條 CDC）或 `--port` 直接開。見 [effect-perf](../docs/00_pm/effect-perf.md) |
@@ -193,12 +193,11 @@ P4 預設 **DHCP**（舊版寫死的 `10.10.1.50/16` 已移除）；量測前先
 用 `cc` 直接把同一個 `.c` 編進來跑，驗證純邏輯，不用燒板子：
 
 ```bash
-bash tools/hosttest/run_all.sh     # 一次跑全部（31 支；每支印 OK / FAIL）
+bash tools/hosttest/run_all.sh     # 一次跑全部（47 支；每支印 OK / FAIL；權威清單＝script 的 TESTS）
 tools/hosttest/hub_test/run.sh     # nc_hub.c：格子交換 / 自動歸還
 tools/hosttest/plan_test/run.sh    # nc_plan.c：宣告 / commit / 重名
 tools/hosttest/mod_test/run.sh      # nc_mod.c：載入 / 選 / 兩幀釋放 / trap / 超支 / 掃描→合併→載入
-tools/hosttest/pluginTask_test/run.sh   # 插件工具 × .nct：kind=TASK 傳到 backend、step/frame、close
-tools/hosttest/pluginEffect_test/run.sh # 插件工具 × .nce：kind=EFFECT、3 次超支→bad、status、framebuffer
+tools/hosttest/pluginUnified_test/run.sh # 插件工具（.nct／.nce 共用）：kind、step／frame、超支、close、status
 tools/hosttest/nce_test/run.sh          # .nce 值流信箱：雙緩衝 / seq / 截短 / 0-255→12-bit
 tools/hosttest/ncd_test/run.sh     # `.nct` / `.nce` manifest：解碼 / 範圍 / 指令表
 tools/hosttest/ncm_test/run.sh     # ncm.py：pack / dump / 副檔名 / magic / manifest / crc（格式標準）

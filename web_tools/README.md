@@ -40,7 +40,7 @@ web_tools/
    │  └─ js/               24 個模組（見下面「前端結構」，零 build step）
 ├─ wasm/                  ← 真 LVGL 模擬器 source（sim_main.c／CMakeLists.txt／shell.html）＋重建 README
 │  └─ wb/                 ← 本機 wasm build 沙盒（emsdk／lv_web／log；gitignored、~2.4 GB；只為重建）
-├─ tests/               pytest（404 passed ＋ 2 skipped；見下面「測試」）
+├─ tests/               pytest（425 個：424 passed ＋ 1 skipped；見下面「測試」）
    ├─ requirements.txt     執行期依賴
    └─ .simfs/  .venv/      ← 生成物（gitignore）
 ```
@@ -53,7 +53,7 @@ web_tools/
 
 所有「數字／開關」集中喺 **`web_tools/settings.json`**（同啟動器同層），
 唔再散落喺 shell、PowerShell、Python 三處各有各預設（以前改咗設定但仍然報
-8010 被佔用，就係咁嚟）。
+8011 被佔用，就係咁嚟）。
 
 **可以只寫你想改的 key**——其餘自動落返程式的預設池（深層合併）：
 
@@ -62,7 +62,7 @@ web_tools/
 {
   "server": {
     "host": "127.0.0.1",
-    "port": 8010,          // HTTP port
+    "port": 8011,          // HTTP port
     "auto_port": true,     // ★ port 被佔用 → 自動揀下一個（唔會卡住啟動）
     "auto_port_scan": 20,  //   最多試幾個
     "open_browser": true,  //   啟動後開瀏覽器
@@ -106,7 +106,7 @@ web_tools/
 | 重設成預設 | `python run.py --write-config --force` |
 
 **壞值要大聲**：打錯 key 名／型別錯／port 超出範圍 → 直接報錯並指出係邊個 key 同邊個檔
-（`server.port` 收到 `"8010"` 會即刻講，唔會靜靜用 8010）。未知的 key 只警告
+（`server.port` 收到 `"8011"` 會即刻講，唔會靜靜用 8011）。未知的 key 只警告
 （一路容忍 `_comment` 之類）。環境變數 `ESPWM_PORT`／`ESPWM_HOST`／
 `ESPWM_AUTOCONNECT`／`ESPWM_LOG_LEVEL` 亦可以覆寫。
 
@@ -130,7 +130,7 @@ web_tools/
 
 ```bash
 # 由 repo 根跑（macOS／Linux）
-./web_tools/web.sh                 # 自動建 venv＋裝 deps＋開瀏覽器（預設 port 8010）
+./web_tools/web.sh                 # 自動建 venv＋裝 deps＋開瀏覽器（預設 port 8011）
 ./web_tools/web.sh --sim           # 用模擬裝置，唔使板
 ./web_tools/web.sh --serial /dev/cu.usbmodemXXXX --port 8011
 ```
@@ -154,7 +154,7 @@ python run.py --serial COM13 --port 8011 --open
 python run.py --print-config        # 睇實際設定（唔會起 server）
 ```
 
-瀏覽器開 `http://127.0.0.1:8010/`（或者 `--print-config` 見到的那個 port）。
+瀏覽器開 `http://127.0.0.1:8011/`（或者 `--print-config` 見到的那個 port）。
 
 ## 真板優先（唔會偷偷開模擬）
 
@@ -407,21 +407,21 @@ API：`GET /api/container?path=/tasks/xxx.nct`（server-side 讀 FAT，唔會把
 
 ```bash
 # 看最近 100 行（同一份 ring：line／frame／activity）
-curl -s 'http://127.0.0.1:8010/api/log/tail?n=100'
+curl -s 'http://127.0.0.1:8011/api/log/tail?n=100'
 
 # AI 讀狀態（活動面板會見到 [ai] GET /api/status）
-curl -s -H 'X-Actor: ai' 'http://127.0.0.1:8010/api/status?keys=sys'
+curl -s -H 'X-Actor: ai' 'http://127.0.0.1:8011/api/status?keys=sys'
 
 # AI 改檔（server 會自動 confirm；活動面板見到 [ai] PUT /api/file）
 curl -s -X PUT -H 'X-Actor: ai' --data-binary @config.json \
-  'http://127.0.0.1:8010/api/file?path=/config/config.json'
+  'http://127.0.0.1:8011/api/file?path=/config/config.json'
 
 # AI 留一句話（純活動記錄）
 curl -s -X POST -H 'X-Actor: ai' -H 'Content-Type: application/json' \
-  -d '{"text":"檢查 /config/system.json"}' 'http://127.0.0.1:8010/api/log/note'
+  -d '{"text":"檢查 /config/system.json"}' 'http://127.0.0.1:8011/api/log/note'
 
 # AI 能力清單
-curl -s 'http://127.0.0.1:8010/api/ai'
+curl -s 'http://127.0.0.1:8011/api/ai'
 ```
 
 - 讀取只會回最近 ring（預設 4,000 個事件）；`since=<seq>` 可以增量拿。
@@ -439,9 +439,9 @@ curl -s 'http://127.0.0.1:8010/api/ai'
 ### Deep link
 
 ```
-http://127.0.0.1:8010/#launch                                   # 啟動腳本頁（入門頁）
-http://127.0.0.1:8010/?file=/config/system.json#ide             # IDE 直接開檔
-http://127.0.0.1:8010/?panel=activity#ide                       # 預設顯示活動分頁
+http://127.0.0.1:8011/#launch                                   # 啟動腳本頁（入門頁）
+http://127.0.0.1:8011/?file=/config/system.json#ide             # IDE 直接開檔
+http://127.0.0.1:8011/?panel=activity#ide                       # 預設顯示活動分頁
 ```
 
 `#launch` 啟動頁；`#ide` 開 IDE；`file=` 自動開檔；`panel=activity` 預設顯示活動分頁。
@@ -600,8 +600,8 @@ curl -s http://127.0.0.1:8011/api/flash/request
 6. 寫入需要裝置擁有 FAT；如果 `storage.mode=usb`，先按 **接管 FAT**
    （`0x1103 {"System":{"file_mode":1}}`）。
 
-協議細節見 [`docs/03_notes/file-transfer.md`](../../docs/03_notes/file-transfer.md)；
-上板驗收見 [`docs/02_guides/esp-webmaster-test.md`](../../docs/02_guides/esp-webmaster-test.md)。
+協議細節見 [`docs/03_notes/file-transfer.md`](../docs/03_notes/file-transfer.md)；
+上板驗收見 [`docs/02_guides/esp-webmaster-test.md`](../docs/02_guides/esp-webmaster-test.md)。
 
 ## 快取字典（NCDICT v1；`#cache`）
 
@@ -881,7 +881,8 @@ cd webmaster
 python -m pytest -q
 ```
 
-**406 個測試**（404 passed ＋ 2 skipped；Windows 無管理員權限時 symlink 測試會 skip）：
+**425 個測試**（macOS 2026-12-22：424 passed ＋ 1 skipped；Windows 無管理員權限時
+多個 symlink 測試可能 skip）：
 NC4 codec／分幀、模擬裝置檔案協議、OTA、REST/WS、drive API、
 共享 log／activity／AI actor、esptool 命令組裝、firmware ↔ UI 指令碼契約、C 語法 parse、
 **容器解析**（`.nct` header／manifest／CRC）、**啟動腳本**（分類／平台／防穿越）、

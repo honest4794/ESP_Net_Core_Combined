@@ -21,11 +21,11 @@
 ## 1. 開啟
 
 ```bash
-./web_tools/web.sh                  # 跟 settings.json（預設 8010／8011）
+./web_tools/web.sh                  # 跟 settings.json（預設 8011／8011）
 # 或者：cd web_tools/webmaster && python3 launch.py --sim   （冇板都可以試）
 ```
 
-- WebMaster 左邊 rail 按「LVGL」，或者直接開 `http://127.0.0.1:8010/#lvgl`。
+- WebMaster 左邊 rail 按「LVGL」，或者直接開 `http://127.0.0.1:8011/#lvgl`。
 - 舊網址 `/lvgl` 仍然可用：server 會 **307 轉去 `/#lvgl`**（唔會再有第二份 HTML）。
 
 ### 網址就係「我們現在做邊個項目」

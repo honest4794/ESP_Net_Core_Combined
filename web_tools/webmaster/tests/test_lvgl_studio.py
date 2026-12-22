@@ -586,7 +586,12 @@ def test_renderdock_simulator_flow_wiring():
     esp_c = (repo / "firmware" / "main" / "nc4_espnow.c").read_text(encoding="utf-8")
     main_c = (repo / "firmware" / "main" / "main.c").read_text(encoding="utf-8")
     ui_spec_c = (repo / "firmware" / "components" / "tasks" / "lvgl_task" / "nc_ui_spec.c").read_text(encoding="utf-8")
-    sdk = (repo / "ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults").read_text()
+    # 2026-12-22 大掃除：SPIRAM_MALLOC_ALWAYSINTERNAL=0 已由 project 搬入
+    # hardware/sdkconfig.defaults（board.py check 0 errors）；sdkconfig 生效
+    # 係 project → hardware 疊加，所以兩份一齊睇。
+    sdk_proj = (repo / "ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults").read_text()
+    sdk_hw = (repo / "ports/hardware/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults").read_text()
+    sdk = sdk_proj + "\n" + sdk_hw
     for text in ("nc4_espnow_scan", "nc4_espnow_bind", "nc4_espnow_unbind",
                  "now_bound_add", "now_bound_remove", "0x100D", "0x1016"):
         assert text in esp_c, f"ESP-NOW core missing {text}"
@@ -990,10 +995,12 @@ def test_task_json_watchdog_field_overrides_loop_default():
     assert '"watchdog": true' in tj
 
     # Every task entry in every project tasks.json now carries the bool, default false
-    # (except the two CP core flags explicitly true).
+    # (except the two CP core flags explicitly true). 14 default projects after the
+    # 2026-12-22 cleanup; assert the current set so deleting presets can't silently
+    # shrink what this contract covers.
     import json as _json
     files = list((repo / "ports" / "project").glob("*/*/data/config/tasks.json"))
-    assert len(files) >= 20
+    assert len(files) == 14
     n_false = 0
     for fp in files:
         d = _json.loads(fp.read_text(encoding="utf-8"))

@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | 板 | **ESP32-S3-Matrix**：64 顆 WS2812B 串成一條鏈，資料腳 **GPIO14**（8×8、row-major `y*8+x`） |
-| 映像 | 2026-12-22 起：default `ESP32-S3-Matrix` project 嘅 **release**（`fw=398b34b4-dirty`／app `2307712f`，1,054,032 B）或 **tests**（app `ddcbe5c2`，1,081,712 B）；idf v6.1.1。NCE／NCM／WAMR 已入 release，`--tests` 只多 0xF0xx 測試指令 |
+| 映像 | `v0.1.0` tag 起：default `ESP32-S3-Matrix` project 嘅 **release**（1,054,032 B）或 **tests** build；idf v6.1.1。實際 `fw`／SHA-256 見 GitHub Release；NCE／NCM／WAMR 已入 release，`--tests` 只多 0xF0xx 測試指令 |
 | mode | `dvd8`（id 72）、`mapping: matrix`、`registry.list = ["dvd8"]` |
 | 效果 | NCE `dvd_effects`（abi 2、wasm、1964 B；sha256 `0ba3f306…d60ce7f2`） |
 

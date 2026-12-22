@@ -92,12 +92,10 @@ endif()
 #   · 測試「指令」（0xF0xx 量測）→ components/action/test_action（名字帶 test_）；
 #   · 效能任務（bench_a/b/c、tcp_sink/src）2026-11-19 已刪 —— 量測改用 0xF0xx
 #     指令＋nc_net_raw（rawbench）；
-#   · 宿主能力（ncm loader／WAMR）→ components/sys/ncm（自己喺 CMakeLists gate tests）。
+#   · 宿主能力（ncm loader／WAMR）2026-12-22 起已係 S3 production 的一部分，唔再屬 tests。
 option(NC_ENABLE_TESTS "測試元件（components/<層>/test_*）" OFF)
-# WAMR Kconfig 只喺 tests（sw/plugin＋sys/ncm）先存在；相關 defaults 亦只
-# 喺 tests 追加，release configure 唔會再出「unknown kconfig symbol」。
-# 2026-12-22：NCM／WAMR 係基礎能力 → S3 全部 build（無論 tests／release）都讀 WAMR 預設；
-# 非 S3 只用 stub，所以唔加入（WAMR Kconfig 唔存在）。
+# 2026-12-22：NCM／WAMR 係基礎能力 → S3 全部 build（無論 tests／release）都讀
+# sdkconfig.tests.defaults（檔名 legacy）；非 S3 只用 stub，唔加入（WAMR Kconfig 唔存在）。
 if((NC_ENABLE_TESTS OR IDF_TARGET STREQUAL "esp32s3") AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tests.defaults")
 endif()
@@ -125,9 +123,6 @@ if(NC_ENABLE_TESTS)
     message(STATUS "測試 ID：${_nc_ids}（0 = 公共）")
 endif()
 option(NC_STACK_ANALYSIS "產生 .su/.ci（給 tools/stack_depth.py 算最壞棧深）" OFF)
-
-# 外部任務宿主（plugin＋ncm）＝測試能力，唔再有獨立開關。
-# 2026-11-28 用家定案：模組系統只作測試／開發用，release 映像完全冇（亦唔 fetch WAMR）。
 
 # 正式組件（永遠編譯）
 set(_nc_extra_dirs

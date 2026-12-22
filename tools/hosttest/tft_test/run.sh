@@ -10,7 +10,8 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 OUT="${TMPDIR:-/tmp}/tft_test_build"
 TFT="$OUT/tft"
 CACHE_DIR="$OUT/cache"
-CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
+# 用 repo 內已追蹤的 cJSON（1.7.19）；fresh clone 唔需要先 fetch managed_components。
+CJSON="$ROOT/web_tools/wasm"
 rm -rf "$OUT"
 mkdir -p "$OUT" "$TFT" "$CACHE_DIR"
 

@@ -4,10 +4,10 @@ dependencies:
   # C3／C6／H2 沒有 OTG，component 本身編不過（tusb_mcu.h #error），
   # 所以要在這裡就擋掉 —— 只靠 main.c 的 #if 不足以讓它不進依賴圖。
   espressif/esp_tinyusb:
-    version: ^3.0.0
+    version: "3.0.1"      # pin：release 的可重現建置
     rules:
       - if: "target in [esp32s3, esp32s2, esp32p4]"
-  espressif/cjson: '*'
+  espressif/cjson: "1.7.19~2"   # pin；tools/hosttest 用同一版本（web_tools/wasm）
 
   # ── P4：Wi-Fi 由外掛協處理器提供（ESP-Hosted）────────────────────────
   # P4 冇 radio，板上另有一顆 ESP32-C6／C5（或其他型號）做 Wi-Fi/BLE。

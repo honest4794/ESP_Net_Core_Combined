@@ -55,6 +55,15 @@ def _date_of(title: str) -> str:
     return m.group(1) if m else "—"
 
 
+def _size_kb(path: Path) -> int:
+    """檔案大小（KB），以正規化後的內容計。
+
+    `st_size` 會跟 checkout 的換行（LF／CRLF）變，令同一個 commit 在 macOS
+    同 Windows 得出唔同索引；所以用 read_text() 正規化換行後再計 UTF-8 bytes。
+    """
+    return len(path.read_text(encoding="utf-8").encode("utf-8")) // 1024
+
+
 def _anchor_seq(sections):
     """sections: [(n, heading)] → [anchor]（重號第二個以上加 -2/-3）。"""
     occ: dict[int, int] = {}
@@ -132,7 +141,7 @@ def build_index_text(pages) -> str:
         dates = [d for d in (_date_of(g[2]) for g in got) if d != "—"]
         span = f"§7.{min(ns)}–§7.{max(ns)}"
         dates_s = f"{dates[0]} – {dates[-1]}" if dates else "—"
-        size_kb = p.stat().st_size // 1024
+        size_kb = _size_kb(p)
         L.append(f"| [{p.name}](status/{p.name}) | {span} | {dates_s} | {len(ns)} | {size_kb} KB |")
     L.append("")
     L.append("## 全 § 目錄")
@@ -236,10 +245,10 @@ def do_split():
         p = page_path(pno)
         p.write_text("\n".join(head) + "\n".join(body) + "\n".join(tail), encoding="utf-8")
         page_files.append(p)
-        print(f"wrote {p.name}  §7.{n0}–§7.{n1}  {len(g)} 節  {p.stat().st_size // 1024} KB")
+        print(f"wrote {p.name}  §7.{n0}–§7.{n1}  {len(g)} 節  {_size_kb(p)} KB")
 
     rc = write_index()
-    print(f"overview.md { (OUT / 'overview.md').stat().st_size // 1024 } KB；索引 {INDEX.stat().st_size // 1024} KB")
+    print(f"overview.md { _size_kb(OUT / 'overview.md') } KB；索引 {_size_kb(INDEX)} KB")
     return rc
 
 

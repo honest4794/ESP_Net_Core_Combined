@@ -5,7 +5,9 @@
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 OUT="${TMPDIR:-/tmp}/cfgstruct_test_build"
-CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
+# 用 repo 內已追蹤的 cJSON（1.7.19，同 managed_components 版本一致）；
+# fresh clone 未 fetch ESP-IDF component 都可以跑 host tests。
+CJSON="$ROOT/web_tools/wasm"
 mkdir -p "$OUT"
 
 # cJSON 是第三方程式碼：用 -w 關掉它的警告（我們自己的檔案仍然 -Werror）。

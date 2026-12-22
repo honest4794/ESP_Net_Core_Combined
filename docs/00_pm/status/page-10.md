@@ -1,7 +1,7 @@
-# status · 第 10 頁 / 共 10 頁（§7.901–§7.917）
+# status · 第 10 頁 / 共 10 頁（§7.901–§7.923）
 
 > **分頁**：[← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →
-> **日期**：2026-12-22 – 2026-12-22　｜　**節數**：17　｜　每頁 100 個 §；原封由 `status.md` 切出。
+> **日期**：2026-12-22 – 2026-12-22　｜　**節數**：23　｜　每頁 100 個 §；原封由 `status.md` 切出。
 
 ---
 <a id="7-901"></a>
@@ -689,6 +689,45 @@
   由「`--tests` 先有 NCE」改「2026-12-22 起 release 都有」；plugin/sdkconfig 註解更新。
 - 未做：`CONFIG_NETCORE_PIXEL` 未開到全部板（CP-F／SuperMini／N16R8 等）；AOT 未定仍唔包；
   `schedule_task` 所有 default 預設 -1（要用就改 level＋rebuild）；未 push。
+
+<a id="7-922"></a>
+
+### 7.922 2026-12-22（v0.1.0 release prep：fresh-clone host tests、status gate、script mode、入口文件）
+
+- 用家：想合 main 再發第一個版本；先做快手 release blockers（未 merge／未 tag／未 push／未上板）。
+- **fresh clone host tests**：4 支 cJSON test（cfgstruct／panel／tft／portgen）改由已追蹤的
+  `web_tools/wasm/cJSON.c/h`（同 managed cJSON 1.7.19 同 hash）編譯，fresh clone 不用 IDF；
+  `firmware/main/idf_component.yml` pin cjson `1.7.19~2`／esp_tinyusb `3.0.1`，
+  plugin pin WAMR `2.4.0~1`；舊「WAMR 只喺 tests」註解更正。
+- **status gate**：`status_pages.py` 的 KB 用正規化 LF bytes（唔再跟 checkout 換行）；
+  `status.md` 索引重建；page-10 頁頭改 22 節；`check` OK。
+- **WebMaster**：2 個 stale tests 更新（CP-F `SPIRAM_MALLOC_ALWAYSINTERNAL=0` 已移去
+  hardware sdkconfig，test 要 project＋hardware 一齊讀；tasks.json 大掃除後 14 個 default）；
+  pytest 424 passed、1 skipped。
+- **scripts**：30 個 `.sh`／`.command` 由 100644 → 100755。
+- **docs**：README 元件樹／現況（Matrix＋Control-Panel-F、47 tests、24 JS、8011）、
+  build_and_flash v6.1.1／三 target／WAMR、tools README 47 tests、WebMaster README 425 tests；
+  修 entry docs 3 條壞 link。
+- **CI**：workflow 草稿準備好，但 GitHub OAuth 憑證無 `workflow` scope，推送 `.github/workflows/ci.yml` 被拒；為咗出 v0.1.0，今次 release cut 唔包含 CI workflow，之後用有 scope 嘅憑證加返。
+- 驗證：`status_pages check` OK；`bash tools/hosttest/run_all.sh` 47/47；
+  pytest 424 passed／1 skipped；`make.py build ESP32-S3-Matrix --fresh` 成功，
+  1,054,032 B（`0x101550`、分區剩 33%）。
+- **未修（下一 task，不可當 finished）**：跨 decoder handler 共用 static 的 S3／P4 race
+  （2 個 S3 default：Mini-Nano／N16R8；3 個 P4 default 有 decode1 route）；另有未根治
+  TLSF heap／`rst=4`。v0.1.0 只可作 developer preview。
+
+<a id="7-923"></a>
+
+### 7.923 2026-12-22（用家定案：雙 decoder shared-static 列 v0.1.0 known limitation；先發第一版）
+
+- 用家定案：兩核獨立、唯一接口係緩衝／queue、核心之間唔可以直接溝通係硬規則，高於一切；
+  雙 decoder 同時用嘅機會好低、NC4 指令密度低、兩邊同時撞同一 command 機會極低；
+  v0.1.0 唔加全域 cross-core lock，先留文件提示，再發第一個版本。
+- 文件：新增 `docs/03_notes/dual-decoder-reentrancy.md`（觸發條件、受影響 default、
+  workaround、新 handler 規則、日後 per-decoder context／queue 方向）；
+  `CHANGELOG.md`、README §6、AGENTS header 都有明示；唔當成一般路徑／v0.1.0 blocker。
+- Release：先做 release 快修，再由 `v0.1.0` tag clean build Matrix release；
+  SHA-256／`fw`／`app` 喺 GitHub Release。
 
 ---
 

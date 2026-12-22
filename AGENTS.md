@@ -18,7 +18,9 @@
 > - Matrix default project 而家 build 到 pixel＋NCE（`CONFIG_NETCORE_CONTENT` default y；hardware 加返
 >   stack/PSRAM 設定、`system.json` msc 0）。新 image：release 1,054,032 B／tests 1,081,712 B。
 > - 大掃除：`ports/project` 14 default；`modules/lab` 一次性 lab 已刪；`status` 分頁；`example` 完整範例。
-> 細節 §7.916–§7.921；方向 §0.7。
+> 細節 §7.916–§7.923；方向 §0.7。
+> - **v0.1.0 已知限制**：雙 decoder 並行下部分 handler 共用 function-static；
+>   已接受為 known limitation（非一般單 decoder 路徑），見 `docs/03_notes/dual-decoder-reentrancy.md`。
 
 ---
 

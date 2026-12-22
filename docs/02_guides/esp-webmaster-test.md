@@ -190,25 +190,25 @@ COM13）；JTAG 孔（COM21）只係 console。
 API 自檢：
 
 ```bash
-curl -s http://127.0.0.1:8010/api/scripts | python -m json.tool | head -30
-curl -s 'http://127.0.0.1:8010/api/scripts/one?rel=web_tools/web.sh' | python -m json.tool | head -10
+curl -s http://127.0.0.1:8011/api/scripts | python -m json.tool | head -30
+curl -s 'http://127.0.0.1:8011/api/scripts/one?rel=web_tools/web.sh' | python -m json.tool | head -10
 # 防穿越：以下應該全部 404
-curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:8010/api/scripts/one?rel=../web.sh'
+curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:8011/api/scripts/one?rel=../web.sh'
 ```
 
 IDE 格式化自檢（server 側）：
 
 ```bash
-curl -s -X POST http://127.0.0.1:8010/api/format -H 'Content-Type: application/json' \
+curl -s -X POST http://127.0.0.1:8011/api/format -H 'Content-Type: application/json' \
   -d '{"path":"/config/x.json","text":"{\"a\":1}"}'
 # → {"ok":true,"data":{"text":"{\n  \"a\": 1\n}\n", ...}}
 
 # 最內層一行過（多個 scalar 成員會擠同一行、scalar array 冇空格）
-curl -s -X POST http://127.0.0.1:8010/api/format -H 'Content-Type: application/json' \
+curl -s -X POST http://127.0.0.1:8011/api/format -H 'Content-Type: application/json' \
   -d '{"path":"/config/tasks.json","text":"{\"tasks\":[{\"name\":\"display\",\"level\":4,\"affinity\":[0,1],\"prio\":5}]}"}'
 # → ... "{\n  \"tasks\": [\n    {\n      \"name\": \"display\",\"level\": 4,\"affinity\": [0,1],\"prio\": 5\n    }\n  ]\n}\n"
 
-curl -s -X POST http://127.0.0.1:8010/api/format -H 'Content-Type: application/json' \
+curl -s -X POST http://127.0.0.1:8011/api/format -H 'Content-Type: application/json' \
   -d '{"path":"/config/x.json","text":"{\"a\":}"}'
 # → {"ok":false,"detail":{"msg":"Expecting value","line":1,"col":6}}（唔會有 text）
 ```

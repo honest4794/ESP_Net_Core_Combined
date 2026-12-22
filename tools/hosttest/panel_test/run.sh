@@ -4,7 +4,8 @@
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 OUT="${TMPDIR:-/tmp}/panel_test_build"
-CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
+# 用 repo 內已追蹤的 cJSON（1.7.19）；fresh clone 唔需要先 fetch managed_components。
+CJSON="$ROOT/web_tools/wasm"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 

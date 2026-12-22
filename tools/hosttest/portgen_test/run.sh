@@ -60,7 +60,8 @@ echo "  project driver.json 鏡像：canonical＋同步（逐 bytes）"
 
 if command -v cc >/dev/null 2>&1; then
     echo "  generated C 編譯（-Werror，不 link IDF）"
-    CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"
+    # 用 repo 內已追蹤的 cJSON（1.7.19）；fresh clone 唔需要先 fetch managed_components。
+    CJSON="$ROOT/web_tools/wasm"
     for sub in p4eth s3n16 s3mx c3; do
         cc -std=c11 -Wall -Wextra -Werror -c "$OUT/$sub/nc_port.c" \
            -I"$ROOT/tools/hosttest/cfgstruct_test/include" \

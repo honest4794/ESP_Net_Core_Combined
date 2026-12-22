@@ -7,7 +7,7 @@
 優先次序：**命令列 > settings.local.json > settings.json > 程式內建預設池**
 （settings.json 可以只寫想改的 key，其餘落返預設）。
 
-    python run.py                        # 跟設定檔（預設 8010、開瀏覽器）
+    python run.py                        # 跟設定檔（本 repo 8011、開瀏覽器）
     python run.py --sim                  # 模擬裝置（唔使板）
     python run.py --serial COM13         # 直接連 CDC（P4 OTG / S3 USB）
     python run.py --port 8011            # 換 port（永遠贏設定檔）
@@ -41,7 +41,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description="ESP WebMaster（設定檔：web_tools/settings.json / settings.local.json）")
     ap.add_argument("--host", default=None, help="綁定位址（預設跟設定檔 127.0.0.1）")
     ap.add_argument("--port", type=int, default=None,
-                    help="HTTP port（預設跟設定檔 8010）")
+                    help="HTTP port（預設跟設定檔；本 repo 為 8011）")
     ap.add_argument("--serial", default=None, metavar="COMx",
                     help="啟動即連線的序列埠（覆寫 device.autoconnect）")
     ap.add_argument("--sim", action="store_true", help="用模擬裝置（虛擬 FAT）")
