@@ -27109,3 +27109,39 @@ records CRC。原本 §7.781 嘅限制不變。
 - 目前 1 塊 PCA @400k：sync 已 50 fps、render_task 只 blocked 7.4%；可保持
   sync。若要多 PCA＋慢速 bus 或要 render_task 同 I2C 重疊，再做
   async／獨立 I2C worker（PCA backend 加 double buffer）。
+
+### 7.899 2026-12-22（I2C ISR core／中斷敏感任務盤點＋core0 stress）
+
+- **I2C ISR 位置**：`i2c_boot()` 喺 B05 main task（core0，`CONFIG_ESP_MAIN_TASK_AFFINITY=0x0`）
+  叫 `i2c_new_master_bus()`；`esp_intr_alloc_intrstatus()` 用 current core →
+  **I2C ISR 喺 core0**。`intr_priority=0` → IDF 自動揀 default（1–3）；未自定。
+  `CONFIG_I2C_ISR_IRAM_SAFE` off；ISR 短、FIFO 中斷推進，唔會 mask 全局 interrupt。
+- **現時 Matrix-LED-Textkit 任務分佈**（tasks.json＋source；`status rt` API 只有
+  n／prio／hwm，core 由以下來源確認）：
+  - core0：`esp_timer`(22)、`decode0`(8, watchdog)、`trigger_task`(6)、`effect`(5)、
+    `cdc.rx`(7)、`TinyUSB`(5)、`msc_async_io`(5)、`nc_log`(2)、`main`(1)、IDLE0；
+    **I2C ISR 亦喺 core0**。
+  - core1：`push`/render(6)、`encode`(6)、`paint`(5)、IDLE1。
+  - `TFT/LVGL`（NC_DISPLAY=OFF）、`RMT`（LED 用 I80 DMA）、motor／audio／WiFi
+    task 都唔喺呢個 project（`rt` 亦冇 WiFi task）；冇 software bit-bang LED。
+- **實際 stress（真機）**：while render 運行，host 連續 10 s 發 `0x1402` I2C scan
+  （523 次、每次 ~19 ms；decode0 core0 幾乎連續忙、I2C ISR 密集）：
+  `render.frames` 增量 → **50.11 fps**；`F082 avg 20003 µs / sd 402 / min 17763 /
+  max 22001 / bad0 / late0`；對照 baseline `avg 19994 / sd 392`，差別喺 noise
+  範圍。即係 core0 密集 I2C 中斷冇令 render／encode／timer 失拍。
+- **判斷（現時有沒有 interrupt-sensitive 任務）**：
+  - 冇 sub-ms hard-real-time 任務。最敏感係 `esp_timer`（core0 prio22，20 ms
+    render tick）同 `push`/render（core1 prio6，20 ms frame 預算）；
+  - `esp_timer` 受 I2C ISR preempt，但 ISR 短；上面 523 次 scan stress 下
+    bad0／late0，冇失拍；
+  - `render`／`encode` 喺 core1，唔受 core0 I2C ISR 直接 preempt；真正影響
+    render 嘅係 **sync I2C 喺 push task 阻塞**（1.49 ms @400k 安全；6ms→50fps；
+    24ms→41.66fps 已量），唔係中斷敏感度；
+  - `decode0`（core0、watchdog）係執行 scan 嗰個；5 s watchdog 下 19 ms 級
+    blocking 冇問題；`effect` 20 ms 週期、40 µs CPU，亦未見失拍。
+  - **結論**：目前冇「中斷敏感任務被 I2C ISR 影響」嘅情況；只有
+    「time-sensitive render_task 唔應該做超過 ~19 ms/frame 嘅 sync I2C」。
+    將來如果 CP-F 加 TFT／LVGL，或用 RMT bit-bang 式 LED、motor／audio，再按
+    該 project 嘅 task core／deadline 重評（可將 I2C ISR 搬 core／自定 priority
+    或 async）。AI 可以幫手寫 async，但 async 限制（同 bus 一個 async device、
+    ISR callback、buffer 生命週期、線速上限）仍然係結構性，唔係「寫得快」就消失。
