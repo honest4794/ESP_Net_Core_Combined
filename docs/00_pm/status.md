@@ -27039,3 +27039,50 @@ records CRC。原本 §7.781 嘅限制不變。
 - **未做（下一步）**：PCA9685 device driver（12-bit／dStay／0x70 ALLCALL）＋
   `LED_PCA9685` backend／PixelLab PCA 頁；I2C LCD 仍未支援。QMI8658 IMU driver 亦未寫
   （現時可直接用 `nc_i2c_drv_read_reg(0,0x6B,0x00,...)` 讀 WHO_AM_I）。
+
+### 7.897 2026-12-22（render_task × 同步 I2C 阻塞模型；FPS／「偷閒」分析）
+
+- 用家：未接 PCA 硬件前，先用 render_task 邏輯評估同步 I2C submit 對 FPS
+  同 CPU 嘅影響。新增 [`tools/bench/render_i2c_bench.py`](../../tools/bench/render_i2c_bench.py)：
+  按 `nc_render_task.c` 嘅 tick（20 ms）／`pixel_encode_task`（encode 625 µs）／
+  ready queue（16）／ring（3）／push loop 同步 `lane_submit` 建模；baseline 用
+  真機 0xF079：`frame_us=19974`、`enc_us=625`、I80 `tx_us=60`、late=0。
+- **IDF 行為**：`i2c_master_transmit()` → `s_i2c_synchronous_transaction()` 用
+  interrupt＋`xSemaphoreTake`／event queue 等；**唔係 busy-wait**。所以 transfer
+  期間只有 **render_task 自己 blocked**（佢唔可以收下一格／做下一件事），
+  CPU 可以跑其他 task／idle；其他 task 可以「偷閒」。要 render_task 本身重疊
+  就要改成 async（`i2c_master_transmit_async`／專用 I2C worker），
+  1 塊 PCA @400k 唔需要。
+- **模型結果（60 s、每 tick 生產 1 格）**：
+
+  | 情境 | tx/frame | 實際輸出 FPS | render blocked% | qfull／drops |
+  |---|---:|---:|---:|---:|
+  | baseline I80（submit 60 µs） | 0.06 ms | 50.00 | 0.3% | 0／0 |
+  | PCA 16ch @ 1 MHz | 0.59 ms | 50.00 | 3.0% | 0／0 |
+  | **PCA 16ch @ 400 kHz** | **1.49 ms** | **50.00** | **7.4%** | **0／0** |
+  | PCA 16ch @ 100 kHz | 5.94 ms | 50.00 | 29.7% | 0／0 |
+  | PCA 1ch @ 400 kHz（6 bytes） | 0.14 ms | 50.00 | 0.7% | 0／0 |
+  | PCA 2 塊 @ 100 kHz | 11.88 ms | 50.00 | 59.4% | 0／0 |
+  | PCA 4 塊 @ 400 kHz | 5.94 ms | 50.00 | 29.7% | 0／0 |
+  | PCA 4 塊 @ 100 kHz | 23.76 ms | **42.10** | 100% | 459／457 |
+
+- **結論**：1 塊 16ch PCA9685 @400k，每 frame 線速 ≈ **1.49 ms**（66 bytes×9bits；
+  32-bit 時鐘），20 ms 節拍下仍然 **50 fps**；render_task 只係 7.4% 時間 blocked，
+  期間 CPU 唔忙（可跑 effect／UI／其他 task）；400k 4 塊 = 5.94 ms 都仲 50 fps。
+  只有當每 frame 同步 I2C > 約 19 ms（例如 100 kHz × 4 塊 = 23.76 ms）才會
+  跌到 ~42 fps；同時 `F082` 仍可能報 ~20 ms／50 fps（佢量 encode tick），
+  要以 `render.frames`／`submitted` 增量睇真正輸出 FPS。模型簡化：每 tick 生產
+  1 格；真機 baseline 對照 FPS 一致（50 fps、late0）。
+- **真機 render_task 驗證（Matrix，臨時 patch `lane_submit` 加 blocking
+  `vTaskDelay` 模擬同步 I2C；測完已 revert、還原 firmware）**：
+  - `+6 ms`（app `1033024a`）：10.011 s 內 `render_frames` +501＝**50.05 fps**；
+    `F082 avg 19995 µs`、bad0 late0、`starved` 54（`s_nonew`）、`s_qfull 0`。
+    同 1 塊 PCA @400k（1.49 ms）／100k（5.94 ms）模型預期一致。
+  - `+24 ms`（app `d8b60fc2`）：10.01 s 內 +417＝**41.66 fps**（模型 42.10）；
+    `F082 avg 19999 µs`、bad0 late0、`starved 460`（全部 `s_nonew`，`s_qfull 0`）。
+    → **F082 仍然睇落 50 fps，但實際輸出已跌到 41.66 fps**，確認要用
+    `render.frames`／`submitted` 增量先算真 FPS。
+  - 測完 OTA 還原原版 firmware（app `770fd389`，`fw=2094cbef-dirty`）＋重新上傳
+    baseline pixel；10.01 s +501＝**50.05 fps**、avg 19994、bad0 late0、星0。
+  - 真機 `starved` 機制主要係 `s_nonew`（ring／生產節奏），模型係簡化到 `qfull`；
+    兩者吞吐數字差 <1%，threshold 結論一致。

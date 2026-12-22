@@ -2,6 +2,11 @@
 //
 // 只管 bus 同基本 transaction；device 語義（PCA9685 等）由上面 driver 做。
 // bus index = hardware.json I2C.list 的 index；腳位由 hardware 層提供。
+//
+// 全部 transaction 都係 synchronous：caller task 會 block 到 transfer 完。
+// ESP-IDF i2c_master 用 interrupt＋semaphore 等，唔係 busy-wait；呢段時間
+// caller task 唔佔 CPU，其他 task／idle 可以跑，但 caller 自己唔會做其他事。
+// 例如 render_task 用嚟 submit PCA9685：block 時間 ≈ 線速 bytes×9/baud。
 #pragma once
 
 #include <stdbool.h>
