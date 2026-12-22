@@ -12,9 +12,10 @@
 > DATA（裝置 `/data/`）。三平面規則見 behavior-taxonomy.md §2；本頁只講 CORE 內部。
 > 相關：`architecture-flow.md`（執行期流程）、`../00_pm/roadmap.md`（分期）
 
-> **現況（2026-11-19）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、
-> `effects/`（目錄已立、效果 M2 才遷入）、`tasks/`、`action/`、`host/`；
-> `hw/`（具體晶片）、`ui/`、`schema/` 未落地。
+> **現況（2026-12-22）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、
+> `effects/`、`tasks/`、`action/`、`host/`；**`hw/` 第一顆晶片
+> `hw/pca9685`（2026-12-22，PCA9685 I2C 16ch）已落地**；`ui/`、`schema/`
+> 未落地。
 > 看目錄時以 §3 的 ✅ / 🟡 / ⬜ 標記為準。
 
 ---
@@ -147,7 +148,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 
 | 既有 | C 版 |
 |---|---|
-| `lib/hw/` | `components/hw/`（具體晶片；未落地） |
+| `lib/hw/` | `components/hw/`（具體晶片；`pca9685` 2026-12-22 第一顆） |
 | `slave/driver/*_drv.py` | `components/driver/drv_*`（周邊／匯流排） |
 | `lib/sys/` | `firmware/components/sys/` |
 | `lib/sw/` | `components/sw/` |

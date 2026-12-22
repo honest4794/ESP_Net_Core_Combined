@@ -11,7 +11,7 @@
 | 舊專案（Python） | 現在（C） | 責任 |
 |---|---|---|
 | `slave/driver/*_drv.py` | `components/driver/drv_*/` | **匯流排／周邊**：install、read、write、腳位、baud |
-| `slave/lib/hw/*.py`（PCA9685／XL9555／TFT） | （未需要）`components/hw/` | **具體晶片**：用 driver 去操作一顆晶片 |
+| `slave/lib/hw/*.py`（PCA9685／XL9555／TFT） | `components/hw/<chip>/`（`pca9685` 2026-12-22 落地） | **具體晶片**：用 driver 去操作一顆晶片 |
 | `slave/lib/sys/hw_manager.py` | `nc_task` 的 `claims[]` ＋ 裝配層 | **owner 帳本**：誰獨占哪條 bus／哪支腳 |
 
 ## 1.1 中間那層：`bus/`（統一線路 API，**唔綁任何協議**）
@@ -88,7 +88,8 @@
 | `driver/drv_usb` | 🔶 **部分（2026-11-30）** | 生產側只露 `nc_usb_cdc_write()`／`nc_usb_cdc_flush()`（lab CDC bench 用）；TinyUSB 安裝／RX callback／`cdc.rx` 任務仍在 `main` | 中（熱路徑仍在 main） |
 | `driver/drv_sd` | ✅ **新（2026-11-30）** | 卡 registry（`nc_drv_sd_attach`／`set_drive`／`ready`／`mount`／`drive`）、raw sector 讀寫、bus 資訊；`__wrap_sdmmc_*` sector 計數（tests 映像才編）。`sd_boot()`／hardware.json 解析／VFS 掛卸／FAT 擁有者仍在 `main`＋`sys/store` | 低（只交 handle，行為不變） |
 | `driver/drv_eth` | ⏸ 未抽 | `esp_eth` ＋ `esp_netif`（P4 才有） | 低（S3 不編） |
-| `driver/drv_i2c` | ⏸ 未有 | 等真的有晶片／面板再接 | — |
+| `driver/drv_i2c` | ✅ **2026-12-22** | I2C master bus（install／scan／read／write／regs／async write worker）；見 status §7.896／§7.901 |
+| `hw/pca9685` | ✅ **2026-12-22** | PCA9685 16ch×12-bit（register 編碼／prescale／init／block write）；用 `drv_i2c` | 低（LED backend 在 `tasks/render_task`） |
 | `driver/drv_i80` | ✅ **2026-11-18** | I80（LCD_CAM 8080）＋ GDMA：腳位／PCLK／DMA 槽／完成回呼。`nc_i80_drv_install/submit/slot_done` | 低（只被 pixel_task 用） |
 | `driver/drv_spi` | ✅ **2026-11-18**（2026-12-03 由 `drv_spi_led` 改名） | SPI 主機（MOSI／SCLK／可選 CS、clock、mode、DMA 槽）：`nc_spi_drv_install/submit`。**唔知 WS2801／APA102** —— 那是 `nc_pixel_backend_spi.c` | 低（預設未開） |
 | `driver/drv_rmt` | ✅ **2026-12-03** | RMT TX：channel／tick／記憶體／bytes＋copy encoder／完成回呼。`nc_rmt_drv_set_bits/submit_bytes/slot_done`。**唔知 WS2812** —— 波形由應用給 | 低（預設未開；開啟 +21,008 B） |

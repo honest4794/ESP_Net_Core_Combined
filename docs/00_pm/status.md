@@ -27338,7 +27338,7 @@ records CRC。原本 §7.781 嘅限制不變。
   - 唔用 ALLCALL 廣播；每塊獨立 address；`px` 1..16（default 16）；canonical
     frame = Σ px；W byte → duty `(w<<4)|(w>>4)`；`d_stay` 12-bit。
 - **新增**：
-  - `firmware/components/driver/drv_pca9685`：`nc_pca9685_put_duty()`／`prescale()`／
+  - `firmware/components/hw/pca9685`：`nc_pca9685_put_duty()`／`prescale()`／
     `init()`（MODE1 0x31→PRESCALE→0xA1）／`write()`（block 64B）／`set_channel()`；
     `tools/hosttest/pca_test`（9/9）。
   - `nc_cfg_types.h`：`NC_LED_BACKEND_PCA9685`、`pca_n/pca_bus/pca_addr/pca_px/pca_dstay`；
@@ -27347,7 +27347,7 @@ records CRC。原本 §7.781 嘅限制不變。
   - `nc_pixel_backend_pca.c`（pca_w task、snapshot queue depth2、json=kind pca/
     frames/done/err/drop）；`nc_render.h` `nc_px_pca_cfg_t`；
     `nc_render_task.c` `led_backend_name`/`setup_backends` pca 分支；CMake 加
-    `drv_pca9685`/`drv_i2c`；`ncportgen` fmt=ws2812w（codec unused）。
+    `hw/pca9685`/`drv_i2c`；`ncportgen` fmt=ws2812w（codec unused）。
 - **測試**：host `pca_test` 9/9、`cfgstruct_test` 275/275（LED_PCA9685 parse：
   3 塊／px total 40／dStay；0x70 reject）、`portgen_test`（generator pca_* 表／
   0x70 error）、`run_all` **全部通過**；Matrix build 927.9 KB（`0xe7f80`）pass；
@@ -27385,7 +27385,7 @@ records CRC。原本 §7.781 嘅限制不變。
   - `drv_i2c`：async queue 由 4 → **32 entries**；`i2c_w`（core0 prio5）做 async transport
     （sync IDF write 喺 worker 內；data 由 caller copy 入 queue）。控制 scan／read 留
     `drv_i2c` 同步控制 channel，由其他 task 呼叫，唔入 render_task。
-  - `drv_pca9685`：新增 `nc_pca9685_build_block()`；`init`／d_stay neutral 在 backend
+  - `hw/pca9685`：新增 `nc_pca9685_build_block()`；`init`／d_stay neutral 在 backend
     建立時一次（非 frame path）。
 - **新 proxy 真機驗證**（temp LED_PCA9685 4×0x6B QMI；pixel 6 檔成功上傳）：
   - `app=c42642cd`，fw `849c38e8-dirty`；`rt` 只有 **`i2c_w`**（冇 pca_w）；
@@ -27401,3 +27401,35 @@ records CRC。原本 §7.781 嘅限制不變。
     i80 rainbow 64px（late1 at sample）、WebMaster 收回 COM5。
 - **未做**：真 PCA9685 ×10 @400k、PCA UI、LED_PWM／LED_APA102。細節設計已更新
   `docs/superpowers/plans/2026-12-22-pca9685-async-output.md`（移除 pca_w／脫離 render_task 講法）。
+
+### 7.907 2026-12-22（driver 同 hw 分家：`drv_pca9685` → `components/hw/pca9685`）
+
+- 用家問 PCA9685 放 `components/driver/drv_pca9685` 好尷尬：佢係「具體晶片」定
+  「硬件 driver」？查 `docs/03_notes/behavior-taxonomy.md`／`driver-layer.md` 權威表：
+  - **`driver/drv_*`** = 周邊／匯流排（install／scan／read／write／腳位／baud；
+    `drv_i2c`、`drv_i80`、`drv_spi`、`drv_rmt`…）；只知自己那條周邊。
+  - **`hw/<chip>/`** = 具體晶片（用 bus 讀寫寄存器／晶片序列；例：
+    `components/hw/<chip>/` → `pca9685`）；`hw` 可以依賴 bus／driver，唔可以反向。
+  - `hw/` 之前刻意未建（「等第二顆具體晶片才建」）；PCA9685 就係第一顆。
+- **已搬**：`firmware/components/driver/drv_pca9685/` →
+  **`firmware/components/hw/pca9685/`**（component 名 `pca9685`）；`firmware/CMakeLists.txt`
+  加 `components/hw` 到 EXTRA_COMPONENT_DIRS；`render_task` PRIV_REQUIRES 改
+  `pca9685`；`tools/hosttest/pca_test/run.sh` 路徑更新；docs（component-layout／
+  behavior-taxonomy／driver-layer）更新。
+- **責任邊界（最終）**：
+  - `firmware/components/hw/pca9685`：PCA9685 寄存器 map、prescale、init 序列、
+    `put_duty`／`build_block`／block write；**只經 `drv_i2c` 做 bus transaction**；
+    唔開 task、唔讀 config、唔知 render/NC4。
+  - `firmware/components/tasks/render_task/nc_pixel_backend_pca.c`：**render_task
+    所有渲染流程嘅 pca lane**（acquire／encode／submit／reclaim；用 async
+    `nc_i2c_drv_write_async`，render_task 唔等 I2C）——所以 driver 搬走唔影響
+    「render_task 掌握所有渲染」。
+  - `firmware/components/driver/drv_i2c`：I2C bus controller＋async transport；
+    控制 scan/read 留呢層，由其他 task 管。
+- **WS2812 點解唔搬入 hw/**：WS2812／APA102 係 **wire protocol**，冇寄存器 map；
+  現行設計係 `sw/pixel` 共用 codec（waveform／bit stream；host test 同一份）＋
+  `driver/drv_i80`／`drv_rmt`／`drv_spi` 通用 bus＋`tasks/render_task` backend
+  轉接。所以唔係「晶片 driver」；除非將來有 chip-specific 初始化序列，才考慮
+  `hw/ws2812`。TFT／ST7789 目前是 `sw/tft` panel＋bus；唔屬今次 move。
+- 驗證：Matrix build pass **928.1 KB（0xe8070）**；`pca_test` **11/11**；
+  path-only move 唔改行為，board 仍然 baseline app `77cd6cea`（i80 rainbow）。

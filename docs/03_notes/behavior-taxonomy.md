@@ -375,7 +375,7 @@ DATA（/data/）
 
 | 能力 | MP | C 現況 | 影響 |
 |---|---|---|---|
-| 晶片層（`lib/hw`） | `lib/hw/TFT.py`、`pca9685.py`、`xl9555.py` | ❌ `components/hw/` 未落地（`drv_spi` 暫時兼任燈種） | 第二顆晶片出現時冇家 |
+| 晶片層（`lib/hw`） | `lib/hw/TFT.py`、`pca9685.py`、`xl9555.py` | ✅ `components/hw/pca9685` 2026-12-22 落地（第一顆）；其餘未做 | 新晶片要跟 `hw/<chip>` 擺位 |
 | 效果框架／內容分離 | `effect_core.py` vs `pixel/effects/` | producer 一個檔做效果＋抖動＋demo＋參數 | 加效果要改 C、要重燒 |
 | DATA program（路 A） | `effects.json` 的 `program` | ❌ 冇 | 每個效果都係 C 代碼 |
 | 內建效果（路 B/C） | `effects.py` | 🟡 有 6 個硬編碼效果 | — |
@@ -442,7 +442,9 @@ DATA（/data/）
 
 > M2–M3 係「結構」；M4–M6 係「MP 的內容層」；M7–M8 係「USER 平面」。可以分開 review、分開上板。
 > M2 已落地（引擎／實作分家）；M3（契約凍結＋畫布由環 px 決定）未做。
-> `components/hw/` 唔急：等第二顆具體晶片（TFT／PCA9685／XL9555）出現才建，唔好為咗對稱而開空層。
+> `components/hw/` 2026-12-22 因 PCA9685 落地（`hw/pca9685`）；之後 TFT／XL9555 等
+> 有寄存器 map／晶片序列的，跟 `hw/<chip>`。WS2812 係 wire protocol，仍住
+> `sw/pixel` codec＋`driver/` bus＋`tasks/render_task` backend，唔搬入 hw。
 
 ---
 
