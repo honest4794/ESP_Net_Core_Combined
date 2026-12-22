@@ -17,7 +17,7 @@ static const char *TAG = "i2c_drv";
 #define NC_I2C_XFER_TIMEOUT_MS 50
 #define NC_I2C_PROBE_TIMEOUT_MS 20
 #define NC_I2C_DEV_MAX 8
-#define NC_I2C_ASYNC_Q 4
+#define NC_I2C_ASYNC_Q 32          // 10 塊 PCA／frame + 排隊；32 個 pending 夠 2–3 幀
 #define NC_I2C_ASYNC_STACK 3072
 #define NC_I2C_ASYNC_PRIO 5       // core0；低過 decode0(8)／timer(22)，同 effect 同級
 

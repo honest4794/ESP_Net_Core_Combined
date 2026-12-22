@@ -139,8 +139,9 @@ typedef struct {
 nc_pixel_backend_t *nc_px_backend_rmt(const nc_px_rmt_cfg_t *cfg);
 
 // "pca"：PCA9685 16ch×12-bit（逐塊獨立 I2C address，唔用 ALLCALL）。
-//   LED 播放係 write-only：backend submit 只 copy snapshot 入 queue 即返
-//   （非阻塞）；獨立 pca_w task 逐塊 block write，唔等 reply；drop 只計數。
+//   呢個係 render_task 一條 lane（acquire→encode→submit→reclaim 全部由
+//   render_task 擁有）；submit 逐塊 call nc_i2c_drv_write_async() 即返，
+//   I2C 線速由 drv_i2c 的 async transport（i2c_w）做；drop/err 只計數。
 typedef struct {
     uint8_t  n;                  // boards (1..16)
     uint8_t  bus[16];            // hardware I2C.list index

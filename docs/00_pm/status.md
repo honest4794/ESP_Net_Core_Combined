@@ -27369,3 +27369,35 @@ records CRC。原本 §7.781 嘅限制不變。
 - **未做**：真正 PCA9685 硬件 ×10、PCA UI（`pca.available`／scan target／channel
   output）、LED_PWM／LED_APA102 backend；`PCA9685` legacy device 仍 unimpl；
   proxy 未驗效果視覺；真機 10 塊 @400k 的實測 margin 待硬件。
+
+### 7.906 2026-12-22（更正：render_task 必須掌握所有渲染；pca 係 lane，async 只係 I2C transport）
+
+- **用家更正**：上一版把「LED 輸出脫離 render_task」講錯；**render_task 必須掌握所有
+  渲染流程（LED／LCD）**。需要 reply 的 I2C 裝置由用家另開一條線／其他 task 管理；
+  LED 這類唔需要 reply 的輸出應該進入 render_task；I2C async 係必要（爭取 CPU／時間）。
+  → 修正方向：**唔要獨立 `pca_w` 渲染 task**；`pca` backend 係 render_task 一條 lane；
+  async 只用於 I2C transport。
+- **最終實作（本 commit）**：
+  - `nc_pixel_backend_pca.c`：render_task 的 pca backend 擁有 acquire／encode／submit／
+    reclaim；`submit` 逐塊 build 65B block、call `nc_i2c_drv_write_async()` 即返；
+    `done_cb` 喺 `i2c_w` task context 更新 done/err；queue 滿 drop；`reclaim` 即 release
+    ring；**冇 pca_w task、冇獨立 queue/snapshot task**。
+  - `drv_i2c`：async queue 由 4 → **32 entries**；`i2c_w`（core0 prio5）做 async transport
+    （sync IDF write 喺 worker 內；data 由 caller copy 入 queue）。控制 scan／read 留
+    `drv_i2c` 同步控制 channel，由其他 task 呼叫，唔入 render_task。
+  - `drv_pca9685`：新增 `nc_pca9685_build_block()`；`init`／d_stay neutral 在 backend
+    建立時一次（非 frame path）。
+- **新 proxy 真機驗證**（temp LED_PCA9685 4×0x6B QMI；pixel 6 檔成功上傳）：
+  - `app=c42642cd`，fw `849c38e8-dirty`；`rt` 只有 **`i2c_w`**（冇 pca_w）；
+  - `0xF079` lane：`be:"pca"`, `ring:"pca.prd"`, `px:64`,
+    `{"kind":"pca","boards":4,"pending":2,"frames":7392,"done":7390,"err":0,"drop":120}`；
+  - `0xF071`：mode **rgb_breath**（pixel 效果有行）、`enc_us 20`、`tx_us 111`、
+    FPS **50.05**（501/10.01s）；`F082 avg19999 / sd267 / max21430 / bad0 / late0`；
+    `eff avg 35.9`、`pair avg 103.0`。
+  - 即：render_task 掌握 pca lane；效果／pair 有行；I2C 傳輸由 `i2c_w` async 做；
+    render_task 唔使等 1.9ms。`drop120/7512` 板寫（~1.6%）係 QMI proxy＋queue32 下
+    觀察；真 PCA ×10 要再 balance／可能需要更大 queue。
+  - 測完還原 baseline：driver.json revert、rebuild、OTA **app `77cd6cea`**、
+    i80 rainbow 64px（late1 at sample）、WebMaster 收回 COM5。
+- **未做**：真 PCA9685 ×10 @400k、PCA UI、LED_PWM／LED_APA102。細節設計已更新
+  `docs/superpowers/plans/2026-12-22-pca9685-async-output.md`（移除 pca_w／脫離 render_task 講法）。

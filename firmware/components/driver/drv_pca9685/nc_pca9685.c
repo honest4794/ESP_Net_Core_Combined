@@ -76,11 +76,11 @@ esp_err_t nc_pca9685_write(int bus, uint8_t addr,
         return ESP_ERR_INVALID_ARG;
     }
     uint8_t buf[1 + NC_PCA9685_CHANNELS * 4];
-    buf[0] = 0x06;                  // LED0_ON_L（auto-increment）
-    for (uint8_t i = 0; i < nch; i++) {
-        nc_pca9685_put_duty(&buf[1 + (size_t)i * 4], duty12[i]);
+    const size_t n = nc_pca9685_build_block(buf, sizeof(buf), duty12, nch);
+    if (n == 0) {
+        return ESP_ERR_INVALID_ARG;
     }
-    return nc_i2c_drv_write(bus, addr, buf, 1u + (size_t)nch * 4u);
+    return nc_i2c_drv_write(bus, addr, buf, n);
 }
 
 esp_err_t nc_pca9685_set_channel(int bus, uint8_t addr,
@@ -95,3 +95,20 @@ esp_err_t nc_pca9685_set_channel(int bus, uint8_t addr,
 }
 
 #endif  // NC_PCA9685_HOST_TEST
+
+size_t nc_pca9685_build_block(uint8_t *out, size_t cap,
+                              const uint16_t *duty12, uint8_t nch)
+{
+    if (out == NULL || duty12 == NULL || nch == 0 || nch > NC_PCA9685_CHANNELS) {
+        return 0;
+    }
+    const size_t need = 1u + (size_t)nch * 4u;
+    if (cap < need) {
+        return 0;
+    }
+    out[0] = 0x06;                  // LED0_ON_L（auto-increment）
+    for (uint8_t i = 0; i < nch; i++) {
+        nc_pca9685_put_duty(&out[1 + (size_t)i * 4], duty12[i]);
+    }
+    return need;
+}

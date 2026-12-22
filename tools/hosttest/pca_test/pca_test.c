@@ -42,6 +42,12 @@ int main(void)
        out[62] == 0 && out[63] == 0);
     ok("16ch 64 bytes: ch14 0xEEE", out[56] == 0 && out[57] == 0 &&
        out[58] == 0xEE && out[59] == 0x0E);
+    uint8_t blk[1 + 16 * 4];
+    size_t blen = nc_pca9685_build_block(blk, sizeof(blk), d, 16);
+    ok("build_block: len=65、reg=0x06、ch15 同 put_duty 一致",
+       blen == 65 && blk[0] == 0x06 && blk[61] == 0 && blk[62] == 0x10 &&
+       blk[63] == 0 && blk[64] == 0);
+    ok("build_block: cap 太細 → 0", nc_pca9685_build_block(blk, 4, d, 16) == 0);
     printf("pca_test: %d/%d pass\n", ok_n, ok_n + fail_n);
     return fail_n ? 1 : 0;
 }

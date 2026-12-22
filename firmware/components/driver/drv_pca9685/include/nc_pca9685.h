@@ -27,9 +27,14 @@ esp_err_t nc_pca9685_init(int bus, uint8_t addr, uint16_t pwm_hz);
 
 // Block write：一次 address + reg 0x06 + nch×4 bytes（auto-increment）。
 // 16ch → 65 data bytes＋address = 66 wire bytes；nch 1..16。
-// 呢個係 sync（writer task 用）；LED playback 由 pca_w 任務呼叫，render_task 唔好直接叫。
+// 呢個係 sync（init／control／UI 用）；LED playback 用 build_block＋async submit。
 esp_err_t nc_pca9685_write(int bus, uint8_t addr,
                            const uint16_t *duty12, uint8_t nch);
+
+// 只砌 buffer（唔做 I2C）：out[0]=0x06、之後 nch×4；回傳長度 1+4*nch。
+// 給 async submit 用（caller 自己交去 nc_i2c_drv_write_async）。
+size_t nc_pca9685_build_block(uint8_t *out, size_t cap,
+                              const uint16_t *duty12, uint8_t nch);
 
 // 單 channel 4 bytes（UI 手動控制／control channel 用）。
 esp_err_t nc_pca9685_set_channel(int bus, uint8_t addr,
