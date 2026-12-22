@@ -1,6 +1,7 @@
 # 行為分類與落位：三平面模型（CORE／USER／DATA）
 
 > **用途**：任何新東西（驅動、效果、任務、指令、資料）加入之前，先用這份定「角色、平面、家、名」。
+> **2026-12-22 命名更新**：舊文 `hw/<chip>` 已改名 `exdriver/<chip>`（外部硬件 driver；仍屬軟件、經 bus 操作外部晶片／協議）；`driver/` 仍係 bus／周邊。
 > **狀態**：**設計階段（2026-11-19）**。本文只定規則與落點，未實作；實作前先答 §8 的待定問題。
 > **參考**：`mp_Net-Core/slave/`（MicroPython 版）—— 佢個架構係本文的對照基準。
 > **相關**：[component-layout.md](component-layout.md)（CORE 內部佈局）· [naming.md](naming.md)（命名）·
@@ -162,7 +163,7 @@ pixel_task（core1）：playlist → mode → generator → array('H') 畫布
 | 角色 | CORE（`firmware/components/`） | USER（`modules/`） | DATA（`/data/`） |
 |---|---|---|---|
 | **driver** | `driver/drv_*` | ❌ 永遠唔准 | `hardware.json`（值） |
-| **hw**（晶片） | `hw/<chip>/` | ❌ 永遠唔准 | `hardware.json`（值） |
+| **exdriver**（外部硬件 driver） | `exdriver/<chip>/` | ❌ 永遠唔准 | `hardware.json`（值） |
 | **bus** | `bus/*` | ❌ 永遠唔准 | — |
 | **sys** | `sys/*` | ❌ 永遠唔准 | `config/*.json` |
 | **sw**（工具） | `sw/pixel/`（`ring/`·`encode/`·`dither/`·**`engine/`**＝效果引擎 `nc_px_engine_*`·**`asset/`**＝資產讀取器 `nc_px_asset_*`） | ❌ 永遠唔准 | — |
@@ -296,7 +297,7 @@ typedef struct {
 ```text
 新嘅嘢係…
 ├─ 直接寫周邊暫存器／時序／腳位？ ────────────► CORE driver/drv_<hw>
-├─ 用 bus 去操作一顆具體晶片（寄存器／封包）？ ─► CORE hw/<chip>
+├─ 用 bus 去操作外部晶片／協議（寄存器／封包）？ ─► CORE exdriver/<chip>
 ├─ 係一條線的統一讀寫語義？ ──────────────────► CORE bus/<bus_x>
 ├─ 協議／記憶體／設定／儲存／狀態／任務管理？ ─► CORE sys/<name>
 ├─ 只係工具（演算法／資料結構：環、編碼、layout、效果引擎）？ ► CORE sw/<name>
@@ -323,7 +324,7 @@ typedef struct {
 ```text
 CORE（firmware/components/）
   tasks/* ──► effects/* ──► sw/* ──► sys/* ──► bus/* ──► driver/*
-     └──────► hw/*（用晶片）──► bus/* ──► driver/*
+     └──────► exdriver/*（外部硬件 driver）──► bus/* ──► driver/*
   action/* ──► effects/*（設參數）、sw/*、sys/*、hw/*（設晶片參數）
   host/* ───► sys/*（載入／隔離）；只交 canonical frame 出去
   ui/* ─────► sys/*（經指令）
@@ -352,7 +353,7 @@ DATA（/data/）
 
 | 東西 | 規則 | 例 |
 |---|---|---|
-| CORE 晶片 | `components/hw/<chip>/` | `pca9685`（`nc_pca9685.c`） |
+| CORE 外部硬件 driver | `components/exdriver/<chip>/` | `pca9685`（`nc_pca9685.c`） |
 | CORE 效果 component | `components/effects/<域>_effects/` | `pixel_effects` |
 | CORE 效果檔（實作） | `nc_effect_<name>.c`（住 `<域>_effects/`，域由 component 名講） | `pixel_effects/nc_effect_breath.c` |
 | 效果契約 | `sw/pixel/include/nc_px_engine.h` | `nc_px_engine_desc_t` / `nc_px_engine_in_t` |
@@ -375,7 +376,7 @@ DATA（/data/）
 
 | 能力 | MP | C 現況 | 影響 |
 |---|---|---|---|
-| 晶片層（`lib/hw`） | `lib/hw/TFT.py`、`pca9685.py`、`xl9555.py` | ✅ `components/hw/pca9685` 2026-12-22 落地（第一顆）；其餘未做 | 新晶片要跟 `hw/<chip>` 擺位 |
+| 晶片層（`lib/hw`） | `lib/hw/TFT.py`、`pca9685.py`、`xl9555.py` | ✅ `components/exdriver/pca9685` 2026-12-22 落地（第一顆）；其餘未做 | 新晶片要跟 `hw/<chip>` 擺位 |
 | 效果框架／內容分離 | `effect_core.py` vs `pixel/effects/` | producer 一個檔做效果＋抖動＋demo＋參數 | 加效果要改 C、要重燒 |
 | DATA program（路 A） | `effects.json` 的 `program` | ❌ 冇 | 每個效果都係 C 代碼 |
 | 內建效果（路 B/C） | `effects.py` | 🟡 有 6 個硬編碼效果 | — |
@@ -442,9 +443,9 @@ DATA（/data/）
 
 > M2–M3 係「結構」；M4–M6 係「MP 的內容層」；M7–M8 係「USER 平面」。可以分開 review、分開上板。
 > M2 已落地（引擎／實作分家）；M3（契約凍結＋畫布由環 px 決定）未做。
-> `components/hw/` 2026-12-22 因 PCA9685 落地（`hw/pca9685`）；之後 TFT／XL9555 等
-> 有寄存器 map／晶片序列的，跟 `hw/<chip>`。WS2812 係 wire protocol，仍住
-> `sw/pixel` codec＋`driver/` bus＋`tasks/render_task` backend，唔搬入 hw。
+> `components/exdriver/` 2026-12-22 因 PCA9685 落地（`exdriver/pca9685`）；之後 TFT／XL9555 等
+> 有寄存器 map／晶片序列的，跟 `exdriver/<chip>`。WS2812 係 wire protocol，仍住
+> `sw/pixel` codec＋`driver/` bus＋`tasks/render_task` backend；将来可視需要搬 protocol driver 入 exdriver。
 
 ---
 

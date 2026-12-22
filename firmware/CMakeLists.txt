@@ -105,10 +105,10 @@ set(_nc_extra_dirs
     # ── 匯流排驅動器（對照舊專案 slave/driver/*_drv.py）──
     # 一個周邊一個組件：driver/drv_uart、driver/drv_usb、driver/drv_sd、driver/drv_eth
     "${CMAKE_CURRENT_LIST_DIR}/components/driver"
-    # ── 具體晶片 driver（用 bus 操作一顆晶片；唔係 bus 本身）──
+    # ── 外部硬件 driver（用 bus 操作外部晶片／協議；唔係 bus 本身）──
     # 對照舊 mpy lib/hw/*.py；2026-12-22 第一顆：pca9685（I2C 16ch PWM）。
-    # 規則見 docs/03_notes/behavior-taxonomy.md：driver=周邊／匯流排，hw=晶片。
-    "${CMAKE_CURRENT_LIST_DIR}/components/hw"
+    # 命名：driver=線路／周邊；exdriver=控制外部硬件（晶片／協議）嘅 driver。
+    "${CMAKE_CURRENT_LIST_DIR}/components/exdriver"
     # ── 匯流排（通用：NC4 幀、LED(SPI)、LCD(I80) 都會用）──
     # 一個「線的實作」一個組件：bus/net（TCP/WS/UDP）、之後 bus/nc4、bus/led、bus/lcd
     "${CMAKE_CURRENT_LIST_DIR}/components/bus"

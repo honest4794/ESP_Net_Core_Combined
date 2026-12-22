@@ -13,8 +13,8 @@
 > 相關：`architecture-flow.md`（執行期流程）、`../00_pm/roadmap.md`（分期）
 
 > **現況（2026-12-22）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、
-> `effects/`、`tasks/`、`action/`、`host/`；**`hw/` 第一顆晶片
-> `hw/pca9685`（2026-12-22，PCA9685 I2C 16ch）已落地**；`ui/`、`schema/`
+> `effects/`、`tasks/`、`action/`、`host/`；**`exdriver/`（外部硬件 driver）
+> 第一顆 `exdriver/pca9685`（2026-12-22，PCA9685 I2C 16ch）已落地**；`ui/`、`schema/`
 > 未落地。
 > 看目錄時以 §3 的 ✅ / 🟡 / ⬜ 標記為準。
 
@@ -25,7 +25,7 @@
 | 分區 | 一句話 | 知道什麼 | 可以依賴 |
 |---|---|---|---|
 | **driver** | 周邊驅動 | 暫存器、時序、腳位 | 只有 `esp_driver_*`／`soc` |
-| **hw** | 晶片 | 一顆具體晶片的寄存器序列／封包（用 bus 讀寫） | bus |
+| **exdriver** | 外部硬件 driver | 外部晶片／協議嘅寄存器序列／封包（用 bus 讀寫；軟件 driver） | bus、driver |
 | **bus** | 線路 | 一條線的統一讀寫語義 | driver |
 | **sys** | 系統 | 協議、設定、FS、記憶體、任務、節拍 | driver、bus、`esp_*` |
 | **sw** | 共用工具 | 環、編碼、抖動、layout、**效果引擎**（registry／interpreter）、**插件工具**（`sw/plugin/`：解碼＋運行 `.nct`／`.nce`；唯一識 WAMR） | sys |
@@ -38,8 +38,8 @@
 
 五條機械規則：
 
-1. `driver` 不准 include `hw` / `bus` / `sys` / `sw` / `effects` / `tasks` / `action`；
-   `hw` 不准 include `sys` / `sw` / `effects` / `tasks` / `action`。
+1. `driver` 不准 include `exdriver` / `bus` / `sys` / `sw` / `effects` / `tasks` / `action`；
+   `exdriver` 不准 include `sys` / `sw` / `effects` / `tasks` / `action`。
 2. `effects` 不准 include `tasks` / `action` / `driver` / `bus` / `host`；唔准開 task、唔准配置記憶體。
 3. `action` 不准被 `sys` / `sw` include（反向觸發走 `disp` service）。
 4. `ui` 與 `tasks` 不准 include `action`（同上，走 service）。
@@ -67,7 +67,7 @@
               ui ↔ action 走 disp service         │
               host 經 sys 載入模組 ────────────────┘（外掛效果係檔案，唔入固件）
 
-   tasks／action ──► hw（晶片）──► bus ──► driver（晶片用線路；上層用晶片，唔可以反向）
+   tasks／action ──► exdriver（外部硬件 driver）──► bus ──► driver（上層用外部硬件，唔可以反向）
 schema ──► sys/nc4
 ```
 
@@ -85,7 +85,7 @@ esp_Net-Core/
 │  ├─ main/main.c                     #   ✅ 目前 = 裝配 + 尚未拆出的 handler
 │  ├─ components/
 │  │  ├─ driver/                      # ✅ drv_uart/ drv_i80/ drv_spi/ drv_pwm/
-│  │  ├─ hw/                          # ⬜ 具體晶片（TFT／PCA9685／XL9555）；等第二顆晶片才建
+│  │  ├─ exdriver/                     # ✅ 外部硬件 driver（pca9685/ 2026-12-22；WS2812／APA102 protocol codec 未搬）
 │  │  ├─ bus/                         # ✅ bus_net/（＋未接線舊原型 bus_core/ bus_uart）
 │  │  ├─ sys/                         # ✅ nc4/ mem/ config/ task/（型別＋loop＋管理器）core/（核數）cache/（NCRED＋狀態表＋字典）store/ hw/ state/ nclog/ mode/ nc_clock/
 │  │  ├─ sw/                          # 🟡 pixel/（環＋編碼＋engine/）＋ plugin/（解碼＋運行插件）
@@ -148,7 +148,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 
 | 既有 | C 版 |
 |---|---|
-| `lib/hw/` | `components/hw/`（具體晶片；`pca9685` 2026-12-22 第一顆） |
+| `lib/hw/` | `components/exdriver/`（外部硬件 driver；`pca9685` 2026-12-22 第一顆） |
 | `slave/driver/*_drv.py` | `components/driver/drv_*`（周邊／匯流排） |
 | `lib/sys/` | `firmware/components/sys/` |
 | `lib/sw/` | `components/sw/` |

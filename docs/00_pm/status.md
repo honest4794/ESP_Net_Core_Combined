@@ -26997,7 +26997,7 @@ records CRC。原本 §7.781 嘅限制不變。
     `pca.scan`／`pca.pick` UI hook 只 log「未接」；pixel／render task 冇 I2C／
     PCA backend。
   - 參考：mpy 有 `slave/driver/i2c_drv.py`（scan）、`pca9685_drv.py`＋
-    `lib/hw/pca9685.py`（12-bit、`dStay`、W 通道→duty、0x70 ALLCALL）；
+    `lib/exdriver/pca9685.py`（12-bit、`dStay`、W 通道→duty、0x70 ALLCALL）；
     `lcd_bus.I2CBus` 在 old mpy。
   - **結論**：要「完成 PCA PWM」唔係加 JSON 欄位就得，要由 I2C typed＋driver
     開始，再做 PCA9685 driver／scan，再決定接口係 `LED_PCA9685` 播放 backend
@@ -27338,7 +27338,7 @@ records CRC。原本 §7.781 嘅限制不變。
   - 唔用 ALLCALL 廣播；每塊獨立 address；`px` 1..16（default 16）；canonical
     frame = Σ px；W byte → duty `(w<<4)|(w>>4)`；`d_stay` 12-bit。
 - **新增**：
-  - `firmware/components/hw/pca9685`：`nc_pca9685_put_duty()`／`prescale()`／
+  - `firmware/components/exdriver/pca9685`：`nc_pca9685_put_duty()`／`prescale()`／
     `init()`（MODE1 0x31→PRESCALE→0xA1）／`write()`（block 64B）／`set_channel()`；
     `tools/hosttest/pca_test`（9/9）。
   - `nc_cfg_types.h`：`NC_LED_BACKEND_PCA9685`、`pca_n/pca_bus/pca_addr/pca_px/pca_dstay`；
@@ -27347,7 +27347,7 @@ records CRC。原本 §7.781 嘅限制不變。
   - `nc_pixel_backend_pca.c`（pca_w task、snapshot queue depth2、json=kind pca/
     frames/done/err/drop）；`nc_render.h` `nc_px_pca_cfg_t`；
     `nc_render_task.c` `led_backend_name`/`setup_backends` pca 分支；CMake 加
-    `hw/pca9685`/`drv_i2c`；`ncportgen` fmt=ws2812w（codec unused）。
+    `exdriver/pca9685`/`drv_i2c`；`ncportgen` fmt=ws2812w（codec unused）。
 - **測試**：host `pca_test` 9/9、`cfgstruct_test` 275/275（LED_PCA9685 parse：
   3 塊／px total 40／dStay；0x70 reject）、`portgen_test`（generator pca_* 表／
   0x70 error）、`run_all` **全部通過**；Matrix build 927.9 KB（`0xe7f80`）pass；
@@ -27385,7 +27385,7 @@ records CRC。原本 §7.781 嘅限制不變。
   - `drv_i2c`：async queue 由 4 → **32 entries**；`i2c_w`（core0 prio5）做 async transport
     （sync IDF write 喺 worker 內；data 由 caller copy 入 queue）。控制 scan／read 留
     `drv_i2c` 同步控制 channel，由其他 task 呼叫，唔入 render_task。
-  - `hw/pca9685`：新增 `nc_pca9685_build_block()`；`init`／d_stay neutral 在 backend
+  - `exdriver/pca9685`：新增 `nc_pca9685_build_block()`；`init`／d_stay neutral 在 backend
     建立時一次（非 frame path）。
 - **新 proxy 真機驗證**（temp LED_PCA9685 4×0x6B QMI；pixel 6 檔成功上傳）：
   - `app=c42642cd`，fw `849c38e8-dirty`；`rt` 只有 **`i2c_w`**（冇 pca_w）；
@@ -27402,7 +27402,7 @@ records CRC。原本 §7.781 嘅限制不變。
 - **未做**：真 PCA9685 ×10 @400k、PCA UI、LED_PWM／LED_APA102。細節設計已更新
   `docs/superpowers/plans/2026-12-22-pca9685-async-output.md`（移除 pca_w／脫離 render_task 講法）。
 
-### 7.907 2026-12-22（driver 同 hw 分家：`drv_pca9685` → `components/hw/pca9685`）
+### 7.907 2026-12-22（driver 同 hw 分家：`drv_pca9685` → `components/exdriver/pca9685`）
 
 - 用家問 PCA9685 放 `components/driver/drv_pca9685` 好尷尬：佢係「具體晶片」定
   「硬件 driver」？查 `docs/03_notes/behavior-taxonomy.md`／`driver-layer.md` 權威表：
@@ -27412,12 +27412,12 @@ records CRC。原本 §7.781 嘅限制不變。
     `components/hw/<chip>/` → `pca9685`）；`hw` 可以依賴 bus／driver，唔可以反向。
   - `hw/` 之前刻意未建（「等第二顆具體晶片才建」）；PCA9685 就係第一顆。
 - **已搬**：`firmware/components/driver/drv_pca9685/` →
-  **`firmware/components/hw/pca9685/`**（component 名 `pca9685`）；`firmware/CMakeLists.txt`
+  **`firmware/components/exdriver/pca9685/`**（component 名 `pca9685`）；`firmware/CMakeLists.txt`
   加 `components/hw` 到 EXTRA_COMPONENT_DIRS；`render_task` PRIV_REQUIRES 改
   `pca9685`；`tools/hosttest/pca_test/run.sh` 路徑更新；docs（component-layout／
   behavior-taxonomy／driver-layer）更新。
 - **責任邊界（最終）**：
-  - `firmware/components/hw/pca9685`：PCA9685 寄存器 map、prescale、init 序列、
+  - `firmware/components/exdriver/pca9685`：PCA9685 寄存器 map、prescale、init 序列、
     `put_duty`／`build_block`／block write；**只經 `drv_i2c` 做 bus transaction**；
     唔開 task、唔讀 config、唔知 render/NC4。
   - `firmware/components/tasks/render_task/nc_pixel_backend_pca.c`：**render_task
@@ -27433,3 +27433,29 @@ records CRC。原本 §7.781 嘅限制不變。
   `hw/ws2812`。TFT／ST7789 目前是 `sw/tft` panel＋bus；唔屬今次 move。
 - 驗證：Matrix build pass **928.1 KB（0xe8070）**；`pca_test` **11/11**；
   path-only move 唔改行為，board 仍然 baseline app `77cd6cea`（i80 rainbow）。
+
+### 7.908 2026-12-22（再簡化：`hw/` → `exdriver/`；外部硬件 driver 一個家）
+
+- 用家再澄清：PCA9685 經 I2C 操作，本質就係**軟件 driver**；唔想太多概念
+  （driver／hw／sw…）。如果要有個家，傾向 `components/exhw` 或者 `exdriver`，
+  WS2812／APA102 都係控制外部硬件，也可以放進去。
+- **決定**：用 **`components/exdriver/`** = 外部硬件 driver（晶片／協議；軟件）。
+  已將 `components/hw/pca9685` → **`components/exdriver/pca9685`**；移除 `hw/`
+  概念；firmware CMake extra dir 改 `components/exdriver`；component 名
+  `pca9685` 不變；render_task `PRIV_REQUIRES pca9685` 不變；pca_test path 更新；
+  docs（component-layout／behavior-taxonomy／driver-layer）用 exdriver 措辭。
+- **簡化後所有權**：
+  - `driver/drv_*`：bus／周邊（drv_i2c／drv_i80／drv_spi／drv_rmt…）。
+  - `exdriver/<chip>`：外部硬件 driver（PCA9685；將來 XL9555／GT1151Q 等）；
+    用 bus 讀寫外部晶片／協議，係軟件；唔開 task／唔讀 config／唔管 render。
+  - `tasks/render_task`：所有渲染流程（pca 係其中一條 lane；async submit）。
+  - `sw/pixel`：純 codec／環／engine 工具。
+  - 即係唔再分「hw vs 軟件」；只分「bus driver vs 外部硬件 driver vs render flow」。
+- **WS2812／APA102**：概念上都屬外部硬件 driver，可以搬入 `exdriver/`。但現時
+  protocol codec 係 `sw/pixel/nc_pixel_encode.c`（~1120 行，I80／RMT／SPI 三條
+  bus 共用，host `pixel_test` 同 `nc_pixel_bench.c` 直接編它）；若搬去
+  `exdriver/led_protocol` 要同時拆 bench／改 CMake／改 host test paths 同
+  pipeline contract，唔係單純 rename。今次先搬 PCA（新 chip 第一顆），
+  WS2812／APA102 搬入 exdriver 留作下一 refactor（或你指定要即刻搬我就做）。
+- 驗證：build pass **928.1 KB（0xe8070）**；`pca_test` **11/11**；
+  path-only rename 唔改行為；board 仍 baseline app `77cd6cea`。
