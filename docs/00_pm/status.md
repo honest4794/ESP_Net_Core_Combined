@@ -27086,3 +27086,26 @@ records CRC。原本 §7.781 嘅限制不變。
     baseline pixel；10.01 s +501＝**50.05 fps**、avg 19994、bad0 late0、星0。
   - 真機 `starved` 機制主要係 `s_nonew`（ring／生產節奏），模型係簡化到 `qfull`；
     兩者吞吐數字差 <1%，threshold 結論一致。
+
+### 7.898 2026-12-22（澄清：I2C 冇 DMA／中斷／同步 API 同重疊時間）
+
+- **ESP32-S3／P4 的 I2C controller 冇 GDMA**：ESP-IDF `esp_driver_i2c` 用
+  command／FIFO＋interrupt 推進 bytes；`i2c_master.c` 冇 DMA descriptor。
+  所以每個 transaction 都要 CPU／ISR 餵／收 FIFO，唔似 I80／RMT 咁交畀 DMA
+  engine 自己搬。
+- **但「冇 DMA」唔等於 CPU busy-wait**：sync `i2c_master_transmit()` 用
+  interrupt＋semaphore 等，caller task blocked 期間 CPU 可以跑其他 task／idle；
+  ISR 有少量 CPU overhead（未單獨量）。「幾乎是中斷」係指 I2C 用 interrupt
+  逐段推進，唔係 polling busy loop。
+- **重疊時間要分開講**：
+  | 通道 | submit 行為 | wire time 可否同 render_task 下一件事重疊 |
+  |---|---|---|
+  | I80／RMT（DMA） | 起 DMA 即返（I80 實測 60 µs） | 可以；wire 時間由 DMA engine 做 |
+  | I2C（現時 `drv_i2c`，sync） | `i2c_master_transmit()` 等到完（400k 64B=1.49ms） | render_task 自己唔可以；blocked 期間其他 task／CPU 可以 |
+  | I2C（可選 async） | 註冊 callback 後 `i2c_master_transmit()` 即返（IDF 6.1 用 `i2c_master_register_event_callbacks`；同一 bus 只一個 device 可 async） | render_task 可以繼續；但要 double-buffer／buffer 保持有效至 callback；ISR overhead 仍在 |
+- 所以 FPS 限制係 **I2C 線速總時間 vs 20 ms 預算**（1 塊 16ch @400k=1.49ms → 50 fps
+  不變；4 塊 @100k=23.76ms → ~42 fps），唔係 CPU 被佔滿。async 只係令
+  render_task 唔使等（可重疊自己下一件工作／其他 lane），唔會令超長線速變快。
+- 目前 1 塊 PCA @400k：sync 已 50 fps、render_task 只 blocked 7.4%；可保持
+  sync。若要多 PCA＋慢速 bus 或要 render_task 同 I2C 重疊，再做
+  async／獨立 I2C worker（PCA backend 加 double buffer）。
