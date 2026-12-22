@@ -19,6 +19,34 @@
 - [x] 合併 Nightingale AGENTS 主要規則、.agents、製作標準與量測依據。今次用 chinese-simple-replies、fastled-project-guide、project-automation-rules、fastled-cross-repo-delivery。ai-teacher、git-pr、house-storymode-design 只移植，今次無教學、PR 或房屋演出。
 - [x] 跑全套 host、值流壓測、夜鶯 P01–P08。實機驗收獨立記錄。
 
+## 完整燈效驗收
+
+**必須支援 Nightingale 全部燈效函式，包括所有 Cross Effects。** 使用頻率只決定移植次序。下列項目未完成前，唔可以宣稱已完整移植。
+
+- [ ] 由來源 firmware/shared/src/patterns、相關 lib、註冊表、schema 及 StoryMode 呼叫交叉核對完整清單。包括單板、跨板、未被當前 playlist 引用及未註冊但可呼叫嘅燈效。記低來源版本及每個函式、變體、別名同新實作嘅對應。來源更新時重查差異。
+- [ ] 每項記錄原參數、預設值、色盤、方向、時序、輸出、原生 JSON／.nce 落點及測試結果。用相同輸入對照逐幀行為，保留原演出意圖及本庫 12-bit 低亮精度。核對適用嘅 StoryMode、ColorPicker、Configurator、USB 寫入及讀回。缺項、靜默替代、只得選單或未驗證都要列為未完成。
+- [ ] 逐個 Cross 效果按[跨板效果](#跨板效果)驗證多板輸出，覆蓋適用嘅分支、反向、跨段接力、同步、固定數量及隨機狀態。實機按[壓測及硬性門檻](#壓測及硬性門檻)驗收。
+
+### Cross Effects 來源清單
+
+[夜鶯 928fa833f 註冊表](https://github.com/Zion-Gundam-Light-Team/fastLED/blob/928fa833fcc98dfb144277f0e051c7d545946aaf/firmware/shared/src/patterns/patterns_cross_effects.cpp#L4242-L4248) 有 15 個 key。先前只計 StoryMode JSON 引用嘅 13 個，漏咗 organic_energy_veins 同 organic_layered。以下逐項驗過先勾。
+
+- [ ] `cross.activation_comet`
+- [ ] `cross.breath_swipe_v3`
+- [ ] `cross.seq_on_v3`
+- [ ] `cross.white_swipe_comet`
+- [ ] `cross.storing_energy`
+- [ ] `cross.lightning_plasma`
+- [ ] `cross.all_fade_in`
+- [ ] `cross.all_fade_between`
+- [ ] `cross.seq_on`
+- [ ] `cross.seq_fade_out`
+- [ ] `cross.seq_swipe_out`
+- [ ] `cross.fixed_count_flash`
+- [ ] `cross.organic_energy_veins`
+- [ ] `cross.organic_core_pulse`
+- [ ] `cross.organic_layered`
+
 ## 先移植邊啲效果
 
 按每個 config/master.json 的 story.led 逐項找 firmware/shared/src/storymode/storyMode_*.json，忽略行註解，每幕相同 RGB key 只計一次。三份清單各 13 項（包括 test），共用素材多，數字代表檔案有定義，唔代表實機播放次數。

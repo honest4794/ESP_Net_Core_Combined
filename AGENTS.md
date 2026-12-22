@@ -29,6 +29,7 @@
 
 - 即使用戶用英文提問，都預設用簡短香港繁體中文回覆，包括進度。依 [.agents/skills/chinese-simple-replies](.agents/skills/chinese-simple-replies/SKILL.md)。先讀 README 及本文件，再按任務只查需要嘅檔案。
 - 夜鶯來源 928fa833f 嘅規則已按本庫調整。先讀[移植計劃](docs/00_pm/nightingale-migration.md)及[製作標準](docs/storymode製作標準.md)。來源設定只作核對，沿用本庫 C17、make.py、FAT、NC4、四段 pixel 及本地提交規則。未完成嘅功能唔當現成入口。
+- **夜鶯移植必須支援全部燈效函式，包括所有 Cross Effects。** 常用程度只決定次序。依[完整燈效驗收](docs/00_pm/nightingale-migration.md#完整燈效驗收)逐項核對來源實作、註冊及實際輸出，包括演出未引用嘅效果。跨板效果要驗分支、時序及各板畫面，單靠同步起播唔算完成。
 - 舊工程對照用 fastled-project-guide。機體先讀 [project_automation_rules](.agents/skills/project-automation-rules/references/project_automation_rules.md)，建築用 house-storymode-design。先確認版本、板號、接線、數量、色序、方向、電流及通道衝突。唔移用其他機體嘅腳位、亮度、分組、時長或分區。硬件註解按製作標準，逐路有來源。
 - StoryMode／playlist／轉場改動前用 fastled-cross-repo-delivery，先問「要在MP4 Preview做預覽嗎？要用哪個專案／設定檔？」已答唔重問。同步核對 stable key、註冊、參數、routing、文件、timer 及實際播出。獨立驗 standalone 與主從。改協議同步更新規格，保留相容性。
 - [USB／設定器／診斷](docs/02_guides/nightingale-nc4.md)先核對身份，再做寫入與讀回。UI 清楚區分目標、操作及結果。即時路徑避免阻塞、配置記憶體及大量 log。共享改動逐一驗受影響角色。
