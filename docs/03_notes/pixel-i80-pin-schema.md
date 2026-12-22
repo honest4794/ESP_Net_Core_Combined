@@ -1,5 +1,11 @@
 # I80 腳位 schema：稀疏 `data`／自動 8↔16-bit／自動 dummy
 
+> **⚠ 2026-12-22 現況（歷史文件）**：以下係 2026-11-26 設計稿；esp_lcd 路已於
+> 2026-12-22 完全移除（`nc_i80_drv.c` 已刪、`CONFIG_NETCORE_PIXEL_I80_DIRECT` 已刪；
+> status §7.888），只剩自家直驅 `nc_i80_drv_direct.c`。drv_i80 只 route data 有效腳
+> 同有登記嘅 wr／dc／cs；`I80_DIRECT`／esp_lcd 二選一、自動補 dummy 腳等都唔再存在。
+> 現行設定請睇 [`driver-config.md`](../02_guides/driver-config.md)。
+>
 > **狀態**：設計稿（2026-11-26），**未改任何 code**。實作前要先答文末 §9 的幾個問題。
 >
 > 相關：[pixel-output-backends.md](pixel-output-backends.md)（後端矩陣與 RMT／PARLIO 待做）、

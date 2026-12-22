@@ -2,7 +2,7 @@
   "version": 1,
   "_comment": [
     "Driver 層（S3-Zero）：USB CDC；WS2812 由 render/content 任務經 I80 驅動。",
-    "這塊板實際只有 USB（CDC）與板載燈陣；燈陣由測試任務直接驅動 I80，不經這裡。",
+    "板載燈陣由 LED_WS2812 section 宣告，driver/drv_i80 直驅（GPIO 見 wiring.json I80）。",
     "其餘全部 enable = 0，等有硬件再接。"
   ],
   "USB": {
@@ -99,19 +99,15 @@
       }
     ]
   },
-  "LED": {
+  "LED_WS2812": {
     "_comment": [
-      "WS2812 鏈（D0 = GPIO1，64 顆／8×8 假設；只用 1 顆亦可）。",
-      "硬件（腳位／線寬）在 wiring.json 的 I80 段；這裡只寫「用邊條 bus、幾條 lane、",
-      "每條幾顆、乜格式、時序」，build 時 ncportgen 併埋生成 nc_led_cfg_t。",
-      "真正驅動在 driver/drv_i80。"
+      "WS2812 鏈（D0 = GPIO1，64 顆／8×8 假設；只用 1 顆亦可）；定案系列形狀。",
+      "一個 list item = 一條線；bus 引用 wiring.json 的 I80；px=64、order=GRB、d_stay=0。",
+      "冇 backend／lanes／format／timing：格式同 driver 預設時序由 LED_WS2812 driver 決定。"
     ],
     "enable": 1,
-    "backend": "i80",
-    "bus": { "type": "i80", "index": 0 },
-    "lanes": 1,
-    "px": 64,
-    "format": "ws2812",
-    "timing": { "pclk_hz": 2500000, "bit_cells": 3, "t0h": 1, "t1h": 2 }
+    "list": [
+      { "bus": { "type": "i80", "index": 0 }, "px": 64, "order": "GRB", "d_stay": 0 }
+    ]
   }
 }

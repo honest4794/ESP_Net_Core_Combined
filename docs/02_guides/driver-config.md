@@ -33,8 +33,9 @@
 
 ## 1.5 定案形狀：`LED_WS2812`（2026-11-28；2026-12-03 加 RMT）
 
-> **新 project／新 pair 一律用這個形狀**。legacy `LED` 段仍然接受（過渡；
-> 時脈式燈 WS2801／APA102 目前仍然用 `LED`），但唔應該再喺新設定度出現。
+> **所有 I80／RMT WS2812 一律用這個形狀**。legacy `LED` 段只保留兩個例外：
+> 時脈式燈（WS2801／APA102，走 SPI）同 `backend:"mock"` 測試；舊 I80／RMT `LED`
+> 設定已全部遷移，host gate（`portgen_test/test_led_schema.py`）會擋返轉頭。
 
 ```json
 {
@@ -65,7 +66,8 @@
 - **冇 `timing`／`format`／`backend`／`lanes`**：格式由 `order` 決定、時序由 driver 內建預設。
 - `enable=0` = 整組明確唔用（`list` 可以空）；`enable=1` 但 list 空 = invalid。
 - runtime：FAT 的 `/data/config/driver.json` 同一個形狀；`apply_devices()` 優先讀
-  `LED_WS2812`，冇才讀 legacy `LED`（`devices.json` 係舊名，仍然接受）。
+  `LED_WS2812`，冇才讀 legacy `LED`（`devices.json` 係舊名，仍然接受；legacy 只限
+  mock／SPI 時脈式燈，唔好再用喺 I80／RMT WS2812）。
 - 其他系列（`LED_PWM`／`LED_PCA9685`／`LED_APA102`）config 已預留，backend 未實作。
 
 ## 2. 完整可複製範例
@@ -86,14 +88,11 @@
 ```json
 {
   "version": 1,
-  "LED": {
+  "LED_WS2812": {
     "enable": 1,
-    "backend": "i80",
-    "bus": { "type": "i80", "index": 0 },
-    "lanes": 1,
-    "px": 256,
-    "format": "ws2812",
-    "timing": { "pclk_hz": 2500000, "bit_cells": 3, "t0h": 1, "t1h": 2 }
+    "list": [
+      { "bus": { "type": "i80", "index": 0 }, "px": 256, "order": "GRB", "d_stay": 0 }
+    ]
   }
 }
 ```
@@ -109,27 +108,29 @@ CONFIG_NETCORE_PIXEL_LEDS=256
 CONFIG_NETCORE_CONTENT=y
 ```
 
-> 直驅版只 route 真正接燈的 lane；`data` 之外的 dummy 腳唔會出現在波形（真面板走 esp_lcd，
-> 要齊 data／WR／DC，見 [`pixel-i80-pin-schema.md`](../03_notes/pixel-i80-pin-schema.md)）。
+> 直驅版只 route 真正接燈的 lane；`data` 之外的 dummy 腳唔會出現在波形。真面板用同一個
+> 直驅 driver，填返 wr／dc／cs 就可以（esp_lcd 路已於 2026-12-22 移除；見 status §7.888）。
 
 ### B. 2 lane × 256 px（例：`ports/project/S3/ESP32-S3-Generic-PSRAM/` 設定）
 
 ```json
 {
   "version": 1,
-  "LED": {
-    "enable": 1, "backend": "i80", "bus": { "type": "i80", "index": 0 },
-    "lanes": 2, "px": 256, "format": "ws2812",
-    "timing": { "pclk_hz": 2500000, "bit_cells": 3, "t0h": 1, "t1h": 2 }
+  "LED_WS2812": {
+    "enable": 1,
+    "list": [
+      { "bus": { "type": "i80", "index": 0 }, "px": 256, "order": "GRB", "d_stay": 0 },
+      { "bus": { "type": "i80", "index": 1 }, "px": 256, "order": "GRB", "d_stay": 0 }
+    ]
   }
 }
 ```
 
-- `hardware.json` 的 `I80.list[0].data` 要有 **≥ 2 支**（例：`[14, 15]`）。
+- `hardware.json` 的 `I80.list[0].data` 要有 **≥ 2 支**（例：`[14, 15]`）；item i 對應第 i 條 data line。
 - 總像素 = `lanes × px` = 512；`system.json` 的 `num_pixels` 寫 512（資訊用，方便核對）。
 - 環大小 = `64 B 表頭 + px×4` × 3 格 × lane 數。
 
-### C. SPI 時脈式燈（APA102／WS2801）
+### C. SPI 時脈式燈（APA102／WS2801；legacy `LED` 例外）
 
 ```json
 {
@@ -184,7 +185,7 @@ CONFIG_NETCORE_CONTENT=y
 - 驗收 project：[`ESP32-S3-SuperMini-RMT`](../../ports/project/S3/ESP32-S3-SuperMini-RMT/project.json)
   （1 px、GPIO48；status §7.551）。
 
-### D. 唔點燈但要量 CPU（EffectPerf 類）
+### D. 唔點燈但要量 CPU（EffectPerf 類；legacy `LED` mock 例外）
 
 ```json
 { "LED": { "enable": 1, "backend": "mock", "lanes": 1, "px": 9600, "format": "ws2812" } }
@@ -673,5 +674,5 @@ render: 輸出層就緒：1 道 lane、50 fps（frame_interval_ms=20）；lane0 
   （例 `ports/project/S3/ESP32-S3-Generic-PSRAM/data/config/`、`ESP32-S3-Generic-NoPSRAM`）；
   coverage 見 [`schema-coverage.md`](../03_notes/schema-coverage.md)
 - key 一覽：[`config-schema.md`](config-schema.md)｜分層理由：[`config-layers.md`](../03_notes/config-layers.md)
-- I80 腳位／直驅 vs esp_lcd：[`pixel-i80-pin-schema.md`](../03_notes/pixel-i80-pin-schema.md)
+- I80 腳位 schema 與直驅歷史：[`pixel-i80-pin-schema.md`](../03_notes/pixel-i80-pin-schema.md)
 - runtime driver 化歷史：status §7.291–.303、`docs/03_notes/state-system.md`

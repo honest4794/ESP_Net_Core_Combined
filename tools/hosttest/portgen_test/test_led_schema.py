@@ -76,6 +76,19 @@ def _workdir():
 def main() -> int:
     with _workdir() as tmp:
 
+        # ── 0. repo-wide policy：legacy LED 只准 mock／spi；I80／RMT WS2812 一律
+        #     用 LED_WS2812 series ──
+        print("policy：所有 I80／RMT WS2812 設定要用 LED_WS2812（legacy LED 只限 mock／spi）")
+        for p in sorted(PORTS.rglob("driver.json")):
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if "LED" not in d:
+                continue
+            led = d.get("LED")
+            backend = str(led.get("backend") if isinstance(led, dict) else "").lower()
+            ok(f"legacy LED 只限 mock／spi：{p.relative_to(ROOT)}",
+               backend in ("mock", "spi"),
+               f"backend={backend or '?'}（I80／RMT 要改用 LED_WS2812）")
+
         # ── 1. 真板：硬件（I80）與裝置（LED）分兩層生成 ──
         print("ncportgen：Matrix 的 I80 ＋ LED 段")
         p = gen("S3/ESP32-S3-Matrix", tmp / "matrix")
@@ -90,7 +103,11 @@ def main() -> int:
         ok("driver 層只引用 bus", ".backend = NC_LED_BACKEND_I80" in c and ".bus = 0" in c)
         ok("driver 層冇再寫 pins", ".pins" not in c)
         ok("px = 64（per lane）", ".px = 64" in c)
-        ok("timing 有寫入", ".clk_hz = 2500000u" in c and ".bit_cells = 3" in c)
+        # LED_WS2812 唔寫 timing（由 codec 預設：2.5 MHz／3 cells／t0h1／t1h2）
+        ok("LED_WS2812 用 driver 預設 timing（nc_port.c 冇 timing 欄位）",
+           ".clk_hz" not in c.split("static const nc_led_cfg_t s_led")[1].split("};")[0])
+        ok("Matrix 行逐線路徑：n_line=1、line_px={64}",
+           ".n_line = 1," in c and ".line_px = {64}," in c)
         h = (tmp / "matrix" / "nc_port.h").read_text(encoding="utf-8")
         ok("nc_port.h 有 nc_port_led", "nc_port_led" in h)
         # 同一份值也寫在 sdkconfig：兩邊要一致，否則「改咗唔生效」
@@ -143,6 +160,9 @@ def main() -> int:
         c = (tmp / "z2400" / "nc_port.c").read_text(encoding="utf-8")
         ok("LED present=false（讓位）", ".present = false" in c)
         ok("有講明讓位原因", "讓位" in c and "NETCORE_PIXEL_MOCK_ONLY" in c)
+        pd = json.loads((tmp / "z2400" / "preset_driver.json").read_text(encoding="utf-8"))
+        ok("runtime preset 都唔宣告 LED_WS2812（讓位）",
+           "LED_WS2812" not in pd and "LED" not in pd and "_led_note" in pd)
 
         # ── 3. project 冇覆寫 → 照用 JSON ──
         print("ncportgen：project 冇覆寫 pixel（Zero-Show）")

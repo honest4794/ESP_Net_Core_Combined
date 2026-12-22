@@ -1,5 +1,11 @@
 # LED 系列（`LED_*`）：照 Net-Core 現有 controller section 讀
 
+> **2026-12-22 現況**：所有 I80／RMT WS2812 的 hardware＋project `driver.json` 已
+> 由 legacy `"LED"` 遷移到 `LED_WS2812`（Matrix／Zero／SuperMini 系）；legacy
+> `"LED"` 只保留 mock 測試同 SPI 時脈式燈（APA102／WS2801）例外。`LED_WS2812`
+> 的 I80 路會填 `n_line=list 數`（逐線路徑）；呢個系係 legacy `n_line=0` 路
+> 之外嘅正路。詳細見 status §7.892。
+>
 > 2026-11-28（第二版，按用家修正）。**狀態：LED_WS2812 讀取＋render 接線已實作**（見 status §7.310）；
 > LED_PWM／LED_PCA9685／LED_APA102 只有 config 形狀預留，backend 未做。
 > 用家指示：唔好另設中央 `LED` 設定／system 設定；照 Net-Core 其他控制器管理器

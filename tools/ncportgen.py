@@ -680,11 +680,16 @@ def _gen_led_ws2812(driver: dict, wiring: dict,
         "};",
         "const nc_led_cfg_t *nc_port_led(void) { return &s_led; }",
     ]
-    return "\n".join(body) + "\n", {
+    summary = {
         "present": True, "enable": True, "backend": family, "bus": bus_c,
         "px": px0, "format": fmt, "lanes": lanes, "wired": True,
         "line_px": line_px, "source": "LED_WS2812",
     }
+    # project 的 sdkconfig 覆寫 pixel：新系列都要讓位（唔係只有舊 LED 先有呢條路）。
+    if suppressed:
+        return _suppressed_stub(suppressed), {
+            **summary, "present": False, "suppressed_by": sorted(set(suppressed))}
+    return "\n".join(body) + "\n", summary
 
 
 def gen_led(driver: dict | None, wiring: dict,
@@ -915,7 +920,7 @@ def gen_preset_devices(driver: dict | None, suppressed: list[str] | None) -> dic
         for k, v in driver.items():
             if k in ("version", "_comment"):
                 continue
-            if suppressed and k == "LED":
+            if suppressed and k in ("LED", "LED_WS2812"):
                 out["_led_note"] = "project 覆寫 pixel → LED 由 Kconfig 決定（呢份唔宣告 LED）"
                 continue
             out[k] = v

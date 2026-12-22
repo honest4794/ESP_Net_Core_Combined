@@ -8,18 +8,25 @@
     "呢個檔缺少都開得機：render 會退回 build-time 的 driver.json 設定。"
   ],
   "USB": {
-    "enable": 1,"msc": 1,"cdc": 1
+    "enable": 1,
+    "msc": 1,
+    "cdc": 1
   },
   "TFT": {
     "enable": 0,
     "bus": {
-      "type": "spi","index": -1
+      "type": "spi",
+      "index": -1
     },
     "pins": {
-      "dc": "tft_dc","cs": "tft_cs","rst": "tft_rst","bl": "tft_bl"
+      "dc": "tft_dc",
+      "cs": "tft_cs",
+      "rst": "tft_rst",
+      "bl": "tft_bl"
     },
     "xl9555": {
-      "rst": 0,"bl": 1
+      "rst": 0,
+      "bl": 1
     },
     "profile": "ST7789"
   },
@@ -27,7 +34,11 @@
     "enable": 0,
     "list": [
       {
-        "bus": {"type": "spi","index": -1},"profile": "APA102"
+        "bus": {
+          "type": "spi",
+          "index": -1
+        },
+        "profile": "APA102"
       }
     ]
   },
@@ -35,7 +46,11 @@
     "enable": 0,
     "list": [
       {
-        "bus": {"type": "i2c","index": -1},"profile": "PCA9685"
+        "bus": {
+          "type": "i2c",
+          "index": -1
+        },
+        "profile": "PCA9685"
       }
     ]
   },
@@ -46,41 +61,63 @@
     "enable": 0,
     "list": [
       {
-        "bus": {"type": "i2s","index": -1},"GPIO": {"xsmt": null},"profile": "PCM5102"
+        "bus": {
+          "type": "i2s",
+          "index": -1
+        },
+        "GPIO": {
+          "xsmt": null
+        },
+        "profile": "PCM5102"
       }
     ]
   },
   "GT1151Q": {
-    "enable": 0,"bus": {"type": "i2c","index": -1},"int": "touch_int","profile": "GT1151Q"
+    "enable": 0,
+    "bus": {
+      "type": "i2c",
+      "index": -1
+    },
+    "int": "touch_int",
+    "profile": "GT1151Q"
   },
   "HUSB238": {
-    "enable": 0,"bus": {"type": "i2c","index": -1},"profile": "HUSB238"
+    "enable": 0,
+    "bus": {
+      "type": "i2c",
+      "index": -1
+    },
+    "profile": "HUSB238"
   },
   "uartMotor": {
     "enable": 0,
     "list": [
       {
-        "bus": {"type": "uart","index": -1},"profile": "UART_MOTOR"
+        "bus": {
+          "type": "uart",
+          "index": -1
+        },
+        "profile": "UART_MOTOR"
       }
     ]
   },
-  "LED": {
+  "LED_WS2812": {
     "_comment": [
-      "WS2812 鏈（D0 = GPIO1，64 顆／8×8 假設；只用 1 顆亦可）。",
-      "硬件（腳位／線寬）在 wiring.json 的 I80 段；這裡只寫「用邊條 bus、幾條 lane、",
-      "每條幾顆、乜格式、時序」，build 時 ncportgen 併埋生成 nc_led_cfg_t。",
-      "真正驅動在 driver/drv_i80。"
+      "WS2812 鏈（D0 = GPIO1，64 顆／8×8 假設；只用 1 顆亦可）；定案系列形狀。",
+      "一個 list item = 一條線；bus 引用 wiring.json 的 I80；px=64、order=GRB、d_stay=0。",
+      "冇 backend／lanes／format／timing：格式同 driver 預設時序由 LED_WS2812 driver 決定。"
     ],
     "enable": 1,
-    "backend": "i80",
-    "bus": {
-      "type": "i80","index": 0
-    },
-    "lanes": 1,
-    "px": 64,
-    "format": "ws2812",
-    "timing": {
-      "pclk_hz": 2500000,"bit_cells": 3,"t0h": 1,"t1h": 2
-    }
+    "list": [
+      {
+        "bus": {
+          "type": "i80",
+          "index": 0
+        },
+        "px": 64,
+        "order": "GRB",
+        "d_stay": 0
+      }
+    ]
   }
 }

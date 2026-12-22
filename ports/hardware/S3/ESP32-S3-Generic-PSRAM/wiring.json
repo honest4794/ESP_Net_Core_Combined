@@ -85,7 +85,7 @@
     "list": []
   },
   "I80": {
-    "_comment": "WS2812 用 I80（LCD_CAM 8080）當 8 條 lane 的動機。data = D0..D7（長度就是 bus_width）；只有 D0 = GPIO1 真的接燈，D1..D7／WR／DC 是 I80 硬性要求的 dummy。dc 是 esp_lcd 必要的 D/C 腳。freq 是 LCD 的意義；送燈的 PCLK 由 driver.json 的 LED.timing 給。runtime 可以用 /data/config/hardware.json 覆蓋。",
+    "_comment": "WS2812 用 I80（LCD_CAM 8080）：一條 data 線一條 lane；data[] 只列真正接燈嘅 GPIO。有效腳數決定 8/16-bit（<=8 → 8-bit；9..16 → 16-bit），稀疏 data=[14] 合法。2026-12-22 起只剩自家直驅：只 route data 有效腳同有登記嘅 wr／dc／cs（>=0）；LED lane 模式通常唔登記，唔使 dummy 腳。freq 係 LCD 面板欄位；送燈 PCLK 由 driver 預設（2.5 MHz × 3 cells）。runtime 可以用 /data/config/hardware.json 覆蓋。",
     "enable": 1,
     "list": [
       {

@@ -9,7 +9,7 @@
     "舊版用 16lane 專案時 I80 D0/D1 = GPIO1/2 會同 UART0 撞腳，所以 bridge／pixel",
     "兩個測試唔可以同時做；這份把 I80 收窄到只剩 GPIO48，兩者就可以並存。",
     "",
-    "直驅版（CONFIG_NETCORE_PIXEL_I80_DIRECT）的 wr／dc／cs 全部 -1 = 唔 route。",
+    "2026-12-22 起只剩自家直驅；wr／dc／cs 全部 -1 = 唔 route。",
     "bus_width 由 data 的有效腳數推出：1 支 → 8-bit。",
     "",
     "⚠ 上傳路徑是 store-relative：/config/hardware.json（唔係 /data/config/...）。"

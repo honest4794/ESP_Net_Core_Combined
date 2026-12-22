@@ -1,5 +1,10 @@
 # LCD_CAM 直接驅動（階段① **已完成 2026-11-26**）＋ 稀疏 I80 schema（階段②）實作計劃
 
+> **⚠ 歷史計劃（勿照做）**：2026-12-22 `7f048d89` 已移除 esp_lcd 路同
+> `CONFIG_NETCORE_PIXEL_I80_DIRECT` Kconfig，只剩直驅；以下 Kconfig 開關／
+> 回退 esp_lcd 的步驟只保留作歷史，現行狀態見 status §7.888 同
+> [`driver-config.md`](../02_guides/driver-config.md)。
+>
 > **給 agentic worker**：用 checkbox 追蹤；每個 Task 完成後 commit。硬件驗證的閘門唔可以跳。
 >
 > 相關設計：[pixel-i80-pin-schema.md](../03_notes/pixel-i80-pin-schema.md)（§8.2 三條路線、§8.3 影響面）、
@@ -275,5 +280,4 @@ trans/done queue；PCLK 設定一次就夠。
 1. `lcd_always_out_en=1` 之後 word 數只由 DMA 決定；`lcd_dout_cyclelen=0` 唔係「0 個 cycle」。
 2. `lcd_ll_start()` 前必須 `lcd_update=1`（LL 已代做）；改 prescale／phase 後要再 update。
 3. 中斷 level+masked：`st` 讀到 0 唔代表冇事件；clear 一定要寫 `lc_dma_int_clr`。
-
 

@@ -26848,6 +26848,43 @@ records CRC。原本 §7.781 嘅限制不變。
   喺開機後靜止。`0xF06B` snapshot seq 3719→3777（rainbow），64 px 全非零、
   64/64 px 有變；`0xF06D` 切 `white_breath` id=3、再切 `rgb_breath` id=1 都成功，
   `mode` 跟住變。畫面用 64×4 B slice 證實 I80 真正輸出，唔只 counters。
-- 備註：`0xF061` 係 tests-only，release 唔出現屬預期。Matrix／SuperMini／Zero 仍用
-  legacy `"LED"`；今次修正覆蓋所有 `n_line==0` 的 I80 路徑。本機 WSL 冇
+- 備註：`0xF061` 係 tests-only，release 唔出現屬預期。Matrix／SuperMini／Zero 當時仍用
+  legacy `"LED"`（已於 §7.892 遷移）；今次修正覆蓋所有 `n_line==0` 的 I80 路徑。本機 WSL 冇
   `wat2wasm`，未能重建 `.nce` 在 Matrix 上重測 bounce（CP-F 已驗）。
+
+### 7.892 2026-12-22（LED_WS2812 全 repo 遷移＋suppression 修正＋防 legacy I80 復發 gate）
+
+- 用家確認 `LED_WS2812` series 係正確形狀，要求第一個小型正式版前清走所有 legacy
+  `"LED"` 設定，怕 I80 `n_line=0` 嘅停產問題喺其他板／下個版本再復活。
+- **盤點**（15 個 driver.json）：8 個 legacy `LED`、7 個已經係 `LED_WS2812`。
+  - 遷移 7 個：Matrix hardware＋default project 鏡像；Zero hardware＋Zero-Show
+    鏡像；SuperMini hardware（enable=0、list=[]）＋SuperMini 鏡像＋
+    SuperMini-SP485 鏡像。全部改 `{enable,list:[{bus:{type:"i80",index:0},
+    px:64/…,order:"GRB",d_stay:0}]}`，冇 backend／lanes／format／timing。
+  - 淨返唯一 legacy：`ESP32-S3-Control-Panel-F-ModeTest` 的 `backend:"mock"`
+    （測試用；`LED_WS2812` 只支援 i80／rmt，mock 唔經 I80，唔會中今次 bug）。
+- **防復發 gate**：`tools/hosttest/portgen_test/test_led_schema.py` 掃描
+  `ports/**/driver.json`；legacy `LED` 只准 `backend` = `mock`／`spi`，i80／rmt
+  一律 fail。遷移前跑：7 個 legacy fail；遷移後全綠。
+- **遷移揭發兩個 `LED_WS2812` suppression latent bug**（舊 legacy 路徑有、新路徑漏咗）：
+  1. `ncportgen.py _gen_led_ws2812()`：enable=1 時完全冇理 `suppressed` → project
+     覆寫 pixel（Zero-Show2400）唔會讓位。修：驗完 list 後回 `_suppressed_stub`。
+  2. `gen_preset_devices()`：只 skip legacy `"LED"`，`LED_WS2812` 仍寫入 runtime
+     preset → 即使 build 讓位，FAT driver.json 仍然宣告 hardware 燈。修：兩個
+     key 都 skip 並寫 `_led_note`。
+  加測試：`preset_driver.json` 都唔可以出現 LED_WS2812。
+- **驗證**：`test_led_schema` OK、`run_all` **46/46**、`sync_driver_presets S3 --check`
+  **0 drift**；Matrix build `fw=65c1f68a-dirty`、image `0xe2c20`（907.0 KB），生成
+  `nc_port.c` 確認 `.n_line = 1`、`.line_px = {64}`、冇 timing 欄位（codec 預設
+  2.5 MHz／3 cells／t0h1／t1h2）。`board.py check` 只有既有 CP-F SPIRAM 分層
+  error＋既有 warning，本次冇新 error。
+- **Matrix 真機**（OTA `app=48d6569a`、`fw=65c1f68a-dirty`；重新上傳 6 個 baseline
+  pixel JSON）：`be=i80`、`units=4808`、`slots=3`、`submitted=done 2000→2501`
+  （10.009 s＝**50.06 fps**）、`fail=0`、`under=0`；`0xF082` n=501、avg **19999 µs**、
+  sd 293、min 17596、max 22430、**bad=0**、**late=0**；`eff.n 1986→2480`、
+  `puts 2003→2503`、`ring_fill=3`；`0xF06B` mode rainbow、64 px 全非零。
+- **清潔**：Matrix／Zero／Generic wiring 的 I80 `_comment` 同 project hardware
+  mirrors 清走 `I80_DIRECT`／esp_lcd／dummy 舊講法；Generic driver 舊欄位註解、
+  `driver-config.md` A/B 範例改 `LED_WS2812`、`led-series.md` 加現況、兩個 I80
+  舊設計／計劃文件加「歷史／已過時」banner；`i80_backend_test` stub 同 lab config
+  的 DIRECT 註解清除。

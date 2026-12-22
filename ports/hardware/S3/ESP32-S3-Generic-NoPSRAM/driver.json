@@ -2,7 +2,7 @@
   "_comment": [
     "中央示範（S3 通用，冇 PSRAM）：driver.json = 應用硬件（device）層。",
     "**腳位只在 hardware.json**；這裡用 bus:{type,index} 引用，唔准寫腳位。",
-    "令 LED 真正生效的欄位：enable／backend／bus／lanes／px／format／timing。",
+    "令 LED 真正生效的欄位：enable／list[{bus,px,order,d_stay}]（LED_WS2812 系列）。",
     "其餘 device（TFT／PCA9685／SDcard…）firmware 未實作；寫 enable=1 會開機大聲 warn。"
   ],
   "version": 1,

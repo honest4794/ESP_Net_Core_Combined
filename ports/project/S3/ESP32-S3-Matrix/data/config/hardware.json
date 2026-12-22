@@ -63,14 +63,14 @@
   "I80": {
     "_comment": [
       "板載 64 顆 WS2812B 用 I80（LCD_CAM 8080）送燈；只有 D0 = GPIO14 真的接燈。",
-      "2026-11-26 起支援**稀疏寫法**：data 元素 >=0 = 真的接燈，-1（或省略）= 未用。",
-      "  8-bit／16-bit 由有效腳數自動決定（<=8 → 8-bit；9..16 → 16-bit）。",
-      "  直驅驅動（CONFIG_NETCORE_PIXEL_I80_DIRECT=y）只 route 有效腳，所以呢塊板",
-      "  而家**一支腳（GPIO14）**就夠；唔使再寫 D1..D7／wr／dc 那堆 dummy。",
-      "  esp_lcd 版（DIRECT=n）仍然需要 8/16 支 data＋wr＋dc：解析層會由安全池自動補，",
-      "  所以同一份 JSON 兩邊都跑得；但直驅版「有登記（>=0）才 route」，唔想用就唔好寫。",
-      "freq 是 LCD 面板的意義；送燈的 PCLK 由 driver.json 的 LED.timing 給。",
-      "runtime 可以用 /data/config/hardware.json 的同一段覆蓋（唔使重 build）。"
+      "2026-11-26 起支援稀疏寫法：data=[14] = 只有 GPIO14 接燈；-1／省略 = 未用。",
+      "8-bit／16-bit 由有效腳數自動決定（<=8 → 8-bit；9..16 → 16-bit）。",
+      "2026-12-22 起只剩自家直驅：只 route data 有效腳同有登記嘅 wr／dc／cs（>=0）。",
+      "呢塊板 wr／dc／cs 冇登記 → 一支 GPIO14 就出到波形，唔使 dummy 腳。",
+      "driver.json 用 LED_WS2812（唔再寫 timing／format／backend／lanes）。",
+      "freq 係 LCD 面板欄位；送燈 PCLK 由 driver 預設（2.5 MHz × 3 cells）。",
+      "runtime 可以用 /data/config/hardware.json 的同一段覆蓋（唔使重 build）。",
+      "詳細形狀見 docs/02_guides/driver-config.md §1.5。"
     ],
     "enable": 1,
     "list": [
