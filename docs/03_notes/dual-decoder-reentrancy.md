@@ -1,8 +1,8 @@
-# 雙 decoder 並行下嘅 handler shared static（v0.1.0 known limitation）
+# 雙 decoder 並行下嘅 handler shared static（future／opt-in known limitation）
 
-> **狀態**：accepted known limitation（2026-12-22 用家定案，v0.1.0 唔係一般使用路徑）
-> **範圍**：S3 兩個 default（ESP32-S3-Mini-Nano、ESP32-S3-N16R8）＋ P4 三個 default
-> （P4-ETH、P4-NANO、P4-WIFI6-DB）有 `decode1` route。
+> **狀態**：v0.1.0 default **全部 project 單 decoder（decode0）**；`decode1` 仍保留喺 code，
+> 但唔再係 v0.1.0 出貨配置。只有你自行把 route 改返 `decode1` 時，以下限制才適用。
+> 原本受影響的 S3 Mini-Nano／N16R8 同 P4-ETH／NANO／WIFI6-DB 已全部改回 `decode0`。
 
 ## 一句話
 
@@ -12,13 +12,15 @@
 `static p[]`）。如果兩條 link 分別 route 去 `decode0`／`decode1`，同一個 handler 可以同時
 喺兩個 core 執行，而兩個 core 寫住同一份 static memory——呢個係**已知的 reentrancy 限制**。
 
-單 decoder 路徑（例如 Matrix 只用 `decode0`）唔會遇到；一般 USB／UART／WiFi 都 route
-去同一個 decoder 時，亦由 per-decoder lock 序列化。只有「兩個 decoder 同時收到會踩到
-同一份 static state 嘅 command」才會中。
+單 decoder 路徑唔會遇到；一般 USB／UART／WiFi 都 route 去同一個 decoder 時，亦由
+per-decoder lock 序列化。只有「兩個 decoder 同時收到會踩到同一份 static state 嘅
+command」才會中。
 
-## 為何 v0.1.0 接受
+## 為何 v0.1.0 先改回單 decoder
 
-- 雙 decoder 係少數 default 才有；主要驗證平台 Matrix 只有一個 decoder。
+- 雙 decoder 係之前測試階段的一部份；第一個版本先放回 core0，減少一個未解 correctness
+  面向。用家 2026-12-22 定案：五個有 `decode1` route 的 default 全部改回 `decode0`。
+- 主要驗證平台 Matrix 本身已經只有一個 decoder。
 - NC4 指令密度低；兩個 decoder 同時處理**重疊** command 的機會率很低。
 - 架構硬規則「核心之間唔可以直接溝通」高於呢個修正；要修就要先有一套好嘅排隊／
   ownership 設計，唔可以臨時加一個全域 cross-core mutex 了事。
@@ -29,9 +31,9 @@
 
 ## v0.1.0 使用指引
 
-- 需要穩定：用單 decoder（全部 route 去 `decode0`，即係 Matrix 現時做法）。
-- 如果 project 有 `decode1`：避免兩條 link 同一時間打**同一個 command**，或者任何會用到
-  同一份 shared mutable state 嘅 command（尤其 FILE、MODE、STATUS）。
+- v0.1.0 全部 default project 已經係單 decoder（`decode0`），正常使用唔需要特別處理。
+- 如果你自行把 route 改返 `decode1`：避免兩條 link 同一時間打**同一個 command**，或者
+  任何會用到同一份 shared mutable state 嘅 command（尤其 FILE、MODE、STATUS）。
 - 如果雙 decoder 行為有懷疑：先 reboot；唔好當成日常量測或量產路徑。
 
 ## 新 handler 規則（即時生效）

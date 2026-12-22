@@ -22,8 +22,9 @@
 
 ### 已知限制
 
-- **雙 decoder 並行下部分 handler 共用 function-static**（S3 Mini-Nano／N16R8、P4 ETH／NANO／WIFI6-DB）；
-  現階段接受為 known limitation，詳見 [`docs/03_notes/dual-decoder-reentrancy.md`](docs/03_notes/dual-decoder-reentrancy.md)。
+- **v0.1.0 全部 default project 已改回單 decoder（`decode0`）**：包括 S3 Mini-Nano／N16R8、
+  P4 ETH／NANO／WIFI6-DB。`decode1` 只保留 code／opt-in；若自行開啟，雙 decoder 並行下的
+  handler shared-static 限制見 [`docs/03_notes/dual-decoder-reentrancy.md`](docs/03_notes/dual-decoder-reentrancy.md)。
 - 安全：network link 冇認證／TLS；OTA 只驗完整性、無 Secure Boot 簽章、無 rollback；
   換 image 會 factory reset `/data`。**只可以喺可信 lab 用，唔好放上網**。
 - 可靠性：TLSF heap corruption／`rst=4` 仍有 OPEN 個案；熱上載 12 檔可能 timeout／panic，

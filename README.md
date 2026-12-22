@@ -265,9 +265,9 @@ idf.py -B ../artifacts/build/P4_ESP32-P4-ETH \
 v0.1.0 係 **developer preview**；完整 release 內容／升級提醒見 [`CHANGELOG.md`](CHANGELOG.md)。
 以下係最影響使用者嘅限制：
 
-- **雙 decoder 並行下的 handler shared static**：S3 Mini-Nano／N16R8、P4 ETH／NANO／WIFI6-DB
-  有 `decode1` route；兩個 decoder 同時處理重疊 command 時，部分 handler 會共用 mutable static。
-  呢個係已接受 known limitation，詳情同 workaround 見
+- **雙 decoder 並行下的 handler shared static**：v0.1.0 的 default project 已全部改回單
+  decoder（`decode0`）；`decode1` 只保留喺程式／可自行 opt-in。若自行開啟 `decode1`，
+  兩個 decoder 同時處理重疊 command 時，部分 handler 會共用 mutable static。詳情見
   [`docs/03_notes/dual-decoder-reentrancy.md`](docs/03_notes/dual-decoder-reentrancy.md)。
 - **安全**：network link 冇認證／TLS；OTA 冇簽章、冇 rollback；換 image 會 factory reset `/data`。
   只可以喺可信 lab 用，**唔好放上網**。

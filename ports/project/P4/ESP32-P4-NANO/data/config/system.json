@@ -5,8 +5,8 @@
     "",
     "── 這份 project 的目的（2026-12-04）──",
     "Wi-Fi（板載 C6，port 6001）同有線乙太網（IP101，port 6000）分開兩條 NC4 TCP line，",
-    "兩條都 route 去 decode1（量測顯示單 stream 在 core1 比 core0 快 ~38%），",
-    "UART0（CH343）留 decode0 做控制／log／無網絡時的救命通道。",
+    "v0.1.0 先全部 route 去 decode0（單 decoder）；雙 decoder 並行嘅 shared-static 已知限制見 docs/03_notes/dual-decoder-reentrancy.md。",
+    "之前量測到單 stream 在 core1 比 core0 快 ~38% 嘅 decode1 設定留喺 status 歷史；UART0（CH343）同樣 decode0。",
     "同一個 port 在 ETH 同 WiFi 同時 bind 未可靠分離（見 docs/03_notes/net-lines.md §4），所以用 6000／6001。",
     "",
     "── nc4.links：收幀通道，只講怎麼收、不決定誰解碼 ──",
@@ -47,10 +47,10 @@
         "in": "uart0","out": ["decode0"]
       },
       {
-        "in": "eth_tcp1","out": ["decode1"]
+        "in": "eth_tcp1","out": ["decode0"]
       },
       {
-        "in": "wifi_tcp1","out": ["decode1"]
+        "in": "wifi_tcp1","out": ["decode0"]
       }
     ]
   },

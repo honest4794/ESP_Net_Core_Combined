@@ -1,7 +1,7 @@
-# status · 第 10 頁 / 共 10 頁（§7.901–§7.923）
+# status · 第 10 頁 / 共 10 頁（§7.901–§7.924）
 
 > **分頁**：[← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →
-> **日期**：2026-12-22 – 2026-12-22　｜　**節數**：23　｜　每頁 100 個 §；原封由 `status.md` 切出。
+> **日期**：2026-12-22 – 2026-12-22　｜　**節數**：24　｜　每頁 100 個 §；原封由 `status.md` 切出。
 
 ---
 <a id="7-901"></a>
@@ -728,6 +728,21 @@
   `CHANGELOG.md`、README §6、AGENTS header 都有明示；唔當成一般路徑／v0.1.0 blocker。
 - Release：先做 release 快修，再由 `v0.1.0` tag clean build Matrix release；
   SHA-256／`fw`／`app` 喺 GitHub Release。
+
+<a id="7-924"></a>
+
+### 7.924 2026-12-22（v0.1.0 真・第一版：default 全部 decode0；雙 decoder 留 future／opt-in）
+
+- 用家：雙 decoder 分兩個核心係之前測試嘅一部分；第一個版本先放返 core0，
+  再把 `v0.1.0` tag 移去新位置重新發佈。
+- 改五個 default project 嘅 `system.json` routes：`decode1` → `decode0`
+  （S3 Mini-Nano／N16R8、P4-ETH／NANO／WIFI6-DB）；其他 default 本身已係 decode0。
+  **v0.1.0 出貨全部 default 都係單 decoder（core0）**；decode1 code 保留，日後要再試先自行 opt-in。
+- `docs/03_notes/dual-decoder-reentrancy.md` 改為 future／opt-in known limitation；
+  README §6、CHANGELOG、AGENTS header 同步。之前 §7.923 嘅 accepted limitation 只再適用於
+  自行開 decode1 嘅情況。
+- `v0.1.0` tag 移到新 commit 並重建 release artifact（SHA／app／size 見 GitHub Release）。
+  原 release assets 已替換；main 仍係唯一 branch。
 
 ---
 

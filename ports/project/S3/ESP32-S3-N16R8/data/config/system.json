@@ -72,7 +72,7 @@
         "in": "usb0","out": ["decode0"]
       },
       {
-        "in": "uart0","out": ["decode1"]
+        "in": "uart0","out": ["decode0"]
       },
       {
         "in": "wifi_tcp1","out": ["decode0"]
