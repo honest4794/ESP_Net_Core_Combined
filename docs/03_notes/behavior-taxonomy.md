@@ -4,7 +4,7 @@
 > **2026-12-22 最終分層**：`driver/drv_*`＝ESP32 內建周邊／匯流排（`drv_i2c`、`drv_i80`…）；`exdriver/drv_*`＝外部硬件 device／protocol driver（`drv_pca9685`、`drv_enc`、**`drv_ws2812`**、**`drv_apa102`**）；`sw/pixel`＝pixel 任務嘅**緩衝（環）＋engine＋bench**；`sw/effects/pixel_effects`＝效果實作。WS2812／APA102 conversion 已由 `sw/pixel` 分離入 exdriver。
 > **狀態**：**設計階段（2026-11-19）**。本文只定規則與落點，未實作；實作前先答 §8 的待定問題。
 > **參考**：`mp_Net-Core/slave/`（MicroPython 版）—— 佢個架構係本文的對照基準。
-> **相關**：[component-layout.md](component-layout.md)（CORE 內部佈局）· [naming.md](naming.md)（命名）·
+> **相關**：[file-placement.md](file-placement.md)（逐檔歸類）· [component-layout.md](component-layout.md)（CORE 內部佈局）· [naming.md](naming.md)（命名）·
 > [writing-a-task.md](writing-a-task.md)（task）· [effect-language.md](effect-language.md)（`.nce` ABI）·
 > [extension-architecture.md](extension-architecture.md)（`kind` 四種）· [config-layers.md](config-layers.md)（DATA 設定）
 

@@ -27516,3 +27516,19 @@ records CRC。原本 §7.781 嘅限制不變。
   - 真機 OTA：`app=16fc64aa`；重上 pixel 資產後 mode `rainbow`、px64、
     **49.97 fps**（500 frames／10.01s）、`enc 633µs`／`tx 65µs`、i80 lane
     submitted 2063 == done 2063、fail0；`F082 avg19999 / bad0`；WebMaster 收回 COM5。
+
+### 7.911 2026-12-22（文件：逐檔歸類指南 `docs/03_notes/file-placement.md`）
+
+- 用家要求：更新文件，講清楚每個檔點解住喺個位／應該點歸類。
+- 新增 **`docs/03_notes/file-placement.md`**：一句話判準、決策順序、逐層逐檔表
+  （driver／exdriver／sw/pixel／sw/effects／tasks/render_task）、10 個邊界判斷例子、
+  加新檔規則、舊名對照。
+  - `driver/drv_*`＝ESP32 內建周邊／匯流排（drv_i2c／i80／spi／rmt／pwm／uart／sd／usb）；
+  - `exdriver/drv_*`＝外部硬件 driver（drv_pca9685／drv_ws2812／drv_apa102／drv_enc）；
+  - `sw/pixel`＝pixel 任務緩衝（環）／契約 header／engine／bench；
+  - `sw/effects/pixel_effects`＝效果實作；
+  - `tasks/render_task`＝所有渲染 flow（pca 係 lane；async 喺 drv_i2c `i2c_w`）。
+- 更新 `docs/README.md` 索引（加 file-placement、更新 driver-layer／component-layout 描述）、
+  `component-layout.md`、`behavior-taxonomy.md`、`driver-layer.md` 連結與過時行。
+- 程式無改動；前節測試結果維持：`run_all` 全過、pixel_test 434、Matrix build 928.1KB、
+  真機 app=16fc64aa i80 rainbow 49.97fps。

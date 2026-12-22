@@ -15,6 +15,7 @@
 > **現況（2026-12-22）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、`tasks/`、`action/`、
 > `host/`；**`exdriver/`（外部硬件 driver）`drv_pca9685`、`drv_enc`、`drv_ws2812`、
 > `drv_apa102` 已落地**；**`effects/` 已搬入 `sw/effects/`**；`ui/`、`schema/` 未落地。
+> 逐檔「呢個檔應該住邊度」指南：[file-placement.md](file-placement.md)。
 > 看目錄時以 §3 的 ✅ / 🟡 / ⬜ 標記為準。
 
 ---
