@@ -27459,3 +27459,31 @@ records CRC。原本 §7.781 嘅限制不變。
   WS2812／APA102 搬入 exdriver 留作下一 refactor（或你指定要即刻搬我就做）。
 - 驗證：build pass **928.1 KB（0xe8070）**；`pca_test` **11/11**；
   path-only rename 唔改行為；board 仍 baseline app `77cd6cea`。
+
+### 7.909 2026-12-22（定案命名／分類：`driver/drv_*` vs `exdriver/drv_*` vs `sw`）
+
+- 用家拍板：
+  - 命名要統一 **`drv_*`**（例如 `drv_enc`、`drv_i2c`）；
+  - **`drv_enc` 都應該搬去 `exdriver`**（佢係外部旋轉編碼器／按鍵 device driver，
+    雖然用 PCNT／GPIO 周邊）；
+  - **`led_protocol` 屬 `sw`**；之前搬去 exdriver 係錯，已搬返 `sw/pixel`；
+    WS2812／APA102 protocol codec＋bench 留在 `sw/pixel`。
+- **最終分類（只記呢三層）**：
+  | 位置 | 係乜 | 例子 |
+  |---|---|---|
+  | `driver/drv_*` | ESP32 **內建周邊／匯流排 controller**（線路點行） | `drv_i2c`、`drv_i80`、`drv_spi`、`drv_rmt`、`drv_uart`、`drv_pwm`、`drv_sd`、`drv_usb` |
+  | `exdriver/drv_*` | **外部硬件 device driver**（外部晶片／裝置點用；用 driver；軟件） | `drv_pca9685`、`drv_enc`；將來 XL9555 等 |
+  | `sw/` | **純軟件工具／protocol codec**（唔碰 bus／GPIO／task） | `sw/pixel/nc_pixel_encode.c`（WS2812／APA102）、bench、環、engine |
+  - `tasks/render_task`：所有渲染流程（pca lane）；`nc_pixel_backend_pca.c` 用
+    `exdriver/drv_pca9685`；async 由 `driver/drv_i2c` transport。`hw/` 概念已冇。
+- **已做**：
+  - `firmware/components/exdriver/pca9685` → **`exdriver/drv_pca9685`**（component 名
+    `drv_pca9685`）；render_task PRIV_REQUIRES 改 `drv_pca9685`；pca_test path；
+    docs 路徑更新。
+  - `firmware/components/driver/drv_enc` → **`exdriver/drv_enc`**（component 名不變
+    `drv_enc`；enc_test path 更新）。
+  - `led_protocol`（codec＋bench）已搬返 `sw/pixel`；sw/pixel CMake、render_task／
+    main CMake、pixel_test 全部還原；`led_protocol` component 刪除。
+- 驗證：Matrix build **928.1 KB（`0xe8070`）** pass；`pca_test` **11/11**、
+  `enc_test` **20/20**、`pixel_test` **434 passed**；board 仍 baseline
+  `app=77cd6cea`；WebMaster COM5。

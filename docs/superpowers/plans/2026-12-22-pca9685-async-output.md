@@ -12,6 +12,9 @@
 
 ## Flow
 
+> **2026-12-22 命名定案**：`exdriver/drv_pca9685`（component `drv_pca9685`）；`driver/drv_*`=內建周邊／匯流排；`exdriver/drv_*`=外部硬件 device driver（另有 `exdriver/drv_enc`）；`sw/pixel`=WS2812／APA102 protocol codec＋bench（`led_protocol` 屬 sw，已搬返）；`tasks/render_task`=渲染 flow。
+
+
 ```
 effect → paint → encode → render_task push
                              │ pca backend encode (W byte → (w<<4)|(w>>4))
@@ -30,7 +33,7 @@ effect → paint → encode → render_task push
 
 ## Files
 
-- `firmware/components/exdriver/pca9685/`：register encoding、prescale、init、sync write、build_block。
+- `firmware/components/exdriver/drv_pca9685/`：register encoding、prescale、init、sync write、build_block。
 - `firmware/components/driver/drv_i2c/`：`nc_i2c_drv_write_async()` queue（32 entries）、worker `i2c_w`、callback task-context。
 - `firmware/components/sys/config/include/nc_cfg_types.h`：`NC_LED_BACKEND_PCA9685`、`pca_n/pca_bus/pca_addr/pca_px/pca_dstay`。
 - `firmware/components/sys/config/nc_cfg_load.c`：`apply_led_pca9685()`（逐塊 address、px 1..16、d_stay、0x70 reject、flatten）。
@@ -44,7 +47,7 @@ effect → paint → encode → render_task push
 
 ## Tasks
 
-- [x] Task 1：`exdriver/pca9685` + `pca_test`（9/9）。
+- [x] Task 1：`exdriver/drv_pca9685` + `pca_test`（9/9）。
 - [x] Task 2：`LED_PCA9685` config parser + ncportgen + cfgstruct/portgen 測試。
 - [x] Task 3：render_task `pca` backend；async 用 `nc_i2c_drv_write_async()`；**沒有 pca_w**。
 - [x] Task 4：build、proxy 真機驗證、docs、commit。

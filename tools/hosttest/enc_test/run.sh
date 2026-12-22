@@ -6,7 +6,7 @@ OUT="${TMPDIR:-/tmp}/enc_test_build"
 rm -rf "$OUT"; mkdir -p "$OUT"
 cc -std=c11 -Wall -Wextra -Werror \
    -I"$ROOT/tools/hosttest/enc_test/stubs" \
-   -I"$ROOT/firmware/components/driver/drv_enc/include" \
+   -I"$ROOT/firmware/components/exdriver/drv_enc/include" \
    "$ROOT/tools/hosttest/enc_test/main.c" \
    -o "$OUT/enc_test"
 "$OUT/enc_test"

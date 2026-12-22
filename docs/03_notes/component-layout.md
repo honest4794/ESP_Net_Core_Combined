@@ -14,8 +14,8 @@
 
 > **現況（2026-12-22）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、
 > `effects/`、`tasks/`、`action/`、`host/`；**`exdriver/`（外部硬件 driver）
-> 第一顆 `exdriver/pca9685`（2026-12-22，PCA9685 I2C 16ch）已落地**；`ui/`、`schema/`
-> 未落地。
+> `drv_pca9685`（PCA9685 I2C 16ch）＋`drv_enc`（旋轉編碼器／按鍵）已落地**；
+> `ui/`、`schema/` 未落地。
 > 看目錄時以 §3 的 ✅ / 🟡 / ⬜ 標記為準。
 
 ---
@@ -85,7 +85,7 @@ esp_Net-Core/
 │  ├─ main/main.c                     #   ✅ 目前 = 裝配 + 尚未拆出的 handler
 │  ├─ components/
 │  │  ├─ driver/                      # ✅ drv_uart/ drv_i80/ drv_spi/ drv_pwm/
-│  │  ├─ exdriver/                     # ✅ 外部硬件 driver（pca9685/ 2026-12-22；WS2812／APA102 protocol codec 未搬）
+│  │  ├─ exdriver/                     # ✅ 外部硬件 driver：drv_pca9685/、drv_enc/（`drv_*` 命名；WS2812／APA102 codec 留 sw/pixel）
 │  │  ├─ bus/                         # ✅ bus_net/（＋未接線舊原型 bus_core/ bus_uart）
 │  │  ├─ sys/                         # ✅ nc4/ mem/ config/ task/（型別＋loop＋管理器）core/（核數）cache/（NCRED＋狀態表＋字典）store/ hw/ state/ nclog/ mode/ nc_clock/
 │  │  ├─ sw/                          # 🟡 pixel/（環＋編碼＋engine/）＋ plugin/（解碼＋運行插件）
@@ -148,7 +148,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 
 | 既有 | C 版 |
 |---|---|
-| `lib/hw/` | `components/exdriver/`（外部硬件 driver；`pca9685` 2026-12-22 第一顆） |
+| `lib/hw/` | `components/exdriver/`（外部硬件 driver；`drv_pca9685`、`drv_enc`） |
 | `slave/driver/*_drv.py` | `components/driver/drv_*`（周邊／匯流排） |
 | `lib/sys/` | `firmware/components/sys/` |
 | `lib/sw/` | `components/sw/` |
