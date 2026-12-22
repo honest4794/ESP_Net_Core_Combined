@@ -283,7 +283,7 @@ python -m esptool --chip esp32s3 -p COM11 -b 460800 \
 
 ```bash
 curl -X POST 'http://127.0.0.1:8011/api/firmware?apply=1&expect_chip=esp32s3' \
-     --data-binary @artifacts/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest.bin \
+     --data-binary @artifacts/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F.bin \
      -H 'Content-Type: application/octet-stream'
 # → {"ok":true,"data":{"ok":true,"size":1601024,"sha256":"…","seconds":30.62,"applied":true}}
 ```

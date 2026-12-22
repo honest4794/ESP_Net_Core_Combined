@@ -30,7 +30,7 @@
 
 > 份數＝該目錄 Markdown 檔數（2026-12-17 清點）；`00_pm` 另有 7 個 HTML／圖檔、`03_notes`／`04_evolution` 另有圖檔。
 
-> **趕時間先看**：[00_pm/status.md](00_pm/status.md) —— 一頁涵蓋「已驗證的數字、已定案的架構、還沒做的事、要測的場景」。
+> **趕時間先看**：[00_pm/status.md](00_pm/status.md) —— **分頁索引**（2026-12-22 起）；最新一節＋頁碼表，內容喺 `00_pm/status/page-NN.md`（每頁 100 個 §）。涵蓋「已驗證的數字、已定案的架構、還沒做的事、要測的場景」。
 
 ---
 
@@ -38,7 +38,7 @@
 
 | 文件 | 內容 |
 |---|---|
-| [status.md](00_pm/status.md) | **單頁現況**：已驗證的數字（各通道吞吐／RTT／上限）、已定案架構、未完成事項、待測場景 |
+| [status.md](00_pm/status.md) | **分頁索引（2026-12-22 起）**：最新 §／頁碼表／全 § 目錄；內容頁 `00_pm/status/page-01…10.md`（每頁 100 個 §，原 § 編號不變）＋`status/overview.md`（原 1–9 總覽）；已驗證數字、已定案架構、未完成事項、待測場景 |
 | [px-cache-plan.md](00_pm/px-cache-plan.md) | **（已被統一 dictionary 取代，保留作歷史）快取系統 final v2 設計／收尾（2026-12-15）**：`.ncc` 年代嘅 status／architecture／decisions；現行睇 `03_notes/cache-files.md`＋`03_notes/cache-dictionary.md`；更舊 plan 在 `04_evolution/cache-plan-history.md` |
 | [display-lvgl-plan.md](00_pm/display-lvgl-plan.md) | **顯示＋LVGL 正式項目計劃（2026-12-05）**：SPI／QSPI 通用匯流排（唔綁 LCD、線寬自動）、面板層（M1 `drv_tft` → R1 `tft`）、LVGL port、JSON UI spec＋熱載入；M1/M2/M3 分期、風險同已拍板決定（S2a 2026-12-09 已上板） |
 | [panel-descriptor-plan.md](00_pm/panel-descriptor-plan.md) | **面板文件化＋統一渲染器計劃（2026-12-06）**：panel descriptor JSON schema（init／display regs／模式／variants）、`tft` 與 bus backend 契約、R1–R4 里程碑；**R4 ✔（2026-12-17）**：schema v2、9 個 controller 文件化、型號 class 層退場；**FAT 來源＋cache 流程**（**ST7789 真機 USB 驗證 PASS，§7.789**）（`ports/TFT/` 型號庫、來源 `/data/tft/`、cache `/data/cache/tft.ncst`（NCTFT）、loader 只讀 cache、project seed）；只有 ST7789 已上板（§1–§6 係歷史，現況見 §7） |

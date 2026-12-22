@@ -14,9 +14,6 @@ CONFIG_ESP_WIFI_ESPNOW_MAX_ENCRYPT_NUM=0
 # CONFIG_ESP_WIFI_AMPDU_TX_ENABLED is not set
 # CONFIG_ESP_WIFI_AMPDU_RX_ENABLED is not set
 
-# 512 B threshold left too much LVGL heap in internal RAM (WiFi init NO_MEM).
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
-
 # 2026-12-20 用家回報 encoder（GPIO41/42）不穩：threshold=0 moves PCNT unit
 # allocations (MALLOC_CAP_DEFAULT) to PSRAM. Force PCNT driver allocations + ISR
 # back to internal RAM (PCNT_MEM_ALLOC_CAPS uses INTERNAL when IRAM-safe).

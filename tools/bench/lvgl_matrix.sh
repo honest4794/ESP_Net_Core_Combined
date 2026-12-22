@@ -3,15 +3,16 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 TUNE=firmware/components/tasks/lvgl_task/include/nc_lvgl_tune.h
-DEF=ports/project/S3/ESP32-S3-Control-Panel-F-ModeTest/sdkconfig.defaults
-BIN=artifacts/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest.bin
+# 2026-12-22 大掃除：ModeTest project 已刪；用 CP-F 嘅 default project／binary。
+DEF=ports/project/S3/ESP32-S3-Control-Panel-F/sdkconfig.defaults
+BIN=artifacts/ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F.bin
 OUT=/tmp/lvgl_bench_results.jsonl
 : > $OUT
 
 kill_wm() { lsof -ti :8011 2>/dev/null | xargs -r kill 2>/dev/null; sleep 1; }
 build() {
   IDF_PATH=$HOME/esp/esp-idf python3 make.py build ESP32-S3-Control-Panel-F \
-      --project ESP32-S3-Control-Panel-F-ModeTest --no-doctor >/tmp/bench_build.log 2>&1 || { echo "BUILD FAIL $1"; tail -5 /tmp/bench_build.log; return 1; }
+      --no-doctor >/tmp/bench_build.log 2>&1 || { echo "BUILD FAIL $1"; tail -5 /tmp/bench_build.log; return 1; }
 }
 flash() {
   kill_wm
@@ -51,7 +52,7 @@ p='$DEF'; s=open(p,encoding='utf-8').read()
 s=re.sub(r'CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=\d+', 'CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=$1', s)
 open(p,'w',encoding='utf-8').write(s)
 PY
-  rm -f artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F-ModeTest/sdkconfig
+  rm -f artifacts/build/S3_ESP32-S3-Control-Panel-F__ESP32-S3-Control-Panel-F/sdkconfig
 }
 
 set_units 2

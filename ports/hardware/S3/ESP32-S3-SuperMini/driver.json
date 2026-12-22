@@ -7,7 +7,7 @@
     "這塊板目前冇板載裝置：全部 enable = 0。下面每個段落都保留完整 schema，",
     "有硬件之後填 value、把 enable 開 1 就可以；腳位仍然只改 wiring.json。",
     "",
-    "⚠ 外接燈鏈（例如 project ESP32-S3-SuperMini-LED-Textkit 的 6 條 WS2812）",
+    "⚠ 外接燈鏈（例如 6 條 WS2812；舊 LED-Textkit project 已喺 2026-12-22 大掃除刪）",
     "  唔屬於板子：那組 I80 腳位是 project 的 build-time 事實，寫在",
     "  ports/project/<...>/sdkconfig.defaults 的 CONFIG_NETCORE_PIXEL_*。",
     "  一旦 project 寫了那些符號，本檔的 LED 段就會讓位（見 tools/ncportgen.py）。"

@@ -24,7 +24,7 @@
 
 | 文件 | 性質 | 更新時機 |
 |---|---|---|
-| [status.md](status.md) | **快照**：現在的數字與狀態；頂部「最新狀態」＋文末 **§7.778–§7.784**（2026-12-15 final v2 → Option A 統一 cache dictionary → layout 4 位 hex 檔名補正 → WebMaster 機器檔檢視器 → cache close-out／state 方向 → cache 正式收尾；build／OTA／上板／Web live 已填；未觸發項目有明示）；§7.770–§7.779 係過程記錄 | 每次量測 / 每個 Phase 結束 |
+| [status.md](status.md) | **分頁索引（2026-12-22 起，§7.917）**：最新 §、頁碼表、全 § 目錄；內容頁係 [`status/page-01…10.md`](status/page-01.md)（每頁 100 個 §）、原頭部 1–9 節 → [`status/overview.md`](status/overview.md)。搵 §：`python3 tools/status_pages.py find 780` | 每次量測 / 每個 Phase 結束 |
 | [state-ownership-plan.md](state-ownership-plan.md) | **下一階段方向草案（未實作）**：state manager 現況審計＋per-leaf producer／task 控制範圍／所有人可讀 status 的提案、接口、phases、待用家拍板問題；**cache dictionary owner 分開** | 下一階段設計討論 |
 | [gap-review.md](gap-review.md) | **缺口清單**：固件功能面 10 條硬缺口、半成品、工程債；§6 是 `/host/` 定位與遷移方案 | 每次補完一條缺口時 |
 | [roadmap.md](roadmap.md) | **計劃**：Phase 0–5 現況（0／1 已完成）、非目標、開放決策 | 改變優先順序時 |
@@ -49,8 +49,10 @@
 
 ### 維護規則
 
-`status.md` 是**快照，不是日誌**。更新時直接覆蓋舊數字，並改最上面的「最後更新」日期。
-想留歷史請看 git log —— 不要把過期數字堆在同一頁，那正是「不知道哪個才是真的」的來源。
+`status.md` 自 2026-12-22 起**分頁**（每頁 100 個 §）：`status.md` 係索引；新一節加去
+最後一頁（`status/page-NN.md`）尾（heading `### 7.N ...` 前加 `<a id="7-N"></a>`），
+再跑 `python3 tools/status_pages.py index` → `check`。舊節保留做歷史，唔覆蓋；
+想知「現在」睇最新一節。搵舊 §：`python3 tools/status_pages.py find 780`。
 
 `roadmap.md` 只記「還沒做／已定案」的決定。做完的項目移到 `status.md` 的已完成區，
 或直接刪掉（git 有紀錄）。

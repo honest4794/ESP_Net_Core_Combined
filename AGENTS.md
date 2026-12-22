@@ -393,10 +393,14 @@ bash tools/hosttest/run_all.sh
 - 呢個係定案，唔係 optimisation 建議；改動前先讀
   [`docs/00_pm/pixel-tiers-plan.md`](docs/00_pm/pixel-tiers-plan.md) 的「已定案」。
 
-### 鐵律 5：文件要同步，`status.md` 係快照唔係日誌
+### 鐵律 5：文件要同步，`status.md` 已分頁（每頁 100 個 §）
 
-- 完成一個 Task：勾計劃的 `- [x]`，並在 `docs/00_pm/status.md` 加一節（§7.x）。
-- **`status.md` 係快照**：舊數字直接覆蓋，唔好把過期數字堆在同一頁；要留歷史用 git。
+- 完成一個 Task：勾計劃的 `- [x]`，並在 `docs/00_pm/status.md` 所指嘅**最後一頁**
+  （`docs/00_pm/status/page-NN.md`，現 page-10）加一節（§7.x）；前面加 `<a id="7-N"></a>`。
+  然後跑 `python3 tools/status_pages.py index`（重建索引）＋`check`。
+- **`status.md` 已分頁（2026-12-22，§7.917）**：`status.md` 本身係分頁索引（最新節／頁碼表／
+  全 § 目錄）；內容頁係 `docs/00_pm/status/page-NN.md`，每頁 100 個 §。
+  舊節保留（歷史）；新數字寫新一節。搵舊 §：`python3 tools/status_pages.py find 780`。
 - 新設計／量測 → `docs/03_notes/`；協議 → `docs/01_protocol/`；操作 → `docs/02_guides/`。
 - 用戶看的文件用**繁體中文／粵語書面**；code comment 也一樣，解釋「為什麼」。
 
@@ -505,7 +509,8 @@ esp_Net-Core/
 ├─ make.py                   建置入口
 ├─ docs/
 │  ├─ 00_pm/                 現況、計劃、量測、路線圖
-│  │  ├─ status.md           ★ 單頁現況（數字＋已定案＋未做）
+│  │  ├─ status.md           ★ 分頁索引（最新節／頁碼表／全 § 目錄）
+│  │  ├─ status/             ★ 分頁內容 page-01…10＋overview（原頭部）
 │  │  ├─ px-cache-plan.md    ★ 快取 final 設計／收尾（舊 plan 已搬 04_evolution）
 │  │  ├─ pixel-tiers-plan.md ★ pixel 三層落地計劃（Task 1–8）
 │  │  ├─ effect-perf.md      EffectPerf 專案與量測
@@ -550,7 +555,7 @@ esp_Net-Core/
 
 **找東西的優先次序**：
 
-1. 想知「現在點」→ `docs/00_pm/status.md`
+1. 想知「現在點」→ `docs/00_pm/status.md`（分頁索引；最新一節）
 2. 想知「下一個 Task」→ `docs/00_pm/pixel-tiers-plan.md`（或 `roadmap.md`／`next-steps.md`）
 3. 想知「快取系統（cache／字典／索引／manager）」→ `docs/03_notes/cache-files.md`（**權威**）＋
    `docs/03_notes/cache-dictionary.md`（NCDICT 格式／API）；舊 final v2 設計
@@ -1170,7 +1175,7 @@ python3 tools/nc4.py --port <PORT> status mem
 
 1. 讀 **`AGENTS.md`（本文件）**。
 2. 讀相關計劃：`docs/00_pm/pixel-tiers-plan.md`／`roadmap.md`／`next-steps.md`。
-3. 讀 `docs/00_pm/status.md` 最新一節，確認「現在點」。
+3. 讀 `docs/00_pm/status.md` 索引＋最後一頁最新一節，確認「現在點」。
 4. `git status`／`git log -5`；確認工作樹乾淨、冇未 commit 的他人的改動。
 5. 找出「這件事的權威文件」：協議→`commands.md`；設計→`03_notes/`；操作→`02_guides/`。
 6. 有板就 `python3 make.py ports`；冇板就明講「未上板」。
@@ -1198,7 +1203,7 @@ python3 tools/nc4.py --port <PORT> status mem
 
 ### 14.4 收尾
 
-1. 更新計劃 checkbox 與 `docs/00_pm/status.md`（新 §7.x）。
+1. 更新計劃 checkbox 與 `docs/00_pm/status.md` 最後一頁（新 §7.x；`status_pages.py index` → `check`）。
 2. 需要時更新 `03_notes/`（設計）／`commands.md`（協議）。
 3. `git diff --check`；確認冇 artifact。
 4. Commit（繁中 message，講為什麼＋數字）。
@@ -1287,7 +1292,7 @@ IDF_PATH=$HOME/esp/esp-idf python3 make.py flash ESP32-S3-Matrix \
 ## 16. 文件權威順序
 
 1. **程式碼＋實測**（`firmware/`、`tools/`、上板 log／`status`）
-2. **`docs/00_pm/status.md`**（最新快照）
+2. **`docs/00_pm/status.md`**（分頁索引；最新快照）
 3. **`docs/01_protocol/`**（協議契約）
 4. **`docs/02_guides/`**（操作）
 5. **`docs/03_notes/`**（設計理由：現況機制）
@@ -1828,3 +1833,6 @@ c_px_paint_play_state()＋status display.mode.state；0x3103 pause/stop 後仍�
 > **2026-12-22 7.912 共用 codec base 搬返 sw/pixel**：用家指共用層應住 sw/pixel。`sw/pixel/nc_pixel_codec.c`＝共用 base（format table／dither／lane order／codec object）＋`include/nc_pixel_codec_priv.h`；`exdriver/drv_ws2812/nc_ws2812_codec.c`＝WS2812 系列 zero-code（＋bench）；`exdriver/drv_apa102/nc_apa102_codec.c`＝APA102 clocked（PRIV_REQUIRES pixel）；sw/pixel 唔再 require drivers；drv_ws2812 requires pixel drv_apa102 esp_timer heap；pixel_test 434、run_all 全過、build 928.1KB 0xe8090、真機 app ab592876 rainbow 64px 49.97fps i80 submitted2065=done2065 fail0。見 status §7.912。
 > **2026-12-22 7.913 8×8 單像素乒乓 NCE `pong8_effects`＋first8 測試**：`modules/effects/pong8_effects/`（WAT／README／`pong8_sim.mjs`；OUT 192 B、extras `ball_speed` 1..8 def3）→ 1048 B；每 frame 1 粒像素（其餘 63 黑、冇背景）、8 色 palette、撞邊界轉色、32-step 週期（16 格、永不撞角）；host sim **16606 PASS**。Matrix release 冇 NCM（NCE 只喺 `--tests`）→ 用 Windows native IDF（`.testenv/idf.cmd`，TEMP 指 workspace）build `--tests`（1,089,968 B、app `b545dc6c`、fw `4308f150`）OTA；first8（bar64 width8）→ index 0..7 `a0a0a0` 其餘黑（用家確認一條邊 8 粒）；pong8 真機 **412 snaps**：每張 1 粒非黑、覆蓋 32-state 循環、0 colour mismatch、**50.0 fps**（n=504 avg20002 sd298 bad0）、ncm bad0 strikes0。熱 upload／reload 期間 8×超支會錯殺 effect（要 reboot）；一次熱上載中途 `rst=4`。見 status §7.913。
 > **2026-12-22 7.914 `pong8_effects` → `dvd_effects`（DVD 式單像素彈跳；W×H／speed／jitter 可調）**：用家嫌 pong8 只沿一條對角來回太無聊 → 刪 `modules/effects/pong8_effects/`，新增 `modules/effects/dvd_effects/`（WAT／README／`dvd_sim.mjs`；OUT 768 B=256 px RGB；extras `width` 2..64 def8、`height` 2..64 def8、`ball_speed` 1..8 def3、`jitter` 0..8 def4；`pixel_n=W*H*3`）。x 固定 1 px/step、y 0.25–0.75 px/step；非撞角撞牆 50% 機會 ±jitter 調 |vy|（LCG）→ 斜率游走唔困死對角；撞角只轉一色；W/H 改 → 置中 reset；`jitter=0` 係固定 2:1 斜線。Host sim **69792 PASS**（8×8 64/64 格、16×16 253/256、10×16 158/160、32×32→32×8、動態 resize/speed、wrap）。真機（同 tests 映像 fw4308f150/app b545dc6c）：dvd8 id72、registry[`dvd8`]；0xF06B 515 snaps／24.98 s 每張 1 粒非黑、8 色、**494 段 run 完全對中 model（step876..1473，gap 0/1/2）**、段內 64/64 格與 124 次轉色；50.0 fps（n504 avg20000 sd402 bad0）；ncm bad0 strikes0 us653、nce px768。16×16 真機未做（要 matrix16 map）。見 status §7.914。
+> **2026-12-22 7.915 `dvd_effects` 加 `brightness`（0..255 def85）＋NCE 建置／上載規則**：extras 5 個（+brightness，IN 24 B／schema 91 B／state 32820；RGB=`palette×brightness/255`）；`dvd_effects.nce` 1964 B；host sim **70461 PASS**；真機 dvd8 brightness=85：533 snaps 全 1 粒非黑、8 色 hex 全中 scaled palette（max 85）、506 runs 對中 model step 511..1106、64/64 格、115 轉色；50 fps（n503 avg19999 sd523 bad0）；ncm bad0 strikes0 us724。**NCE 只用 `python3 tools/ncm_build.py <name>` 單獨 build（唔使重 build 映像／OTA）；`--tests` 映像只係 NCM runtime 一次性前提；上載 .nce／mode／registry 後 reboot 係正常程序，冇『熱 upload』流程。** 見 status §7.915。
+> **2026-12-22 7.916 大掃除：`ports/project` 只留 14 個 default project**：刪 11 個 test/demo/bench 變體（CP-F-ModeTest、Matrix-EffectPerf／LED-Textkit／Show、SuperMini-16lane／-16lane-espnow／-LED-Textkit／-RMT／-SP485、Zero-Show2400／Show9600）；`ports/hardware` 不變。修工具／guide／Kconfig 引用；`portgen_test/test_led_schema.py` 改用臨時 project fixture；CP-F 嘅 `SPIRAM_MALLOC_ALWAYSINTERNAL=0` 搬入 hardware → `board.py check` **0 errors**。`modules/lab/*` 舊 project 名未逐個改。見 status §7.916。
+> **2026-12-22 7.917 `status.md` 分頁系統**：原 1.9 MB／908 節 → `docs/00_pm/status/page-01…10.md`（每頁 100 個 §；§7.1–7.100 … §7.901–7.1000；7.915–7.917 喺 page-10）＋`status/overview.md`（原 1–9 總覽）；`status.md` 變索引（最新節／頁碼表／全 § 目錄，~113 KB）；每節 `<a id="7-N"></a>`（重號 7.472／7.630 → `-2`）。`tools/status_pages.py`：`check`／`index`／`find N`／`split`；`run_all.sh` 加 check gate。新節加最後一頁 → `index` → `check`。見 status §7.917。

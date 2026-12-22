@@ -17,6 +17,11 @@ if ! python3 "$ROOT/tools/state_budget.py" --check >/dev/null; then
     echo "—— docs/03_notes/state-storage-budget.md 過期（跑 python3 tools/state_budget.py --write）"
     exit 1
 fi
+# status.md 分頁：索引同 page-*.md 同步、頁範圍／anchor 正確（2026-12-22）
+if ! python3 "$ROOT/tools/status_pages.py" check >/dev/null; then
+    echo "—— status 分頁索引唔同步（跑 python3 tools/status_pages.py check 睇詳情）"
+    exit 1
+fi
 # 面板 descriptor＋TFT cache（ports/TFT/＋project data/tft/；NCTFT／src=cache）：schema／命令可解析／參數長度／腳位唔准出現
 if ! python3 "$ROOT/tools/panel_check.py" >/dev/null; then
     echo "—— panel descriptor 檢查失敗（跑 python3 tools/panel_check.py 睇詳情）"

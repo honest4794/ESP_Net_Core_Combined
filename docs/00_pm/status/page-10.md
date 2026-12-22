@@ -1,0 +1,577 @@
+# status · 第 10 頁 / 共 10 頁（§7.901–§7.917）
+
+> **分頁**：[← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →
+> **日期**：2026-12-22 – 2026-12-22　｜　**節數**：17　｜　每頁 100 個 §；原封由 `status.md` 切出。
+
+---
+<a id="7-901"></a>
+
+### 7.901 2026-12-22（`drv_i2c` async submit worker：省 render_task ~1.8ms/frame）
+
+- 用家：async 有必要——i80 畫波／其他任務需要時間，現時 output path 差不多用
+  四分一時間；能省一點就一點。實作 **async submit**（唔用 IDF 單一 async
+  device callback）：
+  - `drv_i2c` 新增 `nc_i2c_drv_write_async(bus,addr,data,len,cb,ctx)`：data
+    複製入 queue（depth 4、max 96 bytes），caller 即刻返回；driver 內部
+    `i2c_w` worker task（core0、prio5、stack 3072）逐個做 sync write；完成後
+    喺 **worker task context**（唔係 ISR）叫 `cb(ctx, err)`。另有
+    `nc_i2c_drv_async_pending()`／`nc_i2c_drv_async_idle()`。
+  - 好處：唔受 IDF「每 bus 只一個 async device」限制；buffer 由 driver copy，
+    caller 可即刻重用；callback 可以安全 give semaphore／操作 backend；同 I80
+    lane／reclaim 可以重疊。代價：一個 3 KB stack task＋一次 context switch。
+  - 實作係 app-level worker，唔係 IDF `i2c_master_register_event_callbacks`；
+    I2C ISR／wire time 不變（同 §7.900：66B≈3 次 ISR、avg 5.43µs、max 15µs）。
+- **真機測試**（臨時 `lane_submit` 每 frame 用 async 寫 66 bytes 去 QMI8658
+  0x6B；測完已還原；原 source 已 commit async driver）：
+  - 10.01s：`render.frames` +501＝**50.04 fps**；`tx_us` **109 µs**
+    （sync 版係 1913 µs；省咗 ~1.8 ms/frame，即 render_task blocked 由
+    ~9.5% 降到 ~0.5%；省到嘅係 render_task 時間，唔係 wire time）。
+  - callback：502 次／10.01s（≈1/frame）、**cb_err 0**；callback 平均
+    **3.1 µs**、最大 **483 µs**（callback 喺 worker task context，被高 prio
+    task／ISR preempt 嘅 wall time；body 只係 counter＋timer；唔係 ISR）。
+  - 其他渲染任務：`eff avg 36.0→37.7 µs`、`pair avg 82.0→96.5 µs`（比 sync
+    嘅 39.8／100.5 略低；仍然係微）；`F082 avg 19999 µs／sd 447／max 22514／
+    bad0／late0／starved106`、`enc_us` last 918；FPS 50.04 不變。
+  - `rt` 見到新 task `i2c_w`；heap 169411→164063（3 KB worker stack 差額）。
+  - 對照 sync 版實測（§7.900）：相同 66B/frame、50 fps；sync 令 render_task
+    blocked 1.9 ms，async 令 render_task 只做 copy+queue（~0.1 ms）。
+- **CPU 預算澄清**：如果「四分一」係講 output path wall：I80 wire ~1.92 ms
+  （DMA，唔係 CPU）＋ sync I2C 1.9 ms（task blocked，唔係 CPU）＋ encode/paint
+  ~0.9 ms ≈ 4.7 ms／20 ms ≈ 24%。Async 唔會令 wire time 消失，但會令 I80
+  submit/reclaim 唔再排喺 I2C 後面，render_task 每秒省 ~1.8ms；CPU 本身只係
+  ~1 ms/frame（約 5% core1）＋ ISR 0.08%。結論：async 值得做（尤其 I80＋PCA
+  多 lane／i80 畫波優先）；但唔可以期望 FPS 由 50 升，亦唔可以當佢係
+  「CPU 25%→變少」。
+- 下一步：PCA9685 device driver（12-bit／d_stay／0x70）＋ `LED_PCA9685` backend
+  直接用 `nc_i2c_drv_write_async()`；backend 要有 double buffer／completion flag。
+  I2C LCD 仍未支援。
+
+<a id="7-902"></a>
+
+### 7.902 2026-12-22（統一講清楚：線速／sync 等待／async 等待；100k×4 PCA 唔係 50fps）
+
+- 之前把「線速時間」「sync call 阻塞」「async 後 render_task 等待」同唔同
+  baud／device 數混住講，造成誤解；以下用單一標準：**傳輸期間 render_task
+  可唔可以做其他事？**
+- **名詞**：
+  - **wire time（真實傳輸時間）**：I2C bus 上送 66 bytes 嘅時間（400k＝1.49ms、
+    100k＝5.94ms、1MHz＝0.59ms，理論值；以 66 bytes×9 bits @baud 計）。
+  - **sync 等待**：`nc_i2c_drv_write()` 阻塞 caller task 直至完成。400k 實測
+    整個 `tx_us`（I80 submit＋I2C）＝**1913 µs**；期間 render_task 自己唔做得
+    其他事（其他 task 仍可跑，CPU 唔忙）。
+  - **async 等待**：`nc_i2c_drv_write_async()` 只 copy 66B＋入 queue 即返回。
+    實測 `tx_us`（I80 submit＋async submit）＝**109 µs**（其中 I80 約 60–70 µs；
+    render_task 真正等嘅只係 ~40–50 µs）。真正 1.9ms 傳輸由 `i2c_w` worker
+    喺背景做；render_task **可以即刻做其他嘢**（I80 submit／reclaim／其他 lane）。
+- **實測（1 塊 16ch @400k，QMI8658 66B ACK write；同 PCA 16ch 同線長）**：
+  - wire ≈1.49ms；sync `tx_us` 1913µs；async `tx_us` 109µs；FPS 50.02→50.04；
+    ISR 3 次/frame、avg5.43µs、max15µs（0.08% core）；async callback avg3.1µs。
+  - 即 async 後 render_task 等待約 **0.1ms**，而傳輸時間約 **1.9ms**（約 1/19
+    = 5%；符合「只用傳輸時間十分之一左右」嘅標準）。
+- **邊個配置係幾多（唔好再混）**：
+
+  | 配置 | 每 frame 總線速（理論） | Sync render 等待 | Async render 等待 | 實際／模型 FPS |
+  |---|---:|---:|---:|---:|
+  | 1×PCA @400k | 1.49 ms | 1.9 ms（實測） | **0.1 ms（實測）** | 50（兩者實測） |
+  | 1×PCA @100k | 5.94 ms | ~6.4 ms（模型） | ~0.1 ms | 50（模型） |
+  | 2×PCA @100k | 11.88 ms | ~12.3 ms | ~0.1 ms | 50（模型） |
+  | 4×PCA @400k | 5.94 ms（單塊實測 1.9ms×4≈7.6ms） | ~7.6 ms | ~0.1 ms | 50（模型；未真機） |
+  | **4×PCA @100k** | **23.76 ms** | **>20 ms → 掉 FPS** | **>20 ms → 掉 FPS** | **~42（模型；sync 實測 24ms→41.66）** |
+
+- **更正**：之前講「100k 支援 4 個 PCA」係唔準確——**4 塊 @100k = 23.76ms／
+  frame > 20ms → 最多 ~42fps，唔係 50fps**；「1.9ms 實測」係 **1 塊 @400k**，
+  唔係 100k×4。100k 可以 50fps 嘅係 1 塊（5.94ms）或 2 塊（11.88ms）；4 塊要
+  400k（5.94ms）或以上。
+- **Async 可以／唔可以做到乜**：
+  - ✅ 傳輸期間 render_task 做其他事（I80 submit/reclaim／其他 lane／下個
+    ready）；cpu 空出；task-level overlap。
+  - ❌ 唔會令 wire time 變短、唔會令 100k×4 由 23.76ms 變 <20ms、唔會增加 FPS
+    上限；I2C bus 同一時間仍然係串行；async 唔會令 ISR 次數減少（仍 3 次/
+    frame）。
+  - 結論：用 async 係啱（尤其 I80＋PCA 多 lane）；但如果你嘅要求係 4 塊 @100k
+    都要 50fps，硬件線速做唔到，需要 400k（或減少每 frame bytes／dirty channel）。
+
+<a id="7-903"></a>
+
+### 7.903 2026-12-22（更正：ALLCALL 廣播 vs unique address；「PCA×10」計法）
+
+- 用家指出「以前計法可支援 PCA×10」同我講嘅 4×100k 衝突。查舊 mpy：
+  - `mp_Net-Core/slave/driver/pca9685_drv.py`：`address:["0xFF"]` →
+    掃到實體板後**只建一個 0x70 ALLCALL 廣播 controller**；每 frame `show()` 對
+    0x70 寫**一筆** 64 bytes，bus 上**所有 PCA 同時收同一份資料**（舊 CP-F config
+    正是 `address:["0xFF"]`）。`0x40/0x41` 才係單塊 address；多塊獨立要逐塊寫。
+  - 所以舊「10 塊」計法基於 **broadcast**：10 塊唔會令 wire time ×10。
+- **我嘅計算**：每塊每 frame `address(1) + reg 0x06(1) + 16ch×4 bytes(64) = 66 bytes`；
+  每 byte 8 data＋1 ACK＝9 bits；`wire_us = 66×9×N / baud`：
+  - 100k：5.94ms／塊；400k：1.49ms／塊；1MHz：0.59ms／塊。
+  - **ALLCALL（0x70）**：N 塊收同一份 → **N 當 1**：100k 5.94ms、400k 1.49ms，
+    所以 **10 塊 ALLCALL @100k = 50fps 可行**（模型；未真機 10 塊）；@400k 更鬆。
+  - **unique address（每塊獨立）**：N 份 → 4×100k＝23.76ms → ~42fps；
+    10×100k＝59.4ms → ~16.9fps；10×400k＝14.85ms → 50fps 模型（但實測單塊 sync
+    wall 1.9ms → 10×≈19ms，好緊，建議 1MHz／多 bus／只寫 dirty）。
+  - 之前講「4×100k=23.76ms／42fps」係 **unique address**，冇錯；
+    但「100k 支援 4 塊」對 **ALLCALL** 嚟講係錯（ALLCALL 10 塊 @100k 都 5.94ms）。
+    兩者係唔同 address mode，之前冇分開講，係我漏咗。
+- **已更新模型** `tools/bench/render_i2c_bench.py`：加 `broadcast=True`；
+  新 scenario：`PCA 10 塊 ALLCALL @100k → 5.94ms、50.00fps`；
+  `PCA 10 塊 unique @400k → 14.85ms、50fps`；
+  `PCA 10 塊 unique @100k → 59.4ms、16.85fps`；`4 塊 unique @100k → 42.10fps`。
+- **新 PCA driver 要做**：照舊 mpy 支援 `address:["0xFF"]`（scan＋ALLCALL 0x70
+  廣播）／`["0x70"]`／`["0x40"]`；先用實體 address 喚醒每塊（MODE1 0x31→prescale
+  →0xA1，ALLCALL 位）再寫 0x70；UI 可切單塊 address，播放用廣播。
+  ALLCALL 代價：**所有板收到同一份 16ch 資料**（唔係 10 塊獨立 160ch）；
+  10 塊 @100k 實際仍受 bus capacitance／pull-up 影響（舊計法假設理想電線），
+  真機要再驗。若你要 10 塊**獨立**內容，@100k 係 16.9fps；@400k 約 19ms
+  實測外推好緊，1MHz 或分 bus／只寫改動 channel 先穩。
+
+<a id="7-904"></a>
+
+### 7.904 2026-12-22（用家模式：唔係 ALLCALL；逐塊 block write 已喺 66B 計法內）
+
+- 用家澄清：唔係 ALLCALL 廣播；係**每塊 PCA 一次 block write 16 個 channel**
+  （一次 address+reg 0x06+64 data），唔逐 channel 寫，所以 save 咗每 channel
+  嘅 header。**我哋條式一直就係 block write**：
+  - 每塊每 frame = address(1) + reg 0x06(1) + 64 data = **66 bytes**（header
+    每塊只 2 bytes，唔係每 channel 2 bytes）；
+  - 如果逐 channel 寫：16 × (address+reg+4 data) = 96 bytes＋每次 start/stop，
+    時間多約 45%；舊 mpy `show()` 都係一次寫 64B，所以 old calc 應該同呢個一致。
+- **差異來自 baud，唔係 header**：舊 `mp_Net-Core/ports/S3/ESP32-S3-Control_Panel_F/config.json`
+  嘅 I2C `freq` 係 **400000**。如果舊「PCA×10」係 @**400k**、獨立 address、block：
+  - 每塊 66B → 1.49 ms；10 塊 = **14.85 ms** < 20 ms → **50fps 可行**（模型）；
+    同你以前計法接近。@1MHz 更鬆（10 塊 5.94 ms）。
+  - 若 @**100k**：1 塊 5.94ms；4 塊 23.76ms→42fps；**10 塊 59.4ms→16.85fps**
+    → 50fps 唔可能。之前我用 100k 嗰列去講「4 塊／10 塊」，同你舊 400k 計法
+    對唔上，係我冇先問清 baud，抱歉。
+- **實測 vs 理論**：400k 1 塊實測 sync wall **1.9ms**（QMI8658；包括 I80 submit
+  約 60µs＋IDF sync chunk wakeup；純 wire 理論 1.49ms）。若 10 塊 @400k：
+  理論 14.85ms，但用實測 overhead 外推 10×≈18.5–19ms／20ms → **好緊、冇乜
+  margin**；PCA9685 唔似 QMI 會 clock stretch，實機可能近 1.5–1.6ms/塊，
+  但要真有 10 塊才知。建議 10 塊 @400k 先用 async（render_task 唔使等）＋
+  真機量；或 1MHz／分兩條 I2C bus／只寫有改動 channel。
+- **Async 同 10 塊 @400k**：async 令 render_task 只等 ~0.1ms；但 `i2c_w` worker
+  仍然要 serial 寫 10 塊（15–19ms）→ 接近 20ms 週期，worker 會長期忙；
+  async 唔會令 10 塊變快，只係 render_task 可以喺傳輸期間做其他嘢；要確認
+  worker 能否喺 20ms 內完成（真機 10 塊才知）。10 塊 @100k 用 async 都係
+  16.85fps 上限。
+- `tools/bench/render_i2c_bench.py` 已把 scenario 改名為
+  `block/獨立 addr`，docstring 明寫 66B 係 block write（唔逐 channel）；
+  `PCA 10 塊 block/獨立 addr @400k → 14.85ms、50fps`（模型）；
+  `@100k → 59.4ms、16.85fps`。
+
+<a id="7-905"></a>
+
+### 7.905 2026-12-22（LED_PCA9685 第一版：write-only pca backend／pca_w task／render_task 不碰 I2C）
+
+- **用家定案流程**（見 `docs/superpowers/plans/2026-12-22-pca9685-async-output.md`）：
+  - LED 輸出係 **write-only channel**：`pca` backend `submit()` 只 copy snapshot 入
+    queue（非阻塞），`reclaim` 即還 ring 格；獨立 `pca_w` task（core0 prio5）逐塊
+    block write（address+0x06+64B=66B），唔等 reply；queue 滿＝drop（計數），
+    **render_task 唔做 I2C、唔等 ACK**；其他 lane／效果不被阻塞。
+  - 要 reply 的 I2C（scan／sensor read／control）留喺 `drv_i2c` 控制通道
+    （hw_action/decode task），唔入 render_task。
+  - 唔用 ALLCALL 廣播；每塊獨立 address；`px` 1..16（default 16）；canonical
+    frame = Σ px；W byte → duty `(w<<4)|(w>>4)`；`d_stay` 12-bit。
+- **新增**：
+  - `firmware/components/exdriver/pca9685`：`nc_pca9685_put_duty()`／`prescale()`／
+    `init()`（MODE1 0x31→PRESCALE→0xA1）／`write()`（block 64B）／`set_channel()`；
+    `tools/hosttest/pca_test`（9/9）。
+  - `nc_cfg_types.h`：`NC_LED_BACKEND_PCA9685`、`pca_n/pca_bus/pca_addr/pca_px/pca_dstay`；
+    `nc_cfg_load.c apply_led_pca9685()`（逐塊 address；0x70/0xFF reject；px/d_stay；
+    flatten）；`ncportgen._gen_led_pca9685()`＋`gen_led()` 優先分支。
+  - `nc_pixel_backend_pca.c`（pca_w task、snapshot queue depth2、json=kind pca/
+    frames/done/err/drop）；`nc_render.h` `nc_px_pca_cfg_t`；
+    `nc_render_task.c` `led_backend_name`/`setup_backends` pca 分支；CMake 加
+    `exdriver/pca9685`/`drv_i2c`；`ncportgen` fmt=ws2812w（codec unused）。
+- **測試**：host `pca_test` 9/9、`cfgstruct_test` 275/275（LED_PCA9685 parse：
+  3 塊／px total 40／dStay；0x70 reject）、`portgen_test`（generator pca_* 表／
+  0x70 error）、`run_all` **全部通過**；Matrix build 927.9 KB（`0xe7f80`）pass；
+  `sync_hardware --check` 只餘 CP-F 既有 RMT drift。
+- **真機 proxy 驗證（臨時把 Matrix driver.json 加 LED_PCA9685，4 個 address 全用
+  0x6B QMI8658 做 66B ACK target；測完已還原 driver.json／重建／OTA）**：
+  - proxy build `app=2a2fd8fe`：`rt` 見到 `pca_w`(5)＋`i2c_w`(5)；`0xF071` ring =
+    **pca.prd**、`tx_us 16 µs`、`enc_us 17 µs`（render_task 冇等 I2C）；
+    `0xF082 avg 19999 µs`、n500；`0xF079` pca lane
+    `{"kind":"pca","boards":4,"frames":5437,"done":5437,"err":0,"drop":93}`
+    → 4×65 data bytes 實際經 I2C ACK 完成，err0；render 50fps tick 維持。
+  - 限制：proxy 用 QMI 0x6B（不是 PCA9685；但 66B ACK 時序／ISR 同線長）；
+    proxy boot 後 `/data` 寫入 error busy，pixel 資產未成功上傳 → `effect/pair` n0、
+    mode 空，**未驗 PCA 效果畫面**；F079 pca json 缺 closing brace 已修（final
+    build `a641c999` 含；proxy 是用未修 build 測，所以當時 F079 被截；F071 及
+    pca 統計來自 raw F079）。
+  - 還原 baseline：`app=a641c999`、i80 lane、mode rainbow、px64、
+    frames 1476、late0、enc648µs、tx67µs；WebMaster 已收回 COM5。
+- **未做**：真正 PCA9685 硬件 ×10、PCA UI（`pca.available`／scan target／channel
+  output）、LED_PWM／LED_APA102 backend；`PCA9685` legacy device 仍 unimpl；
+  proxy 未驗效果視覺；真機 10 塊 @400k 的實測 margin 待硬件。
+
+<a id="7-906"></a>
+
+### 7.906 2026-12-22（更正：render_task 必須掌握所有渲染；pca 係 lane，async 只係 I2C transport）
+
+- **用家更正**：上一版把「LED 輸出脫離 render_task」講錯；**render_task 必須掌握所有
+  渲染流程（LED／LCD）**。需要 reply 的 I2C 裝置由用家另開一條線／其他 task 管理；
+  LED 這類唔需要 reply 的輸出應該進入 render_task；I2C async 係必要（爭取 CPU／時間）。
+  → 修正方向：**唔要獨立 `pca_w` 渲染 task**；`pca` backend 係 render_task 一條 lane；
+  async 只用於 I2C transport。
+- **最終實作（本 commit）**：
+  - `nc_pixel_backend_pca.c`：render_task 的 pca backend 擁有 acquire／encode／submit／
+    reclaim；`submit` 逐塊 build 65B block、call `nc_i2c_drv_write_async()` 即返；
+    `done_cb` 喺 `i2c_w` task context 更新 done/err；queue 滿 drop；`reclaim` 即 release
+    ring；**冇 pca_w task、冇獨立 queue/snapshot task**。
+  - `drv_i2c`：async queue 由 4 → **32 entries**；`i2c_w`（core0 prio5）做 async transport
+    （sync IDF write 喺 worker 內；data 由 caller copy 入 queue）。控制 scan／read 留
+    `drv_i2c` 同步控制 channel，由其他 task 呼叫，唔入 render_task。
+  - `exdriver/pca9685`：新增 `nc_pca9685_build_block()`；`init`／d_stay neutral 在 backend
+    建立時一次（非 frame path）。
+- **新 proxy 真機驗證**（temp LED_PCA9685 4×0x6B QMI；pixel 6 檔成功上傳）：
+  - `app=c42642cd`，fw `849c38e8-dirty`；`rt` 只有 **`i2c_w`**（冇 pca_w）；
+  - `0xF079` lane：`be:"pca"`, `ring:"pca.prd"`, `px:64`,
+    `{"kind":"pca","boards":4,"pending":2,"frames":7392,"done":7390,"err":0,"drop":120}`；
+  - `0xF071`：mode **rgb_breath**（pixel 效果有行）、`enc_us 20`、`tx_us 111`、
+    FPS **50.05**（501/10.01s）；`F082 avg19999 / sd267 / max21430 / bad0 / late0`；
+    `eff avg 35.9`、`pair avg 103.0`。
+  - 即：render_task 掌握 pca lane；效果／pair 有行；I2C 傳輸由 `i2c_w` async 做；
+    render_task 唔使等 1.9ms。`drop120/7512` 板寫（~1.6%）係 QMI proxy＋queue32 下
+    觀察；真 PCA ×10 要再 balance／可能需要更大 queue。
+  - 測完還原 baseline：driver.json revert、rebuild、OTA **app `77cd6cea`**、
+    i80 rainbow 64px（late1 at sample）、WebMaster 收回 COM5。
+- **未做**：真 PCA9685 ×10 @400k、PCA UI、LED_PWM／LED_APA102。細節設計已更新
+  `docs/superpowers/plans/2026-12-22-pca9685-async-output.md`（移除 pca_w／脫離 render_task 講法）。
+
+<a id="7-907"></a>
+
+### 7.907 2026-12-22（driver 同 hw 分家：`drv_pca9685` → `components/exdriver/pca9685`）
+
+- 用家問 PCA9685 放 `components/driver/drv_pca9685` 好尷尬：佢係「具體晶片」定
+  「硬件 driver」？查 `docs/03_notes/behavior-taxonomy.md`／`driver-layer.md` 權威表：
+  - **`driver/drv_*`** = 周邊／匯流排（install／scan／read／write／腳位／baud；
+    `drv_i2c`、`drv_i80`、`drv_spi`、`drv_rmt`…）；只知自己那條周邊。
+  - **`hw/<chip>/`** = 具體晶片（用 bus 讀寫寄存器／晶片序列；例：
+    `components/hw/<chip>/` → `pca9685`）；`hw` 可以依賴 bus／driver，唔可以反向。
+  - `hw/` 之前刻意未建（「等第二顆具體晶片才建」）；PCA9685 就係第一顆。
+- **已搬**：`firmware/components/driver/drv_pca9685/` →
+  **`firmware/components/exdriver/pca9685/`**（component 名 `pca9685`）；`firmware/CMakeLists.txt`
+  加 `components/hw` 到 EXTRA_COMPONENT_DIRS；`render_task` PRIV_REQUIRES 改
+  `pca9685`；`tools/hosttest/pca_test/run.sh` 路徑更新；docs（component-layout／
+  behavior-taxonomy／driver-layer）更新。
+- **責任邊界（最終）**：
+  - `firmware/components/exdriver/pca9685`：PCA9685 寄存器 map、prescale、init 序列、
+    `put_duty`／`build_block`／block write；**只經 `drv_i2c` 做 bus transaction**；
+    唔開 task、唔讀 config、唔知 render/NC4。
+  - `firmware/components/tasks/render_task/nc_pixel_backend_pca.c`：**render_task
+    所有渲染流程嘅 pca lane**（acquire／encode／submit／reclaim；用 async
+    `nc_i2c_drv_write_async`，render_task 唔等 I2C）——所以 driver 搬走唔影響
+    「render_task 掌握所有渲染」。
+  - `firmware/components/driver/drv_i2c`：I2C bus controller＋async transport；
+    控制 scan/read 留呢層，由其他 task 管。
+- **WS2812 點解唔搬入 hw/**：WS2812／APA102 係 **wire protocol**，冇寄存器 map；
+  現行設計係 `sw/pixel` 共用 codec（waveform／bit stream；host test 同一份）＋
+  `driver/drv_i80`／`drv_rmt`／`drv_spi` 通用 bus＋`tasks/render_task` backend
+  轉接。所以唔係「晶片 driver」；除非將來有 chip-specific 初始化序列，才考慮
+  `hw/ws2812`。TFT／ST7789 目前是 `sw/tft` panel＋bus；唔屬今次 move。
+- 驗證：Matrix build pass **928.1 KB（0xe8070）**；`pca_test` **11/11**；
+  path-only move 唔改行為，board 仍然 baseline app `77cd6cea`（i80 rainbow）。
+
+<a id="7-908"></a>
+
+### 7.908 2026-12-22（再簡化：`hw/` → `exdriver/`；外部硬件 driver 一個家）
+
+- 用家再澄清：PCA9685 經 I2C 操作，本質就係**軟件 driver**；唔想太多概念
+  （driver／hw／sw…）。如果要有個家，傾向 `components/exhw` 或者 `exdriver`，
+  WS2812／APA102 都係控制外部硬件，也可以放進去。
+- **決定**：用 **`components/exdriver/`** = 外部硬件 driver（晶片／協議；軟件）。
+  已將 `components/hw/pca9685` → **`components/exdriver/pca9685`**；移除 `hw/`
+  概念；firmware CMake extra dir 改 `components/exdriver`；component 名
+  `pca9685` 不變；render_task `PRIV_REQUIRES pca9685` 不變；pca_test path 更新；
+  docs（component-layout／behavior-taxonomy／driver-layer）用 exdriver 措辭。
+- **簡化後所有權**：
+  - `driver/drv_*`：bus／周邊（drv_i2c／drv_i80／drv_spi／drv_rmt…）。
+  - `exdriver/<chip>`：外部硬件 driver（PCA9685；將來 XL9555／GT1151Q 等）；
+    用 bus 讀寫外部晶片／協議，係軟件；唔開 task／唔讀 config／唔管 render。
+  - `tasks/render_task`：所有渲染流程（pca 係其中一條 lane；async submit）。
+  - `sw/pixel`：純 codec／環／engine 工具。
+  - 即係唔再分「hw vs 軟件」；只分「bus driver vs 外部硬件 driver vs render flow」。
+- **WS2812／APA102**：概念上都屬外部硬件 driver，可以搬入 `exdriver/`。但現時
+  protocol codec 係 `sw/pixel/nc_pixel_encode.c`（~1120 行，I80／RMT／SPI 三條
+  bus 共用，host `pixel_test` 同 `nc_pixel_bench.c` 直接編它）；若搬去
+  `exdriver/led_protocol` 要同時拆 bench／改 CMake／改 host test paths 同
+  pipeline contract，唔係單純 rename。今次先搬 PCA（新 chip 第一顆），
+  WS2812／APA102 搬入 exdriver 留作下一 refactor（或你指定要即刻搬我就做）。
+- 驗證：build pass **928.1 KB（0xe8070）**；`pca_test` **11/11**；
+  path-only rename 唔改行為；board 仍 baseline app `77cd6cea`。
+
+<a id="7-909"></a>
+
+### 7.909 2026-12-22（定案命名／分類：`driver/drv_*` vs `exdriver/drv_*` vs `sw`）
+
+- 用家拍板：
+  - 命名要統一 **`drv_*`**（例如 `drv_enc`、`drv_i2c`）；
+  - **`drv_enc` 都應該搬去 `exdriver`**（佢係外部旋轉編碼器／按鍵 device driver，
+    雖然用 PCNT／GPIO 周邊）；
+  - **`led_protocol` 屬 `sw`**；之前搬去 exdriver 係錯，已搬返 `sw/pixel`；
+    WS2812／APA102 protocol codec＋bench 留在 `sw/pixel`。
+- **最終分類（只記呢三層）**：
+  | 位置 | 係乜 | 例子 |
+  |---|---|---|
+  | `driver/drv_*` | ESP32 **內建周邊／匯流排 controller**（線路點行） | `drv_i2c`、`drv_i80`、`drv_spi`、`drv_rmt`、`drv_uart`、`drv_pwm`、`drv_sd`、`drv_usb` |
+  | `exdriver/drv_*` | **外部硬件 device driver**（外部晶片／裝置點用；用 driver；軟件） | `drv_pca9685`、`drv_enc`；將來 XL9555 等 |
+  | `sw/` | **純軟件工具／protocol codec**（唔碰 bus／GPIO／task） | `sw/pixel/nc_pixel_encode.c`（WS2812／APA102）、bench、環、engine |
+  - `tasks/render_task`：所有渲染流程（pca lane）；`nc_pixel_backend_pca.c` 用
+    `exdriver/drv_pca9685`；async 由 `driver/drv_i2c` transport。`hw/` 概念已冇。
+- **已做**：
+  - `firmware/components/exdriver/pca9685` → **`exdriver/drv_pca9685`**（component 名
+    `drv_pca9685`）；render_task PRIV_REQUIRES 改 `drv_pca9685`；pca_test path；
+    docs 路徑更新。
+  - `firmware/components/driver/drv_enc` → **`exdriver/drv_enc`**（component 名不變
+    `drv_enc`；enc_test path 更新）。
+  - `led_protocol`（codec＋bench）已搬返 `sw/pixel`；sw/pixel CMake、render_task／
+    main CMake、pixel_test 全部還原；`led_protocol` component 刪除。
+- 驗證：Matrix build **928.1 KB（`0xe8070`）** pass；`pca_test` **11/11**、
+  `enc_test` **20/20**、`pixel_test` **434 passed**；board 仍 baseline
+  `app=77cd6cea`；WebMaster COM5。
+
+<a id="7-910"></a>
+
+### 7.910 2026-12-22（WS2812／APA102 分離入 exdriver；effects 搬入 sw/effects）
+
+- 用家要求：
+  - **WS2812／APA102 分離**出 `sw/pixel` → `exdriver/drv_ws2812`、
+    `exdriver/drv_apa102`；
+  - `firmware/components/effects` → **`firmware/components/sw/effects`**；
+  - 處理完做測試。
+- **已做**：
+  - 新增 `exdriver/drv_ws2812`：`nc_pixel_encode.c`（共用 codec base／format table／
+    dither／lane order＋WS2812／WS2812W／WS2815 zero-code waveform、I80 bus packing）；
+    `include/nc_pixel_codec_priv.h` 放共用 struct（private）。
+  - 新增 `exdriver/drv_apa102`：`nc_apa102_codec.c`（由原檔抽出
+    `nc_px_codec_spi_frame`：APA102／WS2801 clocked SPI conversion）；PRIV_REQUIRES
+    `drv_ws2812`。
+  - `sw/pixel`：移除 `nc_pixel_encode.c`；保留環（buffer）／engine／bench；
+    `PRIV_REQUIRES drv_ws2812 drv_apa102`（bench 用）。`render_task`／`main` CMake
+    加 `drv_ws2812 drv_apa102`；host `pixel_test` 編兩個 driver 檔。
+  - `components/effects` → **`components/sw/effects`**（`pixel_effects/` 不變）；
+    `firmware/CMakeLists.txt`、`pxEngine_test` path、相關 docs 更新。
+    CMake 收 `components/sw/effects/pixel_effects`；`components/effects` 已冇。
+  - `nc_pixel_encode.c`／`nc_pixel_core.h`／`board.py`／`ncportgen.py`／docs 路徑更新。
+- **測試**（全部通過）：
+  - `bash tools/hosttest/run_all.sh` → **全部通過**；
+  - `pixel_test` **434 passed, 0 failed**；
+  - Matrix build **928.1 KB（`0xe8070`）** pass（+0 B；功能不變）；
+  - 真機 OTA：`app=16fc64aa`；重上 pixel 資產後 mode `rainbow`、px64、
+    **49.97 fps**（500 frames／10.01s）、`enc 633µs`／`tx 65µs`、i80 lane
+    submitted 2063 == done 2063、fail0；`F082 avg19999 / bad0`；WebMaster 收回 COM5。
+
+<a id="7-911"></a>
+
+### 7.911 2026-12-22（文件：逐檔歸類指南 `docs/03_notes/file-placement.md`）
+
+- 用家要求：更新文件，講清楚每個檔點解住喺個位／應該點歸類。
+- 新增 **`docs/03_notes/file-placement.md`**：一句話判準、決策順序、逐層逐檔表
+  （driver／exdriver／sw/pixel／sw/effects／tasks/render_task）、10 個邊界判斷例子、
+  加新檔規則、舊名對照。
+  - `driver/drv_*`＝ESP32 內建周邊／匯流排（drv_i2c／i80／spi／rmt／pwm／uart／sd／usb）；
+  - `exdriver/drv_*`＝外部硬件 driver（drv_pca9685／drv_ws2812／drv_apa102／drv_enc）；
+  - `sw/pixel`＝pixel 任務緩衝（環）／契約 header／engine／bench；
+  - `sw/effects/pixel_effects`＝效果實作；
+  - `tasks/render_task`＝所有渲染 flow（pca 係 lane；async 喺 drv_i2c `i2c_w`）。
+- 更新 `docs/README.md` 索引（加 file-placement、更新 driver-layer／component-layout 描述）、
+  `component-layout.md`、`behavior-taxonomy.md`、`driver-layer.md` 連結與過時行。
+- 程式無改動；前節測試結果維持：`run_all` 全過、pixel_test 434、Matrix build 928.1KB、
+  真機 app=16fc64aa i80 rainbow 49.97fps。
+
+<a id="7-912"></a>
+
+### 7.912 2026-12-22（共用 codec base 放返 `sw/pixel`；drivers 只留 protocol）
+
+- 用家修正：有共用嘅嘢就應該放返 `sw/pixel`，因為呢層確實係共用 pixel 工具；
+  `drv_ws2812`／`drv_apa102` 只做 protocol（zero-code vs clocked）。
+- **最終分工**：
+  - `sw/pixel/nc_pixel_codec.c`：共用 LED codec base（format table／`nc_px_format_*`／
+    `nc_px_wave_default`／dither／lane order／codec object `nc_px_codec_init/new/free/frame/...`）；
+  - `sw/pixel/include/nc_pixel_codec_priv.h`：內部 struct；
+  - `drv_ws2812/nc_ws2812_codec.c`：WS2812／WS2812W／WS2815 zero-code waveform＋
+    I80 bus packing；`drv_ws2812/nc_pixel_bench.c`（bench 要 WS＋APA 兩個 protocol，
+    所以跟 protocol drivers；避免 sw→drv 循環）；
+  - `drv_apa102/nc_apa102_codec.c`：APA102／WS2801 clocked SPI；`PRIV_REQUIRES pixel`
+    （唔再依賴 drv_ws2812）。
+  - `sw/pixel` 唔再 `PRIV_REQUIRES` drivers；`drv_ws2812` `PRIV_REQUIRES pixel drv_apa102
+    esp_timer heap`；`render_task`／`main` 仍 require 兩個 drivers。
+  - `file-placement.md`／component-layout／driver-layer／README／comments 全部更新。
+- **測試**：`run_all` 全部通過；`pixel_test` **434 passed**；Matrix build **928.1 KB
+  （`0xe8090`）** pass；真機 OTA **`app=ab592876`**：mode `rainbow`、px64、
+  **49.97 fps**（500/10.01s）、`enc 668µs`／`tx 61µs`、i80 submitted 2065 == done 2065、
+  fail0；`F082 avg19999 / bad0`；WebMaster 收回 COM5。
+
+<a id="7-913"></a>
+
+### 7.913 2026-12-22（8×8 單像素乒乓 NCE `pong8_effects`；Matrix `--tests` 映像；64 LED「只亮前 8 位」測試）
+
+> 同日更新：用家覺得 pong8 只沿一條對角來回太無聊 → §7.914 以 `dvd_effects`
+> （W×H／speed／jitter 可調、DVD 式微調）取代；`pong8_effects` 已刪。
+
+- 用家：交第一個乾淨版之前做小測試——(1) 64 粒 LED 只亮鏈索引 0..7；(2) NCE 8×8 乒乓：
+  一粒像素喺 8×8 彈、其他全黑（冇背景光）、每撞一次邊界轉一次色。
+- **新增 `modules/effects/pong8_effects/`**：`pong8_effects.wat`、`build.json`
+  （kind=effect abi=2 mem=65536 px=64 layer=4）、`README.md`、`pong8_sim.mjs`。
+  `python3 tools/ncm_build.py pong8_effects` → `modules/out/pong8_effects.nce`
+  **1048 B**（wasm 968 B；sha256 `332691ea…`）。
+  - OUT region 0 = **192 B = 64 px × 3 B**（row-major `y*8+x`、RGB）；IN params 16 B；
+    extras schema 24 B（`ball_speed` 1..8 def3 → interval = 120000/speed µs，每 tick 讀）。
+  - 每 tick 清 192 B 再畫 **1 粒**；8 色 palette（紅橙黃綠青藍紫粉）。起始 (0,1)、
+    vx=vy=1；撞邊 clamp＋反轉 → **32-step 週期**（16 格路徑、8 次撞邊）；
+    x−y 奇數斜線 → **永遠唔撞角**（每次碰撞只轉一次色）。預設 speed3 = 40 ms／步。
+  - Host sim `node modules/effects/pong8_effects/pong8_sim.mjs`：**16606 assertions PASS**
+    （逐 tick 只 1 粒非黑、位置／palette 對 model；64 s 回起點；動態 speed 唔 reset；
+    0／99 clamp 做 1／8；t 過 32-bit µs wrap 照行）。
+- **Matrix 嘅 NCE 要 `--tests` 映像**：release（當時 app `ab592876`／fw `7ab92449-dirty`）
+  冇 NCM（`NC_ENABLE_TESTS` 才編 `sw/plugin`＋`sys/ncm`；release `EXCLUDE_COMPONENTS ncm`）→
+  上 `.nce` 後 `status ncm {}`、`nce pub 0`、`NCE skip_prog：bar64_effects mailbox nv=0`。
+  要真機測 NCE：Windows native IDF（`.testenv/idf.cmd`；今次 WSL `E_ACCESSDENIED`）
+  build `ESP32-S3-Matrix-LED-Textkit --tests`（`NC_TEST_IDS=0,3,4`、`NC_DISPLAY=OFF`）→
+  image **1,089,968 B（0x10a1b0）**、app 分區 0x180000 尚餘 31%、sha256 `db612aad…`；
+  備份 `artifacts/backup/matrix_tests_4308f150_20261222.bin`；舊 release 備份
+  `artifacts/backup/matrix_release_ab592876_20261222.bin`。
+  - Windows build 注意：`TEMP/TMP` 要指去 workspace（預設 %TEMP% 被拒 → GCC
+    `Cannot create temporary file`）；subprocess pipe 要 sandbox 放寬（WinError 5）。
+  - WebMaster OTA → `fw=4308f150`、`app=b545dc6c`、`idf=v6.1.1`、`rst=3`；換 fw hash →
+    `fw_new=1` → `/data` wipe；`/data/pixel` 唔喺 project seed → 要重上 baseline `/pixel` 樹
+    （effects.json／map／3 modes／README）＋測試檔。pixel 目錄唔齊時 `show_nlist 0`、mode 空白。
+  - tests 映像都係**開機時** `ncm_declare` 掃 `/data/pixel/effects` 嘅 `.nce` 決定 ncm arena：
+    冇 `.nce` → arena=0 → ncm 任務唔啟動（`started=0`）；之後再 upload `.nce` 都唔會 load → 要 reboot。
+- **first8 測試**：`bar64_effects.nce`（618 B；width=8、level=160、reverse=0）＋
+  `first8` mode（id70、pixel_n 192、`write:"rgb"`）＋registry `["first8"]`；reboot 後：
+  0xF06B slice [0,64)：**index 0..7 = `a0a0a0`（灰白 160），index 8..63 = `000000`**
+  （連續 3 張一致）；`0xF079` mode=first8、jobs1 runs1 skipped0；`nce` pub 497→2464 px192；
+  `ncm` live bar64_effects bad0。用家肉眼確認「有一條邊邊 8 粒、純次序亮起」。
+  映射採 **row-major `index = y*8+x`**：Zephyr `led-strip-matrix` DTS `circulative`＋driver
+  `y*8+x`、Waveshare Color/Game demo `row*8+col`、xcr4k／Draeger 實機報告
+  （index0 左上 → index63 右下）；Waveshare Font demo 用 `NEO_MATRIX_COLUMNS` 係 stale／不一致，唔跟。
+- **pong8 真機**（刪 bar64／first8；只留 `pong8_effects.nce`＋`pong8` mode id71＋registry
+  `["pong8"]`；reboot；tests image）：
+  - `0xF079`：mode `pong8`、px64、jobs1 runs1 naprog1 **skipped0**；`0xF071`：eff avg **51 µs**／
+    pair 93 µs／render `frame_us` 20003。
+  - `0xF081` clear→10.08 s：**n=504（50.0 fps）、avg 20002 µs、sd 298、min 18106、
+    max 21906、bad0**。
+  - `status ncm`：live pong8_effects、backend wamr、**bad0 strikes0**、us 687、
+    `p[192,1,0,1,0,0]`＋np1（ball_speed=3）；`nce` `pub 14160 px192`；
+    `effect_registry.ncst` assets8 有 `pong8_effects` nce params（`ball_speed` 1..8 def3）。
+  - **412 張 0xF06B snapshot／19.95 s（seq 1225..2220）**：每張 exactly 1 粒非黑、
+    其餘 63 粒 000000；RGB 全中 8 色 palette、W=0；覆蓋 32-step 週期全部 32 個 state／
+    16 個位置／8 色；k 非遞減（dk：0×15、1×316、2×79），0 backward；410 個 transition
+    對照 model 撞邊次數（共 **120 次**）→ **0 colour mismatch**。→ 證實每撞一次邊界轉一次色。
+    （0xF06B 第一次 call 會回上一個 snapshot（stale）；分析已丟第一筆。）
+  - ⚠ **熱 upload／reload 會錯殺 NCE**：wall 超 16 ms 連續 8 次 → `連續 8 次超支 → 停用`
+    （bad=1；`slot_tick` 20 s 開機寬限只包開機，包唔到之後 upload 觸發嘅 reload／prebuild）。
+    今次一次 upload registry 後 pong8 被停用，reboot 後回復。另一次熱上載 `pong8.json`
+    中途 **`rst=4`（panic）** 重開（當時 live 係 bar64，未係 pong8；重開後正常）。
+    → 今次流程：**一次過放好檔案再 reboot**；tests 映像熱 reload 穩定性待查。
+- 未做：用家講明之後才做「大掃除」test-only 項目（盤點：`main.c` dead test defines、
+  無條件編入嘅 pixel bench／診斷、`nc_ui_demo`、ModeTest／EffectPerf／lab 等；今次冇刪）。
+  `/cache/effect_registry.ncst` 嘅 `[效果] wave · builtin_c` 係 capability registry 嘅
+  builtin C descriptor（wave／solid／ramp），同 live 效果／NCE assets 分開。
+
+<a id="7-914"></a>
+
+### 7.914 2026-12-22（`pong8_effects` → `dvd_effects`：DVD 式單像素彈跳，W×H／speed／jitter 可調）
+
+- 用家：pong8 一直只喺同一條對角線來回「太無聊」；要舊式 DVD 螢幕保護嗰種——「大致有方向
+  但會有少少微調」，唔好永遠同一條對角；速度可調；要可以輸入矩陣闊高（而家 8×8，下次 16×16）。
+- **刪 `modules/effects/pong8_effects/`（4 檔）；新增 `modules/effects/dvd_effects/`**：
+  `dvd_effects.wat`、`build.json`（abi2 mem65536 px256 layer4）、`README.md`、`dvd_sim.mjs`。
+  `python3 tools/ncm_build.py dvd_effects` → `modules/out/dvd_effects.nce` **1781 B**
+  （wasm 1701 B；sha256 `93628982…`）。
+  - OUT 768 B = 256 px × 3 B（row-major `y*W+x`、RGB）；只用 W×H，其餘每 tick 清 0。
+  - extras（slot6..9）：`width` 2..64 def8、`height` 2..64 def8（W*H>256 → h=256/w）、
+    `ball_speed` 1..8 def3（interval=120000/speed µs）、`jitter` 0..8 def4。
+    **`pixel_n` 要 = W*H*3**（8×8 192、16×16 768）。
+  - 運動：16 subpx = 1 px；x 固定 ±16（1 px/step）、y ±{4,8,12}（0.25–0.75 px/step）；
+    每次撞牆（非撞角）50% 機會 ±jitter 調 |vy|（clamp 4..12）→ 斜率游走；LCG seed 0x12345678。
+    撞角兩軸反轉、只轉一色（略過 jitter）。起始格中心、方向右下、色 0。
+    W/H 改 → 置中 reset；speed／jitter 改唔 reset。
+  - `jitter=0` = 固定 2:1 斜線（8×8 只 27 格、會循環）；預設 4 會巡勻。
+- **Host sim `node modules/effects/dvd_effects/dvd_sim.mjs`：69792 assertions PASS**
+  - 8×8 64 s：每 tick 1 格非黑、位置/色對 model；1600 步／325 撞邊／21 撞角／**64/64 格**。
+  - 16×16 64 s：**253/256 格**、156 撞邊、2 撞角；10×16：158/160；32×32 → clamp 32×8。
+  - jitter=0 → 24 格；開返 4 → 64/64；8×8→16×16→8×8（reset）；speed 動態／0／99 clamp；u32 wrap。
+- **真機（Matrix 64 px，tests 映像 fw4308f150／app b545dc6c）**：upload `dvd_effects.nce`、
+  `dvd8` mode id72（pixel_n192 width8 height8 ball_speed3 jitter4）、registry `["dvd8"]`；
+  刪 `pong8_effects.nce`／`pong8.json`；reboot → mode dvd8；冇 crash；boot 20 s 後幾次超支
+  warning 之後回復（bad0 strikes0）。
+  - `0xF079`：mode dvd8、px64、jobs1 runs1 naprog1 **skipped0**；`status ncm`：live dvd_effects、
+    backend wamr、**bad0 strikes0**、us 653、max_us 280940、`p[192,1,0,1,0,0]` np4；
+    `nce` pub 10413 px768；registry assets 有 dvd_effects keys
+    `[…,width,height,ball_speed,jitter]`。
+  - **0xF06B 515 張 snapshots／24.98 s（seq 455..2719）**：每張 exactly 1 粒非黑、其餘 63 黑；
+    8 色齊；觀察到 63/64 格（model segment 64/64）。**494 段連續狀態 run 完全對中
+    deterministic model（step 876..1473，598 步；gap 0:391／1:102／2:1）** → 包括 LCG jitter
+    路徑 100% 命中、0 mismatch；段內 124 次轉色全部係 model 撞邊事件。→ 證實唔再困死對角、
+    撞邊轉色。（第一張 snapshot 係 stale，分析已丟。）
+  - `0xF081` clear→10.08 s：**n=504 → 50.0 fps**、avg 20000 µs、sd 402、min 17223、max 22798、bad0。
+- 16×16 真機未做（Matrix 只有 64 px；要有 16×16 map，例如 `matrix16.full`；mode 範例
+  喺 `dvd_effects/README.md`：pixel_n 768、width16、height16）。舊 pong8 嘅 §7.913 保留歷史。
+- 未做：大掃除。
+
+<a id="7-915"></a>
+
+### 7.915 2026-12-22（`dvd_effects` 加 `brightness`；NCE 建置／上載規則釐清）
+
+- 用家：效果太光 → 「讓我輸入參數控制亮度」；驗證時設 ~1/3 光（75–100）就夠。
+- **`dvd_effects` 新增 extra `brightness` 0..255 def 85**：輸出 RGB = `palette × brightness / 255`
+  （0 = 全黑、85 = 1/3、255 = 原本全光）。extras 5 個（width／height／ball_speed／jitter／
+  brightness = slot 6..10）；IN params **24 B**、schema **91 B**；state +32820；每 tick 讀，
+  改 brightness 唔 reset 位置。`dvd_effects.nce` **1964 B**。
+- host sim `node modules/effects/dvd_effects/dvd_sim.mjs`：**70461 assertions PASS**
+  （加 brightness 255／85／0／300-clamp）。
+- 真機：upload 新 `dvd_effects.nce` + `dvd8` mode（brightness=85）→ **reboot**（同 fw／app，
+  `fw_new=0`，/data 保留）→
+  - `0xF06B` **533 snaps／24.98 s**：每張 exactly 1 粒非黑；8 色 hex 全部 = `palette×85/255`
+    （`551010／552e08／554d10／155520／104c55／152555／381c55／551842`，max channel 85）；
+    觀察 63/64 格；對中 model step 511..1106（506 runs，gap 0×416／1×90）→ 64/64 格、
+    115 次轉色、0 mismatch。
+  - `0xF081` n=503、avg 19999 µs、sd 523、bad0（~50 fps）；`status ncm` bad0 strikes0 us724、np5；
+    registry asset `dvd_effects` params 尾 5 個有 `brightness 0..255 def 85`。
+- **NCE／NCT 建置同部署（用家釐清）**：
+  - `python3 tools/ncm_build.py <name>` **只 build 一個 `.nce`** → `modules/out/`；
+    **唔使 build firmware、唔使 OTA**。`--tests` 映像只係「runtime 有 NCM／WAMR」嘅一次性前提；
+    之後改 effect 只需 rebuild 個 `.nce`。
+  - 上載 `.nce`＋mode JSON＋registry 之後 **reboot** 係正常程序；「熱 upload」唔存在／唔靠佢
+    （auto-reload／0xF06F 只係附帶路徑，可以搶佔／出錯；改完檔案 reboot 一次最乾淨）。
+
+<a id="7-916"></a>
+
+### 7.916 2026-12-22（大掃除 ①：`ports/project` 只留 14 個硬件 default project）
+
+- 用家定案：`ports/project/` 只保留 14 個「同板同名」default project（每塊硬件基準）；刪 11 個
+  test／demo／bench 變體：`ESP32-S3-Control-Panel-F-ModeTest`、`ESP32-S3-Matrix-EffectPerf`、
+  `-Matrix-LED-Textkit`、`-Matrix-Show`、`-SuperMini-16lane`、`-16lane-espnow`、`-LED-Textkit`、
+  `-RMT`、`-SP485`、`-Zero-Show2400`、`-Show9600`。`ports/hardware` 不變。
+- 修引用：`tools/bench/lvgl_matrix.sh`（→ CP-F default）、`docs/02_guides/build_and_flash.md`、
+  `driver-config.md`、`test-environment.md`、`firmware/main/Kconfig.projbuild`、
+  `ports/hardware/S3/ESP32-S3-SuperMini/driver.json`。
+- `portgen_test/test_led_schema.py`：兩個「project 覆寫 pixel → 讓位」測試原本靠已刪 project →
+  改喺 `artifacts/hosttest_led/` 建臨時 project（sdkconfig fixture）；**test_led_schema OK**。
+- 順手修 `tools/board.py check` 舊 error：CP-F project `sdkconfig.defaults` 嘅
+  `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0` 搬去 hardware CP-F（512→0，記 2026-12-20 調整原因）
+  → **0 errors**（21 warnings 不變）。
+- 未逐個改：`modules/lab/*` 有啲 lab script 仍引用已刪 project 名（歷史 lab；要跑再對）。
+
+<a id="7-917"></a>
+
+### 7.917 2026-12-22（文件大掃除：`status.md` 分頁系統）
+
+- 用家：唔好刪文件，要整理；累積太多 → 設計分頁；例：status 太長，舊嘅分批。
+- status 原檔 1.9 MB／27,660 行／906 節 → **`docs/00_pm/status.md` 變分頁索引**；
+  原 §7.x 原封搬去 `docs/00_pm/status/page-NN.md`，**每頁 100 個 §**：
+  page-01 §7.1–7.100 … page-10 §7.901–7.1000（現 10 頁）；頭部「1–9 總覽」→ `status/overview.md`。
+  每頁有 prev／index／next nav＋每節 `<a id="7-N"></a>`（重號 7.472／7.630 → 後者 `-2`）。
+  Index：最新 § 清單、頁碼表（範圍／日期／大小）、全 § 目錄（連 page anchor）。
+- `tools/status_pages.py`：`split`（一次性）、`index`（重建 index）、`check`
+  （頁範圍／連續／anchor／index）、`find <N>`（§→頁／anchor）。
+  `python3 tools/status_pages.py check` → OK。
+- 之後新增 §：加去最後一頁尾（現 page-10）→ `python3 tools/status_pages.py index`；
+  §7.1000 後開 page-11。規則同步：`AGENTS.md` 鐵律 5、`docs/00_pm/README.md`、`docs/README.md`。
+- 其他大檔（AGENTS 317 KB、cache-files 91 KB…）今次未分頁；status 係最大；之後可照同一方式。
+
+---
+
+[← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

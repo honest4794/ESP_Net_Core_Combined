@@ -52,11 +52,11 @@ python3 tools/tenv.py init --label "macOS 主力"
 
 # 2) 綁定這台機常接的板（board 名用 ports/hardware 的真相）
 #    有板時最好用 bind：它會順便把板上的 cid 記下來
-python3 tools/tenv.py bind ESP32-S3-Zero --project ESP32-S3-Zero-Show9600
+python3 tools/tenv.py bind ESP32-S3-Zero --project ESP32-S3-Zero-Show
 
 #    板不在手邊，也可以先寫意圖（cid 之後再補）
 python3 tools/tenv.py set board ESP32-S3-Zero
-python3 tools/tenv.py set project ESP32-S3-Zero-Show9600
+python3 tools/tenv.py set project ESP32-S3-Zero-Show
 python3 tools/tenv.py set cid 2B4C
 
 # 3) 如果這台機固定用某個 IDF（不想被 IDF_PATH 影響）
@@ -178,7 +178,7 @@ tenv 仍然答得出它支援甚麼。
   "machine": {"id": "macos-arm64-…", "label": "macOS 主力", "role": "dev"},
   "idf":    {"pin": "/Users/…/esp/esp-idf"},
   "board":  {"expected": "ESP32-S3-Zero", "expected_cid": "2B4C",
-             "project": "ESP32-S3-Zero-Show9600", "absent_ok": false},
+             "project": "ESP32-S3-Zero-Show", "absent_ok": false},
   "lanes":  {"disabled": []},
   "notes": ""
 }
@@ -277,6 +277,6 @@ tenv 回答「這台機現在能用哪種測試」），也不上傳任何東西
 
 - 這台 macOS 探到 `~/esp/esp-idf` = **v6.0.3**；政策寫 **v6.1.1** → plan 會出
   `idf_policy` warning。本機另有 v5.4.1／v5.5.5 兩個 IDF，工具會列出但不採用。
-- 最新本機 build：`ESP32-S3-Zero__ESP32-S3-Zero-Show9600`（tests=false，idf=v6.0.3）。
+- 最新本機 build：`ESP32-S3-Zero__ESP32-S3-Zero-Show`（tests=false，idf=v6.0.3）。
 - 建立紀錄時沒有板在線（`/dev/cu.usbmodem*` 為空），所以板類 lane 全部 `blocked`。
 - 以上是快照；**以 `tenv brief` 的即時輸出為準**。

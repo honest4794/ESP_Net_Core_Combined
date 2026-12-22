@@ -185,8 +185,9 @@ CONFIG_NETCORE_CONTENT=y
   大約 +21 KB）。冇編就上板會大聲報錯並跳過 lane。
 - RMT 係**單線**：600 px 一幀 ≈ 17.3 ms。大畫面用 I80（多線並行），RMT 留給小鏈
   同「唔想用 I80 一堆 dummy 腳」的板。
-- 驗收 project：[`ESP32-S3-SuperMini-RMT`](../../ports/project/S3/ESP32-S3-SuperMini-RMT/project.json)
-  （1 px、GPIO48；status §7.551）。
+- 驗收（1 px、GPIO48；status §7.551）：原 `ESP32-S3-SuperMini-RMT` project 已喺
+  2026-12-22 大掃除刪；RMT 設定睇 `ports/hardware/S3/ESP32-S3-SuperMini/wiring.json`／
+  `sdkconfig.defaults` 同 `driver.json`（RMT 段）。
 
 ### D. 唔點燈但要量 CPU（EffectPerf 類；legacy `LED` mock 例外）
 

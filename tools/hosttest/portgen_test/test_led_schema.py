@@ -39,7 +39,10 @@ def gen(hardware: str, out: Path, project: str | None = None) -> subprocess.Comp
     cmd = [PY, str(ROOT / "tools" / "ncportgen.py"),
            "--hardware", str(PORTS / "hardware" / hardware), "--out", str(out)]
     if project:
-        cmd += ["--project", str(PORTS / "project" / project)]
+        p = Path(project)
+        if not p.is_absolute():
+            p = PORTS / "project" / project
+        cmd += ["--project", str(p)]
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                           errors="replace")
 
@@ -201,8 +204,14 @@ def main() -> int:
            ".resolution_bits = 8, .duty = 100, .d_stay = 77," in c)
 
         # ── 2. project 覆寫 pixel → board 的 LED 段讓位 ──
-        print("ncportgen：project 覆寫 pixel（Show2400）")
-        p = gen("S3/ESP32-S3-Zero", tmp / "z2400", "S3/ESP32-S3-Zero-Show2400")
+        # 2026-12-22：原本用 repo 嘅 Zero-Show2400 project；大掃除刪咗 →
+        # 喺 artifacts 建個臨時 project（只需要 sdkconfig.defaults）。
+        print("ncportgen：project 覆寫 pixel（臨時 project）")
+        proj_override = tmp / "proj_pixel_override"
+        proj_override.mkdir(parents=True, exist_ok=True)
+        (proj_override / "sdkconfig.defaults").write_text(
+            "CONFIG_NETCORE_PIXEL_MOCK_ONLY=y\n", encoding="utf-8")
+        p = gen("S3/ESP32-S3-Zero", tmp / "z2400", proj_override)
         ok("生成成功", p.returncode == 0, p.stderr.strip())
         c = (tmp / "z2400" / "nc_port.c").read_text(encoding="utf-8")
         ok("LED present=false（讓位）", ".present = false" in c)
@@ -220,11 +229,17 @@ def main() -> int:
         ok("Zero 有登記 wr／dc = 2／4（esp_lcd 板）", ".wr = 2, .dc = 4" in c)
 
         # ── 3b. board 冇燈（enable=0）但 project 有燈 → 讓位要贏過「明確關閉」 ──
-        # 迴歸：SuperMini 的 board LED 係 enable=0，textkit 用 project sdkconfig 開燈。
+        # 迴歸：SuperMini 的 board LED 係 enable=0，project sdkconfig 開外接燈。
         # 如果生成 present=true/enable=false，render 會只留 mock lane → 燈唔會亮。
-        print("ncportgen：board 冇燈但 project 有燈（SuperMini＋textkit）")
+        # 2026-12-22：原本用 repo 嘅 SuperMini-LED-Textkit project（大掃除刪咗）→
+        # 用臨時 project（sdkconfig.defaults 只需覆寫 pixel）。
+        print("ncportgen：board 冇燈但 project 有燈（SuperMini＋臨時 project）")
+        proj_ext_led = tmp / "proj_external_led"
+        proj_ext_led.mkdir(parents=True, exist_ok=True)
+        (proj_ext_led / "sdkconfig.defaults").write_text(
+            "CONFIG_NETCORE_PIXEL_LEDS=20\n", encoding="utf-8")
         p = gen("S3/ESP32-S3-SuperMini", tmp / "sm_textkit",
-                "S3/ESP32-S3-SuperMini-LED-Textkit")
+                proj_ext_led)
         ok("生成成功", p.returncode == 0, p.stderr.strip())
         c = (tmp / "sm_textkit" / "nc_port.c").read_text(encoding="utf-8")
         ok("讓位：s_led present=false（單行 stub）",
