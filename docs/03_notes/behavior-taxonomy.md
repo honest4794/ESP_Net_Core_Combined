@@ -1,7 +1,7 @@
 # 行為分類與落位：三平面模型（CORE／USER／DATA）
 
 > **用途**：任何新東西（驅動、效果、任務、指令、資料）加入之前，先用這份定「角色、平面、家、名」。
-> **2026-12-22 命名／分層更新**：`hw/<chip>` → **`exdriver/<chip>`**（外部硬件 driver，component 名用 `drv_*`，例 `exdriver/drv_pca9685`、`exdriver/drv_enc`）；`driver/` 仍係 ESP32 內建周邊／匯流排（`drv_i2c`、`drv_i80`…）；**純 protocol codec／演算法留 `sw/`**（WS2812／APA102 `sw/pixel/nc_pixel_encode.c`、bench；`led_protocol` 唔屬 exdriver）。
+> **2026-12-22 最終分層**：`driver/drv_*`＝ESP32 內建周邊／匯流排（`drv_i2c`、`drv_i80`…）；`exdriver/drv_*`＝外部硬件 device／protocol driver（`drv_pca9685`、`drv_enc`、**`drv_ws2812`**、**`drv_apa102`**）；`sw/pixel`＝pixel 任務嘅**緩衝（環）＋engine＋bench**；`sw/effects/pixel_effects`＝效果實作。WS2812／APA102 conversion 已由 `sw/pixel` 分離入 exdriver。
 > **狀態**：**設計階段（2026-11-19）**。本文只定規則與落點，未實作；實作前先答 §8 的待定問題。
 > **參考**：`mp_Net-Core/slave/`（MicroPython 版）—— 佢個架構係本文的對照基準。
 > **相關**：[component-layout.md](component-layout.md)（CORE 內部佈局）· [naming.md](naming.md)（命名）·
@@ -112,7 +112,7 @@ pixel_task（core1）：playlist → mode → generator → array('H') 畫布
 | 名 | 係咩 | 住邊 | 例 | 判準 |
 |---|---|---|---|---|
 | **引擎**（engine／工具） | 提供能力：契約、registry、program interpreter、波表快取、layout | `sw/pixel/engine/` | `include/nc_px_engine.h`、`nc_px_engine_core.c`、`nc_px_engine_program.c` | 拿掉所有實作，它依然可編、可測、可跑 |
-| **實作**（implementation／內容） | 用引擎做出嚟嘅具體效果 | `components/effects/<域>_effects/` | `pixel_effects/nc_effect_breath.c` | 加／刪一個效果，引擎一行都唔使改 |
+| **實作**（implementation／內容） | 用引擎做出嚟嘅具體效果 | `components/sw/effects/<域>_effects/` | `pixel_effects/nc_effect_breath.c` | 加／刪一個效果，引擎一行都唔使改 |
 | **資產**（asset／DATA） | 一個效果的**宣告**：波形段＋參數（JSON），或一個 `.nce` 指標 | 讀取器 `sw/pixel/asset/`；檔案在裝置 FAT `/data/pixel/` | `nc_px_asset_t`、`nc_px_seg_t` | 刪掉所有資產，引擎照跑（只係冇效果可播） |
 | **呼叫方**（caller） | 用引擎嘅節奏、指令、載入器 | `tasks/`／`action/`／`sys/ncm` | `pixel_task`（show runner）、`pixel_action`、`sys/ncm` | 有核、有 fps、有生命週期 |
 
@@ -189,7 +189,7 @@ MP 只有一條路（全部 Python），C 要按「風險 × 成本」分三級�
 | 交付 | 住哪 | 重燒 | 速度 | 風險 | 誰寫 | 改一次 |
 |---|---|---|---|---|---|---|
 | **DATA program**（JSON 波形） | `/data/pixel/effects/*.json` | ❌ | 中（interpreter） | 最低：冇指標、冇迴圈，interpreter 有界 | 使用者 | 改檔 |
-| **CORE built-in**（C） | `components/effects/<域>_effects/` | ✅ | 最高 | 中：要 review；寫錯指標可以 corrupt | 開發者 | 重燒 |
+| **CORE built-in**（C） | `components/sw/effects/<域>_effects/` | ✅ | 最高 | 中：要 review；寫錯指標可以 corrupt | 開發者 | 重燒 |
 | **USER `.nce`**（wasm） | `modules/effects/` → FAT | ❌ | 較慢（直譯） | 最低：沙箱、線性記憶體、無指標 | 使用者／第三方 | 丟檔 |
 
 > **順序就係優先順序**：能寫成 DATA program 就唔好寫 C；能寫 C 就唔好寫 wasm。
@@ -199,7 +199,7 @@ MP 只有一條路（全部 Python），C 要按「風險 × 成本」分三級�
 
 | 層 | MP | C 平面 | C 位置 | 現況 |
 |---|---|---|---|---|
-| **effect**（怎麼動） | `pixel/effects/effects.json` + `.py` | DATA＋CORE＋USER | `/data/pixel/effects/{effects.json,*.json,*.nce}`；`components/effects/`；`modules/effects/` | 🟡 CORE 5 個 `.c` 有；DATA 讀取器＋program interpreter 有（§7.136）；把資產畫上畫布的效果／接線未有 |
+| **effect**（怎麼動） | `pixel/effects/effects.json` + `.py` | DATA＋CORE＋USER | `/data/pixel/effects/{effects.json,*.json,*.nce}`；`components/sw/effects/`；`modules/effects/` | 🟡 CORE 5 個 `.c` 有；DATA 讀取器＋program interpreter 有（§7.136）；把資產畫上畫布的效果／接線未有 |
 | **mapping**（怎麼排） | `pixel/map/*.json` + `lib/sw/pixel_layout.py` | DATA＋CORE | `/data/pixel/map/*.json`；`sw/pixel/layout` | ❌ 冇（8×8 寫死） |
 | **mode**（點配對） | `pixel/modes/*.json` | DATA＋CORE | `/data/pixel/modes/*.json`；`sw/pixel/mode` | ❌ 冇（一次一個全局效果） |
 | **playlist**（播什麼） | `pixel/registry.json` | DATA＋CORE | `/data/pixel/registry.json`；`tasks/pixel_task`（show runner） | ❌ 冇 |
@@ -231,7 +231,7 @@ MP 只有一條路（全部 Python），C 要按「風險 × 成本」分三級�
 
 MP 的 `effect_core.py` 開頭明寫：「具體效果一律放 `slave/pixel/effects/`，本模組不寫任何效果。」
 C 版一樣：`sw/pixel/engine/` 唔准出現 `breath` / `wave` 呢啲名；實作一律住
-`components/effects/pixel_effects/`（`nc_effect_*.c`），只 include 契約 header。
+`components/sw/effects/pixel_effects/`（`nc_effect_*.c`），只 include 契約 header。
 
 ### 3.4 效果契約（唯一一份，三個交付共用）
 
@@ -353,8 +353,8 @@ DATA（/data/）
 
 | 東西 | 規則 | 例 |
 |---|---|---|
-| CORE 外部硬件 driver | `components/exdriver/<chip>/` | `drv_pca9685`（`nc_pca9685.c`）、`drv_enc` |
-| CORE 效果 component | `components/effects/<域>_effects/` | `pixel_effects` |
+| CORE 外部硬件 driver | `components/exdriver/<chip>/` | `drv_pca9685`、`drv_enc`、`drv_ws2812`、`drv_apa102` |
+| CORE 效果 component | `components/sw/effects/<域>_effects/` | `pixel_effects` |
 | CORE 效果檔（實作） | `nc_effect_<name>.c`（住 `<域>_effects/`，域由 component 名講） | `pixel_effects/nc_effect_breath.c` |
 | 效果契約 | `sw/pixel/include/nc_px_engine.h` | `nc_px_engine_desc_t` / `nc_px_engine_in_t` |
 | 效果引擎（工具） | `sw/pixel/engine/nc_px_engine_core.c` / `nc_px_engine_program.c` | registry、波表、interpreter |
@@ -432,7 +432,7 @@ DATA（/data/）
 
 | 步 | 做什麼 | 產出 | 驗收 |
 |---|---|---|---|
-| **M1** | 本文＋三平面規則＋`components/effects/`＋README | 文件、目錄 | 文件連結零 broken；`git grep` 找得到規則 |
+| **M1** | 本文＋三平面規則＋`components/sw/effects/`＋README | 文件、目錄 | 文件連結零 broken；`git grep` 找得到規則 |
 | **M2** ✅（2026-11-20） | 拆引擎／實作：效果數學 → `effects/pixel_effects/`（`nc_effect_*.c`）；引擎 → `sw/pixel/engine/`（`nc_px_engine_*`）。**demo＋參數面暫時仍住引擎**（0xF060 要讀 demo stage；搬去 task 要先改狀態通道）→ 留 M2b | CORE 兩層 | ✅ 8 塊板建置過、新檔 0 warning；✅ `pxEngine_test` 15 個案例 × 15 幀 payload hash 同重構前逐 byte 一致 |
 | **M3** | 效果契約 `nc_px_engine.h`（含 `nc_px_engine_desc_t`）；畫布由環 px 決定（取消 64 限） | 契約 header＋adapter | 20／64／100 顆鏈都出得畫面 |
 | **M4** | DATA program：`/data/pixel/effects/*.json`＋interpreter＋波表 | 路 A | 加一個 JSON = 多一個效果，唔使重燒 |
@@ -443,10 +443,9 @@ DATA（/data/）
 
 > M2–M3 係「結構」；M4–M6 係「MP 的內容層」；M7–M8 係「USER 平面」。可以分開 review、分開上板。
 > M2 已落地（引擎／實作分家）；M3（契約凍結＋畫布由環 px 決定）未做。
-> `components/exdriver/` 2026-12-22 落地 `drv_pca9685` 同 `drv_enc`（外部硬件 driver，`drv_*` 命名）；
-> 之後 TFT／XL9555 等有寄存器 map／晶片序列的，跟 `exdriver/drv_<chip>`。
-> **WS2812／APA102 protocol codec 屬 `sw`**，繼續住 `sw/pixel/nc_pixel_encode.c`＋bench；
-> `driver/` 通用 bus＋`tasks/render_task` backend。唔搬入 exdriver（`led_protocol` 已撤回 sw）。
+> `components/exdriver/` 2026-12-22 落地 `drv_pca9685`、`drv_enc`、**`drv_ws2812`**（WS2812／WS2812W／WS2815＋共用 codec base）、**`drv_apa102`**（APA102／WS2801 clocked SPI）；
+> 之後 TFT／XL9555 等跟 `exdriver/drv_<chip>`。`sw/pixel` 留緩衝（環）／engine／bench；
+> `sw/effects/pixel_effects` 係內建效果實作（由 `components/effects` 搬入 `sw/effects`）。
 
 ---
 
@@ -508,7 +507,7 @@ grep -rnE '#include "(driver|sys|tasks|sw|effects)/' modules/ --include='*.c' --
 grep -rnE "\b(breath|wave|solid|ramp|zone1)\b" firmware/components/sw/pixel/engine/ 2>/dev/null
 
 # 實作（effects/）只准 include 契約 header，唔准掂引擎內部
-grep -rnE '#include "(sw|sys|tasks|driver|bus|host)/' firmware/components/effects/ --include='*.c' 2>/dev/null
+grep -rnE '#include "(sw|sys|tasks|driver|bus|host)/' firmware/components/sw/effects/ --include='*.c' 2>/dev/null
 
 # DATA 唔准有 code
 find ports/*/*/data -name '*.c' -o -name '*.py' -o -name '*.wasm'

@@ -19,14 +19,14 @@
 |---|---|---|---|
 | **任務** | 一條 loop：收發、渲染、節拍；佔核心、佔 stack | `components/tasks/` | `pixel_task` |
 | **動作** | 一組指令：cmd → handler；跑在解碼核上 | `components/action/` | `pixel_action` |
-| **效果** | 時間＋參數 → canonical 畫面；唔開 loop、唔碰硬件 | `components/effects/`（實作） | `pixel_effects`（component）／`nc_effect_<name>.c`（檔） |
+| **效果** | 時間＋參數 → canonical 畫面；唔開 loop、唔碰硬件 | `components/sw/effects/`（實作） | `pixel_effects`（component）／`nc_effect_<name>.c`（檔） |
 
 ```text
 components/tasks/pixel_task/
     nc_pixel_task.c            const nc_task_t nc_pixel_task;      ← 給 nc_task_register()
 components/action/pixel_action/
     nc_pixel_action.c          nc_pixel_action_register(dec);      ← 開機註冊指令
-components/effects/pixel_effects/
+components/sw/effects/pixel_effects/
     nc_effect_breath.c         const nc_px_engine_desc_t …          ← 效果表的一個住戶
 components/sw/pixel/engine/
     nc_px_engine_core.c        registry＋衝突檢查（工具，唔放具體效果）
@@ -38,7 +38,7 @@ components/sw/pixel/engine/
 掃檔案時反而難分。
 
 > **「效果」有三個名（＋呼叫方），唔可以共用**：**引擎**（工具）＝`nc_px_engine_*`，住 `sw/<域>/engine/`；
-> **實作**（內容）＝`nc_effect_<name>.c`，住 `components/effects/<域>_effects/`；
+> **實作**（內容）＝`nc_effect_<name>.c`，住 `components/sw/effects/<域>_effects/`；
 > **資產**（DATA 宣告）＝`nc_px_asset_*`，讀取器住 `sw/<域>/asset/`，檔案在裝置 FAT。
 > 呼叫方（`tasks/`／`action/`／`host/`）用引擎，但唔算「效果」的名。
 > 判斷標準見 [behavior-taxonomy.md](behavior-taxonomy.md) §2.0（四種材料）。
@@ -290,7 +290,7 @@ modules/
   （見 [commands.md](../01_protocol/commands.md) §1.1–1.2）。
 
 > **三種交付**：`modules/effects/<name>_effects/` 係 **USER 平面**（`.nce`）；
-> **CORE** 內建效果住 `firmware/components/effects/<域>_effects/`；
+> **CORE** 內建效果住 `firmware/components/sw/effects/<域>_effects/`；
 > **DATA** 的畫波 program 住 `/data/pixel/effects/`（`effects.json` 多效果一檔、`*.json`
 > 一檔一效果，兩者都收）。
 > 三者同一個 canonical frame 契約，只差交付方式 ——

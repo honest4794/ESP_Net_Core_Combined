@@ -27487,3 +27487,30 @@ records CRC。原本 §7.781 嘅限制不變。
 - 驗證：Matrix build **928.1 KB（`0xe8070`）** pass；`pca_test` **11/11**、
   `enc_test` **20/20**、`pixel_test` **434 passed**；board 仍 baseline
   `app=77cd6cea`；WebMaster COM5。
+
+### 7.910 2026-12-22（WS2812／APA102 分離入 exdriver；effects 搬入 sw/effects）
+
+- 用家要求：
+  - **WS2812／APA102 分離**出 `sw/pixel` → `exdriver/drv_ws2812`、
+    `exdriver/drv_apa102`；
+  - `firmware/components/effects` → **`firmware/components/sw/effects`**；
+  - 處理完做測試。
+- **已做**：
+  - 新增 `exdriver/drv_ws2812`：`nc_pixel_encode.c`（共用 codec base／format table／
+    dither／lane order＋WS2812／WS2812W／WS2815 zero-code waveform、I80 bus packing）；
+    `include/nc_pixel_codec_priv.h` 放共用 struct（private）。
+  - 新增 `exdriver/drv_apa102`：`nc_apa102_codec.c`（由原檔抽出
+    `nc_px_codec_spi_frame`：APA102／WS2801 clocked SPI conversion）；PRIV_REQUIRES
+    `drv_ws2812`。
+  - `sw/pixel`：移除 `nc_pixel_encode.c`；保留環（buffer）／engine／bench；
+    `PRIV_REQUIRES drv_ws2812 drv_apa102`（bench 用）。`render_task`／`main` CMake
+    加 `drv_ws2812 drv_apa102`；host `pixel_test` 編兩個 driver 檔。
+  - `components/effects` → **`components/sw/effects`**（`pixel_effects/` 不變）；
+    `firmware/CMakeLists.txt`、`pxEngine_test` path、相關 docs 更新。
+    CMake 收 `components/sw/effects/pixel_effects`；`components/effects` 已冇。
+  - `nc_pixel_encode.c`／`nc_pixel_core.h`／`board.py`／`ncportgen.py`／docs 路徑更新。
+- **測試**（全部通過）：
+  - `bash tools/hosttest/run_all.sh` → **全部通過**；
+  - `pixel_test` **434 passed, 0 failed**；
+  - Matrix build **928.1 KB（`0xe8070`）** pass（+0 B；功能不變）；
+  - board 仍 baseline `app=77cd6cea`（i80 rainbow 64px）；WebMaster COM5。

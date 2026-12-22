@@ -1,6 +1,9 @@
-// nc_pixel_encode — canonical R,G,B,W → 每個驅動的物理格式。
+// nc_pixel_encode — canonical R,G,B,W → 線材格式（shared codec base＋WS2812 系列）。
 //
-// **這一整段只有一份**：I80、SPI、direct 三個後端共用同一個編碼器。
+// 2026-12-22：protocol conversion 已由 sw/pixel 分到 exdriver：
+//   · 呢個檔：共用 codec base＋WS2812／WS2812W／WS2815 零碼波形＋I80 bus packing；
+//   · exdriver/drv_apa102：APA102／WS2801 clocked（SPI）輸出。
+// I80、SPI、direct 後端仍然共用同一份（host pixel_test 證明位元組一樣）。
 // 所以「同一幀在三個後端上發出來的位元組一定一樣」可以用 host 測試證明
 // （tools/hosttest/pixel_test）。後端只負責「怎麼送」，不負責「轉換」。
 //
@@ -34,17 +37,7 @@ static uint8_t *s_pack_lut;      // 8-bit → packed 波形（LSB-first，ceil(8
 static uint32_t s_pack_bytes;
 
 // 編碼器本體（只在這一檔看得見）
-struct nc_pixel_codec {
-    nc_px_codec_cfg_t         cfg;
-    const nc_px_formatspec_t *spec;
-    uint32_t                  px;
-    uint32_t                  zones;
-    uint32_t                  frame;
-    uint8_t                   fast_ok;      // 8-bit／無抖動：直接 4→lane bytes
-    uint8_t                   fast_map[4];  // 線材 byte → RGBW 通道
-    uint8_t                   fast_lb;
-    int32_t                   acc[NC_PX_CODEC_ZONES_MAX][4];
-};
+#include "nc_pixel_codec_priv.h"
 
 // ── 格式表 ──
 // order[]：index = 通道（0=R 1=G 2=B 3=W 4=APA102 亮度頭），值 = 線材上的位置；0xFF = 沒有。
@@ -1079,42 +1072,4 @@ uint32_t nc_px_codec_pack_bus_seg_mask_range(nc_pixel_codec_t *const codec[],
 {
     return pack_bus_seg_impl(codec, rgbw, px_line, off, lanes, max_px, out,
                              bus_width, true, px0, px_cnt);
-}
-
-uint32_t nc_px_codec_spi_frame(nc_pixel_codec_t *c, const uint8_t *rgbw, uint32_t px,
-                               uint8_t *out, uint32_t cap)
-{
-    if (c == NULL || rgbw == NULL || out == NULL || !c->spec->clk) {
-        return 0;
-    }
-    if (px > c->px) {
-        px = c->px;
-    }
-    // 先寫「位元組緩衝」（頭部 + 每顆燈 + 尾巴），再展開成位。
-    // SPI codec 的暫存：唔跟 NC_PX_MAX_LEDS（16,384 × 4 = 65 KB BSS 太重）。
-    // SPI 只服務小鏈；超過就回 0（I80 走另一條路，唔受影響）。
-    static uint8_t bytes[2048 * 4 + 16];
-    const uint32_t head = c->spec->head_bytes;
-    const uint32_t tail = c->spec->tail_bytes;
-    const uint32_t lb = c->spec->lane_bytes;
-    const uint32_t nbytes = head + px * lb + tail;
-    if (nbytes == 0 || nbytes > sizeof(bytes)) {
-        return 0;
-    }
-    if (cap < nbytes * 8u) {
-        return 0;
-    }
-    memset(bytes, 0, nbytes);
-    for (uint32_t i = 0; i < px; i++) {
-        const uint32_t zone = (c->cfg.zone_px == 0) ? 0u : (i / c->cfg.zone_px);
-        nc_px_codec_lane_px(c, rgbw + i * NC_PX_BPP, zone, bytes + head + i * lb);
-    }
-    uint32_t o = 0;
-    for (uint32_t i = 0; i < nbytes; i++) {
-        // SPI 預設 MSB first（WS2801：SDI 在 CKI 上升緣取樣；APA102 相同）
-        for (int bit = 7; bit >= 0; bit--) {
-            out[o++] = (uint8_t)((bytes[i] >> bit) & 1u);
-        }
-    }
-    return o;
 }

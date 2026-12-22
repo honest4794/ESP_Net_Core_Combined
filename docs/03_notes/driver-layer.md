@@ -11,7 +11,7 @@
 | 舊專案（Python） | 現在（C） | 責任 |
 |---|---|---|
 | `slave/driver/*_drv.py` | `components/driver/drv_*/` | **匯流排／周邊**：install、read、write、腳位、baud |
-| `slave/lib/hw/*.py`（PCA9685／XL9555／TFT） | `components/exdriver/<chip>/`（`drv_pca9685`、`drv_enc` 2026-12-22） | **外部硬件 driver**：用 bus 去操作外部晶片／協議；component 名 `drv_*` |
+| `slave/lib/hw/*.py`（PCA9685／XL9555／TFT） | `components/exdriver/<chip>/`（`drv_pca9685`、`drv_enc`、`drv_ws2812`、`drv_apa102` 2026-12-22） | **外部硬件 driver**：用 bus 去操作外部晶片／協議；component 名 `drv_*` |
 | `slave/lib/sys/hw_manager.py` | `nc_task` 的 `claims[]` ＋ 裝配層 | **owner 帳本**：誰獨占哪條 bus／哪支腳 |
 
 ## 1.1 中間那層：`bus/`（統一線路 API，**唔綁任何協議**）
@@ -67,7 +67,7 @@
 | `bus/bus_uart` | ✅ 已建、**未接線** | UART adapter（`nc_bus_uart_open`），main 仍然直接用 drv |
 | `bus/bus_net` | ⚠️ 暫放 | TCP／WS／UDP／HTTP（原 `sys/transport`）；下一步應改成 socket 線的 adapter |
 | `sw/pixel` | ✅ **2026-11-18** | 環＋編碼器＋**效果引擎**（`engine/nc_px_engine_*`；工具，host 測試同一份） |
-| `effects/pixel_effects` | ✅ **2026-11-20 落地（M2）** | 內建效果實作（`nc_effect_*.c`）；引擎在 `sw/pixel/engine/`，見 [behavior-taxonomy.md](behavior-taxonomy.md) §2.0／§9 |
+| `sw/effects/pixel_effects` | ✅ **2026-11-20 落地（M2）；2026-12-22 搬入 sw/effects** | 內建效果實作（`nc_effect_*.c`）；引擎在 `sw/pixel/engine/`，見 [behavior-taxonomy.md](behavior-taxonomy.md) §2.0／§9 |
 | `tasks/render_task` | ✅ **2026-11-18** | 渲染任務：環→編碼→後端（i80／spi／direct／mock）；將來 LCD 共用 |
 | `tasks/pixel_task` | ✅ **2026-11-18** | 效果／Map 生產者任務（寫環，60 fps） |
 | `sys/nc4` | 不變 | NC4 協議本體（含 `nc4_bus.c` 的插槽與 parser） |
@@ -90,6 +90,8 @@
 | `driver/drv_eth` | ⏸ 未抽 | `esp_eth` ＋ `esp_netif`（P4 才有） | 低（S3 不編） |
 | `driver/drv_i2c` | ✅ **2026-12-22** | I2C master bus（install／scan／read／write／regs／async write worker）；見 status §7.896／§7.901 |
 | `exdriver/drv_pca9685` | ✅ **2026-12-22** | PCA9685 16ch×12-bit（register 編碼／prescale／init／block write）；用 `drv_i2c` | 低（LED backend 在 `tasks/render_task`） |
+| `exdriver/drv_ws2812` | ✅ **2026-12-22** | WS2812／WS2812W／WS2815 zero-code codec＋共用 codec base（format table／dither／lane order）；唔碰 bus | 低（protocol conversion） |
+| `exdriver/drv_apa102` | ✅ **2026-12-22** | APA102／WS2801 clocked（SPI 時脈式）protocol conversion；借 `drv_ws2812` base；唔碰 bus | 低（protocol conversion） |
 | `driver/drv_i80` | ✅ **2026-11-18** | I80（LCD_CAM 8080）＋ GDMA：腳位／PCLK／DMA 槽／完成回呼。`nc_i80_drv_install/submit/slot_done` | 低（只被 pixel_task 用） |
 | `driver/drv_spi` | ✅ **2026-11-18**（2026-12-03 由 `drv_spi_led` 改名） | SPI 主機（MOSI／SCLK／可選 CS、clock、mode、DMA 槽）：`nc_spi_drv_install/submit`。**唔知 WS2801／APA102** —— 那是 `nc_pixel_backend_spi.c` | 低（預設未開） |
 | `driver/drv_rmt` | ✅ **2026-12-03** | RMT TX：channel／tick／記憶體／bytes＋copy encoder／完成回呼。`nc_rmt_drv_set_bits/submit_bytes/slot_done`。**唔知 WS2812** —— 波形由應用給 | 低（預設未開；開啟 +21,008 B） |
@@ -138,7 +140,8 @@
 - `main.c` 仍有 **ETH、USB 安裝（TinyUSB／RX callback）、GPIO 測試、I80 測試** 的硬體碼；
   SD 的卡 handle／raw sector 2026-11-30 已交 `driver/drv_sd`（掛卸仍在 main）。
 - `sys/store` 同時管 FAT 與 USB MSC —— **FAT 的擁有者**屬於 store，但「USB 裝置怎麼裝」屬於 `drv_usb`；
-- `pixel` 已經不再放 `sys`：環／編碼在 `sw/pixel`、效果在 `effects/pixel_effects/`（目標；
+- `pixel` 已經不再放 `sys`：環／buffer／engine 在 `sw/pixel`、效果在 `sw/effects/pixel_effects/`；
+  WS2812／APA102 protocol conversion 在 `exdriver/drv_ws2812`／`drv_apa102`；
   現時仍在 `sw/pixel`）；效果宿主在 `tasks/pixel_task`、渲染在 `tasks/render_task`；
   硬體在 `driver/drv_i80`／`drv_spi`／`drv_rmt`（2026-11-18／12-03）。
   切的時候要保住「一個 owner」這條（見 [fat-ownership.md](fat-ownership.md)）。

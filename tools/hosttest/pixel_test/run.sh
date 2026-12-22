@@ -14,14 +14,18 @@ cd "$(dirname "$0")/../../.."
 CC=${CC:-cc}
 PXF=firmware/components/sw/pixel
 PXT=firmware/components/tasks/render_task
+EXWS=firmware/components/exdriver/drv_ws2812
+EXAP=firmware/components/exdriver/drv_apa102
 OUT="tools/hosttest/pixel_test/build"
 mkdir -p "$OUT"
 
 "$CC" -std=c17 -D_DEFAULT_SOURCE -Wall -Wextra -Wno-unused-parameter \
-    -I"$PXF/include" -I"$PXT/include" -Itools/hosttest/pixel_test/include \
+    -I"$PXF/include" -I"$EXWS/include" -I"$EXAP/include" \
+    -I"$PXT/include" -Itools/hosttest/pixel_test/include \
     -o "$OUT/pixel_test" \
     "$PXF/nc_pixel_q.c" \
-    "$PXF/nc_pixel_encode.c" \
+    "$EXWS/nc_pixel_encode.c" \
+    "$EXAP/nc_apa102_codec.c" \
     "$PXT/nc_pixel_backend_mock.c" \
     "$PXT/nc_pixel_backend_direct.c" \
     "$PXT/nc_i80_out.c" \

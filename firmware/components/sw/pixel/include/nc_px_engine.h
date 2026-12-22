@@ -1,7 +1,7 @@
 // nc_px_engine.h — 效果引擎（工具）的契約與 API。
 //
 // 誰住這裡：**引擎**（契約、registry、program interpreter、波表、抖動、emit）。
-// 誰**唔**住這裡：具體效果（住 `components/effects/<域>_effects/`，只 include 這支 header）。
+// 誰**唔**住這裡：具體效果（住 `components/sw/effects/<域>_effects/`，只 include 這支 header）。
 // 規則見 docs/03_notes/behavior-taxonomy.md §2.0（三個名）與 §3（引擎 vs 實作）。
 //
 // 一幀怎麼走：

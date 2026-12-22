@@ -76,7 +76,7 @@ LED_BACKEND = {
 # 有 firmware 後端的；其餘只是 schema（寫得到、但 render 會降級 → board.py check 會 warn）。
 LED_BACKEND_WIRED = {"i80", "spi", "rmt", "direct", "mock"}
 
-# 格式 → 線材次序（跟 sw/pixel/nc_pixel_encode.c 的 format 表一致）。
+# 格式 → 線材次序（跟 exdriver/drv_ws2812/nc_pixel_encode.c 的 format 表一致）。
 # 次序由**格式**決定，不是 driver.json 可調的；寫 order 只會被對帳（寫錯就 build 失敗），
 # 免得同一件事有兩個真相。apa102 舊寫法 "BGRW" 的 W 其實是亮度頭，所以兩種都收。
 LED_FMT_ORDER = {

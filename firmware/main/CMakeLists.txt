@@ -254,6 +254,7 @@ idf_component_register(
                    schedule_task
                    # render_task＝公用輸出層（推送／渲染；Kconfig 沒開時回 NULL）
                    render_task
+                   drv_ws2812 drv_apa102
                    esp_driver_usb_serial_jtag
                    ${_nc_priv_extra}
     ${_preset_args}

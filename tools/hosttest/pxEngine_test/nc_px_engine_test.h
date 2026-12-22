@@ -8,7 +8,7 @@
 #pragma once
 
 #include "nc_px_engine.h"          // 引擎契約＋API（sw/pixel）
-#include "nc_pixel_effects.h"      // 內建效果登記（components/effects/pixel_effects）
+#include "nc_pixel_effects.h"      // 內建效果登記（components/sw/effects/pixel_effects）
 
 typedef nc_px_engine_cfg_t nc_px_test_cfg_t;
 

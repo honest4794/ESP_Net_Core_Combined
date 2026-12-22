@@ -12,7 +12,7 @@
 
 ## Flow
 
-> **2026-12-22 命名定案**：`exdriver/drv_pca9685`（component `drv_pca9685`）；`driver/drv_*`=內建周邊／匯流排；`exdriver/drv_*`=外部硬件 device driver（另有 `exdriver/drv_enc`）；`sw/pixel`=WS2812／APA102 protocol codec＋bench（`led_protocol` 屬 sw，已搬返）；`tasks/render_task`=渲染 flow。
+> **2026-12-22 最終佈局**：`exdriver/drv_pca9685`、`exdriver/drv_enc`、`exdriver/drv_ws2812`、`exdriver/drv_apa102`；`driver/drv_*`=內建周邊／匯流排；`sw/pixel`=環（buffer）／engine／bench；`sw/effects/pixel_effects`=效果；`tasks/render_task`=渲染 flow。
 
 
 ```

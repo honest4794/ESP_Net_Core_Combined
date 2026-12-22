@@ -16,7 +16,7 @@ FXT=tools/hosttest/pxEngine_test
 OUT="$FXT/build"
 mkdir -p "$OUT"
 
-FXE=firmware/components/effects/pixel_effects
+FXE=firmware/components/sw/effects/pixel_effects
 SRCS=("$PXF/engine/nc_px_engine_core.c" "$PXF/engine/nc_px_engine_tables.c"
       "$FXE/nc_effect_wave.c"
       "$FXE/nc_effect_solid.c" "$FXE/nc_effect_ramp.c" "$FXE/nc_effect_table.c"

@@ -14,7 +14,7 @@ idf_component_register(
          "nc_display_backend.c" "nc_px_content.c" "nc_px_content_action.c" "nc_pixel_backend_pca.c"
     INCLUDE_DIRS "include"
     REQUIRES task mem hw core log config pixel state mode nc4
-    PRIV_REQUIRES freertos esp_timer esp_driver_gpio drv_i80 drv_spi drv_rmt nc_clock drv_pca9685 drv_i2c
+    PRIV_REQUIRES freertos esp_timer esp_driver_gpio drv_i80 drv_spi drv_rmt nc_clock drv_pca9685 drv_i2c drv_ws2812 drv_apa102
     WHOLE_ARCHIVE
 )
 

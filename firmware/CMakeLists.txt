@@ -114,12 +114,12 @@ set(_nc_extra_dirs
     "${CMAKE_CURRENT_LIST_DIR}/components/bus"
     # ── 軟件（工具：演算法／math；唔碰硬體、唔開任務、唔養行為）──
     # pixel：環＋編碼器＋效果引擎（契約／registry／interpreter／抖動）。
-    # 具體效果唔喺這裡：它們住 components/effects/<域>_effects/（見下一段）。
+    # 具體效果唔喺這裡：它們住 components/sw/effects/<域>_effects/（見下一段）。
     "${CMAKE_CURRENT_LIST_DIR}/components/sw/pixel"
     # ── 效果實作（時間＋參數 → canonical 畫面）──
-    # 一個域一個 component：components/effects/<域>_effects/。
+    # 一個域一個 component：components/sw/effects/<域>_effects/。
     # 規則見 docs/03_notes/behavior-taxonomy.md §2.0（引擎 vs 實作）／§3。
-    "${CMAKE_CURRENT_LIST_DIR}/components/effects/pixel_effects"
+    "${CMAKE_CURRENT_LIST_DIR}/components/sw/effects/pixel_effects"
     # ── 任務（生產任務，不是測試）──
     "${CMAKE_CURRENT_LIST_DIR}/components/tasks/trigger_task"
     # pixel 管線四層四任務（2026-11-25）：

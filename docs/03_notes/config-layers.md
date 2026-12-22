@@ -646,7 +646,7 @@ DMA 大小（1600）與環數（16/16）**不在 config**——那是 build-time
 - `map/`、`modes/` 的 schema 見 behavior-taxonomy.md §8 Q2–Q4（設計階段，未凍結）。
 - **UI 暫時不做**（本來要放 `ui.json`，取消）。
 
-> **內建效果唔係呢棵樹**：編譯入固件的效果住 `firmware/components/effects/<domain>_effects/`，
+> **內建效果唔係呢棵樹**：編譯入固件的效果住 `firmware/components/sw/effects/<domain>_effects/`，
 > **框架**（契約、registry、interpreter、波表）住 `firmware/components/sw/pixel/`。
 > 三者同一個 canonical frame 契約，只差交付方式 —— 見
 > [behavior-taxonomy.md](behavior-taxonomy.md) §3。

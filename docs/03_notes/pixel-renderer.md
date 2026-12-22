@@ -1,7 +1,7 @@
 # 渲染任務（render）＋ 效果任務（pixel）＋ 驅動
 
 > 2026-11-18。取代舊的 `components/dev/test_rgb_led_matrix_tasks`（`rgbmatrix` 測試任務）。
-> **2026-11-20 M2 落地**：內建效果搬去 `components/effects/pixel_effects/`
+> **2026-11-20 M2 落地**：內建效果搬去 `components/sw/effects/pixel_effects/`
 > （`nc_effect_*.c`）；引擎（契約、registry、抖動、emit）住 `sw/pixel/engine/`
 > （`nc_px_engine_*.c`）。`sw/pixel` 只留工具：環、編碼器、環註冊表、引擎。
 > 拆法見 [behavior-taxonomy.md](behavior-taxonomy.md) §2.0／§9。
@@ -23,7 +23,7 @@
 | `sw` | `components/sw/pixel/` | 環、編碼器、**效果框架**（契約／registry／program interpreter；純 C） | `esp_timer`／`log` |
 | `tasks` | `components/tasks/pixel_effect_task/` | **效果任務**：按 plan 算 12-bit 值流（雙 pool＋ack） | `task`、`pixel` |
 | `tasks` | `components/tasks/pixel_paint_task/` | **抖動＋配對任務**：四層 → layout → 寫環 | `task`、`pixel`、`store` |
-| `effects` | `components/effects/pixel_effects/` | **內建效果內容**（時間＋參數 → canonical 畫面）；框架在 `sw/pixel` | `pixel` |
+| `effects` | `components/sw/effects/pixel_effects/` | **內建效果內容**（時間＋參數 → canonical 畫面）；框架在 `sw/pixel` | `pixel` |
 | `tasks` | `components/tasks/pixel_encode_task/` | **畫波任務**：環 → 編碼 → 後端 DMA 槽；節拍由 render 給 | `task`、`core`、`render_task` |
 | `tasks` | `components/tasks/render_task/` | **公用輸出層**：推送／渲染（LED 現在、LCD 將來）；環／lane／節拍的主人 | `task`、`mem`、`hw`、`core`、`pixel`、driver |
 | `driver` | `components/driver/drv_i80/`、`drv_spi/` | 腳位、PCLK、DMA、完成回呼 | 自家 `drv_i80`（直驅 LCD_CAM）／`esp_driver_spi` |

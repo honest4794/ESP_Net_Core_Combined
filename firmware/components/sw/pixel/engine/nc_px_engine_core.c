@@ -1,7 +1,7 @@
 // nc_px_engine_core.c — 效果引擎（工具）：畫布 → 量化 → 抖動 → canonical R,G,B,W。
 //
 // 引擎**唔知道**有邊幾個效果：它只認 id，向 registry 查 desc。
-// 具體效果住 `components/effects/<域>_effects/`（實作），只 include `nc_px_engine.h`。
+// 具體效果住 `components/sw/effects/<域>_effects/`（實作），只 include `nc_px_engine.h`。
 // 規則見 docs/03_notes/behavior-taxonomy.md §2.0／§3。
 //
 // 為什麼效果 60 fps 就夠（舊 rgbmatrix 是 450 fps）：

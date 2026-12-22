@@ -399,7 +399,7 @@ registry 只列 *implemented types*＋參數 schema，唔會跟加減 asset 或�
 }
 ```
 
-- **effects（3）** = `wave`／`solid`／`ramp`，來自 `components/effects/pixel_effects`
+- **effects（3）** = `wave`／`solid`／`ramp`，來自 `components/sw/effects/pixel_effects`
   嘅內建 C descriptor；**legacy unwired**（`nc_pixel_effects_register()` 現時零 caller），
   registry 只描述有實作嘅 types，唔代表佢哋有 live output。
 - **value_generators（7）** = `keep`／`math_now`／`square_wave_now`／`tri_now`／`pulse_wave`／`pulse`／

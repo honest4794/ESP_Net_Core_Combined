@@ -16,7 +16,7 @@
 OTA）確實冇基礎功能缺陷；但「支援的晶片都用得」未成立 —— 10 條硬缺口，其中 3 條係
 **有板都用唔到**（RMT／PARLIO／真面板）。
 
-另外兩個「唔應該存在」候選：`components/effects/` 5 個 C 效果（**零呼叫，死代碼**，§4.1）
+另外兩個「唔應該存在」候選：`components/sw/effects/` 5 個 C 效果（**零呼叫，死代碼**，§4.1）
 同 production project 仍然開住的 `0xF062` PXBENCH（§5.5）。
 
 ---
@@ -55,7 +55,7 @@ OTA）確實冇基礎功能缺陷；但「支援的晶片都用得」未成立 �
 |---|---|---|
 | 16 lane 視覺 | build＋計時都過，但**未有 16 條實體燈鏈**，視覺未驗 | status §7.312 |
 | `.nce` 合成 | program interpreter 只認 6 種段型別（`nc_px_asset.h:32-38`）；`.nce` 資產唔會合成入 show | `show-pipeline.md` §6 |
-| **內建 C 效果係死代碼** | `components/effects/pixel_effects/` 5 個 `nc_effect_*`（~166 行）＋ `nc_effect_table.c`；`nc_pixel_effects_register()` **零呼叫**（只有 header 註解同 `pxEngine_test`），`nc_px_engine_frame()` 同理只 test 用 | 見 §4.1；仍然每塊板都編 |
+| **內建 C 效果係死代碼** | `components/sw/effects/pixel_effects/` 5 個 `nc_effect_*`（~166 行）＋ `nc_effect_table.c`；`nc_pixel_effects_register()` **零呼叫**（只有 header 註解同 `pxEngine_test`），`nc_px_engine_frame()` 同理只 test 用 | 見 §4.1；仍然每塊板都編 |
 | `0xF06B` 預覽 | >315 px 會 `err=big`（2,600 B 回覆上限） | `show-pipeline.md` §6 |
 | white mix | 整幀統一套用；per-mode 動畫／fade 未做 | `show-pipeline.md` §6 |
 | NCM 平台 | 只 S3（`idf_component.yml` rules `target == esp32s3`）；release 預設 OFF，只 `--tests` 開 | `firmware/CMakeLists.txt` |
@@ -71,7 +71,7 @@ OTA）確實冇基礎功能缺陷；但「支援的晶片都用得」未成立 �
 | 名 | 位置 | 係咩 | production 行唔行 |
 |---|---|---|---|
 | **引擎** | `sw/pixel/engine/`（`core` 717＋`program` 272＋`tables` 81 行） | program interpreter（6 種段型別）、sin／gamma 表、registry | ✅ `program_value()`／`tables_init()`／`gamma` 由 `pixel_effect_task` 叫 |
-| **內建效果實作** | `components/effects/pixel_effects/`（5 個 `nc_effect_*`，合共 ~166 行） | 填 registry 的實作 | ❌ **零呼叫**（見 §3 最後一行） |
+| **內建效果實作** | `components/sw/effects/pixel_effects/`（5 個 `nc_effect_*`，合共 ~166 行） | 填 registry 的實作 | ❌ **零呼叫**（見 §3 最後一行） |
 | **資產** | `/data/pixel/effects/*.json` | program（段型別＋顏色／區段） | ✅ 真正行呢條 |
 | **`.nce`** | `/data/**/effects/*.nce` | WASM 效果（USER 平面） | ❌ 未合成 |
 
@@ -320,7 +320,7 @@ tasks/...            .nct → nc_task_t 的 wrapper
 - `firmware/components/sys/ncm/*`、`firmware/components/tasks/render_task/*`、
   `firmware/components/sys/config/nc_cfg_load.c`、`firmware/components/driver/*`
 - 效果／模式：`firmware/components/sw/pixel/{engine,asset}/*`、
-  `firmware/components/effects/pixel_effects/*`、
+  `firmware/components/sw/effects/pixel_effects/*`、
   `firmware/components/tasks/pixel_{paint,effect}_task/*`、
   `firmware/components/sw/pixel/nc_pixel_bench.c`、`firmware/components/bench/effect_bench/*`
 - `docs/03_notes/component-layout.md`、`behavior-taxonomy.md`、`pixel-output-backends.md`、

@@ -2,7 +2,7 @@
 //
 // 誰直接用它：
 //   · firmware：nc_pixel.h 會 include 它，再補上後端／任務那一段；
-//   · hosttest：tools/hosttest/pixel_test 直接編 nc_pixel_q.c / nc_pixel_encode.c，
+//   · hosttest：tools/hosttest/pixel_test 直接編 nc_pixel_q.c＋exdriver/drv_ws2812／drv_apa102 codec，
 //     用假時間與假 DMA 驗「假消費、DMA 還格、位元對應」。
 // 兩邊是同一份實作、同一份長度 —— 不是兩份互相對照的程式。
 #pragma once

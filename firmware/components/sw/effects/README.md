@@ -1,4 +1,4 @@
-# components/effects/ — 效果實作（CORE 平面）
+# components/sw/effects/ — 效果實作（CORE 平面）
 
 > **一句話**：這裡放「內建效果」——把時間＋參數＋幾何變成 canonical 畫面。
 > **引擎**（契約、registry、program interpreter、波表）住 `components/sw/pixel/engine/`，唔喺呢度。
@@ -69,7 +69,7 @@ components/sw/pixel/            ← 引擎（工具；唔准有具體效果）
 ├─ nc_pixel_encode.c            ← 編碼
 └─ nc_pixel_layout.c            ← mapping（群組 → 全域 index；M5）
 
-components/effects/             ← 實作（就是這裡）
+components/sw/effects/             ← 實作（就是這裡）
 ├─ README.md
 └─ pixel_effects/
    ├─ CMakeLists.txt
@@ -86,7 +86,7 @@ components/effects/             ← 實作（就是這裡）
 - 加一個 C 效果 = 加一個 `.c` ＋ 表加一行；**唔使改 task、唔使改環、唔使改 driver**。
 - 命名分開：引擎 `nc_px_engine_*`；實作 `nc_effect_*.c`（檔名唔重複域，域由 component 名講）。
 - ✅ 已在 `firmware/CMakeLists.txt` 的 `_nc_extra_dirs` 登記。
-- `components/effects/` 本身**冇** CMakeLists.txt（加了 IDF 就會當它是一個 component）；component 是
+- `components/sw/effects/` 本身**冇** CMakeLists.txt（加了 IDF 就會當它是一個 component）；component 是
   `effects/pixel_effects/`。
 
 ---

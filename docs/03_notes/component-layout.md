@@ -12,10 +12,9 @@
 > DATA（裝置 `/data/`）。三平面規則見 behavior-taxonomy.md §2；本頁只講 CORE 內部。
 > 相關：`architecture-flow.md`（執行期流程）、`../00_pm/roadmap.md`（分期）
 
-> **現況（2026-12-22）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、
-> `effects/`、`tasks/`、`action/`、`host/`；**`exdriver/`（外部硬件 driver）
-> `drv_pca9685`（PCA9685 I2C 16ch）＋`drv_enc`（旋轉編碼器／按鍵）已落地**；
-> `ui/`、`schema/` 未落地。
+> **現況（2026-12-22）**：已落地 `driver/`、`bus/`、`sys/`、`sw/`、`tasks/`、`action/`、
+> `host/`；**`exdriver/`（外部硬件 driver）`drv_pca9685`、`drv_enc`、`drv_ws2812`、
+> `drv_apa102` 已落地**；**`effects/` 已搬入 `sw/effects/`**；`ui/`、`schema/` 未落地。
 > 看目錄時以 §3 的 ✅ / 🟡 / ⬜ 標記為準。
 
 ---
@@ -85,11 +84,10 @@ esp_Net-Core/
 │  ├─ main/main.c                     #   ✅ 目前 = 裝配 + 尚未拆出的 handler
 │  ├─ components/
 │  │  ├─ driver/                      # ✅ drv_uart/ drv_i80/ drv_spi/ drv_pwm/
-│  │  ├─ exdriver/                     # ✅ 外部硬件 driver：drv_pca9685/、drv_enc/（`drv_*` 命名；WS2812／APA102 codec 留 sw/pixel）
+│  │  ├─ exdriver/                     # ✅ 外部硬件 driver：drv_pca9685/、drv_enc/、drv_ws2812/、drv_apa102/（`drv_*` 命名）
 │  │  ├─ bus/                         # ✅ bus_net/（＋未接線舊原型 bus_core/ bus_uart）
 │  │  ├─ sys/                         # ✅ nc4/ mem/ config/ task/（型別＋loop＋管理器）core/（核數）cache/（NCRED＋狀態表＋字典）store/ hw/ state/ nclog/ mode/ nc_clock/
-│  │  ├─ sw/                          # 🟡 pixel/（環＋編碼＋engine/）＋ plugin/（解碼＋運行插件）
-│  │  ├─ effects/                     # ✅ pixel_effects/（5 個效果實作＋登記表）
+│  │  ├─ sw/                          # ✅ pixel/（環／buffer＋engine／bench）＋ effects/pixel_effects/（5 個效果）＋ plugin/
 │  │  ├─ action/                      # 🟡 ota_action/ file_action/ test_action/（dev）
 │  │  ├─ tasks/                       # trigger_task/（encoder → nctx 0x1401）、pixel_effect_task/、pixel_paint_task/、pixel_encode_task/、render_task/（公用輸出層）
 │  │  ├─ host/                        # 🟡 ncm/（載入器政策；WAMR 引擎已搬 sw/plugin）
@@ -148,7 +146,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 
 | 既有 | C 版 |
 |---|---|
-| `lib/hw/` | `components/exdriver/`（外部硬件 driver；`drv_pca9685`、`drv_enc`） |
+| `lib/hw/` | `components/exdriver/`（外部硬件 driver；`drv_pca9685`、`drv_enc`、`drv_ws2812`、`drv_apa102`） |
 | `slave/driver/*_drv.py` | `components/driver/drv_*`（周邊／匯流排） |
 | `lib/sys/` | `firmware/components/sys/` |
 | `lib/sw/` | `components/sw/` |
@@ -156,7 +154,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 | `tasks/` | `components/tasks/` |
 | `ui/` | `components/ui/` |
 | `schema/*.json` | `components/schema/`（build 時轉 C 表） |
-| `pixel/`（程式） | **拆開**：環／編碼／引擎 → `sw/pixel/`；效果實作 → `effects/pixel_effects/`；資料 → FAT `pixel/`（`effects/{effects.json,*.json,*.nce}`、`map/`、`modes/`、`registry.json`） |
+| `pixel/`（程式） | **拆開**：環／buffer／引擎 → `sw/pixel/`；protocol 轉換 → `exdriver/drv_ws2812`／`drv_apa102`；效果實作 → `sw/effects/pixel_effects/`；資料 → FAT `pixel/`（`effects/{effects.json,*.json,*.nce}`、`map/`、`modes/`、`registry.json`） |
 | `modules/effects/*.nce` | repo 根 `modules/effects/`（外掛效果；唔入 firmware 樹） |
 | `cores/` | 併入 `tasks/`（core pin 表） |
 | `ports/<chip>/<board>/config/*.json` | `ports/project/<chip>/<board>/data/config/*.json` ＋ `ports/hardware/<chip>/<board>/{board,wiring}.json` |
@@ -201,7 +199,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 現階段只做「載入 + 驗證 + 失敗保留舊版」的骨架；effect program 的 interpreter、mapping 展開、mode 的 range 切片留到之後。
 
 > **唔好同內建效果混淆**：`.nce` 係用戶資產（FAT）；**內建**效果係程式碼，住
-> `components/effects/<domain>_effects/`（[behavior-taxonomy.md](behavior-taxonomy.md) §4）。
+> `components/sw/effects/<domain>_effects/`（[behavior-taxonomy.md](behavior-taxonomy.md) §4）。
 > 兩者同一個角色、同一個 canonical frame 契約，只差交付方式。
 
 ---
