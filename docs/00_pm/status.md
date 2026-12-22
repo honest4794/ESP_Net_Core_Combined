@@ -27513,4 +27513,6 @@ records CRC。原本 §7.781 嘅限制不變。
   - `bash tools/hosttest/run_all.sh` → **全部通過**；
   - `pixel_test` **434 passed, 0 failed**；
   - Matrix build **928.1 KB（`0xe8070`）** pass（+0 B；功能不變）；
-  - board 仍 baseline `app=77cd6cea`（i80 rainbow 64px）；WebMaster COM5。
+  - 真機 OTA：`app=16fc64aa`；重上 pixel 資產後 mode `rainbow`、px64、
+    **49.97 fps**（500 frames／10.01s）、`enc 633µs`／`tx 65µs`、i80 lane
+    submitted 2063 == done 2063、fail0；`F082 avg19999 / bad0`；WebMaster 收回 COM5。
