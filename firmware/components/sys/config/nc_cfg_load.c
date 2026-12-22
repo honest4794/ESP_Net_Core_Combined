@@ -1146,6 +1146,53 @@ static void apply_spi(const cJSON *root, nc_hardware_cfg_t *out, nc_cfg_stat_t *
     }
 }
 
+// I2C：master bus（2026-12-22 typed）。list index 就係 bus；舊 mpy 的 id 唔另存。
+// GPIO{sda,scl} 都只可以喺 hardware 層；null／未填 = 唔建立這條 bus（defaulted）。
+static void apply_i2c(const cJSON *root, nc_hardware_cfg_t *out, nc_cfg_stat_t *st)
+{
+    const cJSON *i2c = item(root, "I2C");
+    if (i2c == NULL) {
+        st->defaulted++;
+        return;
+    }
+    if (!cJSON_IsObject(i2c)) {
+        st->invalid++;
+        return;
+    }
+    out->n_i2c = 0;
+    if (!get_bool(i2c, "enable", false, st)) {
+        return;
+    }
+    const cJSON *list = item(i2c, "list");
+    if (!cJSON_IsArray(list)) {
+        st->defaulted++;
+        return;
+    }
+    const cJSON *it = NULL;
+    cJSON_ArrayForEach(it, list) {
+        if (out->n_i2c >= NC_CFG_MAX_I2C) {
+            st->invalid++;
+            break;
+        }
+        const cJSON *g = item(it, "GPIO");
+        if (!cJSON_IsObject(g)) {
+            st->invalid++;
+            continue;
+        }
+        nc_i2c_cfg_t e;
+        memset(&e, 0, sizeof(e));
+        e.sda = get_pin_opt(g, "sda", st);
+        e.scl = get_pin_opt(g, "scl", st);
+        if (e.sda < 0 || e.scl < 0 || e.sda == e.scl) {
+            st->defaulted++;             // 未接／同一支腳 → 這條 bus 不建立
+            continue;
+        }
+        e.freq_hz = (uint32_t)get_int(it, "freq", 400000, 10000, 1000000, st);
+        e.enable = true;
+        out->i2c[out->n_i2c++] = e;
+    }
+}
+
 // TFT 硬體段（wiring.json）：面板掛喺邊條 SPI bus、CS／DC／RST／BL 腳。
 // 腳位只在 hardware 層；driver.json 的 TFT 段只放 profile／尺寸／rotation。
 static void apply_tft_hw(const cJSON *root, nc_hardware_cfg_t *out, nc_cfg_stat_t *st)
@@ -1344,12 +1391,14 @@ esp_err_t nc_cfg_apply_hardware(const cJSON *root, nc_hardware_cfg_t *out, nc_cf
     apply_i80(root, out, st);    // I80（LCD／燈鏈）：2026-11-24 起真的生效
     apply_enc(root, out, st);    // ENC（旋鈕／按鍵）：2026-12-06 型別化
     apply_spi(root, out, st);    // SPI（時脈式燈鏈／面板）
+    apply_i2c(root, out, st);    // I2C master bus（PCA9685／IMU 等）：2026-12-22 起真的生效
     apply_tft_hw(root, out, st);  // TFT 面板硬體（bus ref＋CS/DC/RST/BL）
     apply_rmt(root, out, st);    // RMT（歸零碼燈鏈／IR）：2026-12-03 起真的生效
-    // 未型別化的段（I2C／I2S／XL9555／USB）雖然喺 root_keys 內（唔計 unknown），
+    // 未型別化的段（I2S／XL9555／USB）雖然喺 root_keys 內（唔計 unknown），
     // 但 firmware 冇對應 struct／driver：用家寫 enable=1 會**靜靜失效**。
     // 鐵律「唔可以靜靜失效」→ 逐段大聲講（每段最多一次，boot 一次）。
-    static const char *const untyped[] = { "I2C", "I2S", "XL9555", "USB" };
+    // 2026-12-22：I2C 已 typed（apply_i2c）＋ drv_i2c，唔再喺呢張清單。
+    static const char *const untyped[] = { "I2S", "XL9555", "USB" };
     for (size_t i = 0; i < sizeof(untyped) / sizeof(untyped[0]); i++) {
         const cJSON *sec = item(root, untyped[i]);
         if (sec == NULL || !cJSON_IsObject(sec)) {

@@ -114,6 +114,7 @@
 #include "nc_hub.h"
 #include "nc_uart_drv.h"
 #include "nc_pwm_drv.h"
+#include "nc_i2c_drv.h"
 #include "nc_drv_sd.h"        // SD 卡 handle 交 driver（bench 由 lab 經呢個取；audit §7）
 #include "nc_hw.h"
 
@@ -1794,6 +1795,7 @@ static size_t status_put_cfg(char *buf, size_t cap)
         const nc_hardware_cfg_t *hw = nc_cfg_hardware();
         const nc_devices_cfg_t *dev = nc_cfg_devices();
         bool rt_eth = false, rt_spi = false, rt_uart = false, rt_led = false;
+        bool rt_i2c = false;
         bool rt_tft = false;
         size_t rt_pin = 0, rt_sdio = 0, rt_pwm = 0, rt_i80 = 0;
         if (hw != NULL) {
@@ -1803,6 +1805,7 @@ static size_t status_put_cfg(char *buf, size_t cap)
             rt_pwm = hw->n_pwm;
             rt_i80 = hw->n_i80;
             for (uint8_t i = 0; i < hw->n_spi; i++) rt_spi = rt_spi || hw->spi[i].enable;
+            for (uint8_t i = 0; i < hw->n_i2c; i++) rt_i2c = rt_i2c || hw->i2c[i].enable;
             for (uint8_t i = 0; i < hw->n_uart; i++) rt_uart = rt_uart || hw->uart[i].enable;
         }
         if (dev != NULL && dev->present && dev->led_decl) {
@@ -1828,6 +1831,7 @@ static size_t status_put_cfg(char *buf, size_t cap)
         RT_UNIT(rt_sdio > 0, "sdio");
         RT_UNIT(rt_eth, "eth");
         RT_UNIT(rt_spi, "spi");
+        RT_UNIT(rt_i2c, "i2c");
         RT_UNIT(rt_uart, "uart");
         RT_UNIT(rt_pwm > 0, "pwm");
         RT_UNIT(rt_i80 > 0, "i80");
@@ -4233,8 +4237,8 @@ static void cfg_fat_hash_sync(void)
     if (s_cfg_fat_match == 0) {
         ESP_LOGW(TAG, "config：FAT 的 hardware/driver.json 同 build-time 預置唔同"
                       "（fat=0x%08x build=0x%08x）→ 值同已型別 driver 嘅 enable "
-                      "改完 reboot 即生效（唔使重 build）；未型別段（I2C／I2S／"
-                      "ENC／XL9555…）要加型別＋driver 先會生效",
+                      "改完 reboot 即生效（唔使重 build）；未型別段（I2S／"
+                      "XL9555…）要加型別＋driver 先會生效",
                  (unsigned)h, (unsigned)nc_port_config_hash());
     }
 }
@@ -4518,6 +4522,14 @@ static esp_err_t ph_hwcheck(void)
                 (void)nc_hw_claim(hw->eth.ref_clk, "eth", "ref_clk", NC_HW_CLAIM_WRITE);
             }
         }
+        // I2C（2026-12-22）：SDA／SCL 兩個方向都要 claim；PCA9685／IMU 等共用這條 bus。
+        for (uint8_t i = 0; i < hw->n_i2c; i++) {
+            const nc_i2c_cfg_t *b = &hw->i2c[i];
+            (void)nc_hw_claim(b->sda, "i2c", "sda",
+                              NC_HW_CLAIM_READ | NC_HW_CLAIM_WRITE);
+            (void)nc_hw_claim(b->scl, "i2c", "scl",
+                              NC_HW_CLAIM_READ | NC_HW_CLAIM_WRITE);
+        }
         // TFT 面板（2026-12-05）：控制腳 claim 入帳本，將來同其他 driver 撞腳查得到。
         // QSPI 冇 DC、冇背光都合法（>=0 才 claim）。
         if (hw->tft.enable) {
@@ -4562,6 +4574,25 @@ static esp_err_t ph_hwcheck(void)
         ESP_LOGE(TAG, "hwcheck：有腳位衝突／保留腳位（仍然開機，但相關 driver 會 fail）");
     }
     return ESP_OK;
+}
+
+// I2C：由 typed hardware.json 的 I2C.list 安裝 master bus；enable=0 / 空 list → 0 bus。
+static esp_err_t i2c_boot(void)
+{
+    const nc_hardware_cfg_t *hw = nc_cfg_hardware();
+    if (hw == NULL || hw->n_i2c == 0) {
+        ESP_LOGI(TAG, "I2C：未啟用／沒有 bus");
+        return ESP_OK;
+    }
+    nc_i2c_drv_cfg_t cfgs[NC_CFG_MAX_I2C];
+    for (uint8_t i = 0; i < hw->n_i2c; i++) {
+        cfgs[i].sda = hw->i2c[i].sda;
+        cfgs[i].scl = hw->i2c[i].scl;
+        cfgs[i].freq_hz = hw->i2c[i].freq_hz;
+    }
+    const esp_err_t e = nc_i2c_drv_install(cfgs, hw->n_i2c);
+    ESP_LOGW(TAG, "I2C：%s（%u bus）", esp_err_to_name(e), (unsigned)hw->n_i2c);
+    return e;
 }
 
 // PWM：由 typed hardware.json 的 PWM.list 安裝；enable=0 / 空 list → 0 通道。
@@ -4623,6 +4654,7 @@ static esp_err_t gpio_boot(void)
 // 開機階段：hardware
 static esp_err_t ph_hardware(void)
 {
+    (void)i2c_boot();
     (void)pwm_boot();
     (void)gpio_boot();
     // ── ③④ 硬體 / Driver：先確認「有沒有這個硬體」──

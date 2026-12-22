@@ -52,7 +52,7 @@
     "enable": 1,
     "list": [
       {
-        "_comment": "板載 QMI8658 IMU：SDA=11／SCL=12（vendor demo WS_QMI8658.cpp）；nc_cfg 未 parse I2C，現時只是文件影子。見同一目錄的 README.md",
+        "_comment": "板載 QMI8658 IMU：SDA=11／SCL=12（vendor demo WS_QMI8658.cpp）；2026-12-22 起 I2C typed＋drv_i2c，開機 B05 安裝 bus（只可 scan，IMU driver 未寫）。見同一目錄的 README.md",
         "freq": 400000,
         "GPIO": {
           "scl": 12,"sda": 11

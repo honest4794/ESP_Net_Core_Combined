@@ -161,6 +161,7 @@ static void check_preset_hw(const char *path, int expect_eth)
     check_hw_list(root, "UART", hw.n_uart, false, true);
     check_hw_list(root, "SDIO", hw.n_sdio, false, false);
     check_hw_list(root, "SPI", hw.n_spi, false, false);
+    check_hw_list(root, "I2C", hw.n_i2c, false, true);
     check_hw_list(root, "I80", hw.n_i80, false, false);
     check_hw_list(root, "RMT", hw.n_rmt, false, false);
     cJSON_Delete(root);
@@ -513,6 +514,24 @@ int main(void)
     ok("壞 mode → 唔建立 + invalid", hw.n_rmt == 0 && hs.invalid > 0);
     hs = parse_hw("{\"version\":1,\"RMT\":{\"enable\":0,\"list\":[{\"gpio\":48}]}}", &hw);
     ok("enable=0 → n_rmt=0", hw.n_rmt == 0);
+
+    printf("[19d] hardware：I2C typed（2026-12-22）\n");
+    hs = parse_hw("{\"version\":1,\"I2C\":{\"enable\":1,\"list\":["
+                  "{\"freq\":400000,\"GPIO\":{\"scl\":18,\"sda\":17}},"
+                  "{\"GPIO\":{\"scl\":null,\"sda\":null}},"
+                  "{\"freq\":10000,\"GPIO\":{\"scl\":21,\"sda\":22}}]}}", &hw);
+    ok("n_i2c=2（null 那條跳過）", hw.n_i2c == 2);
+    ok("i2c0：sda=17 scl=18 400k", hw.i2c[0].sda == 17 && hw.i2c[0].scl == 18 &&
+       hw.i2c[0].freq_hz == 400000 && hw.i2c[0].enable);
+    ok("i2c1：sda=22 scl=21 10k", hw.i2c[1].sda == 22 && hw.i2c[1].scl == 21 &&
+       hw.i2c[1].freq_hz == 10000);
+    ok("零 invalid", hs.invalid == 0);
+    hs = parse_hw("{\"version\":1,\"I2C\":{\"enable\":1,\"list\":["
+                  "{\"GPIO\":{\"scl\":5,\"sda\":5}}]}}", &hw);
+    ok("sda==scl → 唔建立 + defaulted", hw.n_i2c == 0 && hs.defaulted > 0);
+    hs = parse_hw("{\"version\":1,\"I2C\":{\"enable\":0,\"list\":["
+                  "{\"GPIO\":{\"scl\":18,\"sda\":17}}]}}", &hw);
+    ok("enable=0 → n_i2c=0", hw.n_i2c == 0);
 
     printf("[19c] hardware：PWM 精度／d_stay（2026-12-22；dStay 舊名相容）\n");
     hs = parse_hw("{\"version\":1,\"PWM\":{\"enable\":1,\"list\":["

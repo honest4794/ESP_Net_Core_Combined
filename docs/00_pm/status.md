@@ -27002,3 +27002,39 @@ records CRC。原本 §7.781 嘅限制不變。
   - **結論**：要「完成 PCA PWM」唔係加 JSON 欄位就得，要由 I2C typed＋driver
     開始，再做 PCA9685 driver／scan，再決定接口係 `LED_PCA9685` 播放 backend
     定 PixelLab PCA 頁（scan／target／channel／output）。待用家拍板範圍。
+
+### 7.896 2026-12-22（I2C typed＋`drv_i2c`＋HW_QUERY scan；Matrix 真機掃到 0x6B）
+
+- **按用家「先寫 I2C 驅動」**：I2C 由文件影子變成真正 typed＋driver。
+- **config／parser**：
+  - `nc_cfg_types.h`：新增 `NC_CFG_MAX_I2C=3`、`nc_i2c_cfg_t{enable,sda,scl,freq_hz}`，
+    `nc_hardware_cfg_t` 加 `n_i2c`／`i2c[]`。
+  - `nc_cfg_load.c`：新增 `apply_i2c()`（list index = bus；`GPIO.sda/scl` 要有；
+    `freq` 10 kHz–1 MHz、預設 400 kHz；null／同腳 → defaulted 跳過）；
+    `apply_hardware()` 叫它，`I2C` 由 untyped warning 清單移除。
+  - `ncportgen.py`：生成 `.n_i2c`／`.i2c[]`（`.sda/.scl/.freq_hz`）；MAX 加 i2c；
+    同步更新 generated hardware `_comment` 的 typed 清單。
+  - 22 個 project hardware mirrors 的 `_comment` 更新 typed 清單；Matrix wiring 的
+    I2C comment 改為「typed＋drv_i2c」；CP-F／Matrix README、config-layers、
+    hw-pwm-uart、commands／command-matrix 更新。
+- **新 component `firmware/components/driver/drv_i2c`**：
+  - `nc_i2c_drv_install()`（按 cfg 建 `i2c_master_bus`；內部 pull-up；dev handle
+    (bus,addr) cache）、`scan`（0x08..0x77）、`probe`、`write`／`read`、
+    `write_reg`／`read_reg`（auto-increment 晶片用）。
+  - `main.c B05 ph_hardware()`：`i2c_boot()`（typed `I2C.list` → driver）；
+    `ph_hwcheck()` claim SDA／SCL（read+write）；`act.run` 加 `i2c`；
+    `hw_action 0x1402 type=3 id=N` → scan，回 `{"bus":N,"addrs":[...]}`；
+    未 install → `{"err":"no_i2c"}`。
+- **測試**：
+  - `cfgstruct_test` **270/270**（I2C parse：400k／10k／null 跳過／sda==scl／enable=0；
+    preset `check_hw_list` 加 I2C）；`test_led_schema` 加 ncportgen I2C 生成斷言；
+    host `run_all` **46/46**；ports canonical gate 0；`sync_hardware --check` 只餘
+    CP-F 既有 RMT 漂移。
+  - Matrix build `920.7 KB`（`0xe62d0`）、OTA `fw=9c62e6d1-dirty` / `app=4a767ae6`。
+  - **真機 I2C scan**：`0x1402 type=3 id=0` → `0x1409`
+    `{"bus":0,"addrs":["0x6B"]}`（板載 QMI8658；README 記 0x6A／0x6B，實測 0x6B）；
+    不存在 bus `id=7` → `{"err":"no_i2c"}`。LED 仍然 50 fps：2 s `F082 n=100`、
+    avg 19998 µs、bad0 late0；`submitted=done=1841`、fail0 under0。
+- **未做（下一步）**：PCA9685 device driver（12-bit／dStay／0x70 ALLCALL）＋
+  `LED_PCA9685` backend／PixelLab PCA 頁；I2C LCD 仍未支援。QMI8658 IMU driver 亦未寫
+  （現時可直接用 `nc_i2c_drv_read_reg(0,0x6B,0x00,...)` 讀 WHO_AM_I）。

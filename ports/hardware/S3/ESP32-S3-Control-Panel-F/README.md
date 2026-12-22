@@ -49,7 +49,7 @@ PCA9685 輸出）。
 | 按鍵 KO | — | 1 | `PIN` → `btn` |
 | microSD | CLK / CMD / D0–D3 | 7 / 6 / 15,16,4,5 | `SDIO.list[0].GPIO`（4-bit、40 MHz） |
 | APA102（舊測試） | SCK / DATA | 8 / 9 | `SPI.list[1]`（driver 未啟用） |
-| PCA9685（舊測試） | SCL / SDA | 18 / 17 | `I2C.list[0]`（未 parse） |
+| PCA9685（舊測試） | SCL / SDA | 18 / 17 | `I2C.list[0]`（2026-12-22 typed＋drv_i2c；PCA driver 未做） |
 | WS2812（舊測試） | DATA | 3 | **未有 typed 段**：新後端要 RMT，見下 |
 | UART1 | — | （39/41，舊專案已關） | `UART.enable = 0`（41 已給 encoder A） |
 
@@ -66,7 +66,7 @@ PCA9685 輸出）。
 | PIN（按鍵／編碼器 push） | ✅ 只 claim／設方向 | `PIN` 段有 typed 解析；TFT 四支腳**已搬去 `TFT.GPIO`**（唔再放 PIN，否則 claim 撞） |
 | SPI 匯流排 | ✅ 已接通 | `SPI.GPIO.data[]` 長度＝線寬（1/2/4/8 自動）；LED `spi` 後端同 TFT 共用同一個通用 driver |
 | **ST7789 TFT** | ✅ **已接通（2026-12-05）** | `tft`（ST7789 來源＝FAT `/data/tft/ST7789.json`；boot 由 `tft_cache` 掃描／merge 成 `/data/cache/tft.ncst`（NCTFT），loader 只讀 cache、`status display.src=cache`；repo 型號庫 `ports/TFT/`＋project seed；2026-12-17 cache 流程）＋LVGL 9.6（`display:true` project）；320×240 橫屏、`status display` 有 draws／px／fail；畫面目視待用家確認 |
-| I2C | ❌ 未 parse | `I2C` 段在 wiring 仍是「鏡子」，`nc_cfg_load` 標未支援；ENC 已 typed（見上） |
+| I2C | ⚠️ bus driver 已接（2026-12-22） | `nc_cfg_load` typed；B05 `i2c_boot()` 建 400 kHz bus；`0x1402 type=3 id=0` scan 得 0x40／0x70 等（PCA driver 下一步） |
 | WS2812（GPIO3，單線） | ❌ 後端未實作 | 需要 `rmt` 後端（[pixel-output-backends.md §4](../../../../docs/03_notes/pixel-output-backends.md)）；`driver.json` 寫 rmt 會大聲 warn 並停用 lane |
 | APA102（SPI 8/9） | ⏸ 可接但未啟用 | `spi` 後端已實作；要啟用需在 driver.json 開 `LED` 段＋project 開 pixel 設定。**未確認實機有無接燈** |
 
@@ -152,9 +152,9 @@ boot[B01] 7.89 | B02 148.00 | B03 0.58 | B04 1.73 | B05 0.88 | B06 15.19
 - `ports/hardware/.../driver.json` 已移除舊 `USB` 段（USB 真相 = `wiring.json`
   的 USB ＋ `system.json` links；舊 driver.json USB 係 mp 年代殘留，generator
   會帶落 mirror 但 validator 唔認 → 已清）。
-- **未型別化 hardware 段**（I2C／I2S／ENC／XL9555／USB 呢類 firmware 未有 struct
-  的段）：`enable=1` 會被**大聲 W**（`hardware.json 的 X 段未型別化…會被忽略`），
-  唔會靜靜失效；本板 I2C／ENC 有硬件但未有 driver，所以每次開機兩行 W 係預期。
+- **未型別化 hardware 段**（I2S／XL9555／USB 呢類 firmware 未有 struct 的段）：
+  `enable=1` 會被**大聲 W**（`hardware.json 的 X 段未型別化…會被忽略`），唔會靜靜失效。
+  I2C（2026-12-22）同 ENC 已 typed；本板 I2C bus 有 driver，PCA9685 device driver 仍未做。
 
 **卡身份與「資源 vs 卡體質」**（2026-11-30 追查）
 

@@ -207,7 +207,7 @@ def build_layers():
         ("nc_system_cfg_t", ["links[]：kind／enable／port／rx", "routes[]：in → decodeN", "frame_interval_ms、num_pixels"]),
         ("nc_tasks_cfg_t", ["每個租戶的 level／affinity", "缺席自動補 [0,0]", "核心任務唔受管"]),
         ("nc_resources_cfg_t", ["buf／cmd／hw 的提供與需求", "缺檔 → 固件預設", "模組 provides 會合併"]),
-        ("nc_hardware_cfg_t", ["ETH／SDIO／PIN／PWM／UART", "I80／SPI（typed）", "I2C／I2S／ENC 未 typed"]),
+        ("nc_hardware_cfg_t", ["ETH／SDIO／PIN／PWM／UART", "I80／SPI／I2C（typed）", "I2S／XL9555 未 typed"]),
         ("nc_devices_cfg_t", ["driver.json 的 LED 段", "enable／backend／lanes／px／fmt", "其餘 device 未實作"]),
     ]
     n = len(structs)

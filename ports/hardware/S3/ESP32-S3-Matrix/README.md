@@ -8,7 +8,7 @@ GPIO14，NEO_RGB，800 kHz），Dout 可再串；板載 QMI8658 IMU（I2C）。
 |---|---|
 | `board.json` | 硬體事實（flash／PSRAM／CPU／console／features） |
 | `sdkconfig.defaults` | flash 大小、PSRAM（quad 80 MHz）、4 MB 分割表、I80 腳位／2.5 MHz PCLK（Kconfig） |
-| `wiring.json` | 接線（LED／I2C 的 IMU／USB）；I2C 目前只是文件影子（`nc_cfg` 未 parse） |
+| `wiring.json` | 接線（LED／I2C 的 IMU／USB）；I2C 2026-12-22 起 typed＋drv_i2c（IMU driver 未寫） |
 | `partitions.csv` | 4 MB 分割表（app 1.5 MB × 2 ＋ FAT 896 KB） |
 
 ## 模組與記憶體
@@ -62,7 +62,7 @@ CONFIG_NETCORE_PIXEL_BIT_CELLS=3
 避開：IO10–13（QMI8658）、19/20（USB）、26–32（flash）、43/44（UART0）、
 0/3/45/46（strapping）。
 
-## IMU：QMI8658（**未接驅動，先記錄**）
+## IMU：QMI8658（**I2C bus driver 已接；IMU driver 未接**）
 
 | 項目 | 值 | 來源 |
 |---|---|---|
@@ -70,15 +70,17 @@ CONFIG_NETCORE_PIXEL_BIT_CELLS=3
 | 介面 | I2C，400 kHz | `Wire.begin(11, 12)` |
 | **SDA／SCL** | **GPIO11／GPIO12** | `#define I2C_SDA 11`／`I2C_SCL 12` |
 | 位址 | `0x6A`（SA0 低）／`0x6B`（高） | demo 用 `QMI8658_L_SLAVE_ADDRESS` |
-| WHO_AM_I | `0x00`，慣例 `0x05` | **未在板上實測**；寫 driver 前先讀一次確認 |
+| WHO_AM_I | `0x00`，慣例 `0x05` | 可用 `0x1402 HW_QUERY type=3 id=0` scan 確認位址；IMU driver 未寫 |
 
 demo 初始化（可照抄）：`Wire.begin(11,12)` → `QMI.begin(Wire, 0x6A, 11, 12)` →
 `configAccelerometer(4G, 1000Hz, LPF_MODE_0, true)` →
 `configGyroscope(64DPS, 896.8Hz, LPF_MODE_3, true)` → `enableGyroscope/Accelerometer`。
 
-**現況**：`wiring.json` 的 I2C 段已填 `sda:11／scl:12／enable:1`，但 `nc_cfg` 還未
-型別化 I2C → **執行期不會初始化，GPIO11／12 現在仍是自由腳**。寫 driver 時先
-`nc_hw_claim(11/12)`，再 `i2c_master_bus_add_device(0x6A)`。
+**現況（2026-12-22）**：`wiring.json` 的 I2C 段已 typed（`nc_i2c_cfg_t`）；B05
+`i2c_boot()` 用 `drv_i2c` 建立 400 kHz master bus、claim GPIO11／12。
+`0x1402 HW_QUERY type=3 id=0` 會 scan 並回 `{"bus":0,"addrs":[...]}`。
+IMU 本身仍未寫 driver（QMI8658 register init／讀值）；下一步可直接用
+`nc_i2c_drv_read_reg(0, 0x6A, 0x00, ...)` 讀 WHO_AM_I。
 
 ## USB：OTG MSC
 

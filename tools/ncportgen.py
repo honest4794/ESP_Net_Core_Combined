@@ -40,7 +40,8 @@ import json_fmt
 ROOT = Path(__file__).resolve().parent.parent
 CHIPS = ROOT / "ports" / "hardware" / "_chips"
 
-MAX = {"sdio": 2, "pin": 16, "pwm": 8, "uart": 3, "i80": 2, "enc": 2, "spi": 2, "rmt": 8}
+MAX = {"sdio": 2, "pin": 16, "pwm": 8, "uart": 3, "i80": 2, "enc": 2, "spi": 2, "rmt": 8,
+       "i2c": 3}
 
 LINK_KIND = {
     "cdc": "NC_LINK_CDC", "uart": "NC_LINK_UART", "tcp": "NC_LINK_TCP",
@@ -446,6 +447,31 @@ def gen_hardware(wiring: dict) -> tuple[str, dict]:
     summary["counts"]["spi"] = n_spi
     lines.append(f"    .n_spi = {len(items)},")
     lines.append("    .spi = { " + ("\n" + "\n".join(items) + "\n    " if items else "{ 0 }") + " },")
+
+    # ── I2C（master bus；list index = bus；PCA9685／IMU 用）──
+    # 2026-12-22 typed：硬體層腳位元；driver.json 裝置只需 bus:{type:"i2c",index:N}。
+    # GPIO 未填／同一支腳 → 跳過（同 parser 預設語義一致）。
+    en, lst = section("I2C", "i2c")
+    items = []
+    for i2c_idx, it in enumerate(lst):
+        if not isinstance(it, dict):
+            raise GenError(f"wiring.json I2C.list[{i2c_idx}] 唔係物件")
+        g = it.get("GPIO") if isinstance(it.get("GPIO"), dict) else {}
+        sda = pin(g.get("sda"))
+        scl = pin(g.get("scl"))
+        if sda < 0 or scl < 0 or sda == scl:
+            continue
+        freq = num(it.get("freq"), 400000)
+        if freq < 10000 or freq > 1000000:
+            raise GenError(f"wiring.json I2C.list[{i2c_idx}].freq={freq} 只可以 10000..1000000")
+        items.append(
+            "        { "
+            f".sda = {sda}, .scl = {scl}, .freq_hz = {freq}u }},")
+    if len(items) > MAX["i2c"]:
+        raise GenError(f"I2C 有 {len(items)} 條可用，上限 {MAX['i2c']}")
+    summary["counts"]["i2c"] = len(items)
+    lines.append(f"    .n_i2c = {len(items)},")
+    lines.append("    .i2c = { " + ("\n" + "\n".join(items) + "\n    " if items else "{ 0 }") + " },")
 
     # ── RMT（單線歸零碼／IR；每個 list item 一條 TX 通道）──
     # 2026-12-03：pins 只在 hardware 層（同 I80／SPI 一樣），driver.json 用
@@ -887,8 +913,8 @@ def gen_preset(wiring: dict, hw_rel: str) -> dict:
             "它會被 build 嵌入、並在 /data/config/hardware.json 缺失時 seed 到裝置；"
             "**唔係** firmware 內建預設本身：真正的內建預設是 nc_port.c（同樣由 wiring.json 生成）。",
             "所以改這份只會改「用戶看到的值」；要改行為就改 wiring.json 再 rebuild"
-            "（目前 typed 解析：ETH／SDIO／PIN／PWM／UART／SPI／I80／TFT／ENC／RMT；"
-            "I2C／I2S／XL9555 未 parse）。",
+            "（目前 typed 解析：ETH／SDIO／PIN／PWM／UART／SPI／I80／TFT／ENC／RMT／I2C；"
+            "I2S／XL9555 未 parse）。",
             "燈鏈（LED）不在這份：它是 driver 層，寫在該板的 driver.json，"
             "build 時生成 nc_led_cfg_t（見 nc_port.c）。",
             "硬體事實（flash/psram/CPU）在 board.json，不在這裡。",

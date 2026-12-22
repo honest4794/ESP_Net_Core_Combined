@@ -265,6 +265,17 @@ typedef struct {
     int8_t   data[NC_CFG_SPI_DATA_MAX];// data[0]=MOSI；QSPI 用前 4 條
 } nc_spi_cfg_t;
 
+// I2C master bus（2026-12-22 typed）：wiring.json 的 I2C.list[index]；index 就係 bus。
+// list item：{ freq, GPIO:{sda,scl} }（舊 mpy 的 id 唔寫；list 次序＝bus）。
+// 腳位只在 hardware 層；driver.json 的裝置用 bus:{type:"i2c",index:N} 引用。
+#define NC_CFG_MAX_I2C 3
+typedef struct {
+    bool     enable;
+    int8_t   sda;
+    int8_t   scl;
+    uint32_t freq_hz;
+} nc_i2c_cfg_t;
+
 // TFT（硬體層）：面板掛喺邊條 SPI bus、四支控制腳。腳位永遠只在 hardware 層。
 // 2026-12-05：跟 LED 同一個規矩 —— driver.json 只寫「用邊個 bus、乜 profile、幾大」，
 // 唔准寫腳位。enable=0 = 這塊板冇／唔用面板（零 GPIO）。
@@ -344,6 +355,8 @@ typedef struct {
     nc_enc_cfg_t  enc[NC_CFG_MAX_ENC];
     uint8_t       n_spi;
     nc_spi_cfg_t  spi[NC_CFG_MAX_SPI];
+    uint8_t       n_i2c;
+    nc_i2c_cfg_t  i2c[NC_CFG_MAX_I2C];
     nc_tft_cfg_t  tft;                 // 2026-12-05：面板硬體（腳位＋bus ref）
     uint8_t       n_rmt;
     nc_rmt_cfg_t  rmt[NC_CFG_MAX_RMT];

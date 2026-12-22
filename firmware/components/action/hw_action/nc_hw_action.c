@@ -13,6 +13,7 @@
 #include "nc_hw.h"
 #include "nc_hw_action.h"
 #include "nc_pwm_drv.h"
+#include "nc_i2c_drv.h"
 
 static const char *TAG = "hw_action";
 
@@ -144,7 +145,7 @@ static void on_hw_query(nc4_ctx_t *ctx, const nc4_frame_t *f)
     }
     const uint8_t type = f->data[0];
     const uint8_t id = f->data[1];
-    char json[96];
+    char json[224];
     uint8_t ok = 0;
 
     if (type == HW_TYPE_PWM) {
@@ -154,12 +155,28 @@ static void on_hw_query(nc4_ctx_t *ctx, const nc4_frame_t *f)
             snprintf(json, sizeof(json), "{\"err\":\"no_pwm\"}");
         }
     } else if (type == HW_TYPE_I2C) {
-        snprintf(json, sizeof(json), "{\"err\":\"i2c_not_migrated\"}");
+        uint8_t addrs[20];
+        int n_found = 0;
+        const esp_err_t e = nc_i2c_drv_scan((int)id, addrs, (int)sizeof addrs,
+                                            &n_found);
+        if (e != ESP_OK) {
+            snprintf(json, sizeof(json), "{\"err\":\"%s\"}",
+                     (e == ESP_ERR_INVALID_STATE) ? "no_i2c" : esp_err_to_name(e));
+        } else {
+            int n = snprintf(json, sizeof(json), "{\"bus\":%u,\"addrs\":[",
+                             (unsigned)id);
+            for (int i = 0; i < n_found; i++) {
+                n += snprintf(json + n, sizeof(json) - (size_t)n,
+                              "%s\"0x%02X\"", (i > 0) ? "," : "",
+                              (unsigned)addrs[i]);
+            }
+            (void)snprintf(json + n, sizeof(json) - (size_t)n, "]}");
+        }
     } else {
         snprintf(json, sizeof(json), "{\"err\":\"type\"}");
     }
 
-    uint8_t rsp[128];
+    uint8_t rsp[256];
     const size_t jl = strlen(json);
     rsp[0] = ok;
     rsp[1] = type;

@@ -182,7 +182,7 @@ firmware 不會因為用戶檔缺失而失去硬體預設。
 
 > `wiring.json` 裡的 `I2C`／`I2S`／`ENC`／`XL9555` 目前**只保留在 seed**，
 > 還沒有對應的 typed struct；`ncportgen` 會把它們原樣放進 `preset_hardware.json`，
-> 等 driver 有型別再逐段接。已 typed 的是 `ETH`／`SDIO`／`PIN`／`PWM`／`UART`／`I80`／`SPI`。
+> 等 driver 有型別再逐段接。已 typed 的是 `ETH`／`SDIO`／`PIN`／`PWM`／`UART`／`I80`／`SPI`／`I2C`／`TFT`／`ENC`／`RMT`。
 
 ### 5.1 `hardware/driver.json`（F.device）：掛在匯流排上的裝置
 

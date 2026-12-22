@@ -33,6 +33,10 @@
   啟用時直接改數值就得。
 - `UART`：照舊專案：`id`／`baudrate`／`rxbuf`／`txbuf`／`en_settle_ms`／`GPIO{tx,rx,en}`。
   `en >= 0` = RS485 DE；`-1` = 純 UART。
+- `I2C`（2026-12-22 typed）：`{ "enable":1, "list":[{"freq":400000,"GPIO":{"sda":17,"scl":18}}] }`。
+  list index = bus（舊 mpy 的 `id` 唔再需要）；腳位只在 hardware 層。
+  `B05 i2c_boot()` → `drv_i2c` 安裝 master bus；`0x1402 type=3 id=N` scan →
+  `0x1409` json `{"bus":N,"addrs":["0x6A",...]}`。device driver（PCA9685／IMU）下一步。
 
 `null` 欄位 = 未接；`enable=0` = 整段不建立。兩者都不會令 parse 失敗（計 `defaulted`）。
 
@@ -57,6 +61,15 @@
   `0xF03C PWM_STAY` 可測；`0xF03D PWM_ZERO` 才是真正 0。
   所以「停止」不是一律 0：LED 的 dStay=0，motor 的 dStay=2048（0x80 死區停）。
 - 預設 `freq=1000`、`resolution=12`（duty 0–4095）；`resolution` 仍可選 1–14。
+
+### I2C（2026-12-22）
+
+- `components/driver/drv_i2c`：`nc_i2c_drv_install()`（bus）；`scan`／`probe`／
+  `write`／`read`／`write_reg`／`read_reg`，device handle 以 (bus, addr) cache。
+- 開機 B05 `i2c_boot()`：由 typed `hardware.json I2C.list` 建 bus（400 kHz 預設，
+  10 kHz–1 MHz）；`ph_hwcheck()` claim SDA／SCL（read+write）。
+- `0x1402 HW_QUERY type=3 id=N`：scan bus N；未 install 回 `{"err":"no_i2c"}`。
+- 未有 I2C device driver（PCA9685／QMI8658）；`I2C` driver 只提供 bus 原語。
 
 ### UART／RS485
 
@@ -111,9 +124,9 @@
 
 `hardware.json` 仍有以下段只會被計 unknown，未有 typed parser／driver：
 
-- `I2C`、`I2S`、`ENC`、`XL9555`（**`SPI` 與 `I80` 已於 2026-11-24 typed**）
+- `I2S`、`XL9555`（**`I2C` 已於 2026-12-22 typed＋drv_i2c；`SPI` 與 `I80` 已於 2026-11-24 typed**）
 - `TFT`／`PCM5102`／`PCA9685` 等 driver.json chip 段（runtime 未讀；`LED` 段例外，
   它在 build 時就被讀）
 
-下一步：先做 I2C／I2S（很多 chip 依賴）；`driver.json` 的
+下一步：I2C device drivers（PCA9685／IMU）、I2S；`driver.json` 的
 user override → runtime merge 也要補（目前只有 LED 的 build-time 路徑）。

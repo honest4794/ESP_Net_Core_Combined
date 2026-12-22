@@ -1,0 +1,45 @@
+// I2C master 驅動（2026-12-22）：hardware.json 的 I2C.list → 1 條 bus／item。
+//
+// 只管 bus 同基本 transaction；device 語義（PCA9685 等）由上面 driver 做。
+// bus index = hardware.json I2C.list 的 index；腳位由 hardware 層提供。
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define NC_I2C_DRV_MAX 3
+
+typedef struct {
+    int      sda;
+    int      scl;
+    uint32_t freq_hz;
+} nc_i2c_drv_cfg_t;
+
+// 按 cfg[0..n-1] 安裝 bus；重複呼叫 = no-op。回 ESP_OK 至少一條成功。
+esp_err_t nc_i2c_drv_install(const nc_i2c_drv_cfg_t *cfg, int n);
+int       nc_i2c_drv_count(void);
+bool      nc_i2c_drv_ready(int bus);
+
+// 掃 0x08..0x77；addrs 最多寫 max 個，回傳找到數（n_found 可為 NULL）。
+esp_err_t nc_i2c_drv_scan(int bus, uint8_t *addrs, int max, int *n_found);
+esp_err_t nc_i2c_drv_probe(int bus, uint8_t addr);
+
+// 基本 transaction。addr = 7-bit（0x08..0x77）；timeout 用內建 50 ms。
+esp_err_t nc_i2c_drv_write(int bus, uint8_t addr, const uint8_t *data, size_t len);
+esp_err_t nc_i2c_drv_read(int bus, uint8_t addr, uint8_t *data, size_t len);
+// 寫／讀 register（先送 1 byte reg；PCA9685 這類 auto-increment 晶片用）。
+esp_err_t nc_i2c_drv_write_reg(int bus, uint8_t addr, uint8_t reg,
+                               const uint8_t *data, size_t len);
+esp_err_t nc_i2c_drv_read_reg(int bus, uint8_t addr, uint8_t reg,
+                              uint8_t *data, size_t len);
+
+#ifdef __cplusplus
+}
+#endif

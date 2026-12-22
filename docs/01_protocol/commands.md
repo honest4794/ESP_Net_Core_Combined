@@ -86,7 +86,7 @@ components/action/
   其他 label → `hw_action` 喺 decoder task 直接 `gpio_config`／`gpio_set_level`
   （唔使 task queue；照樣檢查保留腳位／claim）。`hw_gpio` owner 已於 2026-12-18 退役。
 - **PWM**：`nc_pwm_drv_set(id, value)`（未 install 就 log）。
-- **I2C／SPEED_SET 0x1403–0x1408**：未遷移（I2C query 回 `i2c_not_migrated`；speed 由 config 決定）。
+- **I2C（2026-12-22）**：`0x1402 type=3 id=N` → scan bus N，回 `0x1409` json `{"bus":N,"addrs":["0x6A",...]}`；未 install → `{"err":"no_i2c"}`。SPEED_SET 0x1403–0x1408 未遷移（speed 由 config 決定）。
 
 注入經 `nc_enc_drv_inject_delta/confirm/back()` 入返 `drv_enc` 同一組 counters；UI 分唔到
 真硬件定命令注入（`status display.input.virt` 有帳面）。`0x1401` 廣播政策係 `EXEC_SILENT`

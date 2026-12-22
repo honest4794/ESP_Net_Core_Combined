@@ -112,6 +112,9 @@ def main() -> int:
                json_fmt.format_text("/x.json", txt)["changed"] is False)
         c = (tmp / "matrix" / "nc_port.c").read_text(encoding="utf-8")
         ok("硬件層有 n_i80 = 1", ".n_i80 = 1" in c)
+        ok("I2C typed：n_i2c=1、sda=11、scl=12、400 kHz",
+           ".n_i2c = 1," in c and
+           ".sda = 11, .scl = 12, .freq_hz = 400000u" in c)
         # 2026-11-26 稀疏 schema：Matrix 只登記 GPIO14；未用槽 = -1，n_used 記錄真腳數
         ok("稀疏 data：只 1 支有效（GPIO14），其餘 -1",
            ".data = { 14, -1, -1, -1, -1, -1, -1, -1 }" in c)
