@@ -629,6 +629,25 @@
     方向：pixel 預設編入所有（支援）固件、`tasks.json` 開關（§0.7 待辦；今次未改 code）。
 - `status_pages check`：10 頁、910 節、索引 113 KB OK。
 
+<a id="7-920"></a>
+
+### 7.920 2026-12-22（§0.7 澄清：build 唔讀 `tasks.json`；NCE 要連 `test_ncm_action` 一齊搬）
+
+- 用家問：NCM／WAMR 係咪應該攞返出嚟用？build 係咪跟 `tasks.json` 決定寫唔寫入？定係不管三七二十一全部寫？
+- **事實（2026-12-22 未改之前）**：**build 唔讀 `tasks.json`**。build 由 sdkconfig 定：
+  `CONFIG_NETCORE_PIXEL`（逐板；5 個 S3 板有）、`CONFIG_NETCORE_CONTENT`（default n；現時
+  Generic-16IO／NoPSRAM／PSRAM／Zero 有；Matrix 要靠 project 但已刪）、`NC_ENABLE_TESTS`（`--tests`：
+  測試指令＋lab components＋`sw/plugin`／`sys/ncm`／WAMR）。`tasks.json` 只係 runtime：
+  已 compile 但 `level:-1` 仍會喺 `status tasks` 見到（只係唔跑）；未 compile 嘅 task 本身唔會出現。
+- 用家語義：**如果 build 係逐 project 獨立定製，就應該跟 `ports/.../data/config/tasks.json`**——
+  ports 設 `level:-1` → 該 task 直接唔 build／板上面見唔到；板上 runtime 設 `-1` → 只係關閉。
+  （目前 ports -1 只係 runtime 唔跑；待辦，見 AGENTS §0.7。）
+- 用家問 NCM/WAMR：**應抽出 `--tests` 畀 release 用**。但唔止 `sw/plugin`＋`sys/ncm`＋WAMR：
+  `modules/lab/components/test_ncm_action/nc_ncm_boot.c`（NCM 開機接線＋`ncm_effect_load` hook，22 KB）
+  都係 `test_` component，只喺 tests 收 → 要一齊搬去 production（例如 `components/sys/ncm_boot/`）＋
+  開 `NC_ENABLE_NCM`，release 先真係載入到 `.nce`。未做（§0.7 待辦①）。
+- AGENTS §0.7 已更新呢兩點。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

@@ -231,15 +231,19 @@ python3 tools/tenv.py plan -v      # 每條 lane 的前置、指令、閘門
 | 題目 | 用家定案 | 現狀（2026-12-22，未改 code） |
 |---|---|---|
 | Pixel pipeline | **核心功能**：所有（支援 pixel 嘅）固件都應編入 | `CONFIG_NETCORE_PIXEL` 仍逐板喺 hardware sdkconfig 開（5 個 S3 板：Generic-16IO／NoPSRAM／PSRAM／Matrix／Zero；CP-F、SuperMini、N16R8 未開）；`CONFIG_NETCORE_CONTENT` 仍 `default n`（Matrix 要 project 開，但嗰個 project 已刪） |
-| 開關 | 用 `tasks.json` 嘅 `level`：`-1` = 唔啟動；`4` = 跑 | 已經係咁：`level >= 0` **而且** affinity 唔係 `[0,0]` 先會跑；合法範圍 **-1..7**。`65535` **唔係 magic**：超範圍 → 當 invalid → 等於冇寫 → fallback firmware default level。用 `-1`／`4` 就得 |
-| NCE | 唔應該只限 `--tests`；release 都要用到 `.nce` | **未改**：`sw/plugin`＋`sys/ncm`＋WAMR 仍由 `NC_ENABLE_TESTS` gate → release 冇 ncm → `example/` 要 tests 映像 |
+| 開關（runtime） | 用 `tasks.json` 嘅 `level`：`-1` = 唔啟動；`4` = 跑 | **已經係咁**：`level >= 0` **而且** affinity 唔係 `[0,0]` 先會跑；合法範圍 **-1..7**。`65535` **唔係 magic**：超範圍 → 當 invalid → 等於冇寫 → fallback firmware default level。用 `-1`／`4` 就得。**已編譯但 level=-1 嘅 task 仍然會喺 `status tasks` 出現（只係唔跑）** |
+| Build 點決定邊個 task 入 firmware | 用家 2026-12-22 再澄清：如果係「獨立定製」，就應該跟 `ports/project/<...>/data/config/tasks.json`——**ports 設 `-1` → 該 task 直接唔 build／板上見唔到；板上 runtime 設 `-1` → 只係關閉（仍然存在）** | **現狀唔係**：build 由 sdkconfig 定（`CONFIG_NETCORE_PIXEL` 逐板、`CONFIG_NETCORE_CONTENT` 逐 project/hardware、`NC_ENABLE_TESTS` 逐 build），**build 唔讀 tasks.json**；`ports` 設 -1 只係 runtime 唔跑、仍然 build 入（一 compiled 就 `status tasks` 見到）。未 compile 嘅 task 本身唔會出現。→ 待辦 |
+| NCE | 唔應該只限 `--tests`；release 都要用到 `.nce` | **未改**：除咗 `sw/plugin`＋`sys/ncm`＋WAMR，仲有 `modules/lab/components/test_ncm_action/nc_ncm_boot.c`（NCM 開機接線＋`ncm_effect_load` hook，22 KB；因 `test_` 名只喺 tests 收）——要一齊搬去 production（例如 `components/sys/ncm_boot/`）＋開 `NC_ENABLE_NCM`；release 先真係用到 `.nce` |
 | `--tests` 嘅影響 | 唔係 NCE 必需；只係測試／量測 bundle | `--tests` 加：`NC_ENABLE_TESTS`（0xF0xx 測試指令、`modules/lab/components`、`test_ncm_action`）＋ plugin＋ncm＋WAMR＋`sdkconfig.tests.defaults`。Matrix 現成對照：release **950,416 B** → tests **1,089,968 B**（**+139,552 B ≈ +136 KB／+14.7%**）。NCE 自己主要係 WAMR 成本，分開開關後要再 build 量 |
 | 歷史 | 用返 `docs/00_pm/status` 分頁就夠，唔好另開 | AGENTS 舊歷史／更新 block 已刪；睇 status |
 | 大掃除 | `ports/project` 只留 default；一次性 lab 唔留 | 已做（§7.916／§7.918） |
 
-**待辦（跟用家方向）**：① 分離 NCM／NCE 開關（例如 `NC_ENABLE_NCM`，release 都編 WAMR；`sdkconfig.tests.defaults`
-入面 WAMR 設定搬去共用）重新量 image size；② `NETCORE_CONTENT` 改預設 on（＋考慮所有 pixel-capable 板）；
-③ 重建「Matrix + NCE」映像路徑（現時 tests `4308f150` 係由已刪 `Matrix-LED-Textkit` build 出；
+**待辦（跟用家方向）**：① NCM／NCE 抽出 `--tests`：`NC_ENABLE_NCM`＋WAMR 設定搬共用＋將
+`test_ncm_action/nc_ncm_boot.c` 搬入 production（`components/sys/ncm_boot/`）→ build／上板重新量 size；
+② **build-time 跟 `tasks.json`**：如果 build 繼續逐 project 定，就應該由 `ports/.../tasks.json` 決定
+（`level:-1` → 該 task component 唔 build；runtime `-1` → 關閉）；如果改為「所有 task 一律編入」就唔使
+（要你拍板）；③ `NETCORE_CONTENT` 改預設 on（＋考慮所有 pixel-capable 板）；
+④ 重建「Matrix + NCE」映像路徑（現時 tests `4308f150` 係由已刪 `Matrix-LED-Textkit` build 出；
 default `Matrix` project 得 render/encode）。**未做之前，example 用現成 tests 映像。**
 
 ---
