@@ -2,6 +2,6 @@
   "kind": "effect",
   "abi": 2,
   "mem": 65536,
-  "px": 64,
+  "px": 256,
   "layer": 4
 }

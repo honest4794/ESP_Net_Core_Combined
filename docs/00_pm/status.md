@@ -27556,6 +27556,9 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.913 2026-12-22（8×8 單像素乒乓 NCE `pong8_effects`；Matrix `--tests` 映像；64 LED「只亮前 8 位」測試）
 
+> 同日更新：用家覺得 pong8 只沿一條對角來回太無聊 → §7.914 以 `dvd_effects`
+> （W×H／speed／jitter 可調、DVD 式微調）取代；`pong8_effects` 已刪。
+
 - 用家：交第一個乾淨版之前做小測試——(1) 64 粒 LED 只亮鏈索引 0..7；(2) NCE 8×8 乒乓：
   一粒像素喺 8×8 彈、其他全黑（冇背景光）、每撞一次邊界轉一次色。
 - **新增 `modules/effects/pong8_effects/`**：`pong8_effects.wat`、`build.json`
@@ -27616,3 +27619,42 @@ records CRC。原本 §7.781 嘅限制不變。
   無條件編入嘅 pixel bench／診斷、`nc_ui_demo`、ModeTest／EffectPerf／lab 等；今次冇刪）。
   `/cache/effect_registry.ncst` 嘅 `[效果] wave · builtin_c` 係 capability registry 嘅
   builtin C descriptor（wave／solid／ramp），同 live 效果／NCE assets 分開。
+
+### 7.914 2026-12-22（`pong8_effects` → `dvd_effects`：DVD 式單像素彈跳，W×H／speed／jitter 可調）
+
+- 用家：pong8 一直只喺同一條對角線來回「太無聊」；要舊式 DVD 螢幕保護嗰種——「大致有方向
+  但會有少少微調」，唔好永遠同一條對角；速度可調；要可以輸入矩陣闊高（而家 8×8，下次 16×16）。
+- **刪 `modules/effects/pong8_effects/`（4 檔）；新增 `modules/effects/dvd_effects/`**：
+  `dvd_effects.wat`、`build.json`（abi2 mem65536 px256 layer4）、`README.md`、`dvd_sim.mjs`。
+  `python3 tools/ncm_build.py dvd_effects` → `modules/out/dvd_effects.nce` **1781 B**
+  （wasm 1701 B；sha256 `93628982…`）。
+  - OUT 768 B = 256 px × 3 B（row-major `y*W+x`、RGB）；只用 W×H，其餘每 tick 清 0。
+  - extras（slot6..9）：`width` 2..64 def8、`height` 2..64 def8（W*H>256 → h=256/w）、
+    `ball_speed` 1..8 def3（interval=120000/speed µs）、`jitter` 0..8 def4。
+    **`pixel_n` 要 = W*H*3**（8×8 192、16×16 768）。
+  - 運動：16 subpx = 1 px；x 固定 ±16（1 px/step）、y ±{4,8,12}（0.25–0.75 px/step）；
+    每次撞牆（非撞角）50% 機會 ±jitter 調 |vy|（clamp 4..12）→ 斜率游走；LCG seed 0x12345678。
+    撞角兩軸反轉、只轉一色（略過 jitter）。起始格中心、方向右下、色 0。
+    W/H 改 → 置中 reset；speed／jitter 改唔 reset。
+  - `jitter=0` = 固定 2:1 斜線（8×8 只 27 格、會循環）；預設 4 會巡勻。
+- **Host sim `node modules/effects/dvd_effects/dvd_sim.mjs`：69792 assertions PASS**
+  - 8×8 64 s：每 tick 1 格非黑、位置/色對 model；1600 步／325 撞邊／21 撞角／**64/64 格**。
+  - 16×16 64 s：**253/256 格**、156 撞邊、2 撞角；10×16：158/160；32×32 → clamp 32×8。
+  - jitter=0 → 24 格；開返 4 → 64/64；8×8→16×16→8×8（reset）；speed 動態／0／99 clamp；u32 wrap。
+- **真機（Matrix 64 px，tests 映像 fw4308f150／app b545dc6c）**：upload `dvd_effects.nce`、
+  `dvd8` mode id72（pixel_n192 width8 height8 ball_speed3 jitter4）、registry `["dvd8"]`；
+  刪 `pong8_effects.nce`／`pong8.json`；reboot → mode dvd8；冇 crash；boot 20 s 後幾次超支
+  warning 之後回復（bad0 strikes0）。
+  - `0xF079`：mode dvd8、px64、jobs1 runs1 naprog1 **skipped0**；`status ncm`：live dvd_effects、
+    backend wamr、**bad0 strikes0**、us 653、max_us 280940、`p[192,1,0,1,0,0]` np4；
+    `nce` pub 10413 px768；registry assets 有 dvd_effects keys
+    `[…,width,height,ball_speed,jitter]`。
+  - **0xF06B 515 張 snapshots／24.98 s（seq 455..2719）**：每張 exactly 1 粒非黑、其餘 63 黑；
+    8 色齊；觀察到 63/64 格（model segment 64/64）。**494 段連續狀態 run 完全對中
+    deterministic model（step 876..1473，598 步；gap 0:391／1:102／2:1）** → 包括 LCG jitter
+    路徑 100% 命中、0 mismatch；段內 124 次轉色全部係 model 撞邊事件。→ 證實唔再困死對角、
+    撞邊轉色。（第一張 snapshot 係 stale，分析已丟。）
+  - `0xF081` clear→10.08 s：**n=504 → 50.0 fps**、avg 20000 µs、sd 402、min 17223、max 22798、bad0。
+- 16×16 真機未做（Matrix 只有 64 px；要有 16×16 map，例如 `matrix16.full`；mode 範例
+  喺 `dvd_effects/README.md`：pixel_n 768、width16、height16）。舊 pong8 嘅 §7.913 保留歷史。
+- 未做：大掃除。
