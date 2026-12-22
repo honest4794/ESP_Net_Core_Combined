@@ -27020,7 +27020,8 @@ records CRC。原本 §7.781 嘅限制不變。
 - **新 component `firmware/components/driver/drv_i2c`**：
   - `nc_i2c_drv_install()`（按 cfg 建 `i2c_master_bus`；內部 pull-up；dev handle
     (bus,addr) cache）、`scan`（0x08..0x77）、`probe`、`write`／`read`、
-    `write_reg`／`read_reg`（auto-increment 晶片用）。
+    `transmit_receive`（任意 repeated-start）、`write_reg`／`read_reg`
+    （auto-increment 晶片用）、`bus_reset`（卡死復原）。
   - `main.c B05 ph_hardware()`：`i2c_boot()`（typed `I2C.list` → driver）；
     `ph_hwcheck()` claim SDA／SCL（read+write）；`act.run` 加 `i2c`；
     `hw_action 0x1402 type=3 id=N` → scan，回 `{"bus":N,"addrs":[...]}`；

@@ -34,11 +34,17 @@ esp_err_t nc_i2c_drv_probe(int bus, uint8_t addr);
 // 基本 transaction。addr = 7-bit（0x08..0x77）；timeout 用內建 50 ms。
 esp_err_t nc_i2c_drv_write(int bus, uint8_t addr, const uint8_t *data, size_t len);
 esp_err_t nc_i2c_drv_read(int bus, uint8_t addr, uint8_t *data, size_t len);
+// 任意 write-then-repeated-start-read（例如一些 sensor 的 multi-byte command）。
+esp_err_t nc_i2c_drv_transmit_receive(int bus, uint8_t addr,
+                                      const uint8_t *wdata, size_t wlen,
+                                      uint8_t *rdata, size_t rlen);
 // 寫／讀 register（先送 1 byte reg；PCA9685 這類 auto-increment 晶片用）。
 esp_err_t nc_i2c_drv_write_reg(int bus, uint8_t addr, uint8_t reg,
                                const uint8_t *data, size_t len);
 esp_err_t nc_i2c_drv_read_reg(int bus, uint8_t addr, uint8_t reg,
                               uint8_t *data, size_t len);
+// 巴士卡死時 reset 控制器狀態（唔改 config／device handle）。
+esp_err_t nc_i2c_drv_bus_reset(int bus);
 
 #ifdef __cplusplus
 }

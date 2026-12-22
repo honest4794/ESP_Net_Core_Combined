@@ -178,6 +178,21 @@ esp_err_t nc_i2c_drv_read(int bus, uint8_t addr, uint8_t *data, size_t len)
     return i2c_master_receive(dev, data, len, NC_I2C_XFER_TIMEOUT_MS);
 }
 
+esp_err_t nc_i2c_drv_transmit_receive(int bus, uint8_t addr,
+                                      const uint8_t *wdata, size_t wlen,
+                                      uint8_t *rdata, size_t rlen)
+{
+    i2c_master_dev_handle_t dev = get_dev(bus, addr);
+    if (dev == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (wdata == NULL || wlen == 0 || rdata == NULL || rlen == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    return i2c_master_transmit_receive(dev, wdata, wlen, rdata, rlen,
+                                       NC_I2C_XFER_TIMEOUT_MS);
+}
+
 esp_err_t nc_i2c_drv_write_reg(int bus, uint8_t addr, uint8_t reg,
                                const uint8_t *data, size_t len)
 {
@@ -204,4 +219,12 @@ esp_err_t nc_i2c_drv_read_reg(int bus, uint8_t addr, uint8_t reg,
     }
     return i2c_master_transmit_receive(dev, &reg, 1, data, len,
                                        NC_I2C_XFER_TIMEOUT_MS);
+}
+
+esp_err_t nc_i2c_drv_bus_reset(int bus)
+{
+    if (!nc_i2c_drv_ready(bus)) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    return i2c_master_bus_reset(s_bus[bus].bus);
 }
