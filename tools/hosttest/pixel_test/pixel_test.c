@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "nc_render.h"
+#include "nc_i80_drv.h"
 
 static int g_fail;
 static int g_pass;
@@ -848,6 +849,78 @@ static void test_ring_ordered(void)
     nc_px_ring_release(&q, seq);
 }
 
+// ── ⑦ I80 legacy 單線路徑：encode 成功後必須還環格 ─────────────────
+// 2026-12-22 Matrix 真機：driver.json 用 legacy LED（lanes=1、n_line=0），
+// i80_encode 走 1-lane/8-bit 快路徑，但冇好似逐線路徑咁記 seq／清 cur_pay
+// → reclaim 永遠唔會 release；paint 填滿 3 格後停產、render 重送第一格。
+// 呢個測試就係嗰個真機 bug 的最小重現：acquire → encode → submit → reclaim
+// 之後，環格要由 3 變 2；再寫第 4 格要收得落，下一次 acquire 要拿到 seq=2。
+static void test_i80_legacy_ring_release(void)
+{
+    section("I80 adapter：legacy 單線路徑 encode 後還環（Matrix 停產回歸）");
+    static uint8_t region[4096];
+    nc_pixel_q_t q;
+    memset(&q, 0, sizeof(q));
+    CHECK(nc_px_ring_init(&q, &(nc_px_ring_cfg_t){
+        .name = "i80.regression", .region = region, .region_bytes = sizeof(region),
+        .px = 8, .slots = 3 }) != NULL);
+
+    uint8_t frame[8 * NC_PX_BPP];
+    for (int i = 0; i < 3; i++) {
+        memset(frame, (uint8_t)(0x10 + i), sizeof(frame));
+        CHECK(nc_px_ring_put(&q, frame, NC_PX_SRC_BUILTIN, 1));
+    }
+    CHECK_EQ(nc_px_ring_fill(&q), 3);
+
+    const int pins[1] = { 14 };
+    nc_px_i80_cfg_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.pins = pins;
+    cfg.lanes = 1;
+    cfg.bus_width = 8;
+    cfg.wr = -1;
+    cfg.dc = -1;
+    cfg.cs = -1;
+    cfg.pclk_hz = 2500000;
+    cfg.px = 8;
+    cfg.ring_px = 8;
+    cfg.dma_px = 8;
+    cfg.n_line = 0;                 // Matrix 的 legacy LED：唔行逐線路徑
+    cfg.fmt = NC_PX_FMT_WS2812;
+    cfg.dither_bits = 8;
+    cfg.slots = 3;
+
+    nc_pixel_backend_t *be = nc_px_backend_i80(&cfg);
+    CHECK(be != NULL);
+    if (be == NULL) {
+        return;
+    }
+    be->ring = &q;
+
+    uint32_t slot = 0, npx = 0, seq = 0;
+    const uint8_t *payload = NULL;
+    CHECK(be->acquire(be, 0, &slot, &payload, &npx, &seq));
+    CHECK_EQ(seq, 1u);
+    CHECK_EQ(npx, 8u);
+    CHECK(be->encode(be, slot));
+    CHECK(be->submit(be, slot, seq));
+    be->reclaim(be);                // stub 回報 DMA done；真機係 LCD_CAM 完成
+
+    // 修正前：fill 仍然係 3、cur_pay 仍然指住 seq=1，下一格永遠寫唔到。
+    CHECK_EQ(nc_px_ring_fill(&q), 2);
+
+    CHECK(nc_px_ring_put(&q, frame, NC_PX_SRC_BUILTIN, 1));   // 第 4 格
+    CHECK_EQ(nc_px_ring_fill(&q), 3);
+    CHECK(be->acquire(be, seq, &slot, &payload, &npx, &seq));
+    CHECK_EQ(seq, 2u);              // FIFO 下一格，而唔係重送 seq=1
+    CHECK(be->encode(be, slot));
+    CHECK(be->submit(be, slot, seq));
+    be->reclaim(be);
+    CHECK_EQ(nc_px_ring_fill(&q), 2);
+
+    nc_i80_drv_uninstall();
+}
+
 // ── main ──────────────────────────────────────────────────────────
 int main(void)
 {
@@ -861,6 +934,7 @@ int main(void)
     test_pack_bus_seg();
     test_pack_bus_clear16();
     test_backends();
+    test_i80_legacy_ring_release();
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }

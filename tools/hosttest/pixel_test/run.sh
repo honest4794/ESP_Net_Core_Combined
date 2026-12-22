@@ -24,6 +24,8 @@ mkdir -p "$OUT"
     "$PXF/nc_pixel_encode.c" \
     "$PXT/nc_pixel_backend_mock.c" \
     "$PXT/nc_pixel_backend_direct.c" \
+    "$PXT/nc_i80_out.c" \
+    tools/hosttest/pixel_test/i80_backend_stub.c \
     tools/hosttest/pixel_test/pixel_test.c
 
 "$OUT/pixel_test"

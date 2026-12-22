@@ -149,16 +149,30 @@ static bool i80_encode(nc_pixel_backend_t *b, uint32_t slot)
         }
         return true;
     }
+    // n_line == 0：legacy 單一 buffer／廣播路徑（例如 Matrix 的 driver.json LED：
+    // lanes=1、px=64）。呢兩條路以前 encode 完冇記低 seq，reclaim 就永遠唔會
+    // release 環格 → paint 填滿 3 格後永久停產（render 重送同一格，0xF06B nodata）。
+    // 所有成功 encode 的格都要好似逐線路徑咁，喺 DMA 完成後由 i80_reclaim 還。
+    bool encoded = false;
     // 單 lane／8-bit：直接用「線材 byte → 波形 LUT」的 memcpy 路徑。
     // 廣播路徑係逐 tick 寫；1 lane 時舊 merge8 一次寫 8 tick 反而快（實測 64 px：
     // pack_bus 840 µs vs 舊路徑 357 µs）。所以 1 lane 保留最直接的那條。
     if (d->lanes == 1 && d->bus_width == 8) {
-        return nc_px_codec_wave_frame(d->codec[0], p, d->px, out, d->units) != 0;
+        encoded = nc_px_codec_wave_frame(d->codec[0], p, d->px, out, d->units) != 0;
+    } else {
+        // Task 6：一次過「展開＋轉置」，直接寫 DMA 槽；唔再經每條 lane 的 packed
+        // 中間緩衝（16×600 舊路徑 16 × 5,400 B ＝ 86.4 KB 寫＋讀，新路徑 0）。
+        // 8-bit／無抖動行廣播快路徑；12-bit dither 行完整 8×8 轉置（host 逐 byte 對拍）。
+        encoded = nc_px_codec_pack_bus(d->codec, p, d->px, out, d->lanes, d->bus_width) != 0;
     }
-    // Task 6：一次過「展開＋轉置」，直接寫 DMA 槽；唔再經每條 lane 的 packed
-    // 中間緩衝（16×600 舊路徑 16 × 5,400 B ＝ 86.4 KB 寫＋讀，新路徑 0）。
-    // 8-bit／無抖動行廣播快路徑；12-bit dither 行完整 8×8 轉置（host 逐 byte 對拍）。
-    return nc_px_codec_pack_bus(d->codec, p, d->px, out, d->lanes, d->bus_width) != 0;
+    if (!encoded) {
+        return false;
+    }
+    d->seq[slot] = d->cur_seq;
+    d->cur_pay = NULL;
+    d->cur_seq = 0;
+    d->cur_off = 0;
+    return true;
 }
 
 static bool i80_submit(nc_pixel_backend_t *b, uint32_t slot, uint32_t seq)

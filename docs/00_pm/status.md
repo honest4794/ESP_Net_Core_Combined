@@ -26814,3 +26814,40 @@ records CRC。原本 §7.781 嘅限制不變。
 - 之後 flash（/data 重新 seed 清走壞 entry）→ `FILE_SCAN 完成：18 個檔，manifest 已寫入`；
   FILE_QUERY manifest exists=1 size=2918；boot 110 s 內冇再見 scan 風暴；
   bounce `bad0 strikes0 us 538`。
+
+### 7.891 2026-12-22（ESP32-S3-Matrix 驗收：legacy LED I80 路徑冇還環 → 3 格後停產；修＋pixel_test 回歸）
+
+- 用家指昨日最後幾個更新（RMT 64px fill、pong16／bounce NCE、清 esp_lcd、NCE 開機
+  寬限、FILE_SCAN 壞目錄 skip）在 **ESP32-S3-Matrix** 上驗證仍未處理好；本節係喺
+  Matrix（64 px／1 lane／GPIO14 I80）上嘅跟進。
+- 板況：呢塊 Matrix 當時係 Arduino（ESP-IDF v4.4.5、舊 4 MB 分割表 app0=0x10000）；
+  先備份原 flash（read 去到 0x60000 失敗，備份未完整），再 full-flash 本 repo
+  bootloader／分割表／app（app=0x20000）；之後走 NC4 OTA。`fw=5e4e4ec9`／
+  `app=289496ef`／`rst=11` → 修後 OTA `fw=5e4e4ec9-dirty`／`app=3f94db13`／
+  `rst=3`（image 929,040 B、sha256 `2001fbce…`；`idf=v6.1.1 (WSL)`）。
+- 上板後先 upload 6 個 Matrix pixel JSON（project 的 `data/pixel` 唔會 boot seed；
+  fresh OTA 後要重上）→ `modes n=3`、`px_assets valid`。
+- **重現**：`0xF079` 見 `be=i80`、`px=64`、`submitted=done 3593`、`fail=0`、
+  `under=0`，但 `0xF071` 見 `puts=3`、`eff.n=5`、`pair.n=3`、`ring_fill=3`，
+  `0xF06B` 一直 `nodata`；render 一直重送第一格，paint／effect 停產。
+- **根因**：`nc_i80_out.c` 的 `i80_encode()` 只有 `n_line > 0`（`LED_WS2812` 逐線）
+  路徑喺 encode 尾記 `d->seq[slot]=d->cur_seq`＋清 `cur_pay/cur_seq/cur_off`。
+  Matrix 用 legacy `"LED"`（`lanes=1`、`n_line=0`），走 1-lane/8-bit 或廣播快路徑，
+  encode 完冇記 seq → `i80_reclaim()` 見 `seq==0` 永遠唔 release，
+  3 格環一滿就停產。
+- **修**：`n_line == 0` 兩條 encode 路徑成功後都同逐線路徑一樣登記 seq／清 cur
+  state；DMA 完成後才 reclaim（維持零拷貝、唔提前還格）。
+- **回歸**：`tools/hosttest/pixel_test` 加 I80 adapter 樁＋
+  `test_i80_legacy_ring_release`（acquire→encode→submit→reclaim 後 ring fill 3→2、
+  再寫第 4 格、下一次 acquire 要拿到 seq=2）。同一個測試用修正前 HEAD 的
+  `nc_i80_out.c` 跑 **430 passed／4 failed**；修後 **434 passed**。全套 `run_all`
+  **46/46**。
+- **修後真機**（同一塊 Matrix）：`0xF071` 兩次 sample：`eff.n 3683→3809`、
+  `pair.n 3680→3804`、`puts 3718→3842`、render `frames/fresh 3715→3840`；
+  i80 `submitted=done 3715→3840`、`fail=0`、`under=0`；`drops=934`、`starved=64`
+  喺開機後靜止。`0xF06B` snapshot seq 3719→3777（rainbow），64 px 全非零、
+  64/64 px 有變；`0xF06D` 切 `white_breath` id=3、再切 `rgb_breath` id=1 都成功，
+  `mode` 跟住變。畫面用 64×4 B slice 證實 I80 真正輸出，唔只 counters。
+- 備註：`0xF061` 係 tests-only，release 唔出現屬預期。Matrix／SuperMini／Zero 仍用
+  legacy `"LED"`；今次修正覆蓋所有 `n_line==0` 的 I80 路徑。本機 WSL 冇
+  `wat2wasm`，未能重建 `.nce` 在 Matrix 上重測 bounce（CP-F 已驗）。
