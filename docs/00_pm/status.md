@@ -27219,3 +27219,46 @@ records CRC。原本 §7.781 嘅限制不變。
 - 下一步：PCA9685 device driver（12-bit／d_stay／0x70）＋ `LED_PCA9685` backend
   直接用 `nc_i2c_drv_write_async()`；backend 要有 double buffer／completion flag。
   I2C LCD 仍未支援。
+
+### 7.902 2026-12-22（統一講清楚：線速／sync 等待／async 等待；100k×4 PCA 唔係 50fps）
+
+- 之前把「線速時間」「sync call 阻塞」「async 後 render_task 等待」同唔同
+  baud／device 數混住講，造成誤解；以下用單一標準：**傳輸期間 render_task
+  可唔可以做其他事？**
+- **名詞**：
+  - **wire time（真實傳輸時間）**：I2C bus 上送 66 bytes 嘅時間（400k＝1.49ms、
+    100k＝5.94ms、1MHz＝0.59ms，理論值；以 66 bytes×9 bits @baud 計）。
+  - **sync 等待**：`nc_i2c_drv_write()` 阻塞 caller task 直至完成。400k 實測
+    整個 `tx_us`（I80 submit＋I2C）＝**1913 µs**；期間 render_task 自己唔做得
+    其他事（其他 task 仍可跑，CPU 唔忙）。
+  - **async 等待**：`nc_i2c_drv_write_async()` 只 copy 66B＋入 queue 即返回。
+    實測 `tx_us`（I80 submit＋async submit）＝**109 µs**（其中 I80 約 60–70 µs；
+    render_task 真正等嘅只係 ~40–50 µs）。真正 1.9ms 傳輸由 `i2c_w` worker
+    喺背景做；render_task **可以即刻做其他嘢**（I80 submit／reclaim／其他 lane）。
+- **實測（1 塊 16ch @400k，QMI8658 66B ACK write；同 PCA 16ch 同線長）**：
+  - wire ≈1.49ms；sync `tx_us` 1913µs；async `tx_us` 109µs；FPS 50.02→50.04；
+    ISR 3 次/frame、avg5.43µs、max15µs（0.08% core）；async callback avg3.1µs。
+  - 即 async 後 render_task 等待約 **0.1ms**，而傳輸時間約 **1.9ms**（約 1/19
+    = 5%；符合「只用傳輸時間十分之一左右」嘅標準）。
+- **邊個配置係幾多（唔好再混）**：
+
+  | 配置 | 每 frame 總線速（理論） | Sync render 等待 | Async render 等待 | 實際／模型 FPS |
+  |---|---:|---:|---:|---:|
+  | 1×PCA @400k | 1.49 ms | 1.9 ms（實測） | **0.1 ms（實測）** | 50（兩者實測） |
+  | 1×PCA @100k | 5.94 ms | ~6.4 ms（模型） | ~0.1 ms | 50（模型） |
+  | 2×PCA @100k | 11.88 ms | ~12.3 ms | ~0.1 ms | 50（模型） |
+  | 4×PCA @400k | 5.94 ms（單塊實測 1.9ms×4≈7.6ms） | ~7.6 ms | ~0.1 ms | 50（模型；未真機） |
+  | **4×PCA @100k** | **23.76 ms** | **>20 ms → 掉 FPS** | **>20 ms → 掉 FPS** | **~42（模型；sync 實測 24ms→41.66）** |
+
+- **更正**：之前講「100k 支援 4 個 PCA」係唔準確——**4 塊 @100k = 23.76ms／
+  frame > 20ms → 最多 ~42fps，唔係 50fps**；「1.9ms 實測」係 **1 塊 @400k**，
+  唔係 100k×4。100k 可以 50fps 嘅係 1 塊（5.94ms）或 2 塊（11.88ms）；4 塊要
+  400k（5.94ms）或以上。
+- **Async 可以／唔可以做到乜**：
+  - ✅ 傳輸期間 render_task 做其他事（I80 submit/reclaim／其他 lane／下個
+    ready）；cpu 空出；task-level overlap。
+  - ❌ 唔會令 wire time 變短、唔會令 100k×4 由 23.76ms 變 <20ms、唔會增加 FPS
+    上限；I2C bus 同一時間仍然係串行；async 唔會令 ISR 次數減少（仍 3 次/
+    frame）。
+  - 結論：用 async 係啱（尤其 I80＋PCA 多 lane）；但如果你嘅要求係 4 塊 @100k
+    都要 50fps，硬件線速做唔到，需要 400k（或減少每 frame bytes／dirty channel）。
