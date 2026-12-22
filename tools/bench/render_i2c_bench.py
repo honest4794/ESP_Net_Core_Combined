@@ -17,6 +17,11 @@
 
 Baseline（2026-12-22 Matrix-LED-Textkit／I80 64px，真機 0xF079）：
   period_us=20000、encode_us=625、I80 submit_us=60、late=0、F082 avg≈19999。
+
+pca_tx_us() 係 **block write**：每塊一次 address + reg 0x06 + 64 data
+（auto-increment、一次過 16 個 channel）；**冇**逐 channel 寫 address/header。
+所以 66 bytes 已經係「唔逐 channel 設定、節省頭時間」嘅計法；初始化
+MODE1／prescale 只寫一次，唔計入每 frame。
 """
 from __future__ import annotations
 
@@ -40,6 +45,7 @@ def pca_tx_us(baud: int, devices: int = 1, channels: int = 16,
     devices>1 = 同一 frame 順序寫多塊 PCA（每塊自己 address+reg+data）。
     broadcast=True = ALLCALL 0x70 一次寫，所有 PCA 同時收同一份 64-byte
     （舊 mpy address:["0xFF"]）；wire time 同 devices 數無關。
+    一般「每塊獨立 address、block write」係 broadcast=False，wire time = 66B×N。
     """
     ch = max(1, min(16, channels))
     bytes_per_dev = 2 + ch * 4            # addr byte + 06 reg + 4 B/ch
@@ -127,15 +133,15 @@ def main() -> int:
         simulate("PCA 1×16ch @ 400 kHz", pca_tx_us(400_000), args.seconds),
         simulate("PCA 1×16ch @ 100 kHz", pca_tx_us(100_000), args.seconds),
         simulate("PCA 1ch @ 400 kHz（6 bytes）", pca_tx_us(400_000, channels=1), args.seconds),
-        simulate("PCA 2 塊 unique @ 100 kHz", pca_tx_us(100_000, devices=2), args.seconds),
-        simulate("PCA 4 塊 unique @ 400 kHz", pca_tx_us(400_000, devices=4), args.seconds),
-        simulate("PCA 4 塊 unique @ 100 kHz", pca_tx_us(100_000, devices=4), args.seconds),
+        simulate("PCA 2 塊 block/獨立 addr @ 100 kHz", pca_tx_us(100_000, devices=2), args.seconds),
+        simulate("PCA 4 塊 block/獨立 addr @ 400 kHz", pca_tx_us(400_000, devices=4), args.seconds),
+        simulate("PCA 4 塊 block/獨立 addr @ 100 kHz", pca_tx_us(100_000, devices=4), args.seconds),
         simulate("PCA 10 塊 ALLCALL @ 100 kHz",
                  pca_tx_us(100_000, devices=10, broadcast=True), args.seconds),
         simulate("PCA 10 塊 ALLCALL @ 400 kHz",
                  pca_tx_us(400_000, devices=10, broadcast=True), args.seconds),
-        simulate("PCA 10 塊 unique @ 400 kHz", pca_tx_us(400_000, devices=10), args.seconds),
-        simulate("PCA 10 塊 unique @ 100 kHz", pca_tx_us(100_000, devices=10), args.seconds),
+        simulate("PCA 10 塊 block/獨立 addr @ 400 kHz", pca_tx_us(400_000, devices=10), args.seconds),
+        simulate("PCA 10 塊 block/獨立 addr @ 100 kHz", pca_tx_us(100_000, devices=10), args.seconds),
     ]
     print(f"render_task 20 ms tick／encode {ENCODE_US} µs／ring {RING_SLOTS}／"
           f"ready queue {READY_Q}；模擬 {args.seconds:g} s\n")
@@ -158,6 +164,8 @@ def main() -> int:
     print("• ALLCALL（0x70）＝一次 66-byte 寫，所有 PCA 收同一份 64-byte；wire time "
           "同 devices 數無關（舊 mpy address:[\"0xFF\"]）。unique＝每塊獨立 address，"
           "每 frame 要逐塊寫，wire time × devices。")
+    print("• 以上全部係 block write（16ch 一次 64B，唔逐 channel 寫 header）；"
+          "per-channel 會係 16×(addr+reg+4B)≈96B，慢約 45%。")
     return 0
 
 

@@ -27293,3 +27293,35 @@ records CRC。原本 §7.781 嘅限制不變。
   10 塊 @100k 實際仍受 bus capacitance／pull-up 影響（舊計法假設理想電線），
   真機要再驗。若你要 10 塊**獨立**內容，@100k 係 16.9fps；@400k 約 19ms
   實測外推好緊，1MHz 或分 bus／只寫改動 channel 先穩。
+
+### 7.904 2026-12-22（用家模式：唔係 ALLCALL；逐塊 block write 已喺 66B 計法內）
+
+- 用家澄清：唔係 ALLCALL 廣播；係**每塊 PCA 一次 block write 16 個 channel**
+  （一次 address+reg 0x06+64 data），唔逐 channel 寫，所以 save 咗每 channel
+  嘅 header。**我哋條式一直就係 block write**：
+  - 每塊每 frame = address(1) + reg 0x06(1) + 64 data = **66 bytes**（header
+    每塊只 2 bytes，唔係每 channel 2 bytes）；
+  - 如果逐 channel 寫：16 × (address+reg+4 data) = 96 bytes＋每次 start/stop，
+    時間多約 45%；舊 mpy `show()` 都係一次寫 64B，所以 old calc 應該同呢個一致。
+- **差異來自 baud，唔係 header**：舊 `mp_Net-Core/ports/S3/ESP32-S3-Control_Panel_F/config.json`
+  嘅 I2C `freq` 係 **400000**。如果舊「PCA×10」係 @**400k**、獨立 address、block：
+  - 每塊 66B → 1.49 ms；10 塊 = **14.85 ms** < 20 ms → **50fps 可行**（模型）；
+    同你以前計法接近。@1MHz 更鬆（10 塊 5.94 ms）。
+  - 若 @**100k**：1 塊 5.94ms；4 塊 23.76ms→42fps；**10 塊 59.4ms→16.85fps**
+    → 50fps 唔可能。之前我用 100k 嗰列去講「4 塊／10 塊」，同你舊 400k 計法
+    對唔上，係我冇先問清 baud，抱歉。
+- **實測 vs 理論**：400k 1 塊實測 sync wall **1.9ms**（QMI8658；包括 I80 submit
+  約 60µs＋IDF sync chunk wakeup；純 wire 理論 1.49ms）。若 10 塊 @400k：
+  理論 14.85ms，但用實測 overhead 外推 10×≈18.5–19ms／20ms → **好緊、冇乜
+  margin**；PCA9685 唔似 QMI 會 clock stretch，實機可能近 1.5–1.6ms/塊，
+  但要真有 10 塊才知。建議 10 塊 @400k 先用 async（render_task 唔使等）＋
+  真機量；或 1MHz／分兩條 I2C bus／只寫有改動 channel。
+- **Async 同 10 塊 @400k**：async 令 render_task 只等 ~0.1ms；但 `i2c_w` worker
+  仍然要 serial 寫 10 塊（15–19ms）→ 接近 20ms 週期，worker 會長期忙；
+  async 唔會令 10 塊變快，只係 render_task 可以喺傳輸期間做其他嘢；要確認
+  worker 能否喺 20ms 內完成（真機 10 塊才知）。10 塊 @100k 用 async 都係
+  16.85fps 上限。
+- `tools/bench/render_i2c_bench.py` 已把 scenario 改名為
+  `block/獨立 addr`，docstring 明寫 66B 係 block write（唔逐 channel）；
+  `PCA 10 塊 block/獨立 addr @400k → 14.85ms、50fps`（模型）；
+  `@100k → 59.4ms、16.85fps`。
