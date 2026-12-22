@@ -27262,3 +27262,34 @@ records CRC。原本 §7.781 嘅限制不變。
     frame）。
   - 結論：用 async 係啱（尤其 I80＋PCA 多 lane）；但如果你嘅要求係 4 塊 @100k
     都要 50fps，硬件線速做唔到，需要 400k（或減少每 frame bytes／dirty channel）。
+
+### 7.903 2026-12-22（更正：ALLCALL 廣播 vs unique address；「PCA×10」計法）
+
+- 用家指出「以前計法可支援 PCA×10」同我講嘅 4×100k 衝突。查舊 mpy：
+  - `mp_Net-Core/slave/driver/pca9685_drv.py`：`address:["0xFF"]` →
+    掃到實體板後**只建一個 0x70 ALLCALL 廣播 controller**；每 frame `show()` 對
+    0x70 寫**一筆** 64 bytes，bus 上**所有 PCA 同時收同一份資料**（舊 CP-F config
+    正是 `address:["0xFF"]`）。`0x40/0x41` 才係單塊 address；多塊獨立要逐塊寫。
+  - 所以舊「10 塊」計法基於 **broadcast**：10 塊唔會令 wire time ×10。
+- **我嘅計算**：每塊每 frame `address(1) + reg 0x06(1) + 16ch×4 bytes(64) = 66 bytes`；
+  每 byte 8 data＋1 ACK＝9 bits；`wire_us = 66×9×N / baud`：
+  - 100k：5.94ms／塊；400k：1.49ms／塊；1MHz：0.59ms／塊。
+  - **ALLCALL（0x70）**：N 塊收同一份 → **N 當 1**：100k 5.94ms、400k 1.49ms，
+    所以 **10 塊 ALLCALL @100k = 50fps 可行**（模型；未真機 10 塊）；@400k 更鬆。
+  - **unique address（每塊獨立）**：N 份 → 4×100k＝23.76ms → ~42fps；
+    10×100k＝59.4ms → ~16.9fps；10×400k＝14.85ms → 50fps 模型（但實測單塊 sync
+    wall 1.9ms → 10×≈19ms，好緊，建議 1MHz／多 bus／只寫 dirty）。
+  - 之前講「4×100k=23.76ms／42fps」係 **unique address**，冇錯；
+    但「100k 支援 4 塊」對 **ALLCALL** 嚟講係錯（ALLCALL 10 塊 @100k 都 5.94ms）。
+    兩者係唔同 address mode，之前冇分開講，係我漏咗。
+- **已更新模型** `tools/bench/render_i2c_bench.py`：加 `broadcast=True`；
+  新 scenario：`PCA 10 塊 ALLCALL @100k → 5.94ms、50.00fps`；
+  `PCA 10 塊 unique @400k → 14.85ms、50fps`；
+  `PCA 10 塊 unique @100k → 59.4ms、16.85fps`；`4 塊 unique @100k → 42.10fps`。
+- **新 PCA driver 要做**：照舊 mpy 支援 `address:["0xFF"]`（scan＋ALLCALL 0x70
+  廣播）／`["0x70"]`／`["0x40"]`；先用實體 address 喚醒每塊（MODE1 0x31→prescale
+  →0xA1，ALLCALL 位）再寫 0x70；UI 可切單塊 address，播放用廣播。
+  ALLCALL 代價：**所有板收到同一份 16ch 資料**（唔係 10 塊獨立 160ch）；
+  10 塊 @100k 實際仍受 bus capacitance／pull-up 影響（舊計法假設理想電線），
+  真機要再驗。若你要 10 塊**獨立**內容，@100k 係 16.9fps；@400k 約 19ms
+  實測外推好緊，1MHz 或分 bus／只寫改動 channel 先穩。

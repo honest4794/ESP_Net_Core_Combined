@@ -33,15 +33,17 @@ BASE_TX_US = 60           # I80：submit 只係起 DMA，唔等線速
 
 
 def pca_tx_us(baud: int, devices: int = 1, channels: int = 16,
-              overhead_us: int = 0) -> int:
+              overhead_us: int = 0, broadcast: bool = False) -> int:
     """PCA9685 一次「register 0x06 起寫 4×channels bytes」嘅 I2C 線速時間。
 
     每個 byte（address/reg/data）連 ACK = 9 bits；start/stop 約 2 bits（忽略）。
     devices>1 = 同一 frame 順序寫多塊 PCA（每塊自己 address+reg+data）。
+    broadcast=True = ALLCALL 0x70 一次寫，所有 PCA 同時收同一份 64-byte
+    （舊 mpy address:["0xFF"]）；wire time 同 devices 數無關。
     """
     ch = max(1, min(16, channels))
     bytes_per_dev = 2 + ch * 4            # addr byte + 06 reg + 4 B/ch
-    bits = bytes_per_dev * 9 * max(1, devices)
+    bits = bytes_per_dev * 9 * (1 if broadcast else max(1, devices))
     return int(round(bits * 1_000_000 / baud)) + overhead_us
 
 
@@ -121,13 +123,19 @@ def main() -> int:
     args = ap.parse_args()
     rows = [
         simulate("baseline I80 64px（submit 60 µs）", BASE_TX_US, args.seconds),
-        simulate("PCA 16ch @ 1 MHz", pca_tx_us(1_000_000), args.seconds),
-        simulate("PCA 16ch @ 400 kHz", pca_tx_us(400_000), args.seconds),
-        simulate("PCA 16ch @ 100 kHz", pca_tx_us(100_000), args.seconds),
+        simulate("PCA 1×16ch @ 1 MHz", pca_tx_us(1_000_000), args.seconds),
+        simulate("PCA 1×16ch @ 400 kHz", pca_tx_us(400_000), args.seconds),
+        simulate("PCA 1×16ch @ 100 kHz", pca_tx_us(100_000), args.seconds),
         simulate("PCA 1ch @ 400 kHz（6 bytes）", pca_tx_us(400_000, channels=1), args.seconds),
-        simulate("PCA 2 塊 @ 100 kHz", pca_tx_us(100_000, devices=2), args.seconds),
-        simulate("PCA 4 塊 @ 400 kHz", pca_tx_us(400_000, devices=4), args.seconds),
-        simulate("PCA 4 塊 @ 100 kHz", pca_tx_us(100_000, devices=4), args.seconds),
+        simulate("PCA 2 塊 unique @ 100 kHz", pca_tx_us(100_000, devices=2), args.seconds),
+        simulate("PCA 4 塊 unique @ 400 kHz", pca_tx_us(400_000, devices=4), args.seconds),
+        simulate("PCA 4 塊 unique @ 100 kHz", pca_tx_us(100_000, devices=4), args.seconds),
+        simulate("PCA 10 塊 ALLCALL @ 100 kHz",
+                 pca_tx_us(100_000, devices=10, broadcast=True), args.seconds),
+        simulate("PCA 10 塊 ALLCALL @ 400 kHz",
+                 pca_tx_us(400_000, devices=10, broadcast=True), args.seconds),
+        simulate("PCA 10 塊 unique @ 400 kHz", pca_tx_us(400_000, devices=10), args.seconds),
+        simulate("PCA 10 塊 unique @ 100 kHz", pca_tx_us(100_000, devices=10), args.seconds),
     ]
     print(f"render_task 20 ms tick／encode {ENCODE_US} µs／ring {RING_SLOTS}／"
           f"ready queue {READY_Q}；模擬 {args.seconds:g} s\n")
@@ -147,6 +155,9 @@ def main() -> int:
           "真正 FPS 要睇 render.frames／submitted 增量。")
     print("• 結論（1 塊 16ch @400k）：tx≈1.49 ms，遠低於 20 ms；50 fps 不變，"
           "render task 只 blocked 約 7.4% 時間，其餘時間 CPU／task 可做其他工作。")
+    print("• ALLCALL（0x70）＝一次 66-byte 寫，所有 PCA 收同一份 64-byte；wire time "
+          "同 devices 數無關（舊 mpy address:[\"0xFF\"]）。unique＝每塊獨立 address，"
+          "每 frame 要逐塊寫，wire time × devices。")
     return 0
 
 
