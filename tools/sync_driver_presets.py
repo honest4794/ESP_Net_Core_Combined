@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 import tempfile
@@ -63,9 +62,11 @@ def main() -> int:
                 unlike += 1
                 print(f"✘ {chip}/{board}: 冇 preset_driver.json")
                 continue
-            want = json.loads(src.read_text(encoding="utf-8"))
+            # 逐 bytes 比：唔止語義相同，canonical 排版同 LF 都要一致（否則
+            # WebMaster 開 device driver.json 又要撳一次「格式化」）。
+            want = src.read_bytes()
             dst = proj / "data" / "config" / "driver.json"
-            have = json.loads(dst.read_text(encoding="utf-8")) if dst.is_file() else None
+            have = dst.read_bytes() if dst.is_file() else None
             if have == want:
                 print(f"  = {proj.relative_to(ROOT)}/data/config/driver.json（已同步）")
                 continue
@@ -74,9 +75,9 @@ def main() -> int:
                 print(f"  ≠ {proj.relative_to(ROOT)}/data/config/driver.json 需要同步")
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(json.dumps(want, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            dst.write_bytes(want)
             changed += 1
-            print(f"  ✔ {dst.relative_to(ROOT)}（{len(json.dumps(want))} 字元）")
+            print(f"  ✔ {dst.relative_to(ROOT)}（{len(want.decode('utf-8'))} 字元）")
 
     if args.check:
         print(f"\n--check：{unlike} 個需要同步")

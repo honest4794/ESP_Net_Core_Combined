@@ -21,6 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 PORTS = ROOT / "ports"
 PY = sys.executable
+sys.path.insert(0, str(ROOT / "tools"))
+import json_fmt  # noqa: E402
 
 fails: list[str] = []
 
@@ -76,6 +78,16 @@ def _workdir():
 def main() -> int:
     with _workdir() as tmp:
 
+        # ── 0a. canonical JSON gate：所有 ports JSON 都係 WebMaster formatter 輸出 ──
+        print("canonical JSON：ports/**/*.json 全部要係 WebMaster 標準格式")
+        noncanon = []
+        for p in sorted(PORTS.rglob("*.json")):
+            text = p.read_text(encoding="utf-8")
+            if json_fmt.format_text(str(p), text)["changed"]:
+                noncanon.append(str(p.relative_to(ROOT)))
+        ok("ports/**/*.json 0 個要格式化", not noncanon,
+           f"{len(noncanon)} 個：{noncanon[:5]}")
+
         # ── 0. repo-wide policy：legacy LED 只准 mock／spi；I80／RMT WS2812 一律
         #     用 LED_WS2812 series ──
         print("policy：所有 I80／RMT WS2812 設定要用 LED_WS2812（legacy LED 只限 mock／spi）")
@@ -93,6 +105,11 @@ def main() -> int:
         print("ncportgen：Matrix 的 I80 ＋ LED 段")
         p = gen("S3/ESP32-S3-Matrix", tmp / "matrix")
         ok("Matrix 生成成功", p.returncode == 0, p.stderr.strip())
+        for name in ("preset_hardware.json", "preset_driver.json",
+                     "preset_activation.json", "nc_port_summary.json"):
+            txt = (tmp / "matrix" / name).read_text(encoding="utf-8")
+            ok(f"ncportgen {name} 係 canonical（0 個要格式化）",
+               json_fmt.format_text("/x.json", txt)["changed"] is False)
         c = (tmp / "matrix" / "nc_port.c").read_text(encoding="utf-8")
         ok("硬件層有 n_i80 = 1", ".n_i80 = 1" in c)
         # 2026-11-26 稀疏 schema：Matrix 只登記 GPIO14；未用槽 = -1，n_used 記錄真腳數

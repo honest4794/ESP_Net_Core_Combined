@@ -1036,6 +1036,36 @@ def _cache_verify_summary(checks: list[dict[str, Any]], issues: list[dict[str, A
     }
 
 
+def _format_upload_body(path: str, body: bytes) -> tuple[bytes, dict[str, Any] | None]:
+    """PUT /api/file 前嘅 canonical JSON 自動格式化（同 /api/format 同一份 formatting.py）。"""
+    if not formatting.supports(path) or not body.strip():
+        return body, None
+    try:
+        text = body.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise HTTPException(status_code=400, detail={
+            "kind": "bad_json", "msg": f"JSON 唔係合法 UTF-8：{e}"})
+    conf, _used = settings.load(quiet=True)
+    fmt = conf.get("format") or {}
+    try:
+        res = formatting.format_text(
+            path, text, indent=2,
+            sort_keys=bool(fmt.get("sort_keys", False)),
+            inline_max=int(fmt.get("inline_max", formatting.INLINE_MAX)),
+            min_depth=int(fmt.get("min_depth", formatting.INLINE_MIN_DEPTH)))
+    except formatting.FormatError as e:
+        if len(body) > formatting.MAX_INPUT:
+            # 大型 JSON 唔喺 save path 食 CPU；原樣寫入，metadata 講明 skip。
+            return body, {"changed": False, "skipped": "too_large",
+                          "bytes_in": len(body), "bytes_out": len(body)}
+        raise HTTPException(status_code=400, detail={
+            "kind": "bad_json", "msg": str(e), "line": e.line, "col": e.col})
+    return res["text"].encode("utf-8"), {
+        "changed": res["changed"], "bytes_in": res["bytes_in"],
+        "bytes_out": res["bytes_out"],
+    }
+
+
 def create_app(sim_root: str | Path | None = None,
                autoconnect: str | None = None) -> FastAPI:
     app = FastAPI(title="ESP WebMaster", version="1.0.0")
@@ -1595,6 +1625,7 @@ def create_app(sim_root: str | Path | None = None,
     def api_file_put(path: str = Query(...), body: bytes = Body(b""),
                      x_actor: str = Header("")):
         link = state.require()
+        body, fmt_meta = _format_upload_body(path, body)
         total = len(body)
 
         def progress(done: int, all_: int):
@@ -1621,11 +1652,14 @@ def create_app(sim_root: str | Path | None = None,
         state.broadcast({"type": "file_changed", "path": q["path"],
                          "actor": x_actor or "api", "size": q["size"],
                          "deleted": False})
-        return {
+        out = {
             "ok": True, "path": q["path"], "size": q["size"],
             "sha256": q["sha256"].hex(), "pending": q["pending"], "free": q["free"],
             "auto_confirmed": auto_confirmed,
         }
+        if fmt_meta is not None:
+            out["format"] = fmt_meta
+        return out
 
     @app.post("/api/file/delete")
     def api_file_delete(body: dict = Body(...), x_actor: str = Header("")):
@@ -2158,9 +2192,7 @@ def create_app(sim_root: str | Path | None = None,
         except settings.SettingsError as e:
             raise HTTPException(status_code=400, detail=str(e))
         try:
-            import json as _json
-            local.write_text(_json.dumps(cur, ensure_ascii=False, indent=2) + "\n",
-                             encoding="utf-8")
+            formatting.write_json(local, cur)
         except OSError as e:
             raise HTTPException(status_code=500, detail=f"寫唔到 {local.name}：{e}")
         state.activity(x_actor or "ui", "env/config", **{k: v for k, v in incoming.items()})
@@ -2646,7 +2678,7 @@ def create_app(sim_root: str | Path | None = None,
             "summary": summary,
             "steps": steps,
         }
-        jpath.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        formatting.write_json(jpath, payload)
 
         label = {"ok": "✅ 正常", "bad": "❌ 異常", "unsure": "⚠️ 唔確定", "": "⬜ 未做"}
         md = [f"# 測試交接：{plan.get('title') or plan.get('id') or '(無題)'}", ""]
@@ -2832,8 +2864,7 @@ def create_app(sim_root: str | Path | None = None,
         doc = {"version": 1, "name": name, "saved_at": int(time.time()),
                "design": design}
         path = LVGL_VARIANTS_DIR / (safe + ".json")
-        path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8")
+        formatting.write_json(path, doc)
         return {"ok": True, "file": path.name, "path": str(path.relative_to(REPO_ROOT))}
 
     @app.get("/api/lvgl/designs/{file}")
@@ -2964,8 +2995,7 @@ def create_app(sim_root: str | Path | None = None,
         return doc
 
     def _proj_write(d: Path, doc: dict) -> None:
-        (d / "project.json").write_text(
-            json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        formatting.write_json(d / "project.json", doc)
 
     def _fw_write_page(slug: str, page: str, doc: Any) -> dict:
         if not FW_PAGE_RE.match(str(page or "")):
@@ -2974,8 +3004,7 @@ def create_app(sim_root: str | Path | None = None,
         d = _target_dir(slug)
         _target_meta(d)                        # 項目要存在（project.json 有檔）
         (d / "fw").mkdir(parents=True, exist_ok=True)
-        (d / "fw" / f"{page}.json").write_text(
-            json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        formatting.write_json(d / "fw" / f"{page}.json", doc)
         return {"id": page, "file": f"{page}.json"}
 
     def _target_read(slug: str) -> dict:
@@ -3078,8 +3107,7 @@ def create_app(sim_root: str | Path | None = None,
             "pages": [{"id": p["id"], "title": p["title"], "role": p["role"],
                        "file": f'pages/{p["id"]}.html'} for p in norm],
         })
-        (d / "project.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        formatting.write_json(d / "project.json", meta)
         return _target_read(d.name)
 
     @app.get("/api/lvgl/targets")

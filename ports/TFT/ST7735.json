@@ -2,9 +2,7 @@
   "version": 2,
   "desc": "240x240 ST7735 SPI 1-line+DC; legacy TFT.py (not on board)",
   "transport": {
-    "kind": "spi",
-    "lanes": 1,
-    "dc": true
+    "kind": "spi","lanes": 1,"dc": true
   },
   "panel": {
     "width": 240,
@@ -19,17 +17,10 @@
     "backlight_active": 1
   },
   "madctl": {
-    "rot": [
-      "0x00",
-      "0x60",
-      "0xC0",
-      "0xA0"
-    ],
-    "bgr_bit": "0x08"
+    "rot": ["0x00","0x60","0xC0","0xA0"],"bgr_bit": "0x08"
   },
   "colmod": {
-    "RGB565": "0x05",
-    "RGB888": "0x06"
+    "RGB565": "0x05","RGB888": "0x06"
   },
   "regs": {
     "swreset": "0x01",
@@ -48,106 +39,49 @@
   "init_delay_ms": 10,
   "init": [
     {
-      "op": "cmd",
-      "cmd": "swreset"
+      "op": "cmd","cmd": "swreset"
     },
     {
-      "op": "cmd",
-      "cmd": "slpout"
+      "op": "cmd","cmd": "slpout"
     },
     {
-      "op": "cmd",
-      "cmd": "0xB1",
-      "data": [
-        "0x01",
-        "0x2C",
-        "0x2D"
-      ]
+      "op": "cmd","cmd": "0xB1","data": ["0x01","0x2C","0x2D"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xB2",
-      "data": [
-        "0x01",
-        "0x2C",
-        "0x2D"
-      ]
+      "op": "cmd","cmd": "0xB2","data": ["0x01","0x2C","0x2D"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xB3",
-      "data": [
-        "0x01",
-        "0x2C",
-        "0x2D",
-        "0x01",
-        "0x2C",
-        "0x2D"
-      ]
+      "op": "cmd","cmd": "0xB3","data": ["0x01","0x2C","0x2D","0x01","0x2C","0x2D"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xB4",
-      "data": [
-        "0x07"
-      ]
+      "op": "cmd","cmd": "0xB4","data": ["0x07"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xC0",
-      "data": [
-        "0xA2",
-        "0x02",
-        "0x84"
-      ]
+      "op": "cmd","cmd": "0xC0","data": ["0xA2","0x02","0x84"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xC1",
-      "data": [
-        "0xC5"
-      ]
+      "op": "cmd","cmd": "0xC1","data": ["0xC5"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xC2",
-      "data": [
-        "0x0A",
-        "0x00"
-      ]
+      "op": "cmd","cmd": "0xC2","data": ["0x0A","0x00"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xC3",
-      "data": [
-        "0x8A",
-        "0x2A"
-      ]
+      "op": "cmd","cmd": "0xC3","data": ["0x8A","0x2A"]
     },
     {
-      "op": "cmd",
-      "cmd": "0xC4",
-      "data": [
-        "0x8A",
-        "0xEE"
-      ]
+      "op": "cmd","cmd": "0xC4","data": ["0x8A","0xEE"]
     },
     {
-      "op": "cmd",
-      "cmd": "madctl",
-      "mode": "madctl"
+      "op": "cmd","cmd": "madctl","mode": "madctl"
     },
     {
-      "op": "cmd",
-      "cmd": "colmod",
-      "mode": "colmod"
+      "op": "cmd","cmd": "colmod","mode": "colmod"
     },
     {
       "op": "inv"
     },
     {
-      "op": "cmd",
-      "cmd": "dispon"
+      "op": "cmd","cmd": "dispon"
     }
   ],
   "display": {

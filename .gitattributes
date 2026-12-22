@@ -24,6 +24,10 @@
 # JSON 格式化預設輸出 LF。鎖 LF 先唔會因為 Windows autocrlf 令裝置第一次
 # 開 IDE 就要再撳「格式化」。
 ports/project/*/*/data/**/*.json text eol=lf
+# 所有 ports JSON（hardware board／wiring／driver、project metadata、_chips、TFT）都係
+# canonical formatter 輸出（LF）；唔鎖就會喺 Windows checkout 變 CRLF，WebMaster
+# 一開又見到「要格式化」。
+ports/**/*.json text eol=lf
 # 系統預設 ui.json 由 main/CMakeLists 原樣嵌進 firmware、seed 到 /data/ui/ui.json；
 # 同樣鎖 LF，令裝置第一個 `/ui/ui.json` 就同 WebMaster 格式化輸出逐字節一致。
 firmware/components/ui/lvgl/ui.json text eol=lf

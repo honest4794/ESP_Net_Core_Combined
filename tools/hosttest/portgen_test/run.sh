@@ -55,6 +55,9 @@ PY
 echo "  LED 段（driver.json → nc_led_cfg_t）＋分層守門"
 "$PYTHON" "$ROOT/tools/hosttest/portgen_test/test_led_schema.py"
 
+echo "  project driver.json 鏡像：canonical＋同步（逐 bytes）"
+"$PYTHON" "$ROOT/tools/sync_driver_presets.py" S3 --check
+
 if command -v cc >/dev/null 2>&1; then
     echo "  generated C 編譯（-Werror，不 link IDF）"
     CJSON="$ROOT/firmware/managed_components/espressif__cjson/cJSON"

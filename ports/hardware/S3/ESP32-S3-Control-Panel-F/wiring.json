@@ -17,44 +17,20 @@
     "phy_type": "IP101",
     "phy_addr": 1,
     "GPIO": {
-      "mdc": -1,
-      "mdio": -1,
-      "ref_clk": -1,
-      "spi": -1,
-      "cs": -1,
-      "rst": -1,
-      "int": -1
+      "mdc": -1,"mdio": -1,"ref_clk": -1,"spi": -1,"cs": -1,"rst": -1,"int": -1
     }
   },
   "PIN": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SPI": {
     "enable": 1,
     "list": [
       {
-        "baudrate": 80000000,
-        "phase": 0,
-        "polarity": 0,
-        "GPIO": {
-          "sck": 21,
-          "miso": -1,
-          "data": [
-            14
-          ]
-        },
-        "host": -1
+        "baudrate": 80000000,"phase": 0,"polarity": 0,"GPIO": {"sck": 21,"miso": -1,"data": [14]},"host": -1
       },
       {
-        "baudrate": 40000000,
-        "phase": 0,
-        "polarity": 0,
-        "GPIO": {
-          "sck": 8,
-          "mosi": 9,
-          "miso": -1
-        }
+        "baudrate": 40000000,"phase": 0,"polarity": 0,"GPIO": {"sck": 8,"mosi": 9,"miso": -1}
       }
     ]
   },
@@ -62,11 +38,7 @@
     "enable": 1,
     "list": [
       {
-        "freq": 400000,
-        "GPIO": {
-          "scl": 18,
-          "sda": 17
-        }
+        "freq": 400000,"GPIO": {"scl": 18,"sda": 17}
       }
     ]
   },
@@ -74,10 +46,7 @@
     "enable": 0,
     "list": [
       {
-        "data": [],
-        "wr": -1,
-        "cs": -1,
-        "freq": 80000000
+        "data": [],"wr": -1,"cs": -1,"freq": 80000000
       }
     ]
   },
@@ -85,15 +54,7 @@
     "enable": 0,
     "list": [
       {
-        "baudrate": 115200,
-        "rxbuf": 16384,
-        "txbuf": 16384,
-        "en_settle_ms": 1,
-        "GPIO": {
-          "tx": -1,
-          "rx": -1,
-          "en": -1
-        }
+        "baudrate": 115200,"rxbuf": 16384,"txbuf": 16384,"en_settle_ms": 1,"GPIO": {"tx": -1,"rx": -1,"en": -1}
       }
     ]
   },
@@ -101,18 +62,7 @@
     "enable": 0,
     "list": [
       {
-        "GPIO": {
-          "sck": null,
-          "ws": null,
-          "sd": null
-        },
-        "config": {
-          "mode": "tx",
-          "bits": 16,
-          "format": "stereo",
-          "rate": 44100,
-          "ibuf": 40000
-        }
+        "GPIO": {"sck": null,"ws": null,"sd": null},"config": {"mode": "tx","bits": 16,"format": "stereo","rate": 44100,"ibuf": 40000}
       }
     ]
   },
@@ -128,18 +78,7 @@
     "enable": 1,
     "list": [
       {
-        "freq": 40000000,
-        "width": 4,
-        "GPIO": {
-          "sck": 7,
-          "cmd": 6,
-          "data": [
-            15,
-            16,
-            4,
-            5
-          ]
-        }
+        "freq": 40000000,"width": 4,"GPIO": {"sck": 7,"cmd": 6,"data": [15,16,4,5]}
       }
     ]
   },
@@ -148,38 +87,22 @@
     "_comment": "A/B 正交＋confirm/back。PCNT 硬件解碼（2026-12-14）：phases=4（每個正交 edge 都計，同舊軟件 4-state 表 1:1）＋steps=4（一格 4 edge＝1 步）；filter_ns=1000（硬件 glitch 濾波，0＝關）。",
     "list": [
       {
-        "GPIO": {
-          "a": 41,
-          "b": 42,
-          "confirm": 9,
-          "back": 8
-        },
-        "invert": false,
-        "steps": 4,
-        "phases": 4,
-        "filter_ns": 1000
+        "GPIO": {"a": 41,"b": 42,"confirm": 9,"back": 8},"invert": false,"steps": 4,"phases": 4,"filter_ns": 1000
       }
     ]
   },
   "XL9555": {
     "enable": 0,
     "bus": {
-      "type": "i2c",
-      "index": -1
+      "type": "i2c","index": -1
     },
     "addr": "0x20",
     "list": [
       {
-        "IO": 0,
-        "label": "LCD_RST",
-        "mode": "OUT",
-        "initial": 1
+        "IO": 0,"label": "LCD_RST","mode": "OUT","initial": 1
       },
       {
-        "IO": 1,
-        "label": "BL_CTR",
-        "mode": "OUT",
-        "initial": 0
+        "IO": 1,"label": "BL_CTR","mode": "OUT","initial": 0
       }
     ]
   },
@@ -188,12 +111,7 @@
     "enable": 1,
     "list": [
       {
-        "phy": "usj-fs",
-        "enable": 1,
-        "GPIO": {
-          "dm": 19,
-          "dp": 20
-        }
+        "phy": "usj-fs","enable": 1,"GPIO": {"dm": 19,"dp": 20}
       }
     ]
   },
@@ -201,22 +119,17 @@
     "_comment": "ST7789 SPI 面板：bus 引用 SPI.list[0]；四支控制腳。driver.json 的 TFT 段只放 profile／尺寸，唔准寫腳位。",
     "enable": 1,
     "bus": {
-      "type": "spi",
-      "index": 0
+      "type": "spi","index": 0
     },
     "GPIO": {
-      "cs": 11,
-      "dc": 12,
-      "rst": 13,
-      "bl": 10
+      "cs": 11,"dc": 12,"rst": 13,"bl": 10
     }
   },
   "RMT": {
     "enable": 1,
     "list": [
       {
-        "gpio": 3,
-        "mode": "tx"
+        "gpio": 3,"mode": "tx"
       }
     ]
   }

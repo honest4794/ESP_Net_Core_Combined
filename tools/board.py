@@ -30,11 +30,18 @@ from __future__ import annotations
 
 import argparse
 import json
+
+import json_fmt
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _write_json(path: Path, value) -> None:
+    """WebMaster formatter 的 canonical JSON（LF）；新板／新 project 一產生就唔使格式化。"""
+    path.write_bytes(json_fmt.dumps(value).encode("utf-8"))
 PORTS = ROOT / "ports"
 HW = PORTS / "hardware"
 PJ = PORTS / "project"
@@ -1672,15 +1679,15 @@ def cmd_new(args) -> int:
             pj["aliases"] = list(args.alias)
         cfg_dir = d / "data" / "config"
         cfg_dir.mkdir(parents=True)
-        (d / "project.json").write_text(json.dumps(pj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        (cfg_dir / "system.json").write_text(json.dumps({
+        _write_json(d / "project.json", pj)
+        (cfg_dir / "system.json").write_bytes(json_fmt.dumps({
             "version": 1, "_comment": "System 層：身份、NC4 通道與解碼路線。",
             "frame_interval_ms": 20, "num_pixels": 0,
-        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        (cfg_dir / "network.json").write_text(json.dumps({
+        }).encode("utf-8"))
+        (cfg_dir / "network.json").write_bytes(json_fmt.dumps({
             "version": 1, "_comment": "Network 層：只放 IP / WiFi。",
             "wifi": {"enable": 0, "ssid": "", "ssid_pw": ""},
-        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        }).encode("utf-8"))
         print(f"建立 {rel(d)}")
         return 0
 
@@ -1738,7 +1745,7 @@ def cmd_new(args) -> int:
     if args.alias:
         board["aliases"] = list(args.alias)
     d.mkdir(parents=True)
-    (d / "board.json").write_text(json.dumps(board, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_json(d / "board.json", board)
     (d / "sdkconfig.defaults").write_text(
         f"# {args.board} — 硬體事實（改這裡要重新 build）\n"
         f"# 由 tools/board.py new 產生；tools/board.py check 會驗證與 board.json 一致\n\n"
@@ -1753,7 +1760,7 @@ def cmd_new(args) -> int:
         + f"\n# ── console ──\nCONFIG_{CONSOLE_SYM[args.console.lower()]}=y\n",
         encoding="utf-8",
     )
-    (d / "wiring.json").write_text(json.dumps({
+    (d / "wiring.json").write_bytes(json_fmt.dumps({
         "version": 1, "_comment": "板級 pins／buses（F.wiring）。這是產生 firmware 預設的唯一來源。",
         "ETH": {"enable": 0 if not args.eth or args.eth == "none" else 1,
                 "mdc": -1, "mdio": -1, "ref_clk": -1, "phy_type": "IP101", "phy_addr": 1},
@@ -1767,7 +1774,7 @@ def cmd_new(args) -> int:
         "SDIO": {"enable": 0, "list": []},
         "ENC": {"enable": 0, "list": []},
         "XL9555": {"enable": 0, "bus": {"type": "i2c", "index": -1}, "addr": "0x20", "list": []},
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    }).encode("utf-8"))
     (d / "README.md").write_text(
         f"# {args.board}\n\n"
         + (f"> 品牌：{args.brand}｜型號：{args.model or '—'}｜板本：{args.rev or '—'}\n\n"
@@ -1790,16 +1797,15 @@ def cmd_new(args) -> int:
           "seed": ["system", "network"]}
     if args.alias:
         pj["aliases"] = list(args.alias)
-    (pdir / "project.json").write_text(json.dumps(pj, ensure_ascii=False, indent=2) + "\n",
-                                       encoding="utf-8")
-    (pdir / "data" / "config" / "system.json").write_text(json.dumps({
+    _write_json(pdir / "project.json", pj)
+    (pdir / "data" / "config" / "system.json").write_bytes(json_fmt.dumps({
         "version": 1, "_comment": "System 層：身份、NC4 通道與解碼路線。",
         "frame_interval_ms": 20, "num_pixels": 0,
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (pdir / "data" / "config" / "network.json").write_text(json.dumps({
+    }).encode("utf-8"))
+    (pdir / "data" / "config" / "network.json").write_bytes(json_fmt.dumps({
         "version": 1, "_comment": "Network 層：只放 IP / WiFi。",
         "wifi": {"enable": 0, "ssid": "", "ssid_pw": ""},
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    }).encode("utf-8"))
 
     sync_board(d)
     print(f"建立 {rel(d)} 與 {rel(pdir)}")

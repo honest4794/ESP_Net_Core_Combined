@@ -2,13 +2,7 @@
   "version": 2,
   "desc": "240x536 RM67162 QSPI 4-line; legacy TFT.py port (not on board)",
   "transport": {
-    "kind": "spi",
-    "lanes": 4,
-    "dc": false,
-    "qspi": {
-      "cmd_opcode": "0x02",
-      "write_opcode": "0x32"
-    }
+    "kind": "spi","lanes": 4,"dc": false,"qspi": {"cmd_opcode": "0x02","write_opcode": "0x32"}
   },
   "panel": {
     "width": 240,
@@ -23,23 +17,13 @@
     "backlight_active": 1
   },
   "reset": {
-    "high_ms": 10,
-    "low_ms": 300,
-    "post_ms": 200,
-    "wait_ms": 200
+    "high_ms": 10,"low_ms": 300,"post_ms": 200,"wait_ms": 200
   },
   "madctl": {
-    "rot": [
-      "0x00",
-      "0x60",
-      "0xC0",
-      "0xA0"
-    ],
-    "bgr_bit": "0x08"
+    "rot": ["0x00","0x60","0xC0","0xA0"],"bgr_bit": "0x08"
   },
   "colmod": {
-    "RGB565": "0x55",
-    "RGB888": "0x55"
+    "RGB565": "0x55","RGB888": "0x55"
   },
   "regs": {
     "slpout": "0x11",
@@ -58,38 +42,22 @@
   "init_repeat": 3,
   "init": [
     {
-      "op": "cmd",
-      "cmd": "slpout",
-      "delay_ms": 120
+      "op": "cmd","cmd": "slpout","delay_ms": 120
     },
     {
-      "op": "cmd",
-      "cmd": "madctl",
-      "mode": "madctl"
+      "op": "cmd","cmd": "madctl","mode": "madctl"
     },
     {
-      "op": "cmd",
-      "cmd": "colmod",
-      "mode": "colmod"
+      "op": "cmd","cmd": "colmod","mode": "colmod"
     },
     {
-      "op": "cmd",
-      "cmd": "brightness",
-      "data": [
-        "0x00"
-      ]
+      "op": "cmd","cmd": "brightness","data": ["0x00"]
     },
     {
-      "op": "cmd",
-      "cmd": "dispon",
-      "delay_ms": 20
+      "op": "cmd","cmd": "dispon","delay_ms": 20
     },
     {
-      "op": "cmd",
-      "cmd": "brightness",
-      "data": [
-        "0xD0"
-      ]
+      "op": "cmd","cmd": "brightness","data": ["0xD0"]
     }
   ],
   "display": {

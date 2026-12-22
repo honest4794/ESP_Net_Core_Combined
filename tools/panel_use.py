@@ -54,6 +54,8 @@ from __future__ import annotations
 
 import argparse
 import json
+
+import json_fmt
 import os
 import shutil
 import subprocess
@@ -545,8 +547,7 @@ def do_real(args: argparse.Namespace, src_path: Path, canonical: str,
             if k in tft and tft[k] != v:
                 print(f"    {k}: {tft[k]!r} → {v!r}")
         try:
-            driver_new.write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n",
-                                  encoding="utf-8")
+            driver_new.write_bytes(json_fmt.dumps(merged).encode("utf-8"))
         except OSError as e:
             raise Fail(f"寫唔到臨時檔：{e}", EXIT_FAIL)
 

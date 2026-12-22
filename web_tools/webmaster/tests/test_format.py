@@ -214,3 +214,69 @@ def test_format_api_requires_text(workdir):
     app = create_app(sim_root=workdir / "fs3")
     with TestClient(app) as c:
         assert c.post("/api/format", json={"path": "/config/x.json"}).status_code == 400
+
+
+# ── /api/file PUT：JSON 自動格式化（唔使再手動撳「格式化」）─────────────
+
+def test_put_json_auto_formats(workdir):
+    app = create_app(sim_root=workdir / "fs_auto")
+    with TestClient(app) as c:
+        assert c.post("/api/connect", json={"sim": True}).status_code == 200
+        canonical = b'{\n  "a": 1\n}\n'
+        r = c.put("/api/file?path=/config/auto.json", content=b'{"a":1}')
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["size"] == len(canonical)
+        assert body["format"]["changed"] is True
+        assert body["format"]["bytes_in"] == 7
+        assert body["format"]["bytes_out"] == len(canonical)
+        assert c.get("/api/file?path=/config/auto.json").content == canonical
+
+        # 第二次已經 canonical：changed=False，byte-for-byte 不變
+        r2 = c.put("/api/file?path=/config/auto.json", content=canonical)
+        assert r2.status_code == 200, r2.text
+        assert r2.json()["format"]["changed"] is False
+        assert c.get("/api/file?path=/config/auto.json").content == canonical
+
+
+def test_put_non_json_is_untouched(workdir):
+    app = create_app(sim_root=workdir / "fs_auto_raw")
+    with TestClient(app) as c:
+        assert c.post("/api/connect", json={"sim": True}).status_code == 200
+        raw = b' {"a":1} \n'
+        r = c.put("/api/file?path=/config/raw.txt", content=raw)
+        assert r.status_code == 200, r.text
+        assert r.json()["size"] == len(raw)
+        assert "format" not in r.json()
+        assert c.get("/api/file?path=/config/raw.txt").content == raw
+
+
+def test_put_bad_json_is_rejected_without_writing(workdir):
+    app = create_app(sim_root=workdir / "fs_auto_bad")
+    with TestClient(app) as c:
+        assert c.post("/api/connect", json={"sim": True}).status_code == 200
+        r = c.put("/api/file?path=/config/bad.json", content=b'{\n  "a": }\n')
+        assert r.status_code == 400, r.text
+        det = r.json()["detail"]
+        assert det["kind"] == "bad_json"
+        assert det["line"] == 2
+        assert det["col"] >= 1
+        assert c.get("/api/file?path=/config/bad.json").status_code == 404
+
+
+def test_put_empty_json_is_allowed_for_new_file(workdir):
+    app = create_app(sim_root=workdir / "fs_auto_empty")
+    with TestClient(app) as c:
+        assert c.post("/api/connect", json={"sim": True}).status_code == 200
+        r = c.put("/api/file?path=/config/new.json", content=b"")
+        assert r.status_code == 200, r.text
+        assert r.json()["size"] == 0
+        assert c.get("/api/file?path=/config/new.json").content == b""
+
+
+def test_write_json_writes_canonical_lf(workdir):
+    p = workdir / "written.json"
+    n = formatting.write_json(p, {"b": 2, "a": 1})
+    assert p.read_bytes() == b'{\n  "b": 2,"a": 1\n}\n'
+    assert n == len(p.read_bytes())
+    assert b"\r" not in p.read_bytes()

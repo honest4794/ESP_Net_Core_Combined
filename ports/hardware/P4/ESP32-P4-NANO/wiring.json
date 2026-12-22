@@ -21,86 +21,48 @@
     "phy_type": "IP101",
     "phy_addr": 1,
     "GPIO": {
-      "mdc": 31,
-      "mdio": 52,
-      "ref_clk": 50,
-      "spi": -1,
-      "cs": -1,
-      "rst": 51,
-      "int": -1
+      "mdc": 31,"mdio": 52,"ref_clk": 50,"spi": -1,"cs": -1,"rst": 51,"int": -1
     }
   },
   "PIN": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SPI": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "I2C": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "I80": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "UART": {
     "enable": 0,
     "list": [
       {
-        "baudrate": 115200,
-        "rxbuf": 16384,
-        "txbuf": 16384,
-        "en_settle_ms": 1,
-        "GPIO": {
-          "tx": 37,
-          "rx": 38,
-          "en": -1
-        }
+        "baudrate": 115200,"rxbuf": 16384,"txbuf": 16384,"en_settle_ms": 1,"GPIO": {"tx": 37,"rx": 38,"en": -1}
       }
     ]
   },
   "I2S": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "PWM": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SDIO": {
     "enable": 0,
     "list": [
       {
-        "freq": 40000000,
-        "width": 4,
-        "GPIO": {
-          "sck": 43,
-          "cmd": 44,
-          "data": [
-            39,
-            40,
-            41,
-            42
-          ]
-        }
+        "freq": 40000000,"width": 4,"GPIO": {"sck": 43,"cmd": 44,"data": [39,40,41,42]}
       }
     ]
   },
   "ENC": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "XL9555": {
-    "enable": 0,
-    "bus": {
-      "type": "i2c",
-      "index": -1
-    },
-    "addr": "0x20",
-    "list": []
+    "enable": 0,"bus": {"type": "i2c","index": -1},"addr": "0x20","list": []
   },
   "USB": {
     "_comment": "ESP32-P4-NANO 有 USB-C OTG（規格：USB 2.0 High-Speed），但 P4 的 OTG-HS D-/D+ 固定 GPIO49/50，GPIO50 同時係本板 RMII REF_CLK → 同 ETH 二選一；OTG-FS 係 GPIO26/27。schematic 未核對、今次測試只用 UART0＋網絡，所以 enable=0、list 空。要開：先確認實際 PHY，再填 list（phy=otg-hs/otg-fs、dm/dp），並在 system.json 加 usb link。hardware.json 的 USB 段 firmware 未 parse，改這裡要 rebuild。",

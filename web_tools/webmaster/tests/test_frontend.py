@@ -129,3 +129,17 @@ def test_ws_and_api_paths_are_absolute():
         text = (JS_DIR / name).read_text(encoding="utf-8")
         for m in re.finditer(r'\bapi\("([^"]+)"', text):
             assert m.group(1).startswith("/api"), f"{name}: {m.group(1)}"
+
+
+def test_ide_save_auto_formats_json():
+    """IDE 儲存 JSON 前要先經 server formatter（唔使手動撳格式化）。"""
+    text = (JS_DIR / "80-ide.js").read_text(encoding="utf-8")
+    assert "async function ideFormatJson" in text
+    fmt = text.split("async function ideFormatJson", 1)[1].split("async function ideFormat()", 1)[0]
+    assert 'fetch("/api/format"' in fmt
+    save = text.split("async function ideSave()", 1)[1].split("async function ideSaveReboot", 1)[0]
+    assert "ideFormatJson({ quiet: true })" in save
+    assert "JSON 無效，未儲存" in save
+    assert "JSON 已自動格式化" in save
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert "80-ide.js?v=20261222a" in page

@@ -15,71 +15,45 @@
     "phy_type": "GENERIC",
     "phy_addr": 1,
     "GPIO": {
-      "mdc": -1,
-      "mdio": -1,
-      "ref_clk": -1,
-      "spi": -1,
-      "cs": -1,
-      "rst": -1,
-      "int": -1
+      "mdc": -1,"mdio": -1,"ref_clk": -1,"spi": -1,"cs": -1,"rst": -1,"int": -1
     }
   },
   "PIN": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SPI": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "I2C": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "I80": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "UART": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "I2S": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "PWM": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "SDIO": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "ENC": {
-    "enable": 0,
-    "list": []
+    "enable": 0,"list": []
   },
   "XL9555": {
-    "enable": 0,
-    "bus": {
-      "type": "i2c",
-      "index": -1
-    },
-    "addr": "0x20",
-    "list": []
+    "enable": 0,"bus": {"type": "i2c","index": -1},"addr": "0x20","list": []
   },
   "USB": {
     "_comment": "ESP32-P4-WIFI6-DB：板上的 OTG 2.0 HS 係一支 4-pin 排針（唔係 Type-C），D-／D+ = GPIO49／50，走 UTMI HS PHY。Type-C 那個孔係板載 CH343 USB-UART，只接 P4 的 UART0（console／燒錄），唔係 P4 的 USB 裝置埠。這塊板冇引出 USJ（GPIO24／25）同另一條 FS PHY → list 只有一條 otg-hs。personality 由 build-time 這裡的 phy 決定（system.json 的 link 只寫 {kind:\"usb\",index:0}）；hardware.json 的 USB 段 firmware 未 parse，改它無效。想插 OTG 見到碟：system.json 寫 links[].msc:1。",
     "enable": 1,
     "list": [
       {
-        "phy": "otg-hs",
-        "enable": 1,
-        "GPIO": {
-          "dm": 49,
-          "dp": 50
-        }
+        "phy": "otg-hs","enable": 1,"GPIO": {"dm": 49,"dp": 50}
       }
     ]
   }

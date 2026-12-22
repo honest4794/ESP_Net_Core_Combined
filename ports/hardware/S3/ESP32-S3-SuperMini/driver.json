@@ -12,58 +12,58 @@
     "  ports/project/<...>/sdkconfig.defaults 的 CONFIG_NETCORE_PIXEL_*。",
     "  一旦 project 寫了那些符號，本檔的 LED 段就會讓位（見 tools/ncportgen.py）。"
   ],
-
   "TFT": {
     "_comment": "pins 的值是 wiring.json PIN.list 的 label；xl9555 是 I80 面板用的 IO 編號（不是 label）",
     "enable": 0,
-    "bus": { "type": "spi", "index": -1 },
+    "bus": {
+      "type": "spi","index": -1
+    },
     "profile": "ST7789",
-    "pins": { "dc": "tft_dc", "cs": "tft_cs", "rst": "tft_rst", "bl": "tft_bl" },
-    "xl9555": { "rst": 0, "bl": 1 }
+    "pins": {
+      "dc": "tft_dc","cs": "tft_cs","rst": "tft_rst","bl": "tft_bl"
+    },
+    "xl9555": {
+      "rst": 0,"bl": 1
+    }
   },
-
   "APA102": {
     "enable": 0,
     "list": [
-      { "bus": { "type": "spi", "index": -1 }, "profile": "APA102" }
+      {
+        "bus": {"type": "spi","index": -1},"profile": "APA102"
+      }
     ]
   },
-
   "PCA9685": {
     "enable": 0,
     "list": [
-      { "bus": { "type": "i2c", "index": -1 }, "profile": "PCA9685" }
+      {
+        "bus": {"type": "i2c","index": -1},"profile": "PCA9685"
+      }
     ]
   },
-
   "PCM5102": {
     "enable": 0,
     "list": [
-      { "bus": { "type": "i2s", "index": -1 }, "profile": "PCM5102",
-        "GPIO": { "xsmt": null } }
+      {
+        "bus": {"type": "i2s","index": -1},"profile": "PCM5102","GPIO": {"xsmt": null}
+      }
     ]
   },
-
   "GT1151Q": {
-    "enable": 0,
-    "bus": { "type": "i2c", "index": -1 },
-    "int": "touch_int",
-    "profile": "GT1151Q"
+    "enable": 0,"bus": {"type": "i2c","index": -1},"int": "touch_int","profile": "GT1151Q"
   },
-
   "HUSB238": {
-    "enable": 0,
-    "bus": { "type": "i2c", "index": -1 },
-    "profile": "HUSB238"
+    "enable": 0,"bus": {"type": "i2c","index": -1},"profile": "HUSB238"
   },
-
   "uartMotor": {
     "enable": 0,
     "list": [
-      { "bus": { "type": "uart", "index": -1 }, "profile": "UART_MOTOR" }
+      {
+        "bus": {"type": "uart","index": -1},"profile": "UART_MOTOR"
+      }
     ]
   },
-
   "LED_WS2812": {
     "_comment": [
       "通用 LED_WS2812 系列（2026-11-28 定案）。呢塊板冇板載燈 → enable=0、list=[]。",

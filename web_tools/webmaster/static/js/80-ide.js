@@ -376,15 +376,14 @@ function ideApplyTheme(name) {
   try { localStorage.setItem("espwm.ideTheme", name); } catch (_) { /* */ }
 }
 
-async function ideFormat() {
+async function ideFormatJson(opts = {}) {
+  const quiet = Boolean(opts.quiet);
   const tab = ideActiveTab();
   const cm = state.ideCM;
-  if (!tab || !cm) return;
-  if (!/\.json$/i.test(tab.path)) {
-    toast("格式化目前支援 JSON（其他語言交畀 linter／編輯器）", "warn", 5000);
-    return;
-  }
+  if (!tab || !cm || tab.binary) return { ok: false, skipped: true };
+  if (!/\.json$/i.test(tab.path)) return { ok: false, skipped: true };
   const src = cm.getValue();
+  if (!src.trim()) return { ok: true, skipped: true };
   // server 係唯一真相（webmaster/formatting.py）；失敗就唔改內容，逐條報錯。
   try {
     const r = await fetch("/api/format", {
@@ -397,28 +396,52 @@ async function ideFormat() {
       const d = j.detail || {};
       const at = d.line ? `（第 ${d.line} 行，第 ${d.col || 1} 欄）` : "";
       toast(`JSON 無效，唔會格式化${at}：${d.msg || "唔知咩事"}`, "err", 8000);
-      return;
+      return { ok: false };
     }
     const out = j.data.text;
     if (!j.data.changed) {
-      toast("已經係標準格式", "ok", 2500);
-      return;
+      if (!quiet) toast("已經係標準格式", "ok", 2500);
+      return { ok: true, changed: false, data: j.data };
     }
     cm.setValue(out);
     tab.dirty = true;
     ideRenderTabs();
     ideSyncBar();
     ideLintStatus();
-    toast(`已格式化 JSON（${fmtBytes(j.data.bytes_in)} → ${fmtBytes(j.data.bytes_out)}）`, "ok", 2800);
+    if (!quiet) toast(`已格式化 JSON（${fmtBytes(j.data.bytes_in)} → ${fmtBytes(j.data.bytes_out)}）`, "ok", 2800);
+    return { ok: true, changed: true, data: j.data };
   } catch (e) {
     toast(`格式化失敗：${e.message}`, "err", 7000);
+    return { ok: false };
   }
+}
+
+async function ideFormat() {
+  const tab = ideActiveTab();
+  if (!tab || !state.ideCM) return;
+  if (!/\.json$/i.test(tab.path)) {
+    toast("格式化目前支援 JSON（其他語言交畀 linter／編輯器）", "warn", 5000);
+    return;
+  }
+  await ideFormatJson();
 }
 
 async function ideSave() {
   const tab = ideActiveTab();
   const cm = state.ideCM;
   if (!tab || !cm || tab.binary) return;
+  // JSON 儲存前先經 server formatter：編輯器同 device 都即刻係 canonical，
+  // 唔使再手動撳「格式化」；壞 JSON 就唔寫落去。
+  let autoFormatted = false;
+  if (/\.json$/i.test(tab.path)) {
+    const fmt = await ideFormatJson({ quiet: true });
+    if (!fmt.ok) {
+      if (!fmt.skipped) $("#ideSize").textContent = "JSON 無效，未儲存";
+      ideSyncBar();
+      return;
+    }
+    autoFormatted = Boolean(fmt.changed);
+  }
   const data = new TextEncoder().encode(cm.getValue());
   try {
     $("#ideSize").textContent = "儲存中…";
@@ -426,8 +449,8 @@ async function ideSave() {
     tab.text = cm.getValue();
     tab.dirty = false;
     ideRenderTabs();
-    toast(`已儲存 ${tab.path}`, "ok");
-    logLine(`IDE 儲存 ${tab.path}（${fmtBytes(data.length)}，已自動確認）`, "ok");
+    toast(`已儲存 ${tab.path}${autoFormatted ? "（JSON 已自動格式化）" : ""}`, "ok");
+    logLine(`IDE 儲存 ${tab.path}（${fmtBytes(data.length)}，已自動確認${autoFormatted ? "，JSON 已自動格式化" : ""}）`, "ok");
     await loadManifest({ quiet: true });
   } catch (e) {
     toast(`儲存失敗：${e.message}`, "err", 7000);

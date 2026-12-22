@@ -35,6 +35,8 @@ import zlib
 import sys
 from pathlib import Path
 
+import json_fmt
+
 ROOT = Path(__file__).resolve().parent.parent
 CHIPS = ROOT / "ports" / "hardware" / "_chips"
 
@@ -1082,9 +1084,9 @@ def main() -> int:
     # 預置 JSON 文字先產生（同一份 bytes 既寫檔又計 hash）：
     # firmware 開機用同一條 hashing 規則（檔名+NUL+內容，逐檔累加）比對 FAT；
     # 唔同 = FAT 改過（用戶現場微調）→ activation 表係 build-time，enable 變更要 rebuild。
-    hw_text = json.dumps(preset, ensure_ascii=False, indent=2) + "\n"
+    hw_text = json_fmt.dumps(preset)
     devices = gen_preset_devices(driver, project_pixel_override(project))
-    drv_text = json.dumps(devices, ensure_ascii=False, indent=2) + "\n"
+    drv_text = json_fmt.dumps(devices)
     cfg_hash = zlib.crc32(b"hardware.json\x00" + hw_text.encode("utf-8"))
     cfg_hash = zlib.crc32(b"driver.json\x00" + drv_text.encode("utf-8"), cfg_hash)
     activation_c = gen_activation_c(activation, src_hash) + (
@@ -1116,7 +1118,7 @@ def main() -> int:
         "uint8_t nc_port_usb_kind(uint8_t idx);\n"
         "const nc_led_cfg_t *nc_port_led(void);\n\n"
         "#ifdef __cplusplus\n}\n#endif\n",
-        encoding="utf-8")
+        encoding="utf-8", newline="")
     (out / "nc_port.c").write_text(
         "// 由 tools/ncportgen.py 產生，不要手改。\n"
         "// 這是這塊硬體的「編譯期預設」：沒有 JSON、沒有 cJSON、沒有字串字典。\n"
@@ -1125,21 +1127,21 @@ def main() -> int:
         "const nc_cfg_chip_t *nc_port_chip(void) { return &s_chip; }\n"
         "const nc_hardware_cfg_t *nc_port_hw_defaults(void) { return &s_hw; }\n\n"
         + gen_usb_kinds(wiring) + "\n" + activation_c + "\n",
-        encoding="utf-8")
-    (out / "preset_hardware.json").write_text(hw_text, encoding="utf-8")
+        encoding="utf-8", newline="")
+    (out / "preset_hardware.json").write_text(hw_text, encoding="utf-8", newline="")
     # 應用硬件（device）層預置：runtime /data/config/driver.json 可改；
     # 缺檔／壞檔時 render 退回 build-time 的 nc_port_led()。
-    (out / "preset_driver.json").write_text(drv_text, encoding="utf-8")
+    (out / "preset_driver.json").write_text(drv_text, encoding="utf-8", newline="")
     # 人睇的鏡像（同 nc_port.c 的 const 表同源；src_hash 相同）
     (out / "preset_activation.json").write_text(
-        json.dumps({"version": 1,
-                    "src_hash": "0x%08x" % (src_hash & 0xFFFFFFFF),
-                    "src_files": [{"name": n, "crc32": "0x%08x" % (zlib.crc32(d) & 0xFFFFFFFF)}
-                                  for n, d in src_files],
-                    "units": activation},
-                   ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        json_fmt.dumps({"version": 1,
+                        "src_hash": "0x%08x" % (src_hash & 0xFFFFFFFF),
+                        "src_files": [{"name": n, "crc32": "0x%08x" % (zlib.crc32(d) & 0xFFFFFFFF)}
+                                      for n, d in src_files],
+                        "units": activation}),
+        encoding="utf-8", newline="")
     (out / "nc_port_summary.json").write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        json_fmt.dumps(summary), encoding="utf-8", newline="")
 
     led_note = ""
     if led_sum.get("present"):

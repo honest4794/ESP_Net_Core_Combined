@@ -26888,3 +26888,54 @@ records CRC。原本 §7.781 嘅限制不變。
   `driver-config.md` A/B 範例改 `LED_WS2812`、`led-series.md` 加現況、兩個 I80
   舊設計／計劃文件加「歷史／已過時」banner；`i80_backend_test` stub 同 lab config
   的 DIRECT 註解清除。
+
+### 7.893 2026-12-22（JSON 格式化入工具層：generator canonical＋WebMaster 儲存自動格式化）
+
+- **問題**：`formatting.py` 一早有 compact-if-fits，但只係 `/api/format` + 手動
+  「格式化」button 用；`ncportgen.py`／`sync_driver_presets.py` 仍然用
+  `json.dumps(indent=2)`（Windows `write_text` 仲會變 CRLF）→ 出廠 presets 同
+  project mirrors 唔係 canonical；`PUT /api/file` 原樣寫；IDE `ideSave()` 直接
+  PUT。結果 device 上嘅 JSON 開親都要撳一次「格式化」。
+- **共用工具層**：新增 `tools/json_fmt.py`（薄 wrapper，動態載入
+  `web_tools/webmaster/formatting.py`，唔另抄一套）。`ncportgen.py` 的
+  `preset_hardware.json`／`preset_driver.json`／`preset_activation.json`／
+  `nc_port_summary.json` 全部經 `json_fmt.dumps`，所有生成檔 `newline=""`（Windows
+  都輸出 LF）。`sync_driver_presets.py` 改逐 bytes 比較／寫入（唔止語義）；
+  `sync_hardware_presets.py` 同樣逐 bytes 比較；`board.py new` 新板／新 project
+  templates 同 `panel_use.py` 寫 device driver 都改用 `json_fmt`。
+- **一次性重排**：`ports/**/*.json` 285 檔用同一 `format_text()`；90 檔有改、
+  語義 diff **0**。`.gitattributes` 加 `ports/**/*.json text eol=lf`。
+  `sync_driver_presets S3 --check` **0**；`sync_hardware_presets S3 --check` 8 塊
+  OK，淨係 CP-F 舊有 RMT project override 漂移（今次冇改佢）。
+- **WebMaster 自動格式化**：
+  - `PUT /api/file`：`.json` 先過 `formatting.format_text`（跟 settings 的
+    `inline_max`／`min_depth`／`sort_keys`）；回應加
+    `format:{changed,bytes_in,bytes_out}`。非空壞 JSON 回 400
+    `{kind:"bad_json", msg, line, col}`，**唔寫入**；非 JSON／空白 JSON 原樣；
+    >1 MiB 跳過格式化（metadata `skipped:"too_large"`）。
+  - IDE：抽出 `ideFormatJson()`；`ideSave()`／`ideSaveReboot()` 儲存 `.json` 前
+    靜默 call `/api/format` → editor 同 device 一齊 canonical，壞 JSON 唔儲存
+    （toast 行／欄）；手動「格式化」button 保留。`80-ide.js?v=20261222a`。
+  - 其他 WebMaster 產生 JSON（settings.local、test 交接、LVGL variant／project
+    metadata）改用 `formatting.write_json()`（canonical＋LF）。
+- **測試**：host `run_all` **46/46**（新 gate：285 個 ports JSON 全 canonical、
+  4 個 generator preset 全 canonical、`sync_driver_presets S3 --check`）。
+  WebMaster `pytest -X utf8`：**429 passed, 2 skipped**（新 test：PUT auto-format、
+  bad JSON 400 唔寫、非 JSON 原樣、空 JSON 允許、write_json canonical、IDE
+  save→formatter wiring）。本機冇 `-X utf8` 時舊 `test_lvgl_studio` 有 cp950
+  encoding 失敗（既有環境要求，改用 `-X utf8` 全過）。
+- **真機**：WebMaster server 已重啟載新 code；`PUT /api/file` probe
+  `{"z":2,"a":[1,2]}`（17 B）→ 回應 canonical 24 B、GET 返
+  `{\n  "z": 2,"a": [1,2]\n}\n`；壞 JSON `{"a": }` → 400 line1 col7、GET 404。
+  下載 device `/config/driver.json` 2202 B、`system.json` 1900 B、`tasks.json`
+  1655 B，全部 `format_text changed=False`。
+- **Build／OTA**：Matrix `fw=33c0f0e5-dirty`、`app=7c6f0511`、image `0xe2ac0`
+  （906.7 KB）；generator presets 全 canonical。OTA 後真機 LED 仍然正常：
+  5 s 250 幀（50 fps）、avg **19999 µs**、sd 393、bad0 late0、
+  `submitted=done=11457`、fail0 under0、snapshot rainbow 64 px 全非零。
+- **效能**：只在儲存／產生時格式化（唔喺 poll／read／firmware）；`format_text`
+  driver.json 1.9 KB **0.20 ms**、hardware.json 4.9 KB **0.38 ms**、tasks 1.5 KB
+  **0.09 ms**、~0.93 MB 一次 **61 ms**；遠低於 USB 上傳時間，firmware 零成本。
+- **備註**：device `/config/hardware.json` manifest 4887 B、下載到的首 4096 B 同
+  canonical seed 一致；但完整 GET 會中**既有** `FILE_READ` >4 KiB short_read
+  （4096/4887，非今次改動；未修）。CP-F hardware mirror 的 RMT 漂移亦係既有。

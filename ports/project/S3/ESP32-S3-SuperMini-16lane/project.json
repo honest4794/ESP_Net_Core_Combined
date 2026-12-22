@@ -14,6 +14,6 @@
   "version": 1,
   "name": "ESP32-S3-SuperMini-16lane",
   "hardware": "S3/ESP32-S3-SuperMini",
-  "aliases": ["sm16lane", "16lane", "border16"],
-  "seed": ["hardware", "system", "network", "tasks"]
+  "aliases": ["sm16lane","16lane","border16"],
+  "seed": ["hardware","system","network","tasks"]
 }

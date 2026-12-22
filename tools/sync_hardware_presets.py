@@ -64,11 +64,9 @@ def main() -> int:
                 return 1
             src = Path(td) / "preset_hardware.json"
             dst = proj / "data" / "config" / "hardware.json"
-            # 一定要指明編碼：Windows 的預設是 cp950，讀 UTF-8 的 JSON 會 UnicodeDecodeError。
-            # read_text 的 universal newline 會把 CRLF 收成 \n，所以下面的比較不怕行尾；
-            # 寫回時 newline="" 才不會把 LF 變成 CRLF（版控內的檔案是 LF）。
-            new = src.read_text(encoding="utf-8")
-            old = dst.read_text(encoding="utf-8") if dst.exists() else None
+            # 逐 bytes 比：canonical 排版同 LF（唔止語義相同）都要一致。
+            new = src.read_bytes()
+            old = dst.read_bytes() if dst.exists() else None
             if old == new:
                 print(f"OK    {chip}/{board}: 已同步")
                 continue
@@ -76,7 +74,7 @@ def main() -> int:
             if args.check:
                 print(f"DRIFT {chip}/{board}: 不同步（跑 tools/sync_hardware_presets.py）")
             else:
-                dst.write_text(new, encoding="utf-8", newline="")
+                dst.write_bytes(new)
                 print(f"WROTE {chip}/{board}: 已寫 {dst.relative_to(ROOT)}")
 
     if args.check and changed:
