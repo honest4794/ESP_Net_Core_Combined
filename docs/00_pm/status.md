@@ -27532,3 +27532,24 @@ records CRC。原本 §7.781 嘅限制不變。
   `component-layout.md`、`behavior-taxonomy.md`、`driver-layer.md` 連結與過時行。
 - 程式無改動；前節測試結果維持：`run_all` 全過、pixel_test 434、Matrix build 928.1KB、
   真機 app=16fc64aa i80 rainbow 49.97fps。
+
+### 7.912 2026-12-22（共用 codec base 放返 `sw/pixel`；drivers 只留 protocol）
+
+- 用家修正：有共用嘅嘢就應該放返 `sw/pixel`，因為呢層確實係共用 pixel 工具；
+  `drv_ws2812`／`drv_apa102` 只做 protocol（zero-code vs clocked）。
+- **最終分工**：
+  - `sw/pixel/nc_pixel_codec.c`：共用 LED codec base（format table／`nc_px_format_*`／
+    `nc_px_wave_default`／dither／lane order／codec object `nc_px_codec_init/new/free/frame/...`）；
+  - `sw/pixel/include/nc_pixel_codec_priv.h`：內部 struct；
+  - `drv_ws2812/nc_ws2812_codec.c`：WS2812／WS2812W／WS2815 zero-code waveform＋
+    I80 bus packing；`drv_ws2812/nc_pixel_bench.c`（bench 要 WS＋APA 兩個 protocol，
+    所以跟 protocol drivers；避免 sw→drv 循環）；
+  - `drv_apa102/nc_apa102_codec.c`：APA102／WS2801 clocked SPI；`PRIV_REQUIRES pixel`
+    （唔再依賴 drv_ws2812）。
+  - `sw/pixel` 唔再 `PRIV_REQUIRES` drivers；`drv_ws2812` `PRIV_REQUIRES pixel drv_apa102
+    esp_timer heap`；`render_task`／`main` 仍 require 兩個 drivers。
+  - `file-placement.md`／component-layout／driver-layer／README／comments 全部更新。
+- **測試**：`run_all` 全部通過；`pixel_test` **434 passed**；Matrix build **928.1 KB
+  （`0xe8090`）** pass；真機 OTA **`app=ab592876`**：mode `rainbow`、px64、
+  **49.97 fps**（500/10.01s）、`enc 668µs`／`tx 61µs`、i80 submitted 2065 == done 2065、
+  fail0；`F082 avg19999 / bad0`；WebMaster 收回 COM5。

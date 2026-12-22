@@ -116,7 +116,7 @@ BUS_KINDS = {"spi": "SPI", "i2c": "I2C", "uart": "UART", "i2s": "I2S",
 LED_BACKENDS = ("i80", "spi", "rmt", "parlio", "direct", "mock")
 # 有 firmware 後端的（其餘只有 schema；上板會大聲報錯並跳過該 lane）
 LED_BACKEND_WIRED = ("i80", "spi", "rmt", "direct", "mock")
-# 格式 → 線材次序（跟 exdriver/drv_ws2812/nc_pixel_encode.c 的 format 表一致）
+# 格式 → 線材次序（跟 sw/pixel/nc_pixel_codec.c 的 format 表一致）
 LED_FMT_ORDER = {"ws2812": ("GRB",), "ws2812w": ("GRBW",), "ws2815": ("GRB",),
                  "ws2801": ("RGB",), "apa102": ("BGR", "BGRW")}
 LED_SPI_FMTS = ("ws2801", "apa102")

@@ -66,7 +66,7 @@
 | `bus/bus_core` | ✅ **已建（2026-11-10）** | `nc_bus_t` ＋ ops 表 ＋ 統一 API ＋ `nc_bus_native()` |
 | `bus/bus_uart` | ✅ 已建、**未接線** | UART adapter（`nc_bus_uart_open`），main 仍然直接用 drv |
 | `bus/bus_net` | ⚠️ 暫放 | TCP／WS／UDP／HTTP（原 `sys/transport`）；下一步應改成 socket 線的 adapter |
-| `sw/pixel` | ✅ **2026-11-18** | **環（buffer）＋效果引擎（`engine/nc_px_engine_*`）＋bench**；protocol codec 喺 exdriver drivers；逐檔見 [file-placement.md](file-placement.md) |
+| `sw/pixel` | ✅ **2026-11-18** | **環（buffer）＋共用 codec base（`nc_pixel_codec.c`）＋效果引擎（`engine/nc_px_engine_*`）**；protocol codec 喺 exdriver drivers；逐檔見 [file-placement.md](file-placement.md) |
 | `sw/effects/pixel_effects` | ✅ **2026-11-20 落地（M2）；2026-12-22 搬入 sw/effects** | 內建效果實作（`nc_effect_*.c`）；引擎在 `sw/pixel/engine/`，見 [behavior-taxonomy.md](behavior-taxonomy.md) §2.0／§9 |
 | `tasks/render_task` | ✅ **2026-11-18** | 渲染任務：環→encode→後端（i80／spi／rmt／pca／direct／mock）；所有渲染 flow owner；逐檔見 [file-placement.md](file-placement.md) |
 | `tasks/pixel_task` | ✅ **2026-11-18** | 效果／Map 生產者任務（寫環，60 fps） |
@@ -90,8 +90,8 @@
 | `driver/drv_eth` | ⏸ 未抽 | `esp_eth` ＋ `esp_netif`（P4 才有） | 低（S3 不編） |
 | `driver/drv_i2c` | ✅ **2026-12-22** | I2C master bus（install／scan／read／write／regs／async write worker）；見 status §7.896／§7.901 |
 | `exdriver/drv_pca9685` | ✅ **2026-12-22** | PCA9685 16ch×12-bit（register 編碼／prescale／init／block write）；用 `drv_i2c` | 低（LED backend 在 `tasks/render_task`） |
-| `exdriver/drv_ws2812` | ✅ **2026-12-22** | WS2812／WS2812W／WS2815 zero-code codec＋共用 codec base（format table／dither／lane order）；唔碰 bus | 低（protocol conversion） |
-| `exdriver/drv_apa102` | ✅ **2026-12-22** | APA102／WS2801 clocked（SPI 時脈式）protocol conversion；借 `drv_ws2812` base；唔碰 bus | 低（protocol conversion） |
+| `exdriver/drv_ws2812` | ✅ **2026-12-22** | WS2812／WS2812W／WS2815 zero-code codec＋bench；共用 base 在 `sw/pixel/nc_pixel_codec.c`；唔碰 bus | 低（protocol conversion） |
+| `exdriver/drv_apa102` | ✅ **2026-12-22** | APA102／WS2801 clocked（SPI 時脈式）protocol conversion；借 `sw/pixel` 共用 base；唔碰 bus | 低（protocol conversion） |
 | `driver/drv_i80` | ✅ **2026-11-18** | I80（LCD_CAM 8080）＋ GDMA：腳位／PCLK／DMA 槽／完成回呼。`nc_i80_drv_install/submit/slot_done` | 低（只被 pixel_task 用） |
 | `driver/drv_spi` | ✅ **2026-11-18**（2026-12-03 由 `drv_spi_led` 改名） | SPI 主機（MOSI／SCLK／可選 CS、clock、mode、DMA 槽）：`nc_spi_drv_install/submit`。**唔知 WS2801／APA102** —— 那是 `nc_pixel_backend_spi.c` | 低（預設未開） |
 | `driver/drv_rmt` | ✅ **2026-12-03** | RMT TX：channel／tick／記憶體／bytes＋copy encoder／完成回呼。`nc_rmt_drv_set_bits/submit_bytes/slot_done`。**唔知 WS2812** —— 波形由應用給 | 低（預設未開；開啟 +21,008 B） |

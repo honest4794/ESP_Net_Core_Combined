@@ -1,11 +1,8 @@
-# exdriver/drv_ws2812：WS2812／WS2812W／WS2815 嘅 zero-code（歸零碼）protocol
-# conversion；亦放共用 LED codec base（format table、dither、lane order）。
-# APA102／WS2801 嘅 clocked protocol 喺 exdriver/drv_apa102。
+# exdriver/drv_ws2812：WS2812／WS2812W／WS2815 zero-code（歸零碼）protocol conversion。
+# 共用 codec base（format table／dither／lane order／codec object）喺 sw/pixel/nc_pixel_codec.c；
+# 呢層只做 WS2812 系列 protocol；APA102／WS2801 喺 exdriver/drv_apa102。
+# bench 要同時量 WS 與 APA 兩種 protocol，所以跟 drivers 留喺呢個 component。
 idf_component_register(
-    SRCS "nc_pixel_encode.c"
-    INCLUDE_DIRS "include"
+    SRCS "nc_ws2812_codec.c" "nc_pixel_bench.c"
+    PRIV_REQUIRES pixel drv_apa102 esp_timer heap
 )
-# nc_pixel_core.h 係 pixel 的公開契約 header；呢層唔依賴 pixel task／ring，
-# 只 include 它的型別／API 宣告（避免 pixel→drv 再由 drv→pixel 的循環）。
-target_include_directories(${COMPONENT_LIB} PRIVATE
-    "${CMAKE_CURRENT_LIST_DIR}/../../sw/pixel/include")

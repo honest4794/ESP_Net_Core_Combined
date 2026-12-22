@@ -66,7 +66,7 @@ components/sw/pixel/            ← 引擎（工具；唔准有具體效果）
 ├─ engine/nc_px_engine_tables.c ← gamma／sine／量化表（✅ M2）
 ├─ engine/nc_px_engine_program.c← DATA program interpreter、波表（M4）
 ├─ nc_pixel_q.c                 ← 環（ring/ 子目錄係 M2b 純分類）
-├─ nc_pixel_encode.c            ← 編碼
+├─ nc_pixel_codec.c（sw/pixel：共用 codec base）＋ exdriver/drv_ws2812、drv_apa102（protocol）
 └─ nc_pixel_layout.c            ← mapping（群組 → 全域 index；M5）
 
 components/sw/effects/             ← 實作（就是這裡）

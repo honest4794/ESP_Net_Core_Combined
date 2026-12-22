@@ -28,7 +28,7 @@
 | **exdriver** | 外部硬件 driver | 外部晶片／協議嘅寄存器序列／封包（用 bus 讀寫；軟件 driver） | bus、driver |
 | **bus** | 線路 | 一條線的統一讀寫語義 | driver |
 | **sys** | 系統 | 協議、設定、FS、記憶體、任務、節拍 | driver、bus、`esp_*` |
-| **sw** | 共用工具 | 環、編碼、抖動、layout、**效果引擎**（registry／interpreter）、**插件工具**（`sw/plugin/`：解碼＋運行 `.nct`／`.nce`；唯一識 WAMR） | sys |
+| **sw** | 共用工具 | 環、**共用 codec base（format table／dither／lane order）**、layout、**效果引擎**（registry／interpreter）、**插件工具**（`sw/plugin/`：解碼＋運行 `.nct`／`.nce`；唯一識 WAMR） | sys |
 | **effects** | 效果實作 | （時間, 參數, 幾何）→ canonical 畫面（引擎在 `sw/pixel/engine/`） | sw（只 include 契約 header） |
 | **action** | 政策 | 參數怎麼驗、選哪個機制、回什麼 | sys、sw、effects（只設參數） |
 | **tasks** | 迴圈 | 誰在什麼核心上、跑多久 | sys、sw、effects（＋後端轉接例外） |
@@ -88,7 +88,7 @@ esp_Net-Core/
 │  │  ├─ exdriver/                     # ✅ 外部硬件 driver：drv_pca9685/、drv_enc/、drv_ws2812/、drv_apa102/（`drv_*` 命名）
 │  │  ├─ bus/                         # ✅ bus_net/（＋未接線舊原型 bus_core/ bus_uart）
 │  │  ├─ sys/                         # ✅ nc4/ mem/ config/ task/（型別＋loop＋管理器）core/（核數）cache/（NCRED＋狀態表＋字典）store/ hw/ state/ nclog/ mode/ nc_clock/
-│  │  ├─ sw/                          # ✅ pixel/（環／buffer＋engine／bench）＋ effects/pixel_effects/（5 個效果）＋ plugin/
+│  │  ├─ sw/                          # ✅ pixel/（環／buffer＋共用 codec base＋engine）＋ effects/pixel_effects/（5 個效果）＋ plugin/
 │  │  ├─ action/                      # 🟡 ota_action/ file_action/ test_action/（dev）
 │  │  ├─ tasks/                       # trigger_task/（encoder → nctx 0x1401）、pixel_effect_task/、pixel_paint_task/、pixel_encode_task/、render_task/（公用輸出層）
 │  │  ├─ host/                        # 🟡 ncm/（載入器政策；WAMR 引擎已搬 sw/plugin）
@@ -155,7 +155,7 @@ fatfs_create_partition_image(data ${CMAKE_CURRENT_LIST_DIR}/data FLASH_IN_PROJEC
 | `tasks/` | `components/tasks/` |
 | `ui/` | `components/ui/` |
 | `schema/*.json` | `components/schema/`（build 時轉 C 表） |
-| `pixel/`（程式） | **拆開**：環／buffer／引擎 → `sw/pixel/`；protocol 轉換 → `exdriver/drv_ws2812`／`drv_apa102`；效果實作 → `sw/effects/pixel_effects/`；資料 → FAT `pixel/`（`effects/{effects.json,*.json,*.nce}`、`map/`、`modes/`、`registry.json`） |
+| `pixel/`（程式） | **拆開**：環／buffer＋共用 codec base／引擎 → `sw/pixel/`；protocol 轉換 → `exdriver/drv_ws2812`／`drv_apa102`；效果實作 → `sw/effects/pixel_effects/`；資料 → FAT `pixel/`（`effects/{effects.json,*.json,*.nce}`、`map/`、`modes/`、`registry.json`） |
 | `modules/effects/*.nce` | repo 根 `modules/effects/`（外掛效果；唔入 firmware 樹） |
 | `cores/` | 併入 `tasks/`（core pin 表） |
 | `ports/<chip>/<board>/config/*.json` | `ports/project/<chip>/<board>/data/config/*.json` ＋ `ports/hardware/<chip>/<board>/{board,wiring}.json` |

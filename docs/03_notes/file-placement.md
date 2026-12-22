@@ -68,19 +68,19 @@
 
 | 檔案 | 意思 |
 |---|---|
-| `nc_pixel_encode.c` | **共用 LED codec base**（format table、`nc_px_format_*`、`nc_px_wave_default`、dither、lane order、`nc_px_codec_init/new/free/frame/...`）＋**WS2812／WS2812W／WS2815** zero-code（歸零碼）波形（`wave_lut_build`、`wave_of`、`nc_px_codec_wave_frame*`、`nc_px_codec_wave_pack`）＋I80 多 lane bus packing（`nc_px_codec_pack_bus*`、`pack_merge8*`） |
-| `include/nc_pixel_codec_priv.h` | `struct nc_pixel_codec` 內部 struct；只供 `drv_ws2812` 同 `drv_apa102` 用（唔係公開 ABI） |
-| `CMakeLists.txt` | component `drv_ws2812`；private include `sw/pixel/include`（只借契約 header 型別，唔依賴 pixel task／環） |
+| `nc_ws2812_codec.c` | **WS2812／WS2812W／WS2815** zero-code（歸零碼）protocol conversion：wave LUT、`wave_of`、`nc_px_codec_wave_frame*`、`nc_px_codec_wave_pack`、I80 多 lane bus packing（`nc_px_codec_pack_bus*`、`pack_merge8*`）；用 `sw/pixel` 共用 base |
+| `nc_pixel_bench.c` | 編碼吞吐量測 bench（0xF062）；要同時量 WS 與 APA102，所以跟 protocol drivers 住（唔搬去 sw/pixel，避免 sw→drv 循環依賴） |
+| `CMakeLists.txt` | component `drv_ws2812`；`PRIV_REQUIRES pixel drv_apa102 esp_timer heap` |
 
-> **點解共用 base 住 drv_ws2812？** 而家得兩個 protocol driver，zero-code 嘅 waveform／bus
-> packing 同共用 struct 一齊住，避免多開一個 component；`drv_apa102` 借佢做 clocked 輸出。
-> 日後如果共用 base 再大，可抽 `drv_led_codec`（唔係現在）。
+> **共用 base 已經唔喺呢度**：format table／dither／lane order／codec object 已放返
+> **`sw/pixel/nc_pixel_codec.c`**（`sw/pixel` 係共用 pixel 工具）；`drv_ws2812` 只做
+> WS2812 系列 protocol（zero-code）。
 
 ### `exdriver/drv_apa102/`
 
 | 檔案 | 意思 |
 |---|---|
-| `nc_apa102_codec.c` | **APA102／WS2801** clocked（SPI 時脈式）conversion：`nc_px_codec_spi_frame`（頭部＋每顆燈＋尾部 → 位元樣本）；用 `drv_ws2812` 嘅 lane_px／dither／format table |
+| `nc_apa102_codec.c` | **APA102／WS2801** clocked（SPI 時脈式）conversion：`nc_px_codec_spi_frame`（頭部＋每顆燈＋尾部 → 位元樣本）；用 `sw/pixel` 共用 base（lane_px／dither／format table） |
 | `CMakeLists.txt` | component `drv_apa102`；`PRIV_REQUIRES drv_ws2812` |
 
 ### `exdriver/drv_pca9685/`
@@ -107,10 +107,11 @@
 | 檔案 | 意思 |
 |---|---|
 | `nc_pixel_q.c` | **環（ring buffer）**：格、表頭、take/release、多 lane 隊列語義（pixel 任務寫、render 讀） |
-| `include/nc_pixel_core.h` | **公開契約 header**：canonical frame 型別／常數／格式 enum／codec API 宣告；實作喺 exdriver drivers |
+| `nc_pixel_codec.c` | **共用 LED codec base**：format table／`nc_px_format_*`／`nc_px_wave_default`／dither／lane order／codec object（`nc_px_codec_init/new/free/frame/spec/lane_px/...`）；protocol 實作喺 exdriver drivers |
+| `include/nc_pixel_codec_priv.h` | `struct nc_pixel_codec` 內部 struct；只供共用 base＋`drv_ws2812`／`drv_apa102` 用（唔係公開 ABI） |
+| `include/nc_pixel_core.h` | **公開契約 header**：canonical frame 型別／常數／格式 enum／codec API 宣告；實作分佈喺 sw/pixel base＋exdriver drivers |
 | `nc_pixel_registry.c` | pixel 域 registry（效果／map／mode／show 等資產關聯） |
 | `nc_px_nce.c`、`nc_px_effect_hook.c` | `.nce`／效果 hook 接口（sw 工具） |
-| `nc_pixel_bench.c` | 編碼吞吐量測 bench（0xF062）；用 exdriver codec，唔係 protocol conversion 本身 |
 | `engine/nc_px_engine_core.c` | 效果引擎本體：registry／衝突檢查／eval 流程 |
 | `engine/nc_px_engine_tables.c` | 引擎表格／內建 primitive 表 |
 | `engine/nc_px_engine_program.c` | DATA program 解釋器 |
@@ -118,8 +119,9 @@
 | `include/nc_px_*.h` | 上述 engine／asset／contract 嘅公開 header |
 | `CMakeLists.txt` | component `pixel`；`PRIV_REQUIRES ... drv_ws2812 drv_apa102`（bench 用） |
 
-**已經唔喺 `sw/pixel`：** `nc_pixel_encode.c`（→ `exdriver/drv_ws2812/nc_pixel_encode.c`）、
-APA102／WS2801 clocked 實作（→ `exdriver/drv_apa102/nc_apa102_codec.c`）。
+**已經唔喺 `sw/pixel`：** protocol conversion 已分到 `exdriver/drv_ws2812`（WS2812 系列）同
+`exdriver/drv_apa102`（APA102／WS2801）；`sw/pixel` 保留共用 base（`nc_pixel_codec.c`）＋環／engine。
+`nc_pixel_bench.c` 搬去 `drv_ws2812`（要兩個 protocol driver，避免循環依賴）。
 
 ---
 
@@ -167,7 +169,8 @@ APA102／WS2801 clocked 實作（→ `exdriver/drv_apa102/nc_apa102_codec.c`）�
 | 檔案／功能 | 應該住 | 唔應該住 | 原因 |
 |---|---|---|---|
 | `nc_pca9685.c`（register 編碼、init、block write） | `exdriver/drv_pca9685` | `driver/`、`sw/pixel` | 外部晶片 protocol，經 `drv_i2c`；唔係 bus |
-| `nc_pixel_encode.c`（WS2812/APA102 conversion） | `exdriver/drv_ws2812`＋`drv_apa102` | `sw/pixel` | 係 buffer 嘅 protocol 轉換工具，唔係 buffer 本身 |
+| `nc_ws2812_codec.c`／`nc_apa102_codec.c`（protocol conversion） | `exdriver/drv_ws2812`／`drv_apa102` | `sw/pixel` | 係 buffer 嘅 protocol 轉換工具，唔係 buffer 本身 |
+| `nc_pixel_codec.c`（format table／dither／lane order／codec base） | `sw/pixel` | `exdriver`／`driver` | 兩個 protocol driver 共用嘅 pixel 工具（唔識 bus／protocol 細節） |
 | `nc_pixel_q.c`（環） | `sw/pixel` | `exdriver` | pixel 任務用嘅緩衝；唔知 protocol／bus |
 | `nc_effect_wave.c` | `sw/effects/pixel_effects` | `components/effects`、`engine/` | 效果實作內容；引擎係工具 |
 | `nc_pixel_backend_pca.c` | `tasks/render_task` | `exdriver/drv_pca9685` | render lane／submit／reclaim 屬 render flow |
@@ -176,7 +179,7 @@ APA102／WS2801 clocked 實作（→ `exdriver/drv_apa102/nc_apa102_codec.c`）�
 | `nc_i2c_drv.c` | `driver/drv_i2c` | `exdriver/` | I2C controller／bus，唔知 PCA9685 |
 | `nc_i80_drv_direct.c` | `driver/drv_i80` | `exdriver/` | 內建 I80 controller／DMA |
 | `drv_uart`、`drv_pwm`、`drv_sd`… | `driver/` | `exdriver/` | ESP32 內建周邊 |
-| `nc_pixel_bench.c` | `sw/pixel` | `exdriver` | 量測工具（用 drivers；唔係 protocol conversion） |
+| `nc_pixel_bench.c` | `exdriver/drv_ws2812` | `sw/pixel` | 量測 bench 要用 WS＋APA 兩個 driver，避免 sw→drv 循環 |
 
 ---
 
@@ -200,7 +203,7 @@ APA102／WS2801 clocked 實作（→ `exdriver/drv_apa102/nc_apa102_codec.c`）�
 |---|---|
 | `components/hw/pca9685`／`components/driver/drv_pca9685` | `components/exdriver/drv_pca9685` |
 | `components/driver/drv_enc` | `components/exdriver/drv_enc` |
-| `sw/pixel/nc_pixel_encode.c` | `exdriver/drv_ws2812/nc_pixel_encode.c`（base＋WS2812）；`exdriver/drv_apa102/nc_apa102_codec.c`（APA102） |
+| `sw/pixel/nc_pixel_encode.c` | 拆成 `sw/pixel/nc_pixel_codec.c`（共用 base）＋`exdriver/drv_ws2812/nc_ws2812_codec.c`（WS2812）＋`exdriver/drv_apa102/nc_apa102_codec.c`（APA102） |
 | `components/effects/pixel_effects` | `components/sw/effects/pixel_effects` |
 | `exdriver/led_protocol` | 已取消（曾短暫存在；WS2812/APA102 已分入上面兩個 drv） |
 | `pca_w` 獨立渲染 task | 已取消；pca 係 `render_task` lane，async 由 `drv_i2c` `i2c_w` transport |

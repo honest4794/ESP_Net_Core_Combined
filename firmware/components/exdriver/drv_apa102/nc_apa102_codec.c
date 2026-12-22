@@ -1,5 +1,5 @@
 // nc_apa102_codec.c — APA102／WS2801（SPI 時脈式）protocol conversion。
-// 由 exdriver/drv_ws2812 的共用 codec base 借 lane_px／dither／format table；
+// 由 sw/pixel/nc_pixel_codec.c 共用 codec base 借 lane_px／dither／format table；
 // 呢一支只做「每顆燈 → 位元樣本」嘅 clocked 輸出。
 #include "nc_pixel_codec_priv.h"
 

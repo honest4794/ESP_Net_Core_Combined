@@ -443,7 +443,7 @@ DATA（/data/）
 
 > M2–M3 係「結構」；M4–M6 係「MP 的內容層」；M7–M8 係「USER 平面」。可以分開 review、分開上板。
 > M2 已落地（引擎／實作分家）；M3（契約凍結＋畫布由環 px 決定）未做。
-> `components/exdriver/` 2026-12-22 落地 `drv_pca9685`、`drv_enc`、**`drv_ws2812`**（WS2812／WS2812W／WS2815＋共用 codec base）、**`drv_apa102`**（APA102／WS2801 clocked SPI）；
+> `components/exdriver/` 2026-12-22 落地 `drv_pca9685`、`drv_enc`、**`drv_ws2812`**（WS2812／WS2812W／WS2815 zero-code）、**`drv_apa102`**（APA102／WS2801 clocked SPI）；共用 codec base（format table／dither／lane order）喺 **`sw/pixel/nc_pixel_codec.c`**；
 > 之後 TFT／XL9555 等跟 `exdriver/drv_<chip>`。`sw/pixel` 留緩衝（環）／engine／bench；
 > `sw/effects/pixel_effects` 係內建效果實作（由 `components/effects` 搬入 `sw/effects`）。
 

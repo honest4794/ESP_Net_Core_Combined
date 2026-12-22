@@ -10,7 +10,7 @@
 // 用法：
 //   cc -I firmware/components/sw/pixel/include -I tools/hosttest/pixel_test/include \
 //      firmware/components/sw/pixel/nc_pixel_q.c \
-//      firmware/components/exdriver/drv_ws2812/nc_pixel_encode.c \
+//      firmware/components/sw/pixel/nc_pixel_codec.c＋exdriver/drv_ws2812／drv_apa102 \
 //      firmware/components/sw/pixel/nc_pixel_backend_mock.c \
 //      firmware/components/sw/pixel/nc_pixel_backend_direct.c \
 //      tools/hosttest/pixel_test/pixel_test.c

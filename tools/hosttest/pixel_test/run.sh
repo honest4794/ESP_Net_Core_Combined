@@ -20,11 +20,12 @@ OUT="tools/hosttest/pixel_test/build"
 mkdir -p "$OUT"
 
 "$CC" -std=c17 -D_DEFAULT_SOURCE -Wall -Wextra -Wno-unused-parameter \
-    -I"$PXF/include" -I"$EXWS/include" -I"$EXAP/include" \
+    -I"$PXF/include" \
     -I"$PXT/include" -Itools/hosttest/pixel_test/include \
     -o "$OUT/pixel_test" \
     "$PXF/nc_pixel_q.c" \
-    "$EXWS/nc_pixel_encode.c" \
+    "$PXF/nc_pixel_codec.c" \
+    "$EXWS/nc_ws2812_codec.c" \
     "$EXAP/nc_apa102_codec.c" \
     "$PXT/nc_pixel_backend_mock.c" \
     "$PXT/nc_pixel_backend_direct.c" \
