@@ -63,16 +63,14 @@ def test_manifest_scan_and_upload_download(client):
     m = client.get("/api/manifest").json()["data"]
     assert "/config/system.json" in m
 
-    canonical = b'{\n  "x": 1\n}\n'
     put = client.put("/api/file?path=/config/ui.json", content=b'{"x":1}')
     assert put.status_code == 200, put.text
-    assert put.json()["size"] == len(canonical)
-    assert put.json()["sha256"] == hashlib.sha256(canonical).hexdigest()
-    assert put.json()["format"]["changed"] is True
+    assert put.json()["size"] == 7
+    assert put.json()["sha256"] == hashlib.sha256(b'{"x":1}').hexdigest()
 
     got = client.get("/api/file?path=/config/ui.json")
     assert got.status_code == 200
-    assert got.content == canonical
+    assert got.content == b'{"x":1}'
 
     empty = client.put("/api/file?path=/config/empty.bin", content=b"")
     assert empty.status_code == 200, empty.text

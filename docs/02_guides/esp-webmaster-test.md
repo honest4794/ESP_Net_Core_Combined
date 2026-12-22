@@ -213,17 +213,6 @@ curl -s -X POST http://127.0.0.1:8010/api/format -H 'Content-Type: application/j
 # → {"ok":false,"detail":{"msg":"Expecting value","line":1,"col":6}}（唔會有 text）
 ```
 
-**自動格式化（2026-12-22 起）**
-
-- IDE 按「儲存」／「儲存＋重啟」會先經 `POST /api/format`（靜默）；editor 同 device
-  一齊變 canonical。JSON 壞就唔寫（toast 報行／欄）；手動「格式化」button 保留。
-- 任何 `PUT /api/file?path=...json` 都由 server 自動過 `formatting.py`（settings
-  的 `format` 旋鈕），回應多一個 `format: {changed, bytes_in, bytes_out}`；壞 JSON
-  回 400 `kind=bad_json`（帶 line／col）且唔寫入；非 JSON／空白 JSON 原樣。
-- 生成器同一份：`tools/ncportgen.py` 產生 `preset_*.json` 用 `tools/json_fmt.py`
-  （載入 `formatting.py`，唔另抄）；`sync_driver_presets.py` 逐 bytes 同步 canonical
-  ＋ LF；`ports/**/*.json` 全部 canonical（`portgen_test` gate）。
-
 ---
 
 ## 8. 要留低嘅證據

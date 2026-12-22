@@ -1,5 +1,9 @@
 # JSON 自動格式化（工具層統一，2026-12-22）
 
+> **2026-12-22 更新**：WebMaster 自動格式化部分已按用家指示撤回（`web_tools/**` 還原
+> 至 `33c0f0e5`；手動「格式化」button 保留）。工具層 canonical（`tools/json_fmt.py`、
+> `ncportgen`／sync／ports 重排／canonical gate）保留。詳見 status §7.894。
+
 **Goal:** 由 WebMaster 現有 `formatting.py`（compact-if-fits）做唯一真相，令
 JSON 由「工具寫出嚟」一刻已經係標準格式；WebMaster 儲存亦自動格式化，唔再要
 每次手動撳「格式化」。

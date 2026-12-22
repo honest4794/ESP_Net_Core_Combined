@@ -26891,6 +26891,9 @@ records CRC。原本 §7.781 嘅限制不變。
 
 ### 7.893 2026-12-22（JSON 格式化入工具層：generator canonical＋WebMaster 儲存自動格式化）
 
+> **2026-12-22 更新**：下面 WebMaster 自動格式化部分已按用家指示撤回（見 §7.894）；
+> `tools/json_fmt.py`、generator canonical、ports 重排同 canonical gate 保留。
+
 - **問題**：`formatting.py` 一早有 compact-if-fits，但只係 `/api/format` + 手動
   「格式化」button 用；`ncportgen.py`／`sync_driver_presets.py` 仍然用
   `json.dumps(indent=2)`（Windows `write_text` 仲會變 CRLF）→ 出廠 presets 同
@@ -26939,3 +26942,27 @@ records CRC。原本 §7.781 嘅限制不變。
 - **備註**：device `/config/hardware.json` manifest 4887 B、下載到的首 4096 B 同
   canonical seed 一致；但完整 GET 會中**既有** `FILE_READ` >4 KiB short_read
   （4096/4887，非今次改動；未修）。CP-F hardware mirror 的 RMT 漂移亦係既有。
+
+### 7.894 2026-12-22（用家指正：撤回 WebMaster 自動格式化；PWM 對齊係 LED 系列）
+
+- **用家 feedback ①**：格式化 button 係用家手動微調 layout 的工具；唔要
+  `PUT /api/file`／IDE 儲存自動重排（auto-format 會改走佢調好的排列）。
+  要求唔改網頁工具，喺晶片內部／JSON 工具層處理。
+  → 已 `git checkout 33c0f0e5 -- web_tools docs/02_guides/esp-webmaster-test.md`，
+  完全撤回 §7.893 的 WebMaster 改動（server `_format_upload_body`、
+  `formatting.write_json`、IDE `ideFormatJson`／save preflight、
+  `80-ide.js?v=`、相關 tests 同 docs）；WebMaster server 已重啟。
+  實測：`PUT /api/file` compact `{"z":2,"a":[1,2]}` 原樣返 17 B（冇 `format`、
+  冇自動改排），手動 `POST /api/format` 仍然正常。`/api/format`＋「格式化」
+  button 完全維持舊行為。
+- **保留**（用家同意「預先對齊／更新 JSON 工具」方向）：`tools/json_fmt.py`
+  （載入 `formatting.py`）、`ncportgen` 4 個 preset canonical＋LF、
+  `sync_driver_presets`／`sync_hardware_presets` 逐 bytes、`board.py new`／
+  `panel_use.py` 用 formatter、`ports/**/*.json` canonical＋
+  `.gitattributes` LF、`portgen_test` canonical gate。WebMaster 手動格式化
+  button 係用家微調排版工具，唔再自動觸發。
+- **用家 feedback ②**：「兩邊 PWM」唔係 TFT／LCD；佢講嘅係 **LED 系列**
+  （`LED_PWM`／LED 控制 PWM）同 hardware `PWM` 初始化。`LED_PWM` 目前只有
+  config 形狀，未 parse／未 backend；`PWM.list` 係 hardware LEDC。對齊方向待
+  用家拍板：硬件 PWM 做唯一 physical owner，LED_PWM 引用 channel？精度
+  （resolution）／起始值（duty／d_stay）由邊層擁有？

@@ -35,7 +35,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 SUPPORTED_EXTS = (".json",)
 
@@ -154,16 +153,3 @@ def format_text(path: str, text: str, indent: int = 2, sort_keys: bool = False,
         "bytes_in": len(text.encode("utf-8")),
         "bytes_out": len(out.encode("utf-8")),
     }
-
-
-def write_json(path, value, indent: int = 2, sort_keys: bool = False,
-               inline_max: int = INLINE_MAX, min_depth: int = INLINE_MIN_DEPTH) -> int:
-    """value → canonical JSON（LF、尾換行）直接寫檔；回寫入 bytes 數。
-
-    所有由 WebMaster 產生嘅 JSON（設計 variant、project metadata、test 交接…）
-    都經呢度，唔使各自 json.dumps(indent=2) 再變成非標準排版。
-    """
-    data = (dump_json(value, indent=indent, sort_keys=sort_keys,
-                      inline_max=inline_max, min_depth=min_depth) + "\n").encode("utf-8")
-    Path(path).write_bytes(data)
-    return len(data)
