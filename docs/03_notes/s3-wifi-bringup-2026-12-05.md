@@ -1,5 +1,7 @@
 # S3 Wi-Fi bring-up 與 C5 3.1.0 嘗試（2026-12-05）
 
+> **2026-12-22 大掃除**：本文件引用嘅 `modules/lab/*` 一次性 lab 已移除（清單／方法見 [modules/lab/README.md](../../modules/lab/README.md)）；方法同結果保留喺本文件。
+
 本文件記錄 2026-12-05 一日的工作：S3（ESP32-S3-N16R8 與 Generic-NoPSRAM）
 Wi-Fi 啟動問題的根因與修正，以及 ESP32-P4-WIFI6-DB（板載 ESP32-C5）3.1.0
 升級嘗試的完整結論。所有數字只列本 session 實際量到或 log 見到的。

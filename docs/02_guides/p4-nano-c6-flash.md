@@ -1,5 +1,7 @@
 # P4-NANO：更新板載 ESP32-C6（ESP-Hosted slave）firmware
 
+> **2026-12-22 大掃除**：本文件引用嘅 `modules/lab/*` 一次性 lab 已移除（清單／方法見 [modules/lab/README.md](../../modules/lab/README.md)）；方法同結果保留喺本文件。
+
 > **2026-12-05 更新：C6 已用 host-performs-slave-OTA 經 SDIO 更新到 3.1.0，唔需要 UART／pin 30。**
 >
 > 官方 `esp_hosted` **2.9.1** 的 `host_performs_slave_ota` example 跑在 P4 上，經現有 SDIO

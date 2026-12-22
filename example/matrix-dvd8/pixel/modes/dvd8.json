@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": 72,
+  "name": "dvd8",
+  "index": 72,
+  "play_loop": -1,
+  "maxF": 0,
+  "mapping": "matrix",
+  "white": 0,
+  "_comment": [
+    "DVD 式單像素彈跳（NCE dvd_effects）取代 pong8：一粒像素、其餘 63 粒黑；",
+    "大致方向＋撞牆微調（jitter），所以會巡勻成個 8×8，唔會困死一條對角線；",
+    "每次撞邊界轉下一隻色（8 色循環）。width/height 可改（例如 16×16 → pixel_n 768）。",
+    "brightness 0..255：85 ≈ 1/3 光（用家指定 75–100 夠）；255 = 原本全光。"
+  ],
+  "map": [
+    {
+      "group": "matrix.full",
+      "effect": "dvd_effects",
+      "write": "rgb"
+    }
+  ],
+  "params": {
+    "dvd_effects": {
+      "pixel_n": 192,
+      "width": 8,
+      "height": 8,
+      "ball_speed": 3,
+      "jitter": 4,
+      "brightness": 85
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # mp_Net-Core → esp_Net-Core 指令對照與遷移計劃（2026-12-05）
 
+> **2026-12-22 大掃除**：本文件引用嘅 `modules/lab/*` 一次性 lab 已移除（清單／方法見 [modules/lab/README.md](../../modules/lab/README.md)）；方法同結果保留喺本文件。
+
 > mp_Net-Core（MicroPython）有 **113 條**協議指令；esp_Net-Core（C）release 註冊 **27 條**
 > （＋pixel build 的 0x31xx／0xF0xx）。四板 RS-485 測試台（Master 0x0001＋Slave 0011–0013）
 > 已經證明 status／file／ota／identify 這批可用；這份文件列出逐條對照、缺口同遷移次序。

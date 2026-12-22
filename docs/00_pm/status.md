@@ -13,7 +13,6 @@
 
 ## 最新一節
 
-- [7.910 2026-12-22（WS2812／APA102 分離入 exdriver；effects 搬入 sw/effects）](status/page-10.md#7-910)
 - [7.911 2026-12-22（文件：逐檔歸類指南 `docs/03_notes/file-placement.md`）](status/page-10.md#7-911)
 - [7.912 2026-12-22（共用 codec base 放返 `sw/pixel`；drivers 只留 protocol）](status/page-10.md#7-912)
 - [7.913 2026-12-22（8×8 單像素乒乓 NCE `pong8_effects`；Matrix `--tests` 映像；64 LED「只亮前 8 位」測試）](status/page-10.md#7-913)
@@ -21,6 +20,7 @@
 - [7.915 2026-12-22（`dvd_effects` 加 `brightness`；NCE 建置／上載規則釐清）](status/page-10.md#7-915)
 - [7.916 2026-12-22（大掃除 ①：`ports/project` 只留 14 個硬件 default project）](status/page-10.md#7-916)
 - [7.917 2026-12-22（文件大掃除：`status.md` 分頁系統）](status/page-10.md#7-917)
+- [7.918 2026-12-22（`example/matrix-dvd8` 完整範例；`modules/lab` 一次性 lab 大掃除）](status/page-10.md#7-918)
 
 ## 頁碼表
 
@@ -35,7 +35,7 @@
 | [page-07.md](status/page-07.md) | §7.601–§7.700 | 2026-12-06 – 2026-12-07 | 101 | 156 KB |
 | [page-08.md](status/page-08.md) | §7.701–§7.800 | 2026-12-08 – 2026-12-18 | 100 | 296 KB |
 | [page-09.md](status/page-09.md) | §7.801–§7.900 | 2026-12-18 – 2026-12-22 | 99 | 225 KB |
-| [page-10.md](status/page-10.md) | §7.901–§7.917 | 2026-12-22 – 2026-12-22 | 17 | 42 KB |
+| [page-10.md](status/page-10.md) | §7.901–§7.918 | 2026-12-22 – 2026-12-22 | 18 | 45 KB |
 
 ## 全 § 目錄
 
@@ -957,7 +957,7 @@
 - [7.899 2026-12-22（I2C ISR core／中斷敏感任務盤點＋core0 stress）](status/page-09.md#7-899)
 - [7.900 2026-12-22（真 66-byte ACK write 入 render_task：ISR 次數／時長／其他渲染任務）](status/page-09.md#7-900)
 
-**page-10.md · §7.901–§7.917**
+**page-10.md · §7.901–§7.918**
 
 - [7.901 2026-12-22（`drv_i2c` async submit worker：省 render_task ~1.8ms/frame）](status/page-10.md#7-901)
 - [7.902 2026-12-22（統一講清楚：線速／sync 等待／async 等待；100k×4 PCA 唔係 50fps）](status/page-10.md#7-902)
@@ -976,6 +976,7 @@
 - [7.915 2026-12-22（`dvd_effects` 加 `brightness`；NCE 建置／上載規則釐清）](status/page-10.md#7-915)
 - [7.916 2026-12-22（大掃除 ①：`ports/project` 只留 14 個硬件 default project）](status/page-10.md#7-916)
 - [7.917 2026-12-22（文件大掃除：`status.md` 分頁系統）](status/page-10.md#7-917)
+- [7.918 2026-12-22（`example/matrix-dvd8` 完整範例；`modules/lab` 一次性 lab 大掃除）](status/page-10.md#7-918)
 
 ---
 

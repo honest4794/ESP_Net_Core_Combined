@@ -572,6 +572,39 @@
   §7.1000 後開 page-11。規則同步：`AGENTS.md` 鐵律 5、`docs/00_pm/README.md`、`docs/README.md`。
 - 其他大檔（AGENTS 317 KB、cache-files 91 KB…）今次未分頁；status 係最大；之後可照同一方式。
 
+<a id="7-918"></a>
+
+### 7.918 2026-12-22（`example/matrix-dvd8` 完整範例；`modules/lab` 一次性 lab 大掃除）
+
+- 用家：加 `example/` 範例（例如 `dvd_effects.nce`）——把板上 pixel 檔完整保留，上載就重現；
+  第一個版本要有短說明。另問 `modules/` 超多測試要唔要全留做證據 → 定案：一次性 lab 唔使留，
+  方法／結果留 docs 就夠。
+- **`example/matrix-dvd8/`**：
+  - `pixel/` = 2026-12-22 由板上 `/pixel/` 原封抄嘅 12 個檔（size／sha 對 manifest）：
+    `registry.json`（list dvd8）、`effects/effects.json`、`effects/dvd_effects.nce`（1964 B）、
+    `map/matrix.json`、`modes/{dvd8,rgb_breath,rainbow,white_breath}.json`＋READMEs。
+  - `upload.py`：對 manifest 只上載未一致檔；若板上有 `.nce` 運行緊，先刪 `/pixel/effects/*.nce`
+    → reboot（冇 `.nce` 開機唔起 NCM）→ 上載 pending → reboot → `0xF06B` 驗 `dvd8`／1 粒非黑／
+    scaled hex 85 → `✓ 重現成功`。一致就 skip 上載直接 reboot＋驗。
+  - `README.md`＋`example/README.md`：硬件（Matrix 8×8、GPIO14）、`--tests` 映像前提、檔案表、
+    參數（brightness 85 等）、重現步驟、驗證數字。
+  - **實測**：delete `/pixel/modes/README.md` 模擬不一致 → 執行 upload.py：
+    1 個 pending → 有 `.nce` → 刪 nce、reboot(up_s 11) → 2 pending 上載 → reboot(up_s 10) →
+    `✓ 重現成功：mode=dvd8、seq=34、(2,3) 色 155520`；再跑一次（0 pending）→ reboot →
+    `✓ 重現成功：seq=180、(1,7) 色 381c55`。
+  - ⚠ 直接熱上載 12 檔（唔先清 `.nce`）實測會 timeout／`rst=4`／`plan 冇有效 job`；
+    清 `.nce`→reboot 再上載就 OK（tests 映像嘅 pixel 自動 reload 老問題；正常程序係上載完 reboot）。
+- **`modules/lab` 大掃除**：刪 12 個一次性 lab（`bench_lab`、`espnow_lab`、`fps_sync_lab`、
+  `log_tick_lab`、`net_rx_lab`、`onewire_ota_lab`、`p4_nano_cp_ota`、`p4_nano_net_lab`、
+  `p4_wifi6_db_c5_ota`、`sp485_lab`、`state_format_lab`、`sync_lab`；~1.1 MB）；方法／結果
+  已記喺 docs（`modules/lab/README.md` 有對照表；相關 10 份 docs 頂部加大掃除 banner）。
+  保留 build/test 依賴：`components/`（tests／EffectPerf）、`native_effects_lab/`（pxEngine test）、
+  `data/`；＋細嘅 golden/reference labs（api_cost／bench_compare／plugin_v2×2／memclass／
+  state_schema／i80_pack）。`modules/effects` 8 個 effect 源碼（<100 KB）保留作 NCE 範例／docs 引用。
+- `modules/out`／`build`（gitignored）`--clean` 後重建：移除舊 `pong8_effects.*`，現有 14 個
+  對應模組；`dvd_effects.nce` 仍 1964 B（sha 0ba3f306…）。
+- 未改：tests 映像 auto-reload code（要 rebuild 映像＋失效 project，今次唔掂）；其他大檔未分頁。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

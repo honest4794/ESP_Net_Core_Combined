@@ -38,3 +38,31 @@ modules/lab/
 2. 需要嘅 production 組件用 `REQUIRES`（同以前一樣）。
 3. `make.py build … --tests` 會自動收；release 永遠唔會見到。
 4. 唔好把測試資料放返 `ports/*/data`（放 `modules/lab/data/`）。
+
+## 2026-12-22 大掃除（用家定案：一次性 lab 唔留；方法／結果留 docs）
+
+一次性 lab 嘅**方法同結果已經記喺 docs**；唔使跟第一個 release 出街。以下 12 個
+lab 已由 working tree 移除（git 歷史仍然搵得返；要重跑就 `git show <old>:<path>`）：
+
+| 已刪 lab | 做咩 | 方法／結果見 |
+|---|---|---|
+| `bench_lab` | 跑分／出圖（0xF071×10、0xF06B×3 mode、status） | `docs/00_pm/status` 歷史 §§（2026-11-26 前後） |
+| `espnow_lab` | 3 板 ESP-NOW 驗收 | [acceptance-3board-2026-12-01.md](../../docs/00_pm/acceptance-3board-2026-12-01.md) |
+| `fps_sync_lab` | 3 板 FPS 同步／飄移 | [sync-test-2026-12.md](../../docs/03_notes/sync-test-2026-12.md) |
+| `log_tick_lab` | tick log 實驗 | `docs/00_pm/status` 歷史 §§ |
+| `net_rx_lab` | 網絡 RX 緩存大小量測 | [net-rx-buffer-2026-12-04.md](../../docs/03_notes/net-rx-buffer-2026-12-04.md) |
+| `onewire_ota_lab` | 一線 OTA／bridge／3 板驗收 | [acceptance-3board-2026-12-01.md](../../docs/00_pm/acceptance-3board-2026-12-01.md) |
+| `p4_nano_cp_ota` | P4-NANO 板載 C6 OTA | [p4-nano-c6-flash.md](../../docs/02_guides/p4-nano-c6-flash.md) |
+| `p4_nano_net_lab` | P4-NANO 有線 vs Wi-Fi、hosted staging patch | [p4-nano-net-2026-12-04.md](../../docs/03_notes/p4-nano-net-2026-12-04.md) |
+| `p4_wifi6_db_c5_ota` | P4-WIFI6-DB 板載 C5 OTA | [s3-wifi-bringup-2026-12-05.md](../../docs/03_notes/s3-wifi-bringup-2026-12-05.md) |
+| `sp485_lab` | RS-485 角色／cID 設定 | [command-matrix.md](../../docs/01_protocol/command-matrix.md) |
+| `state_format_lab` | NCB2 header 壓縮率原型 | [state-storage-format.md](../../docs/03_notes/state-storage-format.md) |
+| `sync_lab` | 多板同步 | [sync-test-2026-12.md](../../docs/03_notes/sync-test-2026-12.md)、[pixel-paint-cost-2026-12-02.md](../../docs/03_notes/pixel-paint-cost-2026-12-02.md) |
+
+**保留**（第一個 release 仍然用／被引用）：
+
+- `components/`（`--tests` 映像＋EffectPerf 用：`test_action`／`test_ncm_action`／`effect_bench`）
+- `native_effects_lab/`（hosttest `pxEngine_test` 要 compile 嘅 breath／zone1）
+- `data/`（diag 測試資產）、`feed_test_mode.py`（WebMaster 餵測試 mode）
+- `api_cost_lab/`、`bench_compare_lab/`、`plugin_v2_lab/`、`plugin_v2_task_lab/`、
+  `memclass_lab/`、`state_schema_lab/`、`i80_pack_lab/`（細；docs／test-register 仍有引用）

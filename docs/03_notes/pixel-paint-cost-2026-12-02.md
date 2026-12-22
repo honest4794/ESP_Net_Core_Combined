@@ -1,5 +1,7 @@
 # pixel paint 成本：5.3 ms → 18.6 ms 的拆帳與修正（2026-12-02・16×600）
 
+> **2026-12-22 大掃除**：本文件引用嘅 `modules/lab/*` 一次性 lab 已移除（清單／方法見 [modules/lab/README.md](../../modules/lab/README.md)）；方法同結果保留喺本文件。
+
 > **一句話**：16×600 呼吸類的 `pair` 由 5.3 ms 變 18.6 ms，係**撤回「單通道 write 唔清格」那個優化**
 > 之後的必然結果（每幀多一次 38,400 B memset，單通道寫法又由「整 word 順寫」變「隔 4 byte 寫 1 byte」）。
 > 硬件、DMA、線路時間完全冇變。正解係**「清格一次（換 layout）」＋「無重疊 layout 可以整 word 寫」**，

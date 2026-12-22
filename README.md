@@ -31,6 +31,8 @@ esp_Net-Core/
 │  ├─ 03_notes/                 設計筆記：維護者看的（含研究與上板紀錄）
 │  └─ 04_evolution/             進化日誌：為什麼變快／試過什麼／失敗過什麼（歷史）
 │
+├─ example/                     ──【範例】上載就用得：matrix-dvd8（dvd_effects NCE＋成套 /pixel＋upload.py）
+│
 ├─ firmware/                    ──【原始碼層】ESP-IDF 工程本體，可獨立 build ──
 │  ├─ CMakeLists.txt            IDF 工程根（idf.py 在這裡跑）
 │  ├─ main/                     裝配 + 目前還住在 main.c 的業務邏輯
@@ -97,6 +99,7 @@ esp_Net-Core/
 | 你想找 | 去哪 |
 |---|---|
 | 專案現在做到哪、量到什麼數字 | [docs/00_pm/status.md](docs/00_pm/status.md) |
+| 想睇／重現一個完整小例子（ESP32-S3-Matrix＋dvd_effects NCE） | [example/README.md](example/README.md)（`python example/matrix-dvd8/upload.py`） |
 | **快取系統（cache／索引／manager）** | **[docs/03_notes/cache-files.md](docs/03_notes/cache-files.md)**（最終權威）；final 設計 [docs/00_pm/px-cache-plan.md](docs/00_pm/px-cache-plan.md)；舊 plan 歷史 [docs/04_evolution/cache-plan-history.md](docs/04_evolution/cache-plan-history.md) |
 | 接下來要做什麼、分幾期 | [docs/00_pm/roadmap.md](docs/00_pm/roadmap.md) |
 | NC4 指令有哪些、怎麼加新指令 | [docs/01_protocol/commands.md](docs/01_protocol/commands.md) |

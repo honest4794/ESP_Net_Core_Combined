@@ -1,5 +1,7 @@
 # 三機驗收 runbook（同步＋轉寄 OTA）— 2026-12-01
 
+> **2026-12-22 大掃除**：本文件引用嘅 `modules/lab/*` 一次性 lab 已移除（清單／方法見 [modules/lab/README.md](../../modules/lab/README.md)）；方法同結果保留喺本文件。
+
 > 目標：**三塊板同一套 sync 燈效**（MODE_SET 一次起播、量相位差）＋**經 bridge 的
 > OTA**（master 轉寄去 slave，推完 verify app hash）。
 > 工具：`modules/lab/onewire_ota_lab/accept3.py`（已完成、可 `identify`／`sync`／`ota`）。
