@@ -8,12 +8,18 @@
 
 #include "driver/i2c_master.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 
 static const char *TAG = "i2c_drv";
 
 #define NC_I2C_XFER_TIMEOUT_MS 50
 #define NC_I2C_PROBE_TIMEOUT_MS 20
 #define NC_I2C_DEV_MAX 8
+#define NC_I2C_ASYNC_Q 4
+#define NC_I2C_ASYNC_STACK 3072
+#define NC_I2C_ASYNC_PRIO 5       // core0；低過 decode0(8)／timer(22)，同 effect 同級
 
 typedef struct {
     bool                  used;
@@ -31,6 +37,38 @@ typedef struct {
 static bus_slot_t s_bus[NC_I2C_DRV_MAX];
 static dev_slot_t s_dev[NC_I2C_DRV_MAX][NC_I2C_DEV_MAX];
 static int s_count;
+
+typedef struct {
+    uint8_t bus;
+    uint8_t addr;
+    uint16_t len;
+    uint8_t data[NC_I2C_DRV_ASYNC_MAX];
+    nc_i2c_drv_async_cb_t cb;
+    void *ctx;
+} async_item_t;
+
+static QueueHandle_t s_async_q;
+static TaskHandle_t s_async_task;
+static volatile int s_async_pending;
+
+// Worker：所有 async write 喺呢個 task 逐個做 sync transaction。
+// 完成 callback 喺 task context（唔係 ISR），所以 callback 可以放心 give
+// semaphore／操作 backend 狀態；I2C ISR 仍然係 IDF 內部嗰個（每 66B 約 3 次）。
+static void i2c_async_worker(void *arg)
+{
+    (void)arg;
+    async_item_t it;
+    for (;;) {
+        if (xQueueReceive(s_async_q, &it, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        const esp_err_t e = nc_i2c_drv_write(it.bus, it.addr, it.data, it.len);
+        s_async_pending--;
+        if (it.cb != NULL) {
+            it.cb(it.ctx, e);
+        }
+    }
+}
 
 int nc_i2c_drv_count(void)
 {
@@ -79,6 +117,17 @@ esp_err_t nc_i2c_drv_install(const nc_i2c_drv_cfg_t *cfg, int n)
                  s_count, c->sda, c->scl,
                  (unsigned long)s_bus[s_count].freq_hz);
         s_count++;
+    }
+    if (s_count > 0 && s_async_q == NULL) {
+        s_async_q = xQueueCreate(NC_I2C_ASYNC_Q, sizeof(async_item_t));
+        if (s_async_q == NULL ||
+            xTaskCreatePinnedToCore(i2c_async_worker, "i2c_w", NC_I2C_ASYNC_STACK,
+                                    NULL, NC_I2C_ASYNC_PRIO, &s_async_task, 0) != pdPASS) {
+            ESP_LOGE(TAG, "I2C async worker 建立失敗（async submit 不可用）");
+        } else {
+            ESP_LOGI(TAG, "I2C async worker：core0 prio %d，queue %d",
+                     NC_I2C_ASYNC_PRIO, NC_I2C_ASYNC_Q);
+        }
     }
     return (s_count > 0) ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
@@ -227,4 +276,41 @@ esp_err_t nc_i2c_drv_bus_reset(int bus)
         return ESP_ERR_INVALID_STATE;
     }
     return i2c_master_bus_reset(s_bus[bus].bus);
+}
+
+esp_err_t nc_i2c_drv_write_async(int bus, uint8_t addr,
+                                 const uint8_t *data, size_t len,
+                                 nc_i2c_drv_async_cb_t cb, void *ctx)
+{
+    if (!nc_i2c_drv_ready(bus) || addr < 0x08 || addr > 0x77 ||
+        data == NULL || len == 0 || len > NC_I2C_DRV_ASYNC_MAX) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_async_q == NULL) {
+        return ESP_ERR_INVALID_STATE;      // worker 未建立；可退回 sync
+    }
+    async_item_t it;
+    memset(&it, 0, sizeof(it));
+    it.bus = (uint8_t)bus;
+    it.addr = addr;
+    it.len = (uint16_t)len;
+    memcpy(it.data, data, len);
+    it.cb = cb;
+    it.ctx = ctx;
+    s_async_pending++;
+    if (xQueueSend(s_async_q, &it, 0) != pdTRUE) {
+        s_async_pending--;
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
+}
+
+int nc_i2c_drv_async_pending(void)
+{
+    return s_async_pending;
+}
+
+bool nc_i2c_drv_async_idle(void)
+{
+    return s_async_pending == 0;
 }

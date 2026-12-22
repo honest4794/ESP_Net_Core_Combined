@@ -27179,3 +27179,43 @@ records CRC。原本 §7.781 嘅限制不變。
   paint／encode）冇實質影響、50 fps 保持；ISR 負擔 0.08% 單核，唔係 CPU／中斷
   樽頸；主要代價仍然係 render_task 自己 blocked ~1.9 ms/frame。對「中斷敏感」
   任務嘅風險低（現時冇硬實時任務）；CP-F TFT／RMT／motor 等另計。
+
+### 7.901 2026-12-22（`drv_i2c` async submit worker：省 render_task ~1.8ms/frame）
+
+- 用家：async 有必要——i80 畫波／其他任務需要時間，現時 output path 差不多用
+  四分一時間；能省一點就一點。實作 **async submit**（唔用 IDF 單一 async
+  device callback）：
+  - `drv_i2c` 新增 `nc_i2c_drv_write_async(bus,addr,data,len,cb,ctx)`：data
+    複製入 queue（depth 4、max 96 bytes），caller 即刻返回；driver 內部
+    `i2c_w` worker task（core0、prio5、stack 3072）逐個做 sync write；完成後
+    喺 **worker task context**（唔係 ISR）叫 `cb(ctx, err)`。另有
+    `nc_i2c_drv_async_pending()`／`nc_i2c_drv_async_idle()`。
+  - 好處：唔受 IDF「每 bus 只一個 async device」限制；buffer 由 driver copy，
+    caller 可即刻重用；callback 可以安全 give semaphore／操作 backend；同 I80
+    lane／reclaim 可以重疊。代價：一個 3 KB stack task＋一次 context switch。
+  - 實作係 app-level worker，唔係 IDF `i2c_master_register_event_callbacks`；
+    I2C ISR／wire time 不變（同 §7.900：66B≈3 次 ISR、avg 5.43µs、max 15µs）。
+- **真機測試**（臨時 `lane_submit` 每 frame 用 async 寫 66 bytes 去 QMI8658
+  0x6B；測完已還原；原 source 已 commit async driver）：
+  - 10.01s：`render.frames` +501＝**50.04 fps**；`tx_us` **109 µs**
+    （sync 版係 1913 µs；省咗 ~1.8 ms/frame，即 render_task blocked 由
+    ~9.5% 降到 ~0.5%；省到嘅係 render_task 時間，唔係 wire time）。
+  - callback：502 次／10.01s（≈1/frame）、**cb_err 0**；callback 平均
+    **3.1 µs**、最大 **483 µs**（callback 喺 worker task context，被高 prio
+    task／ISR preempt 嘅 wall time；body 只係 counter＋timer；唔係 ISR）。
+  - 其他渲染任務：`eff avg 36.0→37.7 µs`、`pair avg 82.0→96.5 µs`（比 sync
+    嘅 39.8／100.5 略低；仍然係微）；`F082 avg 19999 µs／sd 447／max 22514／
+    bad0／late0／starved106`、`enc_us` last 918；FPS 50.04 不變。
+  - `rt` 見到新 task `i2c_w`；heap 169411→164063（3 KB worker stack 差額）。
+  - 對照 sync 版實測（§7.900）：相同 66B/frame、50 fps；sync 令 render_task
+    blocked 1.9 ms，async 令 render_task 只做 copy+queue（~0.1 ms）。
+- **CPU 預算澄清**：如果「四分一」係講 output path wall：I80 wire ~1.92 ms
+  （DMA，唔係 CPU）＋ sync I2C 1.9 ms（task blocked，唔係 CPU）＋ encode/paint
+  ~0.9 ms ≈ 4.7 ms／20 ms ≈ 24%。Async 唔會令 wire time 消失，但會令 I80
+  submit/reclaim 唔再排喺 I2C 後面，render_task 每秒省 ~1.8ms；CPU 本身只係
+  ~1 ms/frame（約 5% core1）＋ ISR 0.08%。結論：async 值得做（尤其 I80＋PCA
+  多 lane／i80 畫波優先）；但唔可以期望 FPS 由 50 升，亦唔可以當佢係
+  「CPU 25%→變少」。
+- 下一步：PCA9685 device driver（12-bit／d_stay／0x70）＋ `LED_PCA9685` backend
+  直接用 `nc_i2c_drv_write_async()`；backend 要有 double buffer／completion flag。
+  I2C LCD 仍未支援。

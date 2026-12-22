@@ -20,6 +20,11 @@ extern "C" {
 #endif
 
 #define NC_I2C_DRV_MAX 3
+#define NC_I2C_DRV_ASYNC_MAX 96
+
+// Async 完成 callback：喺 I2C worker task context（唔係 ISR）執行；
+// 可以 give semaphore／set flag，但唔好長時間阻塞。
+typedef void (*nc_i2c_drv_async_cb_t)(void *ctx, esp_err_t err);
 
 typedef struct {
     int      sda;
@@ -50,6 +55,18 @@ esp_err_t nc_i2c_drv_read_reg(int bus, uint8_t addr, uint8_t reg,
                               uint8_t *data, size_t len);
 // 巴士卡死時 reset 控制器狀態（唔改 config／device handle）。
 esp_err_t nc_i2c_drv_bus_reset(int bus);
+
+// ── Async submit（non-blocking）：由 driver 內部 worker task 做實際 sync write ──
+// 實作方式：張 data 複製入 queue，render/task 即刻返回；worker 喺 core0 做
+// blocking i2c_master_transmit；完成後喺 worker context 叫 cb(ctx, err)。
+// 咁就唔使用 IDF 單一 async device callback（唔受「每 bus 只一個 async device」限制），
+// buffer 亦由 driver 複製，caller 可以即刻重用；代價係一次 task switch。
+// 回 ESP_OK = 已入隊；queue 滿回 ESP_ERR_TIMEOUT；len > 96 回 ESP_ERR_INVALID_ARG。
+esp_err_t nc_i2c_drv_write_async(int bus, uint8_t addr,
+                                 const uint8_t *data, size_t len,
+                                 nc_i2c_drv_async_cb_t cb, void *ctx);
+int  nc_i2c_drv_async_pending(void);   // 排隊中＋進行中嘅 async writes
+bool nc_i2c_drv_async_idle(void);
 
 #ifdef __cplusplus
 }
