@@ -7,7 +7,9 @@
 > 之外嘅正路。詳細見 status §7.892。
 >
 > 2026-11-28（第二版，按用家修正）。**狀態：LED_WS2812 讀取＋render 接線已實作**（見 status §7.310）；
-> LED_PWM／LED_PCA9685／LED_APA102 只有 config 形狀預留，backend 未做。
+> **LED_PCA9685（2026-12-22）**：逐塊獨立 I2C address、block write 16ch；`pca_w` write-only
+> task＋pca backend（render_task 不碰 I2C）；見 status §7.905。LED_PWM／LED_APA102 只有
+> config 形狀預留，backend 未做。
 > 用家指示：唔好另設中央 `LED` 設定／system 設定；照 Net-Core 其他控制器管理器
 > 的 `{enable, list:[...]}` 形狀，逐段讀就得。舊專案參考：
 > `mp_Net-Core/slave/config.json` 的 `WS2812`／`APA102`／`PCA9685`／`PWM`，

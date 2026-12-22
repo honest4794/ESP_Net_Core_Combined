@@ -68,7 +68,9 @@
 - runtime：FAT 的 `/data/config/driver.json` 同一個形狀；`apply_devices()` 優先讀
   `LED_WS2812`，冇才讀 legacy `LED`（`devices.json` 係舊名，仍然接受；legacy 只限
   mock／SPI 時脈式燈，唔好再用喺 I80／RMT WS2812）。
-- 其他系列（`LED_PWM`／`LED_PCA9685`／`LED_APA102`）config 已預留，backend 未實作。
+- `LED_PCA9685`（2026-12-22）：逐塊獨立 address（`list[].address[]`）、`px` 1..16、
+  `d_stay` 12-bit；write-only `pca_w` backend（唔用 ALLCALL 0x70）；見 status §7.905。
+  其他系列（`LED_PWM`／`LED_APA102`）config 已預留，backend 未實作。
 
 ## 2. 完整可複製範例
 

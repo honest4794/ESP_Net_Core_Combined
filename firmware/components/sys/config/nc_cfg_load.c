@@ -2193,6 +2193,124 @@ static void apply_led_ws2812(const cJSON *o, nc_devices_cfg_t *out, nc_cfg_stat_
     }
 }
 
+// ── LED_PCA9685（2026-12-22）：逐塊獨立 address（唔用 ALLCALL）──────────────
+// { "enable":1, "list":[ { "bus":{"type":"i2c","index":0},
+//   "address":["0x40","0x41"], "px":16, "d_stay":2048 }, ... ] }
+// 每個 address = 一塊 PCA；list item 可以一次列多塊（共用 px／d_stay／bus）。
+// canonical frame 長度 = Σ px；backend 用 W byte → duty=(w<<4)|(w>>4)。
+static bool pca_addr_parse(const cJSON *v, uint8_t *out)
+{
+    int a = -1;
+    if (cJSON_IsString(v) && v->valuestring != NULL) {
+        char *end = NULL;
+        long n = strtol(v->valuestring, &end, 0);
+        if (end != NULL && *end == '\0' && n >= 0 && n <= 255) {
+            a = (int)n;
+        }
+    } else if (cJSON_IsNumber(v)) {
+        a = v->valueint;
+    }
+    if (a < 0x08 || a > 0x77 || a == 0x70) {   // 0x70=ALLCALL；唔用廣播
+        return false;
+    }
+    *out = (uint8_t)a;
+    return true;
+}
+
+static void apply_led_pca9685(const cJSON *o, nc_devices_cfg_t *out, nc_cfg_stat_t *st)
+{
+    nc_led_cfg_t *l = &out->led;
+    memset(l, 0, sizeof(*l));
+    l->present = true;
+    l->enable = dev_enabled(o);
+    l->backend = NC_LED_BACKEND_PCA9685;
+    l->lanes = 1;
+    l->bus = -1;
+    snprintf(l->fmt, sizeof(l->fmt), "ws2812w");
+    if (!l->enable) {
+        return;
+    }
+    const cJSON *list = item(o, "list");
+    if (!cJSON_IsArray(list)) {
+        st->invalid++;
+        ESP_LOGW(TAG, "driver.json LED_PCA9685：enable=1 但 list 唔係陣列 → 停用");
+        l->enable = false;
+        return;
+    }
+    const cJSON *it = NULL;
+    int item_i = 0;
+    uint32_t total = 0;
+    cJSON_ArrayForEach(it, list) {
+        if (!cJSON_IsObject(it)) {
+            st->invalid++;
+            item_i++;
+            continue;
+        }
+        const cJSON *bus = item(it, "bus");
+        const cJSON *ty = cJSON_IsObject(bus) ? item(bus, "type") : NULL;
+        const cJSON *ix = cJSON_IsObject(bus) ? item(bus, "index") : NULL;
+        if (!cJSON_IsString(ty) || strcmp(ty->valuestring, "i2c") != 0 ||
+            !cJSON_IsNumber(ix) || ix->valueint < 0 || ix->valueint >= NC_CFG_MAX_I2C) {
+            st->invalid++;
+            ESP_LOGW(TAG, "LED_PCA9685.list[%d].bus 要係 {type:\"i2c\",index:0..%d} → 停用",
+                     item_i, NC_CFG_MAX_I2C - 1);
+            l->enable = false;
+            item_i++;
+            continue;
+        }
+        const uint8_t bus_i = (uint8_t)ix->valueint;
+        int px = get_int(it, "px", 16, 1, 16, st);
+        int ds = get_int(it, "d_stay", 0, 0, 4095, st);
+        if (item(it, "d_stay") == NULL) {
+            ds = get_int(it, "dStay", ds, 0, 4095, st);
+        }
+        const cJSON *addrs = item(it, "address");
+        if (!cJSON_IsArray(addrs) || cJSON_GetArraySize(addrs) == 0) {
+            st->invalid++;
+            ESP_LOGW(TAG, "LED_PCA9685.list[%d].address 要係非空陣列（逐塊 address）", item_i);
+            l->enable = false;
+            item_i++;
+            continue;
+        }
+        const cJSON *av = NULL;
+        cJSON_ArrayForEach(av, addrs) {
+            uint8_t a = 0;
+            if (!pca_addr_parse(av, &a)) {
+                st->invalid++;
+                ESP_LOGW(TAG, "LED_PCA9685.list[%d].address 唔合法（0x08..0x77，唔用 0x70）", item_i);
+                l->enable = false;
+                continue;
+            }
+            if (l->pca_n >= 16) {
+                st->invalid++;
+                l->enable = false;
+                continue;
+            }
+            const uint8_t k = l->pca_n++;
+            l->pca_bus[k] = bus_i;
+            l->pca_addr[k] = a;
+            l->pca_px[k] = (uint8_t)px;
+            l->pca_dstay[k] = (uint16_t)ds;
+            total += (uint32_t)px;
+            if (l->bus < 0) {
+                l->bus = (int8_t)bus_i;
+            }
+        }
+        item_i++;
+    }
+    if (l->enable && l->pca_n == 0) {
+        st->invalid++;
+        l->enable = false;
+        ESP_LOGW(TAG, "LED_PCA9685.enable=1 但冇有效 address → 停用");
+        return;
+    }
+    l->px = (uint16_t)((total > 65535u) ? 65535u : total);
+    if (l->enable) {
+        ESP_LOGI(TAG, "driver.json LED_PCA9685：%u 塊 × 16ch，frame=%u px（pca backend）",
+                 (unsigned)l->pca_n, (unsigned)l->px);
+    }
+}
+
 static void apply_devices(const cJSON *root, nc_devices_cfg_t *out, nc_cfg_stat_t *st)
 {
     memset(out, 0, sizeof(*out));
@@ -2201,9 +2319,16 @@ static void apply_devices(const cJSON *root, nc_devices_cfg_t *out, nc_cfg_stat_
     }
     out->present = true;
 
-    // 新系列優先：LED_WS2812（每 item 一條線）→ 填 legacy nc_led_cfg_t 給 render。
+    // 新系列：LED_PCA9685（獨立 address）優先；其次 LED_WS2812；最後 legacy LED。
+    const cJSON *pca = item(root, "LED_PCA9685");
     const cJSON *ws = item(root, "LED_WS2812");
-    if (cJSON_IsObject(ws)) {
+    if (cJSON_IsObject(pca)) {
+        out->led_decl = true;
+        apply_led_pca9685(pca, out, st);
+        if (cJSON_IsObject(ws)) {
+            ESP_LOGW(TAG, "driver.json 同時有 LED_PCA9685 同 LED_WS2812 → 以 LED_PCA9685 為準");
+        }
+    } else if (cJSON_IsObject(ws)) {
         out->led_decl = true;
         apply_led_ws2812(ws, out, st);
     } else {

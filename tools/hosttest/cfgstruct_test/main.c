@@ -772,6 +772,30 @@ int main(void)
             "\"color_order\":\"BGR\",\"invert\":1,\"rotation\":0}}";
         parse_dev(dev_bgr, &dv);
         ok("devices TFT BGR + invert 有解析", dv.tft.color_order == 1 && dv.tft.invert == 1);
+
+        // G2) LED_PCA9685：逐塊獨立 address，block write（唔用 ALLCALL）。
+        const char *dev_pca =
+            "{\"version\":1,\"LED_PCA9685\":{\"enable\":1,\"list\":["
+            "{\"bus\":{\"type\":\"i2c\",\"index\":0},"
+            "\"address\":[\"0x40\",\"0x41\"],\"px\":16,\"d_stay\":2048},"
+            "{\"bus\":{\"type\":\"i2c\",\"index\":0},"
+            "\"address\":[66],\"px\":8,\"d_stay\":0}]}}";
+        nc_cfg_stat_t pcst = parse_dev(dev_pca, &dv);
+        ok("LED_PCA9685 解析零 invalid", pcst.invalid == 0);
+        ok("LED_PCA9685 backend/led_decl", dv.led_decl &&
+           dv.led.backend == NC_LED_BACKEND_PCA9685 && dv.led.enable);
+        ok("LED_PCA9685 3 blocks flatten", dv.led.pca_n == 3 &&
+           dv.led.pca_addr[0] == 0x40 && dv.led.pca_addr[1] == 0x41 &&
+           dv.led.pca_addr[2] == 0x42);
+        ok("LED_PCA9685 px total=40、channels、d_stay",
+           dv.led.px == 40 && dv.led.pca_px[0] == 16 && dv.led.pca_px[2] == 8 &&
+           dv.led.pca_dstay[0] == 2048 && dv.led.pca_dstay[2] == 0);
+        const char *dev_pca_bad =
+            "{\"version\":1,\"LED_PCA9685\":{\"enable\":1,\"list\":["
+            "{\"bus\":{\"type\":\"i2c\",\"index\":0},"
+            "\"address\":[\"0x70\"],\"px\":16}]}}";
+        nc_cfg_stat_t pbst = parse_dev(dev_pca_bad, &dv);
+        ok("ALLCALL 0x70 → invalid、唔啟用", pbst.invalid > 0 && !dv.led.enable);
     }
 
     printf("[24] 晶片能力 → 出廠預設（CDC 先、貼身、單核）\n");

@@ -379,6 +379,7 @@ typedef enum {
     NC_LED_BACKEND_PARLIO,     // schema 已收；P4 的 parlio 後端未實作
     NC_LED_BACKEND_DIRECT,     // 軟件 relay（量測／無硬件）
     NC_LED_BACKEND_MOCK,       // 只計數（量 CPU）
+    NC_LED_BACKEND_PCA9685,    // PCA9685 16ch×12-bit：I2C write-only（pca backend）
 } nc_led_backend_t;
 
 typedef struct {
@@ -399,6 +400,13 @@ typedef struct {
     //   total px = Σ line_px；DMA 時間跟 max(line_px)；短線尾部由 codec 出 reset。
     uint8_t  n_line;
     uint16_t line_px[16];               // 每型最多 16 條線（I80 bus width 上限）
+    // LED_PCA9685：逐塊獨立 address（唔用 ALLCALL）；pca_px[] = 該塊 channels
+    //   （1..16）；canonical frame = Σ pca_px，W byte → duty=(w<<4)|(w>>4)。
+    uint8_t  pca_n;                     // 0..16 塊
+    uint8_t  pca_bus[16];               // 每塊 hardware I2C.list index
+    uint8_t  pca_addr[16];              // 7-bit address
+    uint8_t  pca_px[16];                // channels per board
+    uint16_t pca_dstay[16];             // 12-bit neutral per board
 } nc_led_cfg_t;
 
 // ── 應用硬件（device）層：`/data/config/devices.json`（runtime；driver.json 的鏡像）──

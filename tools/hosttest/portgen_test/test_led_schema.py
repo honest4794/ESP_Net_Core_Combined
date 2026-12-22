@@ -345,6 +345,32 @@ def main() -> int:
         ok("nc_cfg_load.c 有 apply_rmt 且被呼叫",
            "static void apply_rmt(" in load_c and "apply_rmt(root, out, st);" in load_c)
 
+        # LED_PCA9685：逐塊獨立 address、block write；generator 生成 pca_* 表。
+        spec_pg = importlib.util.spec_from_file_location("ncportgen_t", ROOT / "tools" / "ncportgen.py")
+        pg = importlib.util.module_from_spec(spec_pg)
+        spec_pg.loader.exec_module(pg)
+        pca_w = {"I2C": {"enable": 1, "list": [{"freq": 400000,
+                                               "GPIO": {"scl": 18, "sda": 17}}]}}
+        pca_d = {"LED_PCA9685": {"enable": 1, "list": [
+            {"bus": {"type": "i2c", "index": 0},
+             "address": ["0x40", "0x41"], "px": 16, "d_stay": 2048},
+            {"bus": {"type": "i2c", "index": 0},
+             "address": ["0x42"], "px": 8, "d_stay": 0}]}}
+        pcode, psum = pg.gen_led(pca_d, pca_w)
+        ok("LED_PCA9685 generator：backend/px/boards",
+           "NC_LED_BACKEND_PCA9685" in pcode and ".px = 40," in pcode and
+           ".pca_n = 3," in pcode and psum.get("boards") == 3)
+        ok("LED_PCA9685 generator：逐塊 address/px/d_stay",
+           ".pca_addr = {0x40, 0x41, 0x42}" in pcode and
+           ".pca_px = {16, 16, 8}" in pcode and
+           ".pca_dstay = {2048, 2048, 0}" in pcode)
+        try:
+            pg.gen_led({"LED_PCA9685": {"enable": 1, "list": [
+                {"bus": {"type": "i2c", "index": 0}, "address": ["0x70"]}]}}, pca_w)
+            ok("LED_PCA9685 ALLCALL 0x70 → error", False)
+        except pg.GenError as e:
+            ok("LED_PCA9685 ALLCALL 0x70 → error", "0x70" in str(e) or "0x08" in str(e), str(e))
+
         r, _ = check({"LED": dict(good_led, **{"timing": {"t0h": 3, "t1h": 2}})})  # type: ignore[arg-type]
         ok("t0h >= t1h → error", any("t0h < t1h" in e for e in r.errors), str(r.errors))
 

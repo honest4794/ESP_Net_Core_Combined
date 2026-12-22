@@ -138,6 +138,21 @@ typedef struct {
 } nc_px_rmt_cfg_t;
 nc_pixel_backend_t *nc_px_backend_rmt(const nc_px_rmt_cfg_t *cfg);
 
+// "pca"：PCA9685 16ch×12-bit（逐塊獨立 I2C address，唔用 ALLCALL）。
+//   LED 播放係 write-only：backend submit 只 copy snapshot 入 queue 即返
+//   （非阻塞）；獨立 pca_w task 逐塊 block write，唔等 reply；drop 只計數。
+typedef struct {
+    uint8_t  n;                  // boards (1..16)
+    uint8_t  bus[16];            // hardware I2C.list index
+    uint8_t  addr[16];           // 7-bit address
+    uint8_t  ch[16];             // channels per board (1..16)
+    uint16_t d_stay[16];         // 12-bit neutral per board
+    uint32_t px_total;           // Σ ch（canonical frame px）
+    uint8_t  slots;
+    uint16_t pwm_hz;             // 0 = 1000Hz
+} nc_px_pca_cfg_t;
+nc_pixel_backend_t *nc_px_backend_pca(const nc_px_pca_cfg_t *cfg);
+
 // ═══════════════════════ 渲染器 ═══════════════════════
 // 輸出層跑一或多道 lane；每道 lane 一個後端 + 一條環。
 typedef struct {

@@ -27325,3 +27325,47 @@ records CRC。原本 §7.781 嘅限制不變。
   `block/獨立 addr`，docstring 明寫 66B 係 block write（唔逐 channel）；
   `PCA 10 塊 block/獨立 addr @400k → 14.85ms、50fps`（模型）；
   `@100k → 59.4ms、16.85fps`。
+
+### 7.905 2026-12-22（LED_PCA9685 第一版：write-only pca backend／pca_w task／render_task 不碰 I2C）
+
+- **用家定案流程**（見 `docs/superpowers/plans/2026-12-22-pca9685-async-output.md`）：
+  - LED 輸出係 **write-only channel**：`pca` backend `submit()` 只 copy snapshot 入
+    queue（非阻塞），`reclaim` 即還 ring 格；獨立 `pca_w` task（core0 prio5）逐塊
+    block write（address+0x06+64B=66B），唔等 reply；queue 滿＝drop（計數），
+    **render_task 唔做 I2C、唔等 ACK**；其他 lane／效果不被阻塞。
+  - 要 reply 的 I2C（scan／sensor read／control）留喺 `drv_i2c` 控制通道
+    （hw_action/decode task），唔入 render_task。
+  - 唔用 ALLCALL 廣播；每塊獨立 address；`px` 1..16（default 16）；canonical
+    frame = Σ px；W byte → duty `(w<<4)|(w>>4)`；`d_stay` 12-bit。
+- **新增**：
+  - `firmware/components/driver/drv_pca9685`：`nc_pca9685_put_duty()`／`prescale()`／
+    `init()`（MODE1 0x31→PRESCALE→0xA1）／`write()`（block 64B）／`set_channel()`；
+    `tools/hosttest/pca_test`（9/9）。
+  - `nc_cfg_types.h`：`NC_LED_BACKEND_PCA9685`、`pca_n/pca_bus/pca_addr/pca_px/pca_dstay`；
+    `nc_cfg_load.c apply_led_pca9685()`（逐塊 address；0x70/0xFF reject；px/d_stay；
+    flatten）；`ncportgen._gen_led_pca9685()`＋`gen_led()` 優先分支。
+  - `nc_pixel_backend_pca.c`（pca_w task、snapshot queue depth2、json=kind pca/
+    frames/done/err/drop）；`nc_render.h` `nc_px_pca_cfg_t`；
+    `nc_render_task.c` `led_backend_name`/`setup_backends` pca 分支；CMake 加
+    `drv_pca9685`/`drv_i2c`；`ncportgen` fmt=ws2812w（codec unused）。
+- **測試**：host `pca_test` 9/9、`cfgstruct_test` 275/275（LED_PCA9685 parse：
+  3 塊／px total 40／dStay；0x70 reject）、`portgen_test`（generator pca_* 表／
+  0x70 error）、`run_all` **全部通過**；Matrix build 927.9 KB（`0xe7f80`）pass；
+  `sync_hardware --check` 只餘 CP-F 既有 RMT drift。
+- **真機 proxy 驗證（臨時把 Matrix driver.json 加 LED_PCA9685，4 個 address 全用
+  0x6B QMI8658 做 66B ACK target；測完已還原 driver.json／重建／OTA）**：
+  - proxy build `app=2a2fd8fe`：`rt` 見到 `pca_w`(5)＋`i2c_w`(5)；`0xF071` ring =
+    **pca.prd**、`tx_us 16 µs`、`enc_us 17 µs`（render_task 冇等 I2C）；
+    `0xF082 avg 19999 µs`、n500；`0xF079` pca lane
+    `{"kind":"pca","boards":4,"frames":5437,"done":5437,"err":0,"drop":93}`
+    → 4×65 data bytes 實際經 I2C ACK 完成，err0；render 50fps tick 維持。
+  - 限制：proxy 用 QMI 0x6B（不是 PCA9685；但 66B ACK 時序／ISR 同線長）；
+    proxy boot 後 `/data` 寫入 error busy，pixel 資產未成功上傳 → `effect/pair` n0、
+    mode 空，**未驗 PCA 效果畫面**；F079 pca json 缺 closing brace 已修（final
+    build `a641c999` 含；proxy 是用未修 build 測，所以當時 F079 被截；F071 及
+    pca 統計來自 raw F079）。
+  - 還原 baseline：`app=a641c999`、i80 lane、mode rainbow、px64、
+    frames 1476、late0、enc648µs、tx67µs；WebMaster 已收回 COM5。
+- **未做**：真正 PCA9685 硬件 ×10、PCA UI（`pca.available`／scan target／channel
+  output）、LED_PWM／LED_APA102 backend；`PCA9685` legacy device 仍 unimpl；
+  proxy 未驗效果視覺；真機 10 塊 @400k 的實測 margin 待硬件。

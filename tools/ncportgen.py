@@ -721,6 +721,95 @@ def _gen_led_ws2812(driver: dict, wiring: dict,
     return "\n".join(body) + "\n", summary
 
 
+def _gen_led_pca9685(driver: dict, wiring: dict,
+                     suppressed: list[str] | None) -> tuple[str, dict]:
+    """driver.json 的 LED_PCA9685 段 → nc_led_cfg_t（pca backend）。
+
+      `LED_PCA9685 = { enable, list:[ { bus:{type:"i2c",index:0},
+          address:["0x40","0x41"], px:16, d_stay:2048 }, ... ] }`
+    每個 address = 一塊板（獨立 address；唔用 0x70 ALLCALL）；list item 可以
+    一次列多塊，共用 bus／px／d_stay。canonical frame = Σ px（W byte）。
+    """
+    section = driver.get("LED_PCA9685")
+    if not isinstance(section, dict):
+        raise GenError("driver.json 的 LED_PCA9685 要係物件")
+    enable = bool(num(section.get("enable"), 0))
+    items = section.get("list")
+    if items is None:
+        items = []
+    if not isinstance(items, list):
+        raise GenError("LED_PCA9685.list 要係陣列")
+    if not enable:
+        return ("// driver.json 有 LED_PCA9685 但 enable=0 → 明確唔用燈。\n"
+                "static const nc_led_cfg_t s_led = { .present = true, .enable = false,\n"
+                "    .backend = NC_LED_BACKEND_PCA9685, .bus = -1 };\n"
+                "const nc_led_cfg_t *nc_port_led(void) { return &s_led; }\n",
+                {"present": True, "enable": False, "backend": "pca9685", "bus": -1,
+                 "px": 0, "format": "pca", "lanes": 0, "wired": True})
+    if not items:
+        raise GenError("LED_PCA9685.enable=1 但 list 係空（至少要一塊板）")
+    buses = ((wiring.get("I2C") or {}).get("list") or [])
+    boards = []
+    for i, it in enumerate(items):
+        if not isinstance(it, dict):
+            raise GenError(f"LED_PCA9685.list[{i}] 要係物件")
+        bus = it.get("bus")
+        if not isinstance(bus, dict) or str(bus.get("type") or "").lower() != "i2c":
+            raise GenError(f'LED_PCA9685.list[{i}].bus 要係 {{"type":"i2c","index":N}}')
+        bi = num(bus.get("index"), -1)
+        if bi < 0 or bi >= len(buses):
+            raise GenError(f"LED_PCA9685.list[{i}].bus.index={bi} 指唔到 wiring.json I2C.list（{len(buses)} 條）")
+        px = num(it.get("px"), 16)
+        if px < 1 or px > 16:
+            raise GenError(f"LED_PCA9685.list[{i}].px={px}（1..16）")
+        ds = it.get("d_stay", it.get("dStay", 0))
+        ds = num(ds, 0)
+        if ds < 0 or ds > 4095:
+            raise GenError(f"LED_PCA9685.list[{i}].d_stay={ds}（0..4095）")
+        addrs = it.get("address")
+        if not isinstance(addrs, list) or not addrs:
+            raise GenError(f"LED_PCA9685.list[{i}].address 要係非空陣列")
+        for a in addrs:
+            try:
+                av = int(a, 0) if isinstance(a, str) else int(a)
+            except Exception:
+                raise GenError(f"LED_PCA9685.list[{i}].address={a!r} 唔識解析")
+            if av < 0x08 or av > 0x77 or av == 0x70:
+                raise GenError(f"LED_PCA9685.list[{i}].address={a!r}（0x08..0x77，唔用 0x70）")
+            boards.append((bi, av, px, ds))
+    if not boards:
+        raise GenError("LED_PCA9685：冇有效 address")
+    if len(boards) > 16:
+        raise GenError(f"LED_PCA9685：{len(boards)} 塊（上限 16）")
+    total = sum(b[2] for b in boards)
+    body = [
+        "// driver 層：LED_PCA9685（逐塊獨立 address；write-only / async pca backend）。",
+        f"// {len(boards)} 塊，frame={total} px；block write 16ch（66B/塊）。",
+        "static const nc_led_cfg_t s_led = {",
+        "    .present = true,",
+        "    .enable = true,",
+        "    .backend = NC_LED_BACKEND_PCA9685,",
+        f"    .bus = {boards[0][0]},",
+        "    .lanes = 1,",
+        f"    .px = {total},",
+        '    .fmt = "ws2812w",',
+        f"    .pca_n = {len(boards)},",
+        "    .pca_bus = {" + ", ".join(str(b[0]) for b in boards) + "},",
+        "    .pca_addr = {" + ", ".join(f"0x{b[1]:02X}" for b in boards) + "},",
+        "    .pca_px = {" + ", ".join(str(b[2]) for b in boards) + "},",
+        "    .pca_dstay = {" + ", ".join(str(b[3]) for b in boards) + "},",
+        "};",
+        "const nc_led_cfg_t *nc_port_led(void) { return &s_led; }",
+    ]
+    summary = {"present": True, "enable": True, "backend": "pca9685",
+               "bus": boards[0][0], "px": total, "format": "pca", "lanes": 1,
+               "wired": True, "boards": len(boards), "source": "LED_PCA9685"}
+    if suppressed:
+        return _suppressed_stub(suppressed), {**summary, "present": False,
+                                               "suppressed_by": sorted(set(suppressed))}
+    return "\n".join(body) + "\n", summary
+
+
 def gen_led(driver: dict | None, wiring: dict,
             suppressed: list[str] | None = None) -> tuple[str, dict]:
     """driver.json 的 LED 段 → nc_led_cfg_t（build-time 生成）。
@@ -731,7 +820,9 @@ def gen_led(driver: dict | None, wiring: dict,
     suppressed = project 的 sdkconfig 覆寫了 pixel 的符號名（見 project_pixel_override）：
     那時仍然驗證 JSON（錯就 build 失敗），但唔會生成（讓位俾 project 的 Kconfig）。
     """
-    # 2026-11-28：新系列 LED_WS2812（每 item 一條線）優先；舊 LED 段仍然接受。
+    # 2026-12-22：LED_PCA9685（逐塊獨立 address）優先；再 LED_WS2812；舊 LED。
+    if isinstance(driver, dict) and "LED_PCA9685" in driver:
+        return _gen_led_pca9685(driver, wiring, suppressed)
     if isinstance(driver, dict) and "LED_WS2812" in driver:
         return _gen_led_ws2812(driver, wiring, suppressed)
 

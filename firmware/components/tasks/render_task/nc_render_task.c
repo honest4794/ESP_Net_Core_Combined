@@ -53,6 +53,7 @@ static esp_err_t lcd_pipe_init(void);
 #include "nc_task.h"
 #include "sdkconfig.h"
 #include "nc_px_content.h"
+#include "nc_pca9685.h"
 
 #if CONFIG_NETCORE_PIXEL
 
@@ -207,6 +208,7 @@ static const char *led_backend_name(uint8_t backend)
     case NC_LED_BACKEND_PARLIO: return "parlio";
     case NC_LED_BACKEND_DIRECT: return "direct";
     case NC_LED_BACKEND_MOCK:   return "mock";
+    case NC_LED_BACKEND_PCA9685: return "pca";
     default:                    return NULL;
     }
 }
@@ -631,6 +633,32 @@ static esp_err_t setup_backends(void)
             continue;
         }
 #endif
+        if (strcmp(pl->be, "pca") == 0) {
+            const nc_led_cfg_t *led = led_active();
+            if (led == NULL || led->backend != NC_LED_BACKEND_PCA9685 || led->pca_n == 0) {
+                ESP_LOGE(TAG, "pca backend 但 LED_PCA9685 未宣告／冇 address → 停用");
+                continue;
+            }
+            nc_px_pca_cfg_t pc = {
+                .n = led->pca_n,
+                .px_total = pl->px,
+                .slots = (uint8_t)pl->slots,
+                .pwm_hz = NC_PCA9685_PWM_HZ_DEFAULT,
+            };
+            for (uint8_t bi = 0; bi < led->pca_n && bi < 16; bi++) {
+                pc.bus[bi] = led->pca_bus[bi];
+                pc.addr[bi] = led->pca_addr[bi];
+                pc.ch[bi] = led->pca_px[bi];
+                pc.d_stay[bi] = led->pca_dstay[bi];
+            }
+            nc_pixel_backend_t *be = nc_px_backend_pca(&pc);
+            if (be == NULL) {
+                ESP_LOGE(TAG, "pca 後端建立失敗（queue/task／address）→ 這道 lane 停用");
+            } else if (nc_px_backend_register(be) != ESP_OK) {
+                ESP_LOGE(TAG, "pca 後端登記失敗 → 這道 lane 停用");
+            }
+            continue;
+        }
         if (strcmp(pl->be, "direct") == 0) {
             nc_px_direct_bind(&cc);
             (void)nc_px_backend_register(nc_px_backend_direct());
