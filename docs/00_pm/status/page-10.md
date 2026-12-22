@@ -605,6 +605,30 @@
   對應模組；`dvd_effects.nce` 仍 1964 B（sha 0ba3f306…）。
 - 未改：tests 映像 auto-reload code（要 rebuild 映像＋失效 project，今次唔掂）；其他大檔未分頁。
 
+<a id="7-919"></a>
+
+### 7.919 2026-12-22（AGENTS.md 重整：326 KB → 86 KB；刪歷史堆疊、更新現況、§0.7 方向）
+
+- 用家：AGENTS 好長、似有過期／衝突 → 整理到最新；有明顯衝突先問。
+- **AGENTS 326 KB／1,839 行 → 86 KB／~1,289 行**：
+  - 刪：頂部全部舊「最新更新」堆疊、§17 900 行歷史表（原本亂序，中間仲插咗 `modules/lab` 一節）、
+    尾段 7.838–7.918 blockquote。**唔另開 history 文件**（用家：status 已經有 → 唔好重複）；
+    歷史睇 status 分頁／git。
+  - 新：header 現況快照、**§0.7 第一個版本方向**（用家定案）、§10.7 最新分層／NCE、
+    鐵律 11 改「一次性 lab 唔需要留」、新增鐵律 13「上載完 reboot」、§17 縮短。
+  - 修過期：host tests 46→**47 支**（總 51）；移除／標註已刪 projects（ModeTest／EffectPerf／
+    Matrix-LED-Textkit 等）嘅命令；目錄圖（`example/`、`components/exdriver`、`components/sw/effects`、
+    `ports/TFT`、`modules/lab` 現況、`status/`）；`test_ncm_action` → `modules/lab/components/`；
+    `ports/panels` → `ports/TFT`；Windows 本機 build 方法註記。
+- **用家講清楚嘅 conflict**：
+  - `--tests` 影響：`NC_ENABLE_TESTS` 加 0xF0xx 測試指令＋lab components＋plugin/ncm/WAMR；
+    Matrix 現成對照 release **950,416 B** → tests **1,089,968 B**（**+139,552 B≈+136 KB**）；
+    NCE 只係其中 WAMR 部分。**方向：NCE 由 `--tests` 分離、release 都要用到**（待辦）。
+  - `tasks.json`：`level` 合法 **-1..7**；`-1` = 唔啟動；`level >= 0`＋affinity 非 `[0,0]` 才跑（慣例 4）。
+    **`65535` 唔係 magic**（超範圍 → invalid → 當冇寫 → fallback 固件 default）；用 `-1`／`4` 就得。
+    方向：pixel 預設編入所有（支援）固件、`tasks.json` 開關（§0.7 待辦；今次未改 code）。
+- `status_pages check`：10 頁、910 節、索引 113 KB OK。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →
