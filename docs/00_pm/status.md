@@ -27553,3 +27553,66 @@ records CRC。原本 §7.781 嘅限制不變。
   （`0xe8090`）** pass；真機 OTA **`app=ab592876`**：mode `rainbow`、px64、
   **49.97 fps**（500/10.01s）、`enc 668µs`／`tx 61µs`、i80 submitted 2065 == done 2065、
   fail0；`F082 avg19999 / bad0`；WebMaster 收回 COM5。
+
+### 7.913 2026-12-22（8×8 單像素乒乓 NCE `pong8_effects`；Matrix `--tests` 映像；64 LED「只亮前 8 位」測試）
+
+- 用家：交第一個乾淨版之前做小測試——(1) 64 粒 LED 只亮鏈索引 0..7；(2) NCE 8×8 乒乓：
+  一粒像素喺 8×8 彈、其他全黑（冇背景光）、每撞一次邊界轉一次色。
+- **新增 `modules/effects/pong8_effects/`**：`pong8_effects.wat`、`build.json`
+  （kind=effect abi=2 mem=65536 px=64 layer=4）、`README.md`、`pong8_sim.mjs`。
+  `python3 tools/ncm_build.py pong8_effects` → `modules/out/pong8_effects.nce`
+  **1048 B**（wasm 968 B；sha256 `332691ea…`）。
+  - OUT region 0 = **192 B = 64 px × 3 B**（row-major `y*8+x`、RGB）；IN params 16 B；
+    extras schema 24 B（`ball_speed` 1..8 def3 → interval = 120000/speed µs，每 tick 讀）。
+  - 每 tick 清 192 B 再畫 **1 粒**；8 色 palette（紅橙黃綠青藍紫粉）。起始 (0,1)、
+    vx=vy=1；撞邊 clamp＋反轉 → **32-step 週期**（16 格路徑、8 次撞邊）；
+    x−y 奇數斜線 → **永遠唔撞角**（每次碰撞只轉一次色）。預設 speed3 = 40 ms／步。
+  - Host sim `node modules/effects/pong8_effects/pong8_sim.mjs`：**16606 assertions PASS**
+    （逐 tick 只 1 粒非黑、位置／palette 對 model；64 s 回起點；動態 speed 唔 reset；
+    0／99 clamp 做 1／8；t 過 32-bit µs wrap 照行）。
+- **Matrix 嘅 NCE 要 `--tests` 映像**：release（當時 app `ab592876`／fw `7ab92449-dirty`）
+  冇 NCM（`NC_ENABLE_TESTS` 才編 `sw/plugin`＋`sys/ncm`；release `EXCLUDE_COMPONENTS ncm`）→
+  上 `.nce` 後 `status ncm {}`、`nce pub 0`、`NCE skip_prog：bar64_effects mailbox nv=0`。
+  要真機測 NCE：Windows native IDF（`.testenv/idf.cmd`；今次 WSL `E_ACCESSDENIED`）
+  build `ESP32-S3-Matrix-LED-Textkit --tests`（`NC_TEST_IDS=0,3,4`、`NC_DISPLAY=OFF`）→
+  image **1,089,968 B（0x10a1b0）**、app 分區 0x180000 尚餘 31%、sha256 `db612aad…`；
+  備份 `artifacts/backup/matrix_tests_4308f150_20261222.bin`；舊 release 備份
+  `artifacts/backup/matrix_release_ab592876_20261222.bin`。
+  - Windows build 注意：`TEMP/TMP` 要指去 workspace（預設 %TEMP% 被拒 → GCC
+    `Cannot create temporary file`）；subprocess pipe 要 sandbox 放寬（WinError 5）。
+  - WebMaster OTA → `fw=4308f150`、`app=b545dc6c`、`idf=v6.1.1`、`rst=3`；換 fw hash →
+    `fw_new=1` → `/data` wipe；`/data/pixel` 唔喺 project seed → 要重上 baseline `/pixel` 樹
+    （effects.json／map／3 modes／README）＋測試檔。pixel 目錄唔齊時 `show_nlist 0`、mode 空白。
+  - tests 映像都係**開機時** `ncm_declare` 掃 `/data/pixel/effects` 嘅 `.nce` 決定 ncm arena：
+    冇 `.nce` → arena=0 → ncm 任務唔啟動（`started=0`）；之後再 upload `.nce` 都唔會 load → 要 reboot。
+- **first8 測試**：`bar64_effects.nce`（618 B；width=8、level=160、reverse=0）＋
+  `first8` mode（id70、pixel_n 192、`write:"rgb"`）＋registry `["first8"]`；reboot 後：
+  0xF06B slice [0,64)：**index 0..7 = `a0a0a0`（灰白 160），index 8..63 = `000000`**
+  （連續 3 張一致）；`0xF079` mode=first8、jobs1 runs1 skipped0；`nce` pub 497→2464 px192；
+  `ncm` live bar64_effects bad0。用家肉眼確認「有一條邊邊 8 粒、純次序亮起」。
+  映射採 **row-major `index = y*8+x`**：Zephyr `led-strip-matrix` DTS `circulative`＋driver
+  `y*8+x`、Waveshare Color/Game demo `row*8+col`、xcr4k／Draeger 實機報告
+  （index0 左上 → index63 右下）；Waveshare Font demo 用 `NEO_MATRIX_COLUMNS` 係 stale／不一致，唔跟。
+- **pong8 真機**（刪 bar64／first8；只留 `pong8_effects.nce`＋`pong8` mode id71＋registry
+  `["pong8"]`；reboot；tests image）：
+  - `0xF079`：mode `pong8`、px64、jobs1 runs1 naprog1 **skipped0**；`0xF071`：eff avg **51 µs**／
+    pair 93 µs／render `frame_us` 20003。
+  - `0xF081` clear→10.08 s：**n=504（50.0 fps）、avg 20002 µs、sd 298、min 18106、
+    max 21906、bad0**。
+  - `status ncm`：live pong8_effects、backend wamr、**bad0 strikes0**、us 687、
+    `p[192,1,0,1,0,0]`＋np1（ball_speed=3）；`nce` `pub 14160 px192`；
+    `effect_registry.ncst` assets8 有 `pong8_effects` nce params（`ball_speed` 1..8 def3）。
+  - **412 張 0xF06B snapshot／19.95 s（seq 1225..2220）**：每張 exactly 1 粒非黑、
+    其餘 63 粒 000000；RGB 全中 8 色 palette、W=0；覆蓋 32-step 週期全部 32 個 state／
+    16 個位置／8 色；k 非遞減（dk：0×15、1×316、2×79），0 backward；410 個 transition
+    對照 model 撞邊次數（共 **120 次**）→ **0 colour mismatch**。→ 證實每撞一次邊界轉一次色。
+    （0xF06B 第一次 call 會回上一個 snapshot（stale）；分析已丟第一筆。）
+  - ⚠ **熱 upload／reload 會錯殺 NCE**：wall 超 16 ms 連續 8 次 → `連續 8 次超支 → 停用`
+    （bad=1；`slot_tick` 20 s 開機寬限只包開機，包唔到之後 upload 觸發嘅 reload／prebuild）。
+    今次一次 upload registry 後 pong8 被停用，reboot 後回復。另一次熱上載 `pong8.json`
+    中途 **`rst=4`（panic）** 重開（當時 live 係 bar64，未係 pong8；重開後正常）。
+    → 今次流程：**一次過放好檔案再 reboot**；tests 映像熱 reload 穩定性待查。
+- 未做：用家講明之後才做「大掃除」test-only 項目（盤點：`main.c` dead test defines、
+  無條件編入嘅 pixel bench／診斷、`nc_ui_demo`、ModeTest／EffectPerf／lab 等；今次冇刪）。
+  `/cache/effect_registry.ncst` 嘅 `[效果] wave · builtin_c` 係 capability registry 嘅
+  builtin C descriptor（wave／solid／ramp），同 live 效果／NCE assets 分開。
