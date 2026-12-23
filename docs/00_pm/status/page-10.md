@@ -789,6 +789,14 @@
 - tenv 上次快取 `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=f8a1b4f1`。今次 macOS IDF v6.1.1，`--tests` 映像 `artifacts/ESP32-S3-SuperMini__ESP32-S3-supermini-Net_Core_Combined.bin` 1,067,680 B，描述 9a0de362-dirty，app 0639d337，SHA-256 `1067093083fdb764af798401c8f58954825e92cd4b3b114cd416743e926e0ea5`。
 - 47 項 host 測試、5 個 pixel JSON、6 份 build 預置與來源比對通過。指定測試埠 `/dev/cu.usbmodem1123301` 反覆斷線，讀取報 Errno 6。未確認板上 CID，無寫入，未量 50 fps 或光電延遲。
 
+<a id="7-931"></a>
+
+### 7.931 2026-12-23（SuperMini 真機燒錄、燈效上傳及四子幀節拍）
+
+- `env=macOS idf=v6.1.1 dev_idf=v6.1.1 board=ESP32-S3-SuperMini cid=7C64 fw=36f2b83c-dirty app=e03f8b49 img=unknown git=36f2b83c`。tenv 只探測指定 USB Serial/JTAG 埠 /dev/cu.usbmodem1123301。MAC 1c:29:04:cc:7c:64。先備份原有 4 MB Flash 並驗證摘要，再用 make.py --full 燒錄。停在 ROM download 後 watchdog reset 成功開機。
+- 初版 36f2b83c／1ccad4d3 每 20 ms 只送一個子幀，500 ms 內 MODE_GET 只前進 120 ms。render 節拍改為視覺幀時間除以子幀數。主機 47/47。USB NC4 OTA tests 映像 `artifacts/ESP32-S3-SuperMini__ESP32-S3-supermini-Net_Core_Combined.bin`，SHA-256 `e0aaf1fae4cc5c8520f814981269aa21557fc67b47213be00a02c6247ede99f1`。sys、0x2207、映像版本及 app 一致。5 份 pixel JSON 上載及重啟後讀回一致。0x1005 四項 level 4 已啟動，模式 2 正弦及模式 1 三角波均有進度。
+- 三角波 0xF081 取樣 2,011 個輸出間隔，平均 4,999 µs，最短 4,413、最長 5,650。WebMaster 連線另測 20.005 s，每半秒抽查 0x3104，按兩秒循環累計 998 步，約 49.89 fps。同期輸出計數增加 4,005 個子幀，starved／late／overrun 無新增。抽查無法證明逐秒 50 幀或無掉幀。開機曾警告 GPIO48 已被佔用，隨後 RMT 初始化成功，0xF06B 有綠色值變化。實際光度及總延遲未量。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

@@ -1195,6 +1195,10 @@ static esp_err_t px_start(const nc_task_res_view_t *res, int nres)
         interval_ms = sys->frame_interval_ms;
     }
     s_px.period_us = interval_ms * 1000u;
+#if CONFIG_NETCORE_CONTENT && CONFIG_NETCORE_PIXEL_SUBFRAMES > 1
+    // paint 每個視覺幀交多格，encode 每個 tick 只取一格。共用同一個視覺幀預算。
+    s_px.period_us /= CONFIG_NETCORE_PIXEL_SUBFRAMES;
+#endif
     memset(&s_px.st, 0, sizeof(s_px.st));
     for (int i = 0; i < s_px.nlane; i++) {
         // 開機時生產者也許已經先寫了一幀：從最新那一格開始（不補播舊幀）
@@ -1205,7 +1209,7 @@ static esp_err_t px_start(const nc_task_res_view_t *res, int nres)
             nc_px_ring_release(s_px.lane[i].q, seq);
         }
     }
-    // 節拍：esp_timer **週期性**，完全按 system.json 的 frame_interval_ms。
+    // 節拍：esp_timer 每個子幀觸發一次。
     // tick 同 ready queue 係 wave 任務都要用的共享物件：只建立一次，之後重用。
     if (s_px.tick == NULL) {
         s_px.tick = xSemaphoreCreateBinary();

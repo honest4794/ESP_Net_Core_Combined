@@ -26,7 +26,8 @@
 - [x] WebMaster 波形頁可選色、匯出分板 ZIP。NC4 模擬兩個 CID，驗證檔案讀回及第二板中斷時復原第一板。未驗真橋、限流及斷電。
 - [x] 舊 Master 完成一輪 T01，見[逐組數據](../02_guides/nightingale-nc4.md#本輪量測)。新韌體實機驗收仍未開始。
 - [x] 建立 [SuperMini 單燈測試專案](../../ports/project/S3/ESP32-S3-supermini-Net_Core_Combined/README.md)，已編譯。
-- [ ] 待 USB 穩定後核實板上版本、模式 1／2 嘅低亮輸出及實際幀率。
+- [x] SuperMini 已燒錄，逐檔讀回、切換兩個模式，修正四子幀節拍。[實測紀錄](status/page-10.md#7-931)。
+- [ ] 逐秒核對完整幀、循環邊界、GPIO48 光度及 USB 至光電終點。未通過 50 fps 及延遲驗收。
 
 ### 如何試用
 
