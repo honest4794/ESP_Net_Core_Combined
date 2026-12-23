@@ -80,11 +80,11 @@ const nc_px_seg_t *nc_px_asset_seg(const nc_px_asset_t *a, uint32_t i)
 
 nc_px_seg_t *nc_px_asset_seg_add(nc_px_asset_t *a)
 {
-    if (a == NULL || !seg_reserve(s_seg_used + 1u)) {
+    if (a == NULL || a->nseg == UINT16_MAX || !seg_reserve(s_seg_used + 1u)) {
         return NULL;
     }
     if (a->nseg == 0) {
-        a->seg_off = (uint16_t)s_seg_used;
+        a->seg_off = s_seg_used;
     }
     nc_px_seg_t *seg = &s_seg_pool[s_seg_used++];
     memset(seg, 0, sizeof(*seg));
@@ -277,6 +277,8 @@ static bool seg_type_of(const char *name, uint8_t *out)
         { "pulse",           NC_PX_SEG_PULSE },
         { "starter",         NC_PX_SEG_STARTER },
         { "tri_now",         NC_PX_SEG_TRI_NOW },
+        { "cross_breath",    NC_PX_SEG_CROSS_BREATH },
+        { "cross_fade",      NC_PX_SEG_CROSS_FADE },
         { "wave",            NC_PX_SEG_WAVE },
     };
     for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
@@ -337,6 +339,26 @@ static bool parse_seg(nc_px_js_t *j, nc_px_seg_t *seg, bool *ok)
                 seg_num(j, 65535u, &seg->end_f, ok);
             } else if (strcmp(key, "pulse") == 0) {
                 seg_num(j, 4095u, &seg->pulse, ok);
+            } else if (strcmp(key, "path_start") == 0) {
+                seg_num(j, 65535u, &seg->path_start, ok);
+            } else if (strcmp(key, "path_length") == 0) {
+                seg_num(j, 65535u, &seg->path_length, ok);
+            } else if (strcmp(key, "path_total") == 0) {
+                seg_num(j, 65535u, &seg->path_total, ok);
+            } else if (strcmp(key, "direction") == 0) {
+                seg_num(j, 3u, &seg->direction, ok);
+            } else if (strcmp(key, "cycle_frames") == 0) {
+                seg_num(j, 65535u, &seg->cycle_frames, ok);
+            } else if (strcmp(key, "swipe") == 0) {
+                seg_num(j, 4095u, &seg->swipe, ok);
+            } else if (strcmp(key, "comet") == 0) {
+                seg_num(j, 4095u, &seg->comet, ok);
+            } else if (strcmp(key, "delay_ms") == 0) {
+                seg_num(j, 65535u, &seg->delay_ms, ok);
+            } else if (strcmp(key, "fade_ms") == 0) {
+                seg_num(j, 65535u, &seg->fade_ms, ok);
+            } else if (strcmp(key, "edge") == 0) {
+                seg_num(j, 2u, &seg->edge, ok);
             } else if (strcmp(key, "gain") == 0) {
                 uint16_t v = 0;
                 seg_num(j, 255u, &v, ok);
@@ -356,6 +378,12 @@ static bool parse_seg(nc_px_js_t *j, nc_px_seg_t *seg, bool *ok)
             }
             return false;
         }
+    }
+    if (seg->type == NC_PX_SEG_CROSS_BREATH &&
+        (!seg->cycle_frames || !seg->path_length || seg->l_max < seg->l_lim ||
+         (uint32_t)seg->path_start + seg->path_length > seg->path_total)) {
+        ESP_LOGW(TAG, "cross_breath 路徑、亮度或週期無效");
+        *ok = false;
     }
     if (!has_type) {
         *ok = false;                          // 冇 type 的段畫唔到

@@ -668,6 +668,18 @@ static void snapshot_publish(const uint8_t *rgbw, uint32_t px, uint32_t seq)
 // 表頭：src = BUILTIN（畫面由韌體算，唔係主機 push）、ts = 算完的時間、
 // drops = 自己因為環滿跳過的幀數（環的帳面會顯示）。
 // 交棒：槽內容已經寫好，只補表頭＋commit（零拷貝）。
+// 齊色直寫，部分通道只喺換 layout 時初始化環格一次。
+static void prepare_slot(uint8_t *p)
+{
+    if (nc_px_layout_needs_clear(&s_content.layout)) {
+        const int slot = nc_px_ring_slot_of(s_content.q, p);
+        if (slot >= 0 && slot < NC_PX_MAX_SLOTS && s_cleared_gen[slot] != s_plan_gen) {
+            memset(p, 0, (size_t)s_content.px * 4u);
+            s_cleared_gen[slot] = s_plan_gen;
+        }
+    }
+}
+
 static bool ring_commit_slot(nc_px_hdr_t *hdr, uint16_t mode, uint16_t step, uint16_t epoch)
 {
     if (s_content.q == NULL) {
@@ -765,18 +777,15 @@ static bool content_frame_once(void)
                 nc_pipe_stats_full();
                 return false;             // 環滿：已 commit 的子幀照用，下一輪再試
             }
-            // 唔使成格 clear：layout 的每個 write（r/g/b/w/ww/rgb/rgbw）現在都會
-            // 完整寫齊 4 個通道（單通道會把其餘設 0），所以環格重用都唔會殘留。
             const int64_t tc0 = esp_timer_get_time();
-            if (nc_px_layout_needs_clear(&s_content.layout)) {
-                memset(sp, 0, (size_t)s_content.px * 4u);
-            }
+            prepare_slot(sp);
             const int64_t tc1 = esp_timer_get_time();
             clear_us += (uint32_t)(tc1 - tc0);
             const int64_t t0 = esp_timer_get_time();
+            // 同一視覺幀共用相位，commits 每個子幀都會遞增，會令偶數子幀漏掉一半位置。
             nc_px_layout_apply_dither(&s_content.layout,
                                       (uint16_t *const *)s_eff_frame.vals,
-                                      sp, (uint8_t)ns, (uint8_t)sf, s_content.commits);
+                                      sp, (uint8_t)ns, (uint8_t)sf, s_sf_seq);
             const int64_t t1 = esp_timer_get_time();
             white_mix(sp, s_content.px, s_content.white);
             if (s_content.canvas != NULL) {              // 凍結影格鏡像
@@ -811,13 +820,7 @@ static bool content_frame_once(void)
         // 有重疊（rainbow r/g/b 疊同一 px）只寫自己嗰個 byte，所以每格要清一次——
         // 但係「換 layout 之後清一次」就夠（layout 是靜態的，唔會被寫的通道永遠係 0）。
         const int64_t clr0 = esp_timer_get_time();
-        if (nc_px_layout_needs_clear(&s_content.layout)) {
-            const int slot = nc_px_ring_slot_of(s_content.q, p);
-            if (slot >= 0 && slot < NC_PX_MAX_SLOTS && s_cleared_gen[slot] != s_plan_gen) {
-                memset(p, 0, (size_t)s_content.px * 4u);
-                s_cleared_gen[slot] = s_plan_gen;
-            }
-        }
+        prepare_slot(p);
         const int64_t clr1 = esp_timer_get_time();
         const int64_t a0 = clr1;          // apply 唔再包住 memset（量法陷阱 §7.548）
 #if CONFIG_NETCORE_PIXEL_APPLY_PIPE

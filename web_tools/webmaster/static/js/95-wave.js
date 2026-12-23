@@ -1,4 +1,4 @@
-/* ESP WebMaster — 波形模擬器（七工具合成）
+/* ESP WebMaster — 波形模擬器（段落合成）
  *
  * 讀 effects.json（或單一效果／純 program 陣列），用同 firmware 一樣嘅公式
  * （nc_px_engine_program ＝ MicroPython PixelMathMethod）算波表，前端畫：
@@ -11,7 +11,7 @@
 "use strict";
 
 const WaveSim = (function () {
-  const KIND = { keep: 0, math_now: 1, square_wave_now: 2, pulse_wave: 3, pulse: 4, starter: 5, tri_now: 6 };
+  const KIND = { keep: 0, math_now: 1, square_wave_now: 2, pulse_wave: 3, pulse: 4, starter: 5, tri_now: 6, cross_breath: 8, cross_fade: 9 };
   const TOOLS = Object.keys(KIND);
 
   function clamp12(v) {
@@ -19,17 +19,62 @@ const WaveSim = (function () {
     return v < 0 ? 0 : (v > 4095 ? 4095 : v);
   }
 
-  // 0..65535 相位 → 0..4095（拋物線＋二次修正，同 C nc_px_engine_sin_q12 一致）
+  // 同 firmware 共用 256 個 Q15 錨點及整數插值。
+  const sine = Array.from({length: 257}, (_, i) => Math.round(Math.sin(i * Math.PI / 128) * 32767));
   function wave01(phase) {
-    phase = phase & 65535;
-    let x, sgn;
-    if (phase < 32768) { x = phase; sgn = 1; } else { x = phase - 32768; sgn = -1; }
-    let s = (x * (32768 - x)) >> 16;
-    const s2 = (s * s) >> 12;
-    s = s + ((922 * (s2 - s)) >> 12);
-    if (sgn < 0) { s = -s; }
-    const w = (s + 4096) >> 1;
-    return w > 4095 ? 4095 : w;
+    const i = (phase >> 8) & 255;
+    const v = sine[i] + (((sine[i + 1] - sine[i]) * (phase & 255)) >> 8);
+    return clamp12(((v + 8) >> 4) + 2048);
+  }
+
+  const spatial = {
+    cross_breath: {direction: 0, path_start: 0, path_length: 1, path_total: 1, cycle_frames: 50, swipe: 0, comet: 0},
+    cross_fade: {delay_ms: 0, fade_ms: 1000, edge: 0}
+  };
+
+  function crossValue(s, t, pixel, n) {
+    const a = s.params;
+    if (s.kind === KIND.cross_fade) {
+      const dt = t * 20 - a.delay_ms, edge = Math.min(n, 4);
+      const span = a.edge ? n + edge : 1;
+      const pos = dt < 0 ? 0 : dt >= a.fade_ms ? span * 4096 : Math.floor(dt * span * 4096 / a.fade_ms);
+      const left = (a.edge === 2 ? n - 1 - pixel : pixel) * 4096;
+      const w = a.edge ? Math.max(0, Math.min(4096, Math.floor((pos - left) / edge))) : pos;
+      return (s.l_lim * (4096 - w) + s.l_max * w) >> 12;
+    }
+    const len = a.path_length, cycle = a.cycle_frames, total = a.path_total;
+    if (!(len && cycle && total && a.path_start + len <= total)) return 0;
+    const pos = (t % cycle) * total, head = Math.floor(pos / cycle);
+    const local = v => len === 1 ? 0 : Math.floor(v * (n - 1) / (len - 1));
+    const direction = a.direction || 0, mid = Math.floor((total - 1) / 2);
+    const directed = v => {
+      const d = Math.ceil(v / 2);
+      if (direction === 1) return total - 1 - v;
+      if (direction === 2) return mid + (v % 2 ? d : -d);
+      if (direction === 3) return v % 2 ? total - 1 - d : d;
+      return v;
+    };
+    if (t < cycle) {
+      const cover = (lo, hi) => {
+        const first = Math.max(lo - a.path_start, 0);
+        const last = Math.min(hi - a.path_start, len - 1);
+        return first <= last && pixel >= local(first) && pixel <= local(last);
+      };
+      if (direction === 1) return cover(total - 1 - head, total - 1) ? a.swipe : 0;
+      if (direction === 2) return cover(mid - Math.floor(head / 2), mid + Math.ceil(head / 2)) ? a.swipe : 0;
+      if (direction === 3) return cover(0, Math.floor(head / 2)) ||
+        cover(total - 1 - Math.ceil(head / 2), total - 2) ? a.swipe : 0;
+      return cover(0, head) ? a.swipe : 0;
+    }
+    const wave = wave01(49152 + Math.floor((t % cycle) * 65536 / cycle));
+    const base = s.l_lim + ((wave * s.l_range) >> 12);
+    const frac = Math.floor((pos % cycle) * 4096 / cycle);
+    let w = 0;
+    for (let k = 0; k < 2; k++) {
+      const v = directed((head + k) % total) - a.path_start;
+      if (v >= 0 && v < len && local(v) === pixel) w += k ? frac : 4096 - frac;
+    }
+    return (base * (4096 - w) + a.comet * w) >> 12;
   }
 
   function compile(program) {
@@ -43,7 +88,7 @@ const WaveSim = (function () {
       const lLim = clamp12(sg.l_lim == null ? 0 : sg.l_lim);
       let lRange = lMax - lLim;
       if (lRange < 0) { lRange = 0; }
-      const F = Math.trunc(Number(sg.F) || 1);
+      const F = Math.trunc(Number(sg.F ?? 0));
       const stepPhase = Math.floor((65536 * F) / 10 / fs);
       const phi4 = clamp12(sg.phi == null ? 0 : sg.phi) << 4;
       const kind = KIND[sg.type] != null ? KIND[sg.type] : 0;
@@ -51,14 +96,14 @@ const WaveSim = (function () {
       let gap = F > 0 ? Math.floor(fs / F) : 1;
       if (gap < 1) { gap = 1; }
       const width = pulse % gap;
-      comp.push({ start: prev, end: end, kind: kind, l_range: lRange, l_lim: lLim,
+      comp.push({ params: sg, l_max: lMax, start: prev, end: end, kind: kind, l_range: lRange, l_lim: lLim,
                   phi4: phi4, step_phase: stepPhase, pulse: pulse, gap: gap, width: width });
       prev = end;
     });
     return { segs: comp, total: prev };
   }
 
-  function valueAt(c, g) {
+  function valueAt(c, g, pixel = 0, n = 1) {
     const segs = c.segs, total = c.total;
     if (!segs.length || total <= 0) { return 0; }
     g = Math.trunc(g);
@@ -69,6 +114,7 @@ const WaveSim = (function () {
       if (s.kind === 0) { return s.l_range + s.l_lim; }
       if (s.kind === 5) { return 0; }
       const rel = g - s.start;
+      if (s.kind === KIND.cross_breath || s.kind === KIND.cross_fade) return crossValue(s, rel, pixel, n);
       if (s.kind === 4) {
         return s.l_lim + (((rel + s.phi4) % s.gap) <= s.width ? s.l_range : 0);
       }
@@ -134,7 +180,7 @@ const WaveSim = (function () {
   function compute(e) {
     const c = compile(e.program);
     const wave = [];
-    for (let g = 0; g < c.total; g++) { wave.push(valueAt(c, g)); }
+    for (let g = 0; g < c.total; g++) { wave.push(valueAt(c, g, 0, e.pixel_n)); }
     return { comp: c, wave: wave };
   }
 
@@ -152,7 +198,7 @@ const WaveSim = (function () {
       + S.comp.total) % S.comp.total;
     for (let p = 0; p < n; p++) {
       const ph = ((base + p * e.spacing) % S.comp.total + S.comp.total) % S.comp.total;
-      const t = (S.wave[ph] || 0) / 4095;
+      const t = valueAt(S.comp, ph, p, n) / 4095;
       ctx.fillStyle = "rgb(" + Math.round(255 * t) + "," + Math.round(190 * t) + "," +
         Math.round(120 * t) + ")";
       const x = e.reverse ? (n - 1 - p) : p;
@@ -174,7 +220,7 @@ const WaveSim = (function () {
     ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, W, H);
     if (!S.wave.length) {
       ctx.fillStyle = "#8b96a5"; ctx.font = "14px ui-monospace";
-      ctx.fillText("（冇七工具 program）", pad, H / 2);
+      ctx.fillText("（冇 program）", pad, H / 2);
       return;
     }
     const w = S.wave, total = S.comp.total || 1;
@@ -256,15 +302,19 @@ const WaveSim = (function () {
     const opts = (sel) => TOOLS.map((t) =>
       `<option value="${t}"${t === sel ? " selected" : ""}>${t}</option>`).join("");
     const rows = S.cur.program.map((sg, i) => {
-      const val = (k, d) => (sg[k] == null ? d : sg[k]);
+      const val = (k, d) => Number.isInteger(sg[k]) ? sg[k] : d;
+      const fields = Object.hasOwn(spatial, sg.type) ? spatial[sg.type] : null;
+      const params = fields ? Object.entries(fields).map(([k, d]) =>
+        `<label>${k}<input data-k="${k}" type="number" min="0" value="${val(k, d)}"></label>`).join("") : "";
       return `<tr data-i="${i}">
         <td>${i + 1}</td>
         <td><select data-k="type">${opts(sg.type || "keep")}</select></td>
         <td><input data-k="end_Time" type="number" value="${val("end_Time", 0)}"></td>
         <td><input data-k="l_max" type="number" value="${val("l_max", 4095)}"></td>
         <td><input data-k="l_lim" type="number" value="${val("l_lim", 0)}"></td>
-        <td><input data-k="F" type="number" value="${val("F", 1)}"></td>
-        <td><input data-k="phi" type="number" value="${val("phi", 0)}"></td>
+        ${params ? `<td colspan="2">${params}</td>` :
+          `<td><input data-k="F" type="number" value="${val("F", 1)}"></td>
+           <td><input data-k="phi" type="number" value="${val("phi", 0)}"></td>`}
         <td><button class="btn sm danger" data-del="1" title="刪除段">✕</button></td>
       </tr>`;
     }).join("");
@@ -278,6 +328,10 @@ const WaveSim = (function () {
           const k = el.dataset.k;
           const v = (k === "type") ? el.value : (parseInt(el.value, 10) || 0);
           S.cur.program[i][k] = v;
+          if (k === "type") {
+            Object.assign(S.cur.program[i], spatial[v] || {});
+            renderEditor();
+          }
           recompute(); renderAll();
         };
       });
@@ -374,7 +428,67 @@ const WaveSim = (function () {
     if (b) { b.textContent = on ? "⏸ 暫停" : "▶ 播放"; }
   }
 
+  function bindStory() {
+    const byId = id => document.getElementById(id);
+    const source = byId("storySource"), configs = byId("storyConfigs");
+    if (!source || !configs) return;
+    const summary = byId("storySummary"), colors = byId("storyColors");
+    const save = byId("storySave"), output = byId("storyExport");
+    let story, boards, revision = 0;
+    const read = async file => JSON.parse(await file.text());
+    source.onchange = configs.onchange = async () => {
+      const token = ++revision;
+      colors.replaceChildren();
+      save.disabled = output.disabled = true;
+      summary.textContent = "請選擇演出及各板設定。";
+      if (!source.files.length) return;
+      try {
+        const [doc, list] = await Promise.all([read(source.files[0]), Promise.all(Array.from(configs.files, read))]);
+        if (token !== revision) return;
+        story = doc;
+        boards = list.map(({slave_id, project, rgb_model, brightness, rgb}) =>
+          ({slave_id, project, rgb_model, brightness, rgb: rgb.map(({slot, count}) => ({slot, count}))}));
+        const labels = boards.map(b => "S" + b.slave_id + " " + b.rgb.map(lane => lane.slot + " × " + lane.count).join("、") + " · 亮度 " + b.brightness);
+        summary.textContent = [story.storyKey, ...labels].join("　");
+        for (const [name, effect] of Object.entries(story.effects || {})) {
+          for (const key of ["color", "fromColor", "toColor", "cometColor"]) {
+            if (!/^#[a-fA-F0-9]{6}$/.test(effect.params?.[key])) continue;
+            const label = document.createElement("label"), input = document.createElement("input");
+            input.type = "color";
+            input.value = effect.params[key];
+            input.oninput = () => { effect.params[key] = input.value; };
+            label.append(name + " · " + key + " ", input);
+            colors.append(label);
+          }
+        }
+        save.disabled = false;
+        output.disabled = !boards.length;
+      } catch (err) { if (token === revision) summary.textContent = err.message; }
+    };
+    function download(data, name) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(data);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    save.onclick = () => download(new Blob([JSON.stringify(story, null, 2)], {type:"application/json"}), "story.json");
+    output.onclick = async () => {
+      const token = revision;
+      output.disabled = true;
+      try {
+        const response = await fetch("/api/story/export", {method:"POST",
+          headers:{"Content-Type":"application/json"}, body:JSON.stringify({story, configs:boards})});
+        if (!response.ok) throw new Error((await response.json()).detail || response.statusText);
+        const blob = await response.blob();
+        if (token === revision) download(blob, "story.zip");
+      } catch (err) { if (token === revision) summary.textContent = err.message; }
+      finally { if (token === revision) output.disabled = false; }
+    };
+  }
+
   function bind() {
+    bindStory();
     const parseBtn = document.querySelector("#btnWaveParse");
     if (parseBtn) {
       parseBtn.onclick = () => {

@@ -23,3 +23,4 @@ mkdir -p "$OUT"
     "$PXF/engine/nc_px_engine_program.c" \
     "$T/pxLayout_test.c" -lm "firmware/components/sys/cache/nc_cache_tbl.c" -o "$OUT/pxLayout_test"
 "$OUT/pxLayout_test"
+PYTHONPATH=web_tools/webmaster:tools python3 -B "$T/test_story_cross.py"

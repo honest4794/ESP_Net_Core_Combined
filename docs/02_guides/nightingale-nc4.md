@@ -19,3 +19,28 @@
 2. 在測試台依次做 T03 停播、T01 單板千次、T04 查詢、T09 亮度、C06 即時控制與退出、T05 百次同步、T03。正式演出另跑，避免測試本身暫停排程。
 3. 另做 50 次 identity、150 輪交替首塊、30 輪全檔。core_pulse、awakening_3、develop 每板各讀 5 次、預檢 3 次，逐份對 SHA，失敗亦計時。
 4. 同一時基對齊 USB、總線同光電訊號。每筆記錄 CID、序號、模式、起點、兩板可見時間、完成幀、CRC、逾時、重試。按[壓測門檻](../00_pm/nightingale-migration.md#壓測及硬性門檻)判讀。host、查詢 RTT、同步差均唔可以代替總延遲。
+
+## 本輪量測
+
+`env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=f8a1b4f1`
+
+2026-12-23，舊 Master `/dev/cu.usbmodem1127101`，MC/1 回報 `dd8478c`，project `one_wire_connection`。tenv 未認出本庫 NC4 裝置。未確認收發器、線長、板 MAC、映像摘要及實際線速，不能當差動 RS485 三板驗收。
+
+每次送 `T01_START <目標> <次數>`，等 DONE 恢復輪詢先開始下一組。每格係舊 Master 回報嘅最短／平均／最長 MODE_GET 來回時間，單位 µs。只跑一輪。
+
+| 每組查詢 | 1 | 2 | 0 交替 |
+|---:|---:|---:|---:|
+| 100 | 15653／16431／20040 | 9202／16342／16780 | 6672／14342／21791 |
+| 1,000 | 10902／16394／16785 | 15226／16405／17868 | 6704／16304／21926 |
+| 10,000 | 10933／16397／16790 | 15256／16403／18646 | 11302／16462／20785 |
+
+合計 33,300 次，失敗、逾時、壞幀均為 0。四組最大值達到或超過 20 ms。T01 暫停一般輪詢，沒有逐筆樣本或光電終點，不能推算 p95、p99、50 fps 或 USB 至實際亮燈延遲。優先分開量 USB 排隊、橋接等候、回覆及燈帶輸出。未改舊 Master。
+
+## 部署限制
+
+[story_usb.py](../../web_tools/webmaster/story_usb.py) 用 NC4 單播，按真實 SID=CID 對映查 sys、storage、mem、tasks、ncm 及 MODE_GET。省略 `--show` 只做診斷。指定 `--show` 另會比較各板檔案摘要。部署只適用已配置相容韌體及專用 /pixel 目錄嘅測試板。
+
+- 檢查該板已有 cross_breath／cross_fade、20 ms 時基、RGB 清單次序與硬件 WS2812 inventory 一致，腳位、色序、電流保護及其他通道另行核實。轉換器按 brightness／255 縮放一次，未實作 power_limit_ma。不可將 Matrix 64 粒映像直接用喺夜鶯。
+- 來源驗證檔指定 S1 RGB8、S2 RGB1 各 10 粒。現場 S1 只有 RGB1，原檔會被拒絕。[本庫範例](../../example/nightingale/usb_breath_tricolor.json) 改為兩板 RGB1，分別 189、70 粒，GBR，設定亮度 60。第二板其他輸出未納入演出。
+- 預設唯讀。要用測試板實際寫入，喺[指令](../00_pm/nightingale-migration.md#如何試用)另加 `--apply-backup <新目錄>`。會覆蓋同名 effects、map、mode 及 registry。先停播，確認 FAT 歸 app，逐板備份現有檔案。採 512 B 分塊並讀回，最後才確認。正常完成後按本庫程序 reboot，再以同一個唯讀指令核對版本、差異及實際模式。
+- 傳輸失敗會嘗試逆序還原。有斷電、失聯或 confirm 階段錯誤時，保留本機備份及 changes.json，重新查詢全部 CID，未核對前唔起播。未實測跨板原子更新或自動重連。

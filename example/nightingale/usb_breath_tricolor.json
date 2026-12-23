@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 2,
+  "project": "one_wire_connection",
+  "storyKey": "usb_breath_tricolor",
+  "modeType": "led",
+  "modeId": 25,
+  "durationMs": 60000,
+  "participants": [
+    1,
+    2
+  ],
+  "effects": {
+    "breath_green": {
+      "key": "cross.breath_swipe_v3",
+      "params": {
+        "speed": 255,
+        "brightnessMin": 0,
+        "brightnessMax": 96,
+        "cycleDurationMs": 6000,
+        "totalDurationMs": 0,
+        "direction": 0,
+        "swipePalette": "noPalette",
+        "enableSwipe": true,
+        "cometColor": "#ffffff",
+        "cometSize": 1,
+        "slaveMasks": [
+          1,
+          2
+        ],
+        "virtualStarts": [
+          0,
+          189
+        ],
+        "virtualLengths": [
+          189,
+          70
+        ],
+        "color": "#0fff19"
+      }
+    },
+    "breath_blue": {
+      "key": "cross.breath_swipe_v3",
+      "params": {
+        "speed": 255,
+        "brightnessMin": 0,
+        "brightnessMax": 96,
+        "cycleDurationMs": 6000,
+        "totalDurationMs": 0,
+        "direction": 0,
+        "swipePalette": "noPalette",
+        "enableSwipe": true,
+        "cometColor": "#ffffff",
+        "cometSize": 1,
+        "slaveMasks": [
+          1,
+          2
+        ],
+        "virtualStarts": [
+          0,
+          189
+        ],
+        "virtualLengths": [
+          189,
+          70
+        ],
+        "color": "#004cff"
+      }
+    },
+    "breath_orange": {
+      "key": "cross.breath_swipe_v3",
+      "params": {
+        "speed": 255,
+        "brightnessMin": 0,
+        "brightnessMax": 96,
+        "cycleDurationMs": 6000,
+        "totalDurationMs": 0,
+        "direction": 0,
+        "swipePalette": "noPalette",
+        "enableSwipe": true,
+        "cometColor": "#ffffff",
+        "cometSize": 1,
+        "slaveMasks": [
+          1,
+          2
+        ],
+        "virtualStarts": [
+          0,
+          189
+        ],
+        "virtualLengths": [
+          189,
+          70
+        ],
+        "color": "#ff8a00"
+      }
+    }
+  },
+  "tracks": [
+    {
+      "slaveId": 1,
+      "output": {
+        "kind": "rgb",
+        "slot": "RGB1"
+      },
+      "clips": [
+        {
+          "atMs": 0,
+          "durationMs": 24000,
+          "clock": "show",
+          "onEnd": "off",
+          "effect": {
+            "ref": "breath_green"
+          }
+        },
+        {
+          "atMs": 24000,
+          "durationMs": 18000,
+          "clock": "show",
+          "onEnd": "off",
+          "effect": {
+            "ref": "breath_blue"
+          }
+        },
+        {
+          "atMs": 42000,
+          "durationMs": 18000,
+          "clock": "show",
+          "onEnd": "off",
+          "effect": {
+            "ref": "breath_orange"
+          }
+        }
+      ]
+    },
+    {
+      "slaveId": 2,
+      "output": {
+        "kind": "rgb",
+        "slot": "RGB1"
+      },
+      "clips": [
+        {
+          "atMs": 0,
+          "durationMs": 24000,
+          "clock": "show",
+          "onEnd": "off",
+          "effect": {
+            "ref": "breath_green"
+          }
+        },
+        {
+          "atMs": 24000,
+          "durationMs": 18000,
+          "clock": "show",
+          "onEnd": "off",
+          "effect": {
+            "ref": "breath_blue"
+          }
+        },
+        {
+          "atMs": 42000,
+          "durationMs": 18000,
+          "clock": "show",
+          "onEnd": "off",
+          "effect": {
+            "ref": "breath_orange"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -68,7 +68,7 @@ def file_list(src: Path) -> list[str]:
         out.append("registry.json")
     return out
 
-SEG_TYPES = {"keep", "math_now", "square_wave_now", "pulse_wave", "pulse", "starter"}
+SEG_TYPES = {"keep", "tri_now", "cross_breath", "cross_fade", "math_now", "square_wave_now", "pulse_wave", "pulse", "starter"}
 HW_TYPES = {"ws2812", "apa102", "pca9685", "pwm", "uartMotor1"}
 WRITE_TYPES = {"r", "g", "b", "w", "ww", "rgb", "rgbw", "wwww"}
 
@@ -200,9 +200,9 @@ def _validate_effects(doc, rel: str, errs: list[str]):
         if not isinstance(prog, list) or not prog:
             errs.append(f"{ctx}: program 要非空陣列")
             continue
-        if len(prog) > 16:
-            errs.append(f"{ctx}: program 超過 16 段（firmware 只收 16 段）")
-            continue  # 仍驗證頭 16 段的下限內容
+        if len(prog) > 65535:
+            errs.append(f"{ctx}: program 超過 65535 段")
+            continue
         prev_end = 0
         ends: list[int] = []
         for j, seg in enumerate(prog):
@@ -211,12 +211,31 @@ def _validate_effects(doc, rel: str, errs: list[str]):
                 errs.append(f"{sctx}: 要 object")
                 continue
             stype = seg.get("type")
-            if stype not in SEG_TYPES:
+            if not isinstance(stype, str) or stype not in SEG_TYPES:
                 errs.append(f"{sctx}: type={stype!r} 唔係 firmware 收的段型別")
-            _int_field(seg, "F", sctx, errs, 0, 65535)
-            _int_field(seg, "l_max", sctx, errs, 0, 4095)
-            _int_field(seg, "l_lim", sctx, errs, 0, 4095)
-            _int_field(seg, "phi", sctx, errs, 0, 4095)
+            if stype in ("cross_breath", "cross_fade") and e.get("spacing") != 0:
+                errs.append(f"{sctx}: 空間效果 spacing 必須為 0")
+            if stype == "cross_fade":
+                for key in ("delay_ms", "fade_ms"):
+                    _int_field(seg, key, sctx, errs, 0, 65535)
+                _int_field(seg, "edge", sctx, errs, 0, 2)
+            elif stype == "cross_breath":
+                _int_field(seg, "direction", sctx, errs, 0, 3, required=False)
+                start = _int_field(seg, "path_start", sctx, errs, 0, 65534)
+                length = _int_field(seg, "path_length", sctx, errs, 1, 65535)
+                total = _int_field(seg, "path_total", sctx, errs, 1, 65535)
+                if None not in (start, length, total) and start + length > total:
+                    errs.append(f"{sctx}: 分支超出虛擬路徑")
+                _int_field(seg, "cycle_frames", sctx, errs, 1, 65535)
+                for key in ("swipe", "comet"):
+                    _int_field(seg, key, sctx, errs, 0, 4095)
+            else:
+                _int_field(seg, "F", sctx, errs, 0, 65535)
+                _int_field(seg, "phi", sctx, errs, 0, 4095)
+            high = _int_field(seg, "l_max", sctx, errs, 0, 4095)
+            low = _int_field(seg, "l_lim", sctx, errs, 0, 4095)
+            if stype == "cross_breath" and None not in (high, low) and high < low:
+                errs.append(f"{sctx}: 呼吸上限低過下限")
             end = _int_field(seg, "end_Time", sctx, errs, 1, 65535)
             if end is not None:
                 if end <= prev_end:

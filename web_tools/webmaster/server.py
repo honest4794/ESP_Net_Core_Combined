@@ -1197,6 +1197,23 @@ def create_app(sim_root: str | Path | None = None,
         return {"ok": True, "handover": False, **res}
 
     # ── 狀態 ──
+    @app.post("/api/story/export")
+    def story_export(body: dict = Body(...)):
+        import io
+        import zipfile
+        from story_usb import export_story
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = export_story(body, Path(tmp))
+                result = io.BytesIO()
+                with zipfile.ZipFile(result, 'w', zipfile.ZIP_DEFLATED) as archive:
+                    for path in sorted(root.rglob('*.json')):
+                        archive.write(path, path.relative_to(root).as_posix())
+                return Response(content=result.getvalue(), media_type="application/zip")
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     @app.get("/api/status")
     def api_status(keys: str = ""):
         link = state.require()

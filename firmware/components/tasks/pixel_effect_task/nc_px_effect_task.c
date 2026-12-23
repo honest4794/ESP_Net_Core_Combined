@@ -205,7 +205,14 @@ static bool waves_build(void)
     }
     for (uint32_t i = 0; i < s_set.naprog; i++) {
         const uint32_t total = s_set.aprog[i].prog.total;
-        if (total == 0 || total > 8192) {
+        // 跨板掃光依賴實體像素位置，唔能夠預算成單一時間波表。
+        const nc_px_prog_t *prog = &s_set.aprog[i].prog;
+        bool spatial = false;
+        for (uint16_t j = 0; j < prog->n; ++j) {
+            if (prog->seg[j].kind == NC_PX_SEG_CROSS_BREATH ||
+                prog->seg[j].kind == NC_PX_SEG_CROSS_FADE) spatial = true;
+        }
+        if (spatial || total == 0 || total > 8192) {
             continue;
         }
         uint16_t *w = (uint16_t *)heap_caps_malloc(total * sizeof(uint16_t),

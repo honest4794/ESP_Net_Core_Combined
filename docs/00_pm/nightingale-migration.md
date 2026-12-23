@@ -1,6 +1,6 @@
 # 夜鶯 RGB 與 StoryMode 移植計劃
 
-2026-12-23 · 目標 ESP_Net_Core_Combined dev_honest（基線 c022cf9f），來源 20261126_Nightingale dev_1213_Nightingale_Vios3（928fa833f）。本輪交付計劃、專案規則與三角波，暫不做 MP4 預覽。以下未勾項目尚未移植或驗收。
+2026-12-23 · 目標 ESP_Net_Core_Combined dev_honest（基線 c022cf9f），來源 20261126_Nightingale dev_1213_Nightingale_Vios3（928fa833f）。已批准執行完整移植，今次略過 MP4 預覽。以下未勾項目尚未移植或驗收。
 
 ## 現有程式入口
 
@@ -12,12 +12,38 @@
 | 模式管理、編碼、送燈 | [nc_px_content.c](../../firmware/components/tasks/render_task/nc_px_content.c)、[encode](../../firmware/components/tasks/pixel_encode_task/nc_px_encode_task.c)、[render](../../firmware/components/tasks/render_task/nc_render_task.c) |
 | 指令路由及檔案操作 | [nc4_router.c](../../firmware/components/sys/nc4/nc4_router.c)、[nc4_file.py](../../tools/nc4_file.py) |
 
-## 本輪
+## 規劃與三角波
 
 - [x] 比對來源、近期演出與本庫 [program 格式](../03_notes/effect-program-schema.md)。用現有七個 generator 之一 tri_now，保留既有相位和整數 F。每段 0.5 周寫 F=5，phi=3072 線性升、1024 線性降，F=10 行一周。F 唔係 Hz。兩段各 50 格、step=1、speed=1、50 fps 即兩秒一周。
 - [x] 提供可直接用嘅 JSON、驗證升降同循環、移走多餘正弦查表。
 - [x] 合併 Nightingale AGENTS 主要規則、.agents、製作標準與量測依據。今次用 chinese-simple-replies、fastled-project-guide、project-automation-rules、fastled-cross-repo-delivery。ai-teacher、git-pr、house-storymode-design 只移植，今次無教學、PR 或房屋演出。
 - [x] 跑全套 host、值流壓測、夜鶯 P01–P08。實機驗收獨立記錄。
+
+## 執行進度
+
+- [x] 以 Nightingale `ea35e84e0` 重新點算 [ColorPicker 237 項及 Cross 15 項](nightingale-effects.csv)。清單列出註冊鍵及目前落點，未涵蓋未註冊函式及全部變體。
+- [x] 將 [三色呼吸](../../example/nightingale/usb_breath_tricolor.json) 編譯成兩份原生 /pixel。主機用 C parser、layout、四子幀逐格測試 60 秒，核對兩板交界、四方向、分組淡出及調色。板間共用時基仍待實測。
+- [x] WebMaster 波形頁可選色、匯出分板 ZIP。NC4 模擬兩個 CID，驗證檔案讀回及第二板中斷時復原第一板。未驗真橋、限流及斷電。
+- [x] 舊 Master 完成一輪 T01，見[逐組數據](../02_guides/nightingale-nc4.md#本輪量測)。新韌體實機驗收仍未開始。
+
+### 如何試用
+
+WebMaster → 波形 → StoryMode 設定器與選色器。選演出及各板 JSON，修改具名效果顏色後，下載演出或匯出 ZIP。ZIP 內每個 slave 目錄都有 effects、map、mode 及 registry。亦可在 repo 根目錄執行以下指令，輸出目錄須未存在。
+
+```sh
+python3 tools/story_cross.py example/nightingale/usb_breath_tricolor.json "$CONFIG_DIR" "$OUTPUT"
+python3 web_tools/webmaster/story_usb.py "$PORT" "1=$CID1" "2=$CID2" --show "$OUTPUT"
+```
+
+`CONFIG_DIR` 內要有 slave1.json、slave2.json。第二行預設只查 NC4 狀態及差異。CID 用實際四位十六進位值。舊 MC/1 Master 未確認可轉發此協議。上板前先核對[部署限制](../02_guides/nightingale-nc4.md#部署限制)。
+
+| 已接通的來源鍵 | 現階段範圍 |
+|---|---|
+| RGB On (current color)、RGB Off、RGB Smooth Sine Breath | 靜態 RGB、明確熄燈及正弦。正弦週期需可用整數 F 表示。 |
+| cross.breath_swipe_v3 | 單點白色或指定顏色彗星、無色盤、速度 255、四方向、每板一條虛擬支線，可有多路 RGB。 |
+| cross.all_fade_in、cross.all_fade_between、cross.seq_on、cross.seq_fade_out、cross.seq_swipe_out | 分組及毫秒延遲，掃走支援正反向。仍需逐項對照原版及驗收實機。 |
+
+目前接受嚴格 JSON、LED schema 2、一幕連續片段、show 時鐘及 onEnd=off。整幕及掃光週期要對齊 20 ms。片段用累計毫秒向上取整到首個到達邊界嘅視覺幀。registry 關閉自動播放，結尾 stop。未支援多幕排程、註解及時長表達式。正式清單嘅勾選仍需通過完整驗收。
 
 ## 完整燈效驗收
 
@@ -66,7 +92,7 @@
 
 ## 跨板效果
 
-目前 [mode_request](../../firmware/components/tasks/render_task/nc_px_content.c) 收到 MODE_SET 後按本機時間加 start_delay_ms 排隊。[值流](../../firmware/components/tasks/pixel_effect_task/nc_px_effect_task.c) 有本地 step、offset、spacing、reverse。[0x3104](../01_protocol/commands.md) 的 elapsed_ms 由步數計，唔係共用時鐘。現有程式未解析夜鶯 cross.*。
+目前 [mode_request](../../firmware/components/tasks/render_task/nc_px_content.c) 收到 MODE_SET 後按本機時間加 start_delay_ms 排隊。[值流](../../firmware/components/tasks/pixel_effect_task/nc_px_effect_task.c) 有本地 step、offset、spacing、reverse。[0x3104](../01_protocol/commands.md) 的 elapsed_ms 由步數計，唔係共用時鐘。[分板工具](../../tools/story_cross.py)已可離線解析上表六個跨板鍵嘅部分參數。
 
 - [ ] **設定器分板**。讀來源 config/project.json 的 crossGroups，再解析 [storyMode_2.json](https://github.com/Zion-Gundam-Light-Team/fastLED/blob/928fa833fcc98dfb144277f0e051c7d545946aaf/firmware/shared/src/storymode/storyMode_2.json#L1098) 的 effect ref、逐段 params 覆寫、track 起點及 clip 時鐘。跟 [patterns_cross_effects.cpp](https://github.com/Zion-Gundam-Light-Team/fastLED/blob/928fa833fcc98dfb144277f0e051c7d545946aaf/firmware/shared/src/patterns/patterns_cross_effects.cpp#L5423) 展開 slaveMasks，Slave N 對應 1 << (N−1)，再由接線表對應 CID 及本地輸出。唔用 CID 當 bit 編號。驗證名單、陣列長度、燈數與方向，缺對映就報錯。
 - [ ] **每板只算自己嘅燈**。共用效果版本、全局路徑長度、演出起點及必要嘅隨機種子。各板保存所屬虛擬區間同實體 map，保留平行分支及一板多輸出。等距週期波可將虛擬起點乘 spacing 加入 offset 再按週期取餘。非等距、分叉彗星及全局固定數量閃光要依來源規則另作 .nce 或預算事件表，核實 ABI。唔逐幀經 RS485 傳 RGB。

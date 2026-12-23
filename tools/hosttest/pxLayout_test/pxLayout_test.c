@@ -17,6 +17,7 @@
 #include <time.h>
 
 #include "nc_px_layout.h"
+#include "nc_px_engine.h"
 #include "nc_px_show.h"
 
 static int g_fail;
@@ -1108,8 +1109,122 @@ static void test_nce_pixel_n(void)
     nc_px_layout_set_nce_values(NULL);
 }
 
-int main(void)
+static void test_cross_breath(void)
 {
+    const char *doc =
+        "{\"name\":\"left\",\"pixel_n\":3,\"step\":1,\"program\":["
+        "{\"type\":\"cross_breath\",\"cycle_frames\":8,\"path_start\":0,"
+        "\"path_length\":3,\"path_total\":6,\"l_lim\":10,\"l_max\":1010,"
+        "\"swipe\":800,\"comet\":4095,\"end_Time\":16}]}";
+    nc_px_asset_clear();
+    nc_px_engine_tables_init();
+    check(nc_px_asset_add_json(doc, strlen(doc), "left") == ESP_OK, "跨板呼吸解析");
+    const nc_px_asset_t *left = nc_px_asset_find("left");
+    if (!left) { check(false, "缺少 left"); return; }
+    nc_px_asset_t right = *left;
+    right.nseg = 0;
+    nc_px_seg_t *seg = nc_px_asset_seg_add(&right);
+    if (!seg) { check(false, "缺少 right"); return; }
+    *seg = *nc_px_asset_seg(left, 0);
+    seg->path_start = 3;
+    nc_px_aprog_t a = {.asset=left, .nv=3}, b = {.asset=&right, .nv=3};
+    check(nc_px_engine_program_compile(left, &a.prog) == ESP_OK &&
+          nc_px_engine_program_compile(&right, &b.prog) == ESP_OK, "兩板編譯");
+    uint16_t v[6] = {0};
+    for (unsigned t = 0; t < 17; t++) {
+        if (nc_px_aprog_vals(&a, t, v, 3) != 3 || nc_px_aprog_vals(&b, t, v + 3, 3) != 3) {
+            check(false, "兩板輸出長度");
+            break;
+        }
+        if (t == 0 || t == 16) check(v[0] == 800 && !v[1] && !v[5], "掃光起點及循環");
+        if (t == 3) check(v[2] == 800 && !v[3], "跨板前");
+        if (t == 4) check(v[3] == 800 && !v[4], "跨板後");
+        if (t == 8) check(v[0] == 4095 && v[1] == 10, "彗星及呼吸低點");
+        if (t == 11) check(v[2] > v[3] && v[3] > v[4], "跨板彗星分數混合");
+        if (t == 12) check(v[3] == 4095 && v[0] == 1009, "12-bit 峰值");
+        if (t == 15) check(v[5] > v[0] && v[0] > v[1], "尾端回到起點");
+    }
+    // 來源 rgbVirtualBranchDirectedIndex 對 6 粒燈嘅順序。向內最後重疊係原實作行為。
+    const unsigned order[][6] = {{0,1,2,3,4,5}, {5,4,3,2,1,0}, {2,3,1,4,0,5}, {0,4,1,3,2,2}};
+    seg->cycle_frames = 6;
+    bool ok = true;
+    for (unsigned d = 0; d < 4; ++d) {
+        seg->direction = d;
+        for (unsigned start = 0; start < 6; start += 3) {
+            seg->path_start = start;
+            for (unsigned t = 0; t < 6; t++) {
+                nc_px_aprog_vals(&b, t, v, 3);
+                nc_px_aprog_vals(&b, t + 6, v + 3, 3);
+                for (unsigned i = 0; i < 3; ++i) {
+                    bool on = false;
+                    for (unsigned k = 0; k <= t; k++) on |= order[d][k] == start + i;
+                    ok &= v[i] == (on ? 800 : 0);
+                    ok &= (v[i+3] == 4095) == (order[d][t] == start + i);
+                }
+            }
+        }
+    }
+    check(ok, "全局四方向掃光及彗星接位");
+    nc_px_engine_program_free(&a.prog);
+    nc_px_engine_program_free(&b.prog);
+}
+
+// 由 Python 傳入轉換後嘅原生 JSON，逐格核對分色同抖動。
+static int story_test(unsigned n)
+{
+    char *line = NULL;
+    size_t cap = 0;
+    nc_px_group_t group;
+    nc_px_group_sel_t sel;
+    nc_px_map_pool_t pool = {.group=&group, .cap_group=1, .sel=&sel, .cap_sel=1};
+    nc_px_map_t map;
+    nc_px_mode_entry_t entries[3];
+    nc_px_mode_t mode;
+    nc_px_engine_tables_init();
+    if (n < 1 || n > 189 || getline(&line, &cap, stdin) < 0 ||
+        nc_px_asset_add_json(line, strlen(line), NULL) != ESP_OK || nc_px_asset_count() != 3 ||
+        getline(&line, &cap, stdin) < 0 || nc_px_map_parse(line, strlen(line), &pool, &map) != ESP_OK ||
+        getline(&line, &cap, stdin) < 0 || nc_px_mode_parse(line, strlen(line), entries, 3, &mode) != ESP_OK ||
+        mode.nentry != 3) return 2;
+    free(line);
+    nc_px_asset_t items[] = {*nc_px_asset_at(0), *nc_px_asset_at(1), *nc_px_asset_at(2)};
+    nc_px_asset_tbl_t assets = {.item=items, .n=3, .cap=3};
+    nc_px_hw_inv_t inv = {.hw=NC_PX_HW_WS2812, .px=n};
+    nc_px_layout_t lay;
+    if (nc_px_layout_build(&mode, &map, &assets, &inv, 1, &lay) != ESP_OK ||
+        lay.naprog != 3 || nc_px_layout_needs_clear(&lay) || lay.px != n) return 3;
+    uint16_t v[3][189], *vp[] = {v[0],v[1],v[2]}, raw[189*4];
+    uint8_t frames[4][189*4], *dst[] = {frames[0],frames[1],frames[2],frames[3]}, one[189*4];
+    for (unsigned t = 0; t < 3000; ++t) {
+        if (t == 1500 && nc_px_layout_flatify(&lay) != ESP_OK) return 4;
+        uint32_t nf = lay.nflat;
+        if (t < 1500) lay.nflat = 0;
+        for (unsigned ch = 0; ch < 3; ch++)
+            if (nc_px_aprog_vals(&lay.aprog[ch], t, vp[ch], n) != n) return 5;
+        memset(raw, 0xff, sizeof raw);
+        memset(frames, 0xaa, sizeof frames);
+        nc_px_layout_apply12(&lay, vp, raw);
+        nc_px_layout_apply4(&lay, vp, dst, 4, t);
+        for (unsigned sf = 0; sf < 4; ++sf) {
+            memset(one, 0xaa, sizeof one);
+            nc_px_layout_apply_dither(&lay, vp, one, 4, sf, t);
+            if (memcmp(one, dst[sf], n*4)) return 6;
+            for (unsigned i = 0; i < n*4; i++) {
+                if (i%4 == 3) { if (one[i] != 0) return 7; continue; }
+                if (raw[i] > 960 || one[i] != (raw[i]>>4) + (((sf+t)%4) < ((raw[i]%16+2)/4))) return 8;
+            }
+        }
+        lay.nflat = nf;
+        if (t == 0 || t == 218 || t == 219 || t == 300 || t == 1200 || t == 2100)
+            printf("%u %u %u %u\n", t, raw[0], raw[1], raw[2]);
+    }
+    nc_px_layout_free(&lay);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2) return story_test((unsigned)atoi(argv[1]));
     test_single_chain();
     test_reverse();
     test_step();
@@ -1126,6 +1241,7 @@ int main(void)
     test_cache_file_key();
     test_overlap();
     test_nce_pixel_n();
+    test_cross_breath();
     printf("\n%s（%d 個失敗）\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
     return g_fail ? 1 : 0;
 }

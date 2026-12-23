@@ -37,6 +37,8 @@ typedef enum {
     NC_PX_SEG_STARTER,           // 起始段
     NC_PX_SEG_TRI_NOW,           // 三角波（同上 phase：0→mid→max→mid→min→mid）
     NC_PX_SEG_WAVE,              // builtin_c wave（RGB buffer；用 gain/breath_ms/wave_ms）
+    NC_PX_SEG_CROSS_BREATH,
+    NC_PX_SEG_CROSS_FADE,
     NC_PX_SEG_TYPE_MAX
 } nc_px_seg_type_t;
 
@@ -51,6 +53,9 @@ typedef struct {
     uint8_t  gain;      // NC_PX_SEG_WAVE：nc_px_engine_params_t.gain（缺省 60）
     uint16_t breath_ms; // NC_PX_SEG_WAVE：呼吸週期（缺省 4000）
     uint16_t wave_ms;   // NC_PX_SEG_WAVE：波浪週期（缺省 3000）
+    uint16_t path_start, path_length, path_total;  // 分支喺共用虛擬路徑嘅位置
+    uint16_t cycle_frames, swipe, comet, direction;           // 週期及各通道 12-bit 值
+    uint16_t delay_ms, fade_ms, edge;              // 0 全段、1 正向掃走、2 反向掃走
 } nc_px_seg_t;
 
 // ═══════════════════════ 一個效果資產 ═══════════════════════

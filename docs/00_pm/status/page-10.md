@@ -770,6 +770,17 @@
 
 - [三頁 PDF](../nightingale-migration.pdf) 整理移植範圍、跨板接力及實機驗收條件。已檢查排版及 15 個跨板效果名稱，實機驗收仍待進行。
 
+<a id="7-929"></a>
+
+### 7.929 2026-12-23（夜鶯分板 RGB、StoryMode 匯出及 USB 模擬）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=f8a1b4f1`
+- [執行進度](../nightingale-migration.md#執行進度)及[四頁 PDF](../nightingale-migration.pdf)。Nightingale ea35e84e0 註冊 237 個 ColorPicker 及 15 個 Cross 鍵。現有三個 RGB、六個 Cross 鍵支援部分參數，未完成全庫對照。
+- 新增 cross_breath、cross_fade，直接生成 12-bit 值流。修正分色寫入漏抖動及相位逐子幀重複遞增。主機逐格驗證 189＋70 粒、四方向、60 秒三色呼吸。WebMaster 匯出分板 ZIP。USB 測試用兩個模擬 CID，涵蓋備份、讀回及中斷復原。
+- 主機 47/47、WebMaster server／frontend／files／addr／contract 44/44、lab gate 通過。另驗選色器 DOM、波形值及既有 pulse_effects.nce、test_hello_tasks.nct 打包。未上板。
+- macOS ESP-IDF v6.1.1，ESP32-S3-Matrix release 建置。雙子幀 1,059,520 B，SHA-256 `b3d35787f57498e232a2cec39ec68c472113680a31ca4b7b5bd30af6f023ffe5`。還原預設單子幀後 `artifacts/ESP32-S3-Matrix.bin` 1,058,496 B，SHA-256 `abd2e3204f289fabad573146461e3faac15bf7aa42025f7bb72541f05d37975a`，映像描述 `f8a1b4f1-dirty`。既有 TAG／reply_bin 未使用警告。此板設定只供編譯核對。
+- [舊 Master T01](../../02_guides/nightingale-nc4.md#本輪量測) 33,300 次零失敗，最大 RTT 21.926 ms。未測新韌體 RS485、跨板同步、50 fps 或指令至光電終點。未改寫現場裝置。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

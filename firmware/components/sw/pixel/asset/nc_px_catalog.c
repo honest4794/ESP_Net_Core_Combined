@@ -105,6 +105,8 @@ static const char *seg_type_name(uint8_t t)
     case NC_PX_SEG_PULSE:           return "pulse";
     case NC_PX_SEG_STARTER:         return "starter";
     case NC_PX_SEG_TRI_NOW:         return "tri_now";
+    case NC_PX_SEG_CROSS_BREATH:    return "cross_breath";
+    case NC_PX_SEG_CROSS_FADE:      return "cross_fade";
     case NC_PX_SEG_WAVE:            return "wave";
     default:                        return "?";
     }
@@ -178,6 +180,20 @@ static char *cat_build(nc_px_cat_lookup_t get)
                 const nc_px_seg_t *g = nc_px_asset_seg(a, s);
                 if (g == NULL) {
                     break;
+                }
+                if (g->type == NC_PX_SEG_CROSS_FADE) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_fade\",\"end_Time\":%u,"
+                                "\"delay_ms\":%u,\"fade_ms\":%u,\"edge\":%u,\"l_lim\":%u,\"l_max\":%u}",
+                            s ? "," : "", g->end_f, g->delay_ms, g->fade_ms, g->edge, g->l_lim, g->l_max);
+                    continue;
+                }
+                if (g->type == NC_PX_SEG_CROSS_BREATH) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_breath\",\"end_Time\":%u,"
+                                "\"path_start\":%u,\"path_length\":%u,\"path_total\":%u,"
+                                "\"direction\":%u,\"cycle_frames\":%u,\"swipe\":%u,\"comet\":%u,\"l_lim\":%u,\"l_max\":%u}",
+                            s ? "," : "", g->end_f, g->path_start, g->path_length, g->path_total,
+                            g->direction, g->cycle_frames, g->swipe, g->comet, g->l_lim, g->l_max);
+                    continue;
                 }
                 sb_addf(&b, "%s\n         {\"type\": \"%s\", \"F\": %u, \"l_max\": %u,"
                             " \"l_lim\": %u, \"phi\": %u, \"end_Time\": %u,"

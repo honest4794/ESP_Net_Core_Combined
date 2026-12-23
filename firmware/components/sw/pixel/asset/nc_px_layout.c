@@ -9,6 +9,7 @@
 // 記憶體：暫存全部由本層 malloc（board 上優先 PSRAM）；編譯只在換場做一次。
 //   熱路徑只讀 runs ＋ 每條值流。
 #include "nc_px_layout.h"
+#include "nc_px_engine.h"
 
 // kept==0 的失敗路徑會 nc_px_layout_free(out)（清零），計數會消失 →
 // 失敗前先快照，由 paint 用 nc_px_layout_last_skip() 讀。
@@ -330,8 +331,20 @@ static void layout_compute_excl(nc_px_layout_t *l)
         return;
     }
     l->excl = false;
+    l->planar_rgb = false;
     if (l->nruns == 0 || l->px == 0 || l->run == NULL) {
         return;
+    }
+    if (l->nruns == 3ull * l->px && l->job) {
+        l->planar_rgb = true;
+        for (uint32_t c = 0; c < l->nruns; ++c) {
+            const nc_px_lrun_t *r = &l->run[c];
+            if (r->dst != c / 3 || r->count != 1 || r->job >= l->njobs || l->job[r->job].write != c % 3) {
+                l->planar_rgb = false;
+                break;
+            }
+        }
+        if (l->planar_rgb) return;
     }
     const uint32_t nwords = (l->px + 31u) / 32u;
     uint32_t *own = (uint32_t *)lalloc((size_t)nwords * sizeof(uint32_t));
@@ -912,7 +925,7 @@ bool nc_px_layout_needs_clear(const nc_px_layout_t *l)
 {
     // excl（每個 px 一個 writer）之下，單通道 write 會連其餘 3 個通道一齊寫 0，
     // 所以環格重用永遠唔會有殘留 → 唔使清。
-    if (l != NULL && l->excl) {
+    if (l != NULL && (l->excl || l->planar_rgb)) {
         return false;
     }
     if (l == NULL || l->flat == NULL || l->nflat < l->px) {
@@ -974,6 +987,7 @@ uint32_t nc_px_layout_apply_range(const nc_px_layout_t *l, uint16_t *const *vals
             break;
         }
         case NC_PX_WRITE_R:
+            if (l->planar_rgb) o[3] = 0;
             if (w4) { *(uint32_t *)o = (uint32_t)(v[c] >> 4); break; }
             o[0] = (uint8_t)(v[c] >> 4);
             break;
@@ -1055,6 +1069,7 @@ static uint32_t apply_runs(const nc_px_layout_t *l, uint16_t *const *vals, uint8
             uint8_t *o = dst + ((size_t)(run->dst + x) << 2);
             switch (job->write) {
             case NC_PX_WRITE_R:
+                if (l->planar_rgb) o[3] = 0;
                 if (w4) { *(uint32_t *)o = (nv > 0) ? (uint32_t)(v[kk] >> 4) : 0u; }
                 else { o[0] = (nv > 0) ? (uint8_t)(v[kk] >> 4) : 0; }
                 if (++kk == nv) {
@@ -1210,19 +1225,28 @@ uint32_t nc_px_layout_apply_path_diff(const nc_px_layout_t *l, uint16_t *const *
     return diff;
 }
 
-// 6 B 表版本的抖動子幀寫入（rgb／rgbw 才做；其他 write 同 run 路徑一樣跳過）
+// 單一 writer 或完整分色嘅 R 通道，順手初始化其餘通道。
+static inline void dither_init(const nc_px_layout_t *l, uint8_t *o, uint32_t nch, uint32_t first)
+{
+    if (nch == 1 && l->planar_rgb && first == 0) o[3] = 0;
+    if (nch == 1 && l->excl) {
+        o[0] = o[1] = o[2] = o[3] = 0;
+    }
+}
+
+// 6 B 表版本的抖動子幀寫入（分色時只更新指定通道）
 static void apply_dither_flat(const nc_px_layout_t *l, uint16_t *const vals[],
                               uint8_t *dst, uint8_t subframes, uint8_t pos)
 {
     for (uint32_t i = 0; i < l->nflat; i++) {
         const nc_px_flat6_t *e = &l->flat[i];
-        if (e->write != NC_PX_WRITE_RGB && e->write != NC_PX_WRITE_RGBW) {
-            continue;
-        }
+        const uint32_t first = e->write <= NC_PX_WRITE_W ? e->write : 0u;
+        if (e->write == NC_PX_WRITE_WW || e->write == NC_PX_WRITE_WWWW) continue;
         const uint16_t *v = vals[e->aprog];
         const uint32_t nv = l->aprog[e->aprog].nv;
-        const uint32_t nch = (e->write == NC_PX_WRITE_RGBW) ? 4u : 3u;
+        const uint32_t nch = e->write <= NC_PX_WRITE_W ? 1u : (e->write == NC_PX_WRITE_RGBW) ? 4u : 3u;
         uint8_t *o = dst + ((size_t)e->dst << 2);
+        dither_init(l, o, nch, first);
         const uint32_t c = e->src;
         for (uint32_t ch = 0; ch < nch; ch++) {
             uint32_t cc = c + ch;
@@ -1232,7 +1256,7 @@ static void apply_dither_flat(const nc_px_layout_t *l, uint16_t *const vals[],
             const uint32_t v12 = v[cc];
             const uint32_t base = v12 >> 4;
             const uint32_t n1 = (((v12 & 15u) * subframes) + 8u) >> 4;
-            o[ch] = (uint8_t)(base + ((base < 255u && pos < n1) ? 1u : 0u));
+            o[first + ch] = (uint8_t)(base + ((base < 255u && pos < n1) ? 1u : 0u));
         }
         if (nch == 3u) {
             o[3] = 0;
@@ -1258,10 +1282,9 @@ void nc_px_layout_apply_dither(const nc_px_layout_t *l, uint16_t *const vals[],
         const nc_px_aprog_t *ap = &l->aprog[job->aprog];
         const uint16_t *v = vals[job->aprog];
         const uint32_t nv = ap->nv;
-        if (job->write != NC_PX_WRITE_RGB && job->write != NC_PX_WRITE_RGBW) {
-            continue;
-        }
-        const uint32_t nch = (job->write == NC_PX_WRITE_RGBW) ? 4u : 3u;
+        const uint32_t first = job->write <= NC_PX_WRITE_W ? job->write : 0u;
+        if (job->write == NC_PX_WRITE_WW || job->write == NC_PX_WRITE_WWWW) continue;
+        const uint32_t nch = job->write <= NC_PX_WRITE_W ? 1u : (job->write == NC_PX_WRITE_RGBW) ? 4u : 3u;
         uint32_t c[4] = { 0, 0, 0, 0 };
         if (nv > 0) {
             for (uint32_t ch = 0; ch < nch; ch++) {
@@ -1270,11 +1293,12 @@ void nc_px_layout_apply_dither(const nc_px_layout_t *l, uint16_t *const vals[],
         }
         for (uint32_t x = 0; x < run->count; x++) {
             const size_t o = (size_t)(run->dst + x) << 2;
+            dither_init(l, dst + o, nch, first);
             for (uint32_t ch = 0; ch < nch; ch++) {
                 const uint32_t v12 = (nv > 0) ? v[c[ch]] : 0u;
                 const uint32_t base = v12 >> 4;
                 const uint32_t n1 = (((v12 & 15u) * subframes) + 8u) >> 4;
-                dst[o + ch] = (uint8_t)(base + ((base < 255u && pos < n1) ? 1u : 0u));
+                dst[o + first + ch] = (uint8_t)(base + ((base < 255u && pos < n1) ? 1u : 0u));
             }
             if (nch == 3) {
                 dst[o + 3] = 0;
@@ -1304,10 +1328,9 @@ void nc_px_layout_apply4(const nc_px_layout_t *l, uint16_t *const vals[],
         const nc_px_aprog_t *ap = &l->aprog[job->aprog];
         const uint16_t *v = vals[job->aprog];
         const uint32_t nv = ap->nv;
-        if (job->write != NC_PX_WRITE_RGB && job->write != NC_PX_WRITE_RGBW) {
-            continue;                     // 其他寫入型別唔做抖動（保持原位）
-        }
-        const uint32_t nch = (job->write == NC_PX_WRITE_RGBW) ? 4u : 3u;
+        const uint32_t first = job->write <= NC_PX_WRITE_W ? job->write : 0u;
+        if (job->write == NC_PX_WRITE_WW || job->write == NC_PX_WRITE_WWWW) continue;
+        const uint32_t nch = job->write <= NC_PX_WRITE_W ? 1u : (job->write == NC_PX_WRITE_RGBW) ? 4u : 3u;
         uint32_t c[4] = { 0, 0, 0, 0 };
         if (nv > 0) {
             for (uint32_t ch = 0; ch < nch; ch++) {
@@ -1322,7 +1345,8 @@ void nc_px_layout_apply4(const nc_px_layout_t *l, uint16_t *const vals[],
                 const uint32_t n1 = (((v12 & 15u) * subframes) + 8u) >> 4;
                 for (uint8_t sf = 0; sf < subframes; sf++) {
                     const uint8_t pos = (uint8_t)((sf + phase) % subframes);
-                    dst[sf][o + ch] = (uint8_t)(base + ((base < 255u && pos < n1) ? 1u : 0u));
+                    dither_init(l, dst[sf] + o, nch, first);
+                    dst[sf][o + first + ch] = (uint8_t)(base + ((base < 255u && pos < n1) ? 1u : 0u));
                 }
             }
             if (nch == 3) {
@@ -1475,6 +1499,96 @@ uint32_t nc_px_layout_apply12(const nc_px_layout_t *l, uint16_t *const *vals, ui
     return l->nruns;
 }
 
+// 方向作用喺全局虛擬路徑，實體 reverse 最後先套用。
+static uint32_t path_index(uint32_t v, uint32_t total, uint16_t direction)
+{
+    const uint32_t mid = (total - 1) / 2;
+    const uint32_t d = (v + 1) / 2;
+    switch (direction) {
+    case 1: return total - 1 - v;
+    case 2: return (v & 1) ? mid + d : mid - d;
+    case 3: return (v & 1) ? total - 1 - d : d;
+    default: return v;
+    }
+}
+
+static uint32_t branch_pixel(uint32_t v, uint32_t len, uint32_t n)
+{
+    return len == 1 ? 0 : v * (n - 1) / (len - 1);
+}
+
+// 每幀只算一次正弦同彗星位置。每塊板只寫自己嗰段，分支可以重疊。
+static void cross_breath(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    const uint32_t cycle = s->cycle_frames;
+    const uint32_t start = s->path_start, len = s->path_length;
+    const uint32_t pos = (t % cycle) * s->path_total;
+    const uint32_t head = pos / cycle;
+    if (t < cycle) {
+        const uint32_t total = s->path_total;
+        uint32_t lo = 0, hi = head;
+        if (s->direction == 1) {
+            lo = total - 1 - head;
+            hi = total - 1;
+        } else if (s->direction == 2) {
+            lo = (total - 1) / 2 - head / 2;
+            hi = (total - 1) / 2 + (head + 1) / 2;
+        } else if (s->direction == 3) {
+            hi = head / 2;
+        }
+        // 只映射已亮區間嘅兩端，避免每粒燈做除法。向內次序沿用來源 N-2 起步。
+        const uint32_t first = lo <= start ? 0 : lo >= start + len ? n : branch_pixel(lo-start, len, n);
+        const uint32_t last = hi < start ? 0 : hi >= start + len ? n : 1 + branch_pixel(hi-start, len, n);
+        uint32_t second = n, stop = n;
+        if (s->direction == 3 && head && start < total - 1) {
+            lo = total - 1 - (head + 1) / 2;
+            second = lo <= start ? 0 : lo >= start + len ? n : branch_pixel(lo-start, len, n);
+            if (start + len == total) stop = 1 + branch_pixel(len - 2, len, n);
+        }
+        for (uint32_t i = 0; i < n; ++i) {
+            const bool on = (first <= i && i < last) || (second <= i && i < stop);
+            out[reverse ? n - 1 - i : i] = on ? s->swipe : 0;
+        }
+        return;
+    }
+    uint32_t wave = nc_px_engine_sin_lin(49152u + ((t % cycle) << 16) / cycle);
+    uint32_t base = s->l_lim + ((wave * (s->l_max - s->l_lim)) >> 12);
+    for (uint32_t i = 0; i < n; ++i) out[i] = (uint16_t)base;
+    uint32_t frac = ((pos % cycle) << 12) / cycle;
+    uint32_t prev = n;
+    for (uint32_t k = 0; k < 2; ++k) {
+        const uint32_t sample = head + k == s->path_total ? 0 : head + k;
+        uint32_t v = path_index(sample, s->path_total, s->direction) - start;
+        if (v >= len) continue;
+        uint32_t i = branch_pixel(v, len, n);
+        if (reverse) i = n - 1 - i;
+        uint32_t weight = i == prev ? 4096 : (k ? frac : 4096 - frac);
+        out[i] = (uint16_t)((base * (4096 - weight) + s->comet * weight) >> 12);
+        prev = i;
+    }
+}
+
+// 組別延遲保留毫秒，避免逐段取整累積誤差。每個視覺幀 20 ms。
+static void cross_fade(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    const uint32_t ms = t * (NC_PX_ENGINE_STEP_US / 1000u);
+    const uint32_t dt = ms - s->delay_ms;
+    const uint32_t edge = n < 4u ? n : 4u;
+    const uint32_t span = s->edge ? n + edge : 1u;
+    const uint32_t pos = ms < s->delay_ms ? 0u : dt >= s->fade_ms ? span * 4096u :
+                         (uint32_t)((uint64_t)dt * span * 4096u / s->fade_ms);
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t weight = pos;
+        if (s->edge) {
+            uint32_t left = (s->edge == 2 ? n - 1 - i : i) * 4096u;
+            weight = pos <= left ? 0 : (pos - left) / edge;
+            if (weight > 4096u) weight = 4096u;
+        }
+        out[reverse ? n - 1 - i : i] =
+            (uint16_t)((s->l_lim * (4096u - weight) + s->l_max * weight) >> 12);
+    }
+}
+
 uint32_t nc_px_aprog_vals(const nc_px_aprog_t *ap, uint32_t step, uint16_t *out, uint32_t cap)
 {
     if (ap == NULL || ap->asset == NULL || out == NULL || cap == 0) {
@@ -1488,6 +1602,22 @@ uint32_t nc_px_aprog_vals(const nc_px_aprog_t *ap, uint32_t step, uint16_t *out,
     const uint32_t speed = (a->speed == 0) ? 1 : a->speed;
     uint32_t ph = ((step / speed) * (uint32_t)a->step + (uint32_t)a->offset);
     ph = (ap->prog.total != 0) ? (ph % ap->prog.total) : 0;
+    for (uint16_t i = 0; i < ap->prog.n; ++i) {
+        const nc_px_prog_seg_t *seg = &ap->prog.seg[i];
+        if (ph >= seg->end) continue;
+        if (seg->kind == NC_PX_SEG_CROSS_BREATH || seg->kind == NC_PX_SEG_CROSS_FADE) {
+            const nc_px_seg_t *s = nc_px_asset_seg(a, i);
+            if (!s || !n || cap < ap->nv) return 0;
+            if (seg->kind == NC_PX_SEG_CROSS_FADE) {
+                cross_fade(s, ph - seg->start, a->reverse, out, n);
+            } else {
+                if (!s->cycle_frames || !s->path_length) return 0;
+                cross_breath(s, ph - seg->start, a->reverse, out, n);
+            }
+            return n;
+        }
+        break;
+    }
     for (uint32_t i = 0; i < n; i++) {
         const uint32_t idx = a->reverse ? (n - 1u - i) : i;
         uint32_t p = ph + idx * (uint32_t)a->spacing;
@@ -1588,6 +1718,20 @@ uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t)
             h = hash_u16(h, sg->phi);
             h = hash_u16(h, sg->end_f);
             h = hash_u16(h, sg->pulse);
+            if (sg->type == NC_PX_SEG_CROSS_FADE) {
+                h = hash_u16(h, sg->delay_ms);
+                h = hash_u16(h, sg->fade_ms);
+                h = hash_u16(h, sg->edge);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_BREATH) {
+                h = hash_u16(h, sg->path_start);
+                h = hash_u16(h, sg->path_length);
+                h = hash_u16(h, sg->path_total);
+                h = hash_u16(h, sg->direction);
+                h = hash_u16(h, sg->cycle_frames);
+                h = hash_u16(h, sg->swipe);
+                h = hash_u16(h, sg->comet);
+            }
         }
     }
     return h;

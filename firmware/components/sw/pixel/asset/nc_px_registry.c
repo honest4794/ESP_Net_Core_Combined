@@ -24,7 +24,7 @@ static const char k_registry_json[] =
     "  \"version\": 1,\n"
     "  \"type\": \"effect_capability_registry\",\n"
     "  \"_comment\": \"Boot-scan manual/cache: implemented types + current scanned assets with input parameter schemas. Rebuilt when scan completes; not live values.\",\n"
-    "  \"counts\": {\"effects\": 3, \"value_generators\": 7},\n"
+    "  \"counts\": {\"effects\": 3, \"value_generators\": 9},\n"
     "  \"effects\": [\n"
     "    {\n"
     "      \"name\": \"wave\",\n"
@@ -86,6 +86,34 @@ static const char k_registry_json[] =
     "        {\"key\": \"l_max\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"default\": 0, \"required\": false},\n"
     "        {\"key\": \"l_lim\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"default\": 0, \"required\": false},\n"
     "        {\"key\": \"phi\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"default\": 0, \"required\": false},\n"
+    "        {\"key\": \"end_Time\", \"type\": \"u16\", \"min\": 1, \"max\": 65535, \"required\": true}\n"
+    "      ]\n"
+    "    },\n"
+    "    {\n"
+    "      \"name\": \"cross_fade\", \"result\": \"u12\",\n"
+    "      \"description\": \"Timed fade from l_lim to l_max, optionally with a moving edge.\",\n"
+    "      \"params\": [\n"
+    "        {\"key\": \"delay_ms\", \"type\": \"u16\", \"min\": 0, \"max\": 65535, \"required\": true},\n"
+    "        {\"key\": \"fade_ms\", \"type\": \"u16\", \"min\": 0, \"max\": 65535, \"required\": true},\n"
+    "        {\"key\": \"edge\", \"type\": \"u16\", \"min\": 0, \"max\": 2, \"required\": true},\n"
+    "        {\"key\": \"l_lim\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"required\": true},\n"
+    "        {\"key\": \"l_max\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"required\": true},\n"
+    "        {\"key\": \"end_Time\", \"type\": \"u16\", \"min\": 1, \"max\": 65535, \"required\": true}\n"
+    "      ]\n"
+    "    },\n"
+    "    {\n"
+    "      \"name\": \"cross_breath\", \"result\": \"u12\",\n"
+    "      \"description\": \"Cross-board swipe, sine breath and comet per channel.\",\n"
+    "      \"params\": [\n"
+    "        {\"key\": \"direction\", \"type\": \"u16\", \"min\": 0, \"max\": 3, \"required\": false},\n"
+    "        {\"key\": \"path_start\", \"type\": \"u16\", \"min\": 0, \"max\": 65535, \"required\": true},\n"
+    "        {\"key\": \"path_length\", \"type\": \"u16\", \"min\": 1, \"max\": 65535, \"required\": true},\n"
+    "        {\"key\": \"path_total\", \"type\": \"u16\", \"min\": 1, \"max\": 65535, \"required\": true},\n"
+    "        {\"key\": \"cycle_frames\", \"type\": \"u16\", \"min\": 1, \"max\": 65535, \"required\": true},\n"
+    "        {\"key\": \"swipe\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"required\": true},\n"
+    "        {\"key\": \"comet\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"required\": true},\n"
+    "        {\"key\": \"l_lim\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"required\": true},\n"
+    "        {\"key\": \"l_max\", \"type\": \"u16\", \"min\": 0, \"max\": 4095, \"required\": true},\n"
     "        {\"key\": \"end_Time\", \"type\": \"u16\", \"min\": 1, \"max\": 65535, \"required\": true}\n"
     "      ]\n"
     "    },\n"
@@ -179,7 +207,7 @@ char *nc_px_registry_json_with_assets(const char *assets_json, uint32_t assets_n
         return NULL;
     }
     static const char k_counts[] =
-        "\"counts\": {\"effects\": 3, \"value_generators\": 7}";
+        "\"counts\": {\"effects\": 3, \"value_generators\": 9}";
     const char *counts_at = strstr(k_registry_json, k_counts);
     if (counts_at == NULL) {
         return NULL;
@@ -204,7 +232,7 @@ char *nc_px_registry_json_with_assets(const char *assets_json, uint32_t assets_n
     char counts[128];
     const int counts_len = snprintf(
         counts, sizeof(counts),
-        "\"counts\": {\"effects\": 3, \"value_generators\": 7, \"assets\": %u}",
+        "\"counts\": {\"effects\": 3, \"value_generators\": 9, \"assets\": %u}",
         (unsigned)assets_n);
     if (counts_len <= 0 || (size_t)counts_len >= sizeof(counts)) {
         return NULL;

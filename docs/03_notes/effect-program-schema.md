@@ -32,7 +32,7 @@
 
 | key | 型別 | 範圍 | 預設 | 邊個 type 用 | 意思 |
 |---|---|---|---|---|---|
-| `type` | string | 內建 6 個名＋外掛 generator 名 | — | 全部 | **數值產生器名稱**：`math_now`… 或 `.nce` generator 名；未知 → 整個資產拒絕 |
+| `type` | string | 內建段名 | — | 全部 | **數值產生器名稱**：`math_now`… 或 `.nce` generator 名；未知 → 整個資產拒絕 |
 | `F`（別名 `f`） | u16 | 0..65535 | 0 | math／tri／square／pulse_wave／pulse | 週期波每段 F/10 周，pulse 另見 gap |
 | `l_max` | u16 | 0..4095 | 0 | 全部（starter 除外） | 上限（12-bit） |
 | `l_lim` | u16 | 0..4095 | 0 | 全部（starter 除外） | 下限／offset；`l_range = l_max − l_lim` |
@@ -65,7 +65,7 @@ l_range    = l_max − l_lim
 | `pulse_wave` | `sin ≥ pulse` → `l_range`，否則 0（＋`l_lim`）；`pulse` 係**門檻**，唔係 duty |
 | `pulse` | 以 `gap` 為週期、`width = pulse % gap` 的方波（`pulse` 係**寬度**） |
 
-## 3. 七個 type 一覽
+## 3. 內建段一覽
 
 | type | 用途 | 需要 `F` | 需要 `pulse` | 備註 |
 |---|---|---|---|---|
@@ -76,6 +76,16 @@ l_range    = l_max − l_lim
 | `pulse` | 稀疏脈衝（每 `gap` 幀一個） | ✅ | ✅（寬度） | `width = pulse % gap` |
 | `starter` | 開頭黑幾幀 | — | — | 值 = 0 |
 | `keep` | 保持上一段終值 | — | — | 值 = `l_max`（因為 range+lim） |
+
+### 跨板分色段
+
+`cross_breath`、`cross_fade` 都用 `spacing=0`、`pixel_n` 等於本路實體燈數，三個 program 分別寫 r、g、b。段起點係上一個 end_Time。空間段由 nc_px_aprog_vals 生成整條值流，不經純量波表。參考[轉換器](../../tools/story_cross.py)。
+
+| 段 | 欄位 | 計算 |
+|---|---|---|
+| cross_breath | path_start、path_length、path_total、cycle_frames | 起點由 0 開始，長度及週期均須大於 0。支線終點不可超出總長。先掃光一周，再循環呼吸及彗星。 |
+| cross_breath | direction、swipe、comet、l_lim、l_max | direction 預設 0。0 正向、1 反向、2 中心向外、3 兩側向內。其餘數值均為 12-bit。按來源向內次序，6 粒時依次為 0、4、1、3、2、2，保留重疊。 |
+| cross_fade | delay_ms、fade_ms、edge、l_lim、l_max | 延遲後由起色 l_lim 線性變到終色 l_max，可遞減。fade_ms=0 即時切換。edge=0 同步、1 正向掃走、2 反向掃走，軟邊最多 4 粒。 |
 
 ### 3.1 `wave`：builtin_c wave 作 program segment（2026-12-21 prototype）
 

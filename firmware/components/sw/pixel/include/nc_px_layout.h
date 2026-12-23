@@ -92,6 +92,7 @@ typedef struct {
     // 只有 exclusive 的 layout 可以每個 px 寫齊 4 個通道（其餘寫 0）而唔打架；
     // 有重疊（rainbow 的 r/g/b 疊同一 px）就只可以寫自己嗰個 byte，靠清格保證。
     bool           excl;
+    bool           planar_rgb;       // 每粒順序寫齊 R、G、B，可以直接寫環
 } nc_px_layout_t;
 
 // mode ＋ map ＋ assets ＋ inventory → layout（內部 malloc；用完 call free）。
@@ -168,7 +169,7 @@ uint32_t nc_px_layout_apply_path_diff(const nc_px_layout_t *l, uint16_t *const *
 
 // 時間抖動：一次掃描 runs，同時寫 subframes 份 8-bit 輸出。
 // 每份 = base 或 base+1，令 subframes 份平均 = 12-bit>>4（±1）。
-// phase 每幀 +1，令 +1 的子幀輪流，避免閃爍。只支援 rgb／rgbw。
+// phase 每幀 +1，令 +1 的子幀輪流，避免閃爍。支援 r／g／b／w／rgb／rgbw。
 void nc_px_layout_apply4(const nc_px_layout_t *l, uint16_t *const vals[],
                          uint8_t *const dst[], uint8_t subframes, uint32_t phase);
 

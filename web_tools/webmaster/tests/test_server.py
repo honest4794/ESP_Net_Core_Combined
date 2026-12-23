@@ -273,3 +273,24 @@ def test_container_view(client):
     client.put("/api/file?path=/tasks/bad.nct", content=b"not a container")
     bad = client.get("/api/container?path=/tasks/bad.nct").json()["data"]
     assert bad["valid"] is False and bad["errors"]
+
+
+def test_story_export(client):
+    import io
+    import json
+    import zipfile
+
+    sample = Path(__file__).resolve().parents[3] / 'example/nightingale/usb_breath_tricolor.json'
+    story = json.loads(sample.read_text())
+    configs = [dict(slave_id=sid, project=story['project'], rgb_model='ws2812b', brightness=60,
+                    rgb=[dict(slot='RGB1', count=n)]) for sid, n in enumerate((189, 70), 1)]
+    story['effects']['breath_green']['params']['color'] = '#ff0000'
+    body = dict(story=story, configs=configs)
+    res = client.post('/api/story/export', json=body)
+    assert res.status_code == 200, res.text[:200]
+    with zipfile.ZipFile(io.BytesIO(res.content)) as archive:
+        assert len(archive.namelist()) == 8
+        effects = json.loads(archive.read('slave2/pixel/effects/effects.json'))['effects']
+        assert [e['program'][0]['swipe'] for e in effects] == [960, 0, 0]
+    configs[1]['rgb'][0]['slot'] = 'RGB8'
+    assert client.post('/api/story/export', json=body).status_code == 422
