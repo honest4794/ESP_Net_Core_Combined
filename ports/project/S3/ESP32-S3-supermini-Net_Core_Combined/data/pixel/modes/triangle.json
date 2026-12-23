@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": 1,
+  "name": "triangle",
+  "mapping": "onboard",
+  "maxF": 100,
+  "play_loop": -1,
+  "map": [
+    {
+      "group": "onboard.led","effect": "triangle","write": "g"
+    }
+  ]
+}

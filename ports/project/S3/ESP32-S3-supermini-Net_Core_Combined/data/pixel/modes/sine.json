@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": 2,
+  "name": "sine",
+  "mapping": "onboard",
+  "maxF": 100,
+  "play_loop": -1,
+  "map": [
+    {
+      "group": "onboard.led","effect": "sine","write": "g"
+    }
+  ]
+}

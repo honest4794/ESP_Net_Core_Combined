@@ -781,6 +781,14 @@
 - macOS ESP-IDF v6.1.1，ESP32-S3-Matrix release 建置。雙子幀 1,059,520 B，SHA-256 `b3d35787f57498e232a2cec39ec68c472113680a31ca4b7b5bd30af6f023ffe5`。還原預設單子幀後 `artifacts/ESP32-S3-Matrix.bin` 1,058,496 B，SHA-256 `abd2e3204f289fabad573146461e3faac15bf7aa42025f7bb72541f05d37975a`，映像描述 `f8a1b4f1-dirty`。既有 TAG／reply_bin 未使用警告。此板設定只供編譯核對。
 - [舊 Master T01](../../02_guides/nightingale-nc4.md#本輪量測) 33,300 次零失敗，最大 RTT 21.926 ms。未測新韌體 RS485、跨板同步、50 fps 或指令至光電終點。未改寫現場裝置。
 
+<a id="7-930"></a>
+
+### 7.930 2026-12-23（SuperMini 獨立 RMT 單燈測試專案）
+
+- [專案](../../../ports/project/S3/ESP32-S3-supermini-Net_Core_Combined/README.md)沿用 SuperMini 硬件。原 default 保留。RMT 單獨編譯時，編碼量測及 render 使用格式預設時序，避免引用未啟用嘅 I80 參數。
+- tenv 上次快取 `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=f8a1b4f1`。今次 macOS IDF v6.1.1，`--tests` 映像 `artifacts/ESP32-S3-SuperMini__ESP32-S3-supermini-Net_Core_Combined.bin` 1,067,680 B，描述 9a0de362-dirty，app 0639d337，SHA-256 `1067093083fdb764af798401c8f58954825e92cd4b3b114cd416743e926e0ea5`。
+- 47 項 host 測試、5 個 pixel JSON、6 份 build 預置與來源比對通過。指定測試埠 `/dev/cu.usbmodem1123301` 反覆斷線，讀取報 Errno 6。未確認板上 CID，無寫入，未量 50 fps 或光電延遲。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

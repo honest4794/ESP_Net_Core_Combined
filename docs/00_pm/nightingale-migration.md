@@ -25,6 +25,8 @@
 - [x] 將 [三色呼吸](../../example/nightingale/usb_breath_tricolor.json) 編譯成兩份原生 /pixel。主機用 C parser、layout、四子幀逐格測試 60 秒，核對兩板交界、四方向、分組淡出及調色。板間共用時基仍待實測。
 - [x] WebMaster 波形頁可選色、匯出分板 ZIP。NC4 模擬兩個 CID，驗證檔案讀回及第二板中斷時復原第一板。未驗真橋、限流及斷電。
 - [x] 舊 Master 完成一輪 T01，見[逐組數據](../02_guides/nightingale-nc4.md#本輪量測)。新韌體實機驗收仍未開始。
+- [x] 建立 [SuperMini 單燈測試專案](../../ports/project/S3/ESP32-S3-supermini-Net_Core_Combined/README.md)，已編譯。
+- [ ] 待 USB 穩定後核實板上版本、模式 1／2 嘅低亮輸出及實際幀率。
 
 ### 如何試用
 

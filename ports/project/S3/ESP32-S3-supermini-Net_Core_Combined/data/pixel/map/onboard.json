@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": 1,
+  "name": "onboard",
+  "groups": [
+    {
+      "id": 1,
+      "name": "led",
+      "sel": [
+        {
+          "type": "ws2812","sel": "0:1"
+        }
+      ]
+    }
+  ]
+}

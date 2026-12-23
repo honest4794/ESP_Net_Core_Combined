@@ -354,11 +354,13 @@ static void codec_cfg_of(nc_px_codec_cfg_t *cc, uint32_t px, const char *be)
         if (led->t1h > 0) {
             cc->wave.t1h = led->t1h;
         }
+#if CONFIG_NETCORE_PIXEL_I80
     } else {
         cc->wave.clk_hz = CONFIG_NETCORE_PIXEL_PCLK_HZ;
         cc->wave.bit_cells = CONFIG_NETCORE_PIXEL_BIT_CELLS;
         cc->wave.t0h = CONFIG_NETCORE_PIXEL_T0H;
         cc->wave.t1h = CONFIG_NETCORE_PIXEL_T1H;
+#endif
     }
     cc->bits = (uint8_t)CONFIG_NETCORE_PIXEL_DITHER_BITS;
     cc->dither_mode = (uint8_t)CONFIG_NETCORE_PIXEL_DITHER;

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "_comment": [
+    "Tasks 層：列出 firmware/components/tasks 嘅 task component（nc_task_t.is_task）＋ runtime .nct；nc4／net 等 core service 唔入。缺的條目開機自動補寫（只加不改）。",
+    "name：任務名（固件或 .nct 宣告的名字）",
+    "level：-1 = 唔啟動；同一 level 內按註冊次序",
+    "prio：每個條目都有，只可 1–6；0／7–15 一律 invalid。租戶 config 會套用；trigger_task 係 SYSTEM 鏡像，config 唔會套用。",
+    "affinity：[core0, core1]，只可以有一個 1；(0,0) = 唔跑",
+    "未設定 = (0,0)：冇寫 affinity、或者成條條目都冇，一律當 (0,0)（on_start 照跑、loop 唔開）",
+    "缺席的條目：is_task 嘅 task component 或掃描到嘅 `.nct` 有、呢度冇 → 開機會自動補寫（只加不改）；租戶補寫條目寫 level -1＋[0, 0]（預設關閉）、trigger_task（SYSTEM、is_task）照固件宣告鏡像。`.nce` 唔係任務，唔入呢個檔。",
+    "",
+    "2026-12-22 用家定案：列齊全部 task（全部都一樣）。build 會讀呢個檔：level=-1 → 該 task 唔 build／板上見唔到；runtime level=-1 → 關閉。"
+  ],
+  "tasks": [
+    {
+      "name": "render_task","level": 4,"affinity": [0,1],"prio": 6,"watchdog": false
+    },
+    {
+      "name": "pixel_encode_task","level": 4,"affinity": [0,1],"prio": 6,"watchdog": false
+    },
+    {
+      "name": "pixel_paint_task","level": 4,"affinity": [0,1],"prio": 5,"watchdog": false
+    },
+    {
+      "name": "pixel_effect_task","level": 4,"affinity": [1,0],"prio": 5,"watchdog": false
+    },
+    {
+      "name": "lvgl_task","level": -1,"affinity": [1,0],"prio": 5,"watchdog": false
+    },
+    {
+      "name": "trigger_task","level": 2,"affinity": [1,0],"prio": 6,"watchdog": false
+    },
+    {
+      "name": "schedule_task","level": -1,"affinity": [0,0],"prio": 6,"watchdog": false
+    }
+  ]
+}
