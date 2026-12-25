@@ -487,7 +487,7 @@ static void effect_loop(void *arg)
         // 喺呢度（effect 自己核心、自己迴圈）叫，publish nce 都喺同一個 core。
         const nc_px_effect_tick_fn_t tick = nc_px_effect_tick_hook();
         if (tick != NULL) {
-            tick();
+            tick(NULL);
         }
         // Mode subscriber：讀 manager 發佈的 current/next + token + steps。
         // 唔收 completion、唔回報；effect 自己 count，每一步之前／之後對比。
@@ -550,6 +550,15 @@ static void effect_loop(void *arg)
         }
 
         const int64_t t0 = esp_timer_get_time();
+        if (tick != NULL) {
+            for (uint32_t i = 0; i < s_set.naprog; i++) {
+                if (s_set.aprog[i].asset && s_set.aprog[i].asset->kind == NC_PX_ASSET_NCE) {
+                    const uint32_t step = s_mode_mirror.initialized ? s_mode_mirror.step : s_step;
+                    tick(&step);
+                    break;
+                }
+            }
+        }
         uint32_t off = 0;
         for (uint32_t i = 0; i < s_set.naprog; i++) {
             const uint32_t nv = s_set.nv[i];

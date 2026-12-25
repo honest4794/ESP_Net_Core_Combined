@@ -129,6 +129,20 @@ int main(void)
 {
     printf("pluginUnified_test — ABI v2 descriptor ＋ region 表\n");
 
+    case_begin("視覺幀區只接受一個四字節效果輸入");
+    {
+        nc_plugin_region_t r[2] = {
+            {.dir=NC_PLUGIN_REGION_IN, .name_id=NC_MOD_SHOW_FRAME_ID, .bytes=4},
+            {.dir=NC_PLUGIN_REGION_IN, .name_id=NC_MOD_SHOW_FRAME_ID, .bytes=4},
+        };
+        nc_mod_desc_v2_t d;
+        nc_mod_region_t t[2];
+        CHECK(!nc_plugin_v2_layout(r,2,NC_PLUGIN_KIND_EFFECT,4096,&d,t), "拒絕重複時基");
+        CHECK(!nc_plugin_v2_layout(r,1,NC_PLUGIN_KIND_TASK,4096,&d,t), "任務唔使用視覺幀");
+        r[0].bytes=2;
+        CHECK(!nc_plugin_v2_layout(r,1,NC_PLUGIN_KIND_EFFECT,4096,&d,t), "拒絕截斷幀號");
+    }
+
     // ── 1. 兩個 region（in 64、out 256）──
     case_begin("兩個 region：in 64 / out 256，mem 4096");
     {

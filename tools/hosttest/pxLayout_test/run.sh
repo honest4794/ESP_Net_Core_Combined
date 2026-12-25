@@ -25,3 +25,5 @@ mkdir -p "$OUT"
 "$OUT/pxLayout_test"
 PYTHONPATH=web_tools/webmaster:tools python3 -B "$T/test_story_cross.py"
 PYTHONPATH=tools python3 -B "$T/test_story_probe.py"
+
+PYTHONPATH=tools python3 -B "$T/test_highlight.py"

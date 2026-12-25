@@ -1226,8 +1226,48 @@ static int story_test(unsigned n, unsigned steps)
     return 0;
 }
 
+// 直接讀 ZIP 中的 map / mode，驗證多路 RGB 的選取順序與值數。
+static int nce_story(const char *name, unsigned values, unsigned params)
+{
+    nc_px_group_t group;
+    nc_px_group_sel_t sel[4];
+    nc_px_map_pool_t pool = {.group=&group, .cap_group=1, .sel=sel, .cap_sel=4};
+    nc_px_map_t map;
+    nc_px_mode_entry_t entry;
+    nc_px_mode_t mode;
+    char *line = NULL;
+    size_t cap = 0;
+    if (getline(&line, &cap, stdin) < 0 || nc_px_map_parse(line, strlen(line), &pool, &map) != ESP_OK ||
+        getline(&line, &cap, stdin) < 0 || nc_px_mode_parse(line, strlen(line), &entry, 1, &mode) != ESP_OK ||
+        mode.nentry != 1 || mode.nparam != params) return 2;
+    free(line);
+    nc_px_asset_t a;
+    make_asset(&a, name, 567);
+    a.kind = NC_PX_ASSET_NCE;
+    nc_px_asset_tbl_t assets = {.item=&a, .n=1, .cap=1};
+    nc_px_hw_inv_t inv = {.hw=NC_PX_HW_WS2812, .px=189};
+    nc_px_layout_t lay;
+    s_test_nce_values = 567;
+    nc_px_layout_set_nce_values(test_nce_fn);
+    if (nc_px_layout_build(&mode,&map,&assets,&inv,1,&lay) != ESP_OK ||
+        lay.naprog != 1 || lay.skipped || lay.aprog[0].nv != values) return 3;
+    uint16_t input[567], *vp[] = {input}, raw[189*4] = {0};
+    for (unsigned i=0; i<567; ++i) input[i]=i+1;
+    nc_px_layout_apply12(&lay,vp,raw);
+    unsigned found=0;
+    for (unsigned i=0; i<189; ++i) {
+        if (!raw[4*i]) continue;
+        for (unsigned j=0; j<3; ++j)
+            if (raw[4*i+j] != ++found) return 4;
+        printf("%u ", i);
+    }
+    nc_px_layout_free(&lay);
+    return found == values ? 0 : 5;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 5 && !strcmp(argv[1],"nce")) return nce_story(argv[2],atoi(argv[3]),atoi(argv[4]));
     if (argc >= 2) return story_test((unsigned)atoi(argv[1]), argc == 3 ? (unsigned)atoi(argv[2]) : 3000);
     test_single_chain();
     test_reverse();

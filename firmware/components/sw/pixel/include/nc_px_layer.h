@@ -117,13 +117,13 @@ typedef struct {
     uint16_t           play_interval;        // 每隔幾個循環播一次：0=每循環（預設）
     uint16_t           maxF;                 // 每次播放最多幾多幀；0 = 唔限
     // 效果參數（2026-12-03）：mode JSON 頂層 "params": { "<效果>": { "<key>": <num> } }
-    // 標準 key：pixel_n／speed／reverse／step／spacing／offset（最多 6 條）。
+    // 標準 key：pixel_n／speed／reverse／step／spacing／offset（連同自訂參數最多 8 條，與開機暫存一致）。
     uint8_t            nparam;
     struct {
         uint32_t effect_id;                  // 效果名（name dictionary id）
         uint32_t key_id;                     // key 名
         uint32_t value;
-    } param[6];
+    } param[8];
     // 白混合（production Show 用）：0..100；JSON `"white"` 或 `"white_mix"`。
     // 缺欄位 = 0（舊 JSON 完全相容）。逐幀對四個通道做
     //   out = (out*(100-w) + 255*w) / 100

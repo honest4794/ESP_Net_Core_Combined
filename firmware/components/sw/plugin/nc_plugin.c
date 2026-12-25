@@ -163,6 +163,14 @@ static esp_err_t region_by_id(nc_plugin_t p, uint8_t dir, uint16_t name_id,
     return ESP_ERR_NOT_FOUND;
 }
 
+uint8_t *nc_plugin_show_frame(nc_plugin_t p)
+{
+    const uint8_t *ptr = NULL;
+    uint32_t bytes = 0;
+    return region_by_id(p, NC_MOD_REGION_IN, NC_MOD_SHOW_FRAME_ID, &ptr, &bytes, 4) == ESP_OK
+           && bytes == 4 ? (uint8_t *)ptr : NULL;
+}
+
 // ABI v2：效果參數 block（IN region、name_id = NC_MOD_PARAMS_REGION_ID）。
 // 新版可變長度：region 起點 +0 count u8、+1 version u8、+2 slots u16。
 esp_err_t nc_plugin_params_block(nc_plugin_t p, uint8_t **blk, uint32_t *bytes)
@@ -471,8 +479,15 @@ bool nc_plugin_v2_layout(const nc_plugin_region_t *r, int n, uint8_t kind,
     if (n > 0 && !nc_plugin_regions_bind(r, n, NC_MOD_V2_DATA_OFF, limit, offsets)) {
         return false;                     // n=0：唔叫 bind（佢唔收 NULL）
     }
+    bool has_clock = false;
     uint32_t end = NC_MOD_V2_DATA_OFF;
     for (int i = 0; i < n; i++) {
+        if (r[i].dir == NC_MOD_REGION_IN && r[i].name_id == NC_MOD_SHOW_FRAME_ID) {
+            if (has_clock || kind != NC_PLUGIN_KIND_EFFECT || r[i].bytes != 4) {
+                return false;
+            }
+            has_clock = true;
+        }
         table[i].dir = r[i].dir;
         table[i].align = r[i].align ? r[i].align : 16u;
         table[i].name_id = r[i].name_id;

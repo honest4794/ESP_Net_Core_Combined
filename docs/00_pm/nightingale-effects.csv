@@ -71,13 +71,13 @@ PAT_WLED_ROTOZOOMER,WLED Rotozoomer,Wled2D,Wled2D,,待移植
 PAT_WLED_PS_VORTEX,WLED PS Vortex,Wled2D,Wled2D,,待移植
 PAT_WLED_TARTAN,WLED Tartan,Wled2D,Wled2D,,待移植
 PAT_WLED_PS_CHASE,WLED PS Chase,Wled2D,Wled2D,,待移植
-PAT_MATRIX_OFF,Matrix Off,NativeMatrix,NativeMatrix,,待移植
-PAT_MATRIX_DYNAMIC_FLOW,Matrix Dynamic Flow,NativeMatrix,NativeMatrix,,待移植
-PAT_MATRIX_PATTERN,Matrix Pattern,NativeMatrix,NativeMatrix,,待移植
-PAT_MATRIX_HONEYCOMB,Matrix Honeycomb,NativeMatrix,NativeMatrix,,待移植
-PAT_MATRIX_DIAGONAL_GRAD,Matrix Diagonal Gradient,NativeMatrix,NativeMatrix,,待移植
-PAT_MATRIX_WAVE_GRAD,Matrix Wave Gradient,NativeMatrix,NativeMatrix,,待移植
-PAT_MATRIX_SCANLINE_GRAD,Matrix Scanline Gradient,NativeMatrix,NativeMatrix,,待移植
+PAT_MATRIX_OFF,Matrix Off,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
+PAT_MATRIX_DYNAMIC_FLOW,Matrix Dynamic Flow,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
+PAT_MATRIX_PATTERN,Matrix Pattern,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
+PAT_MATRIX_HONEYCOMB,Matrix Honeycomb,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
+PAT_MATRIX_DIAGONAL_GRAD,Matrix Diagonal Gradient,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
+PAT_MATRIX_WAVE_GRAD,Matrix Wave Gradient,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
+PAT_MATRIX_SCANLINE_GRAD,Matrix Scanline Gradient,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
 PAT_AUDIO_VU_RAINBOW,Audio VU Rainbow,Audio1D,AudioReactive,,待移植
 PAT_AUDIO_VU_RAINBOW_GRADIENT,Audio VU Rainbow Gradient,Audio1D,AudioReactive,,待移植
 PAT_AUDIO_VU_CENTER,Audio VU Center,Audio1D,AudioReactive,,待移植
@@ -98,8 +98,8 @@ PAT_AUDIO_VU_PALETTE_BAR,Audio VU Palette Bar,Audio1D,AudioReactive,,待移植
 PAT_AUDIO_VU_BACKWARD,Audio VU Backward,Audio1D,AudioReactive,,待移植
 PAT_AUDIO_VU_CENTER_INWARD,Audio VU Center Inward,Audio1D,AudioReactive,,待移植
 PAT_AUDIO_VU_PULSE,Audio VU Pulse,Audio1D,AudioReactive,,待移植
-PAT_RGB_GRAD_DYN_PALETTE,RGB Gradient Dyn Palette,Rgb,RgbFlow,,待移植
-PAT_RGB_GRAD_DYN_RAINBOW,RGB Gradient Dyn Rainbow,Rgb,RgbFlow,,待移植
+PAT_RGB_GRAD_DYN_PALETTE,RGB Gradient Dyn Palette,Rgb,RgbFlow,colour_effects.nce,部分參數
+PAT_RGB_GRAD_DYN_RAINBOW,RGB Gradient Dyn Rainbow,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_CONFETTI,RGB Confetti,Rgb,RgbSignal,,待移植
 PAT_RGB_JUGGLE,RGB Juggle,Rgb,RgbFlow,,待移植
 PAT_RGB_SINELON,RGB Sinelon,Rgb,RgbFlow,,待移植
@@ -107,13 +107,13 @@ PAT_RGB_SINELON_RAINBOW,RGB Sinelon Rainbow,Rgb,RgbFlow,,待移植
 PAT_RGB_THEATER_CHASE_RAINBOW,RGB Theater Chase Rainbow,Rgb,RgbFlow,,待移植
 PAT_RGB_TWO_COLOR_GRAD,RGB Two-Color Gradient,Rgb,RgbFlow,,待移植
 PAT_RGB_RANDOM_COLOR_FILL,RGB Random Color Fill,Rgb,RgbFlow,,待移植
-PAT_RGB_DYNAMIC_PALETTE,RGB Dynamic Palette,Rgb,RgbFlow,,待移植
+PAT_RGB_DYNAMIC_PALETTE,RGB Dynamic Palette,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_ON,RGB On (current color),Rgb,RgbOther,keep,部分參數
 PAT_RGB_OFF,RGB Off,Rgb,RgbOther,keep,部分參數
 PAT_RGB_RANDOM_FLASH_SINGLE,RGB Random Flash Single,Rgb,RgbFlash,,待移植
 PAT_RGB_RANDOM_FLASH_MULTIPLE,RGB Random Flash Multiple,Rgb,RgbFlash,,待移植
 PAT_RGB_RANDOM_LIGHT_UP,RGB Random Light Up,Rgb,RgbFlow,,待移植
-PAT_RGB_DYNAMIC_RAINBOW,RGB Dynamic Rainbow,Rgb,RgbFlow,,待移植
+PAT_RGB_DYNAMIC_RAINBOW,RGB Dynamic Rainbow,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_BREATH,RGB Breath,Rgb,RgbBreath,,待移植
 PAT_RGB_RANDOM_BREATH,RGB Random Breath,Rgb,RgbBreath,,待移植
 PAT_RGB_GUNFIRE,RGB Gunfire,Rgb,RgbWeapon,,待移植
@@ -124,7 +124,7 @@ PAT_RGB_FLAME,RGB Flame,Rgb,RgbFlow,,待移植
 PAT_RGB_DISCRETE_BREATH_WAVE,RGB Discrete Breath Wave,Rgb,RgbBreath,,待移植
 PAT_RGB_SHOPPING_MALL,RGB Shopping Mall,Rgb,RgbVent,,待移植
 PAT_RGB_BREATH_SWIPE_ON,RGB Breath Swipe On,Rgb,RgbBreath,,待移植
-PAT_RGB_GRAD_DYN_PALETTE_V2,RGB Gradient Dyn Palette V2,Rgb,RgbFlow,,待移植
+PAT_RGB_GRAD_DYN_PALETTE_V2,RGB Gradient Dyn Palette V2,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_GRAD_RAINBOW_SWIPE,RGB Gradient Rainbow Swipe,Rgb,RgbFlow,,待移植
 PAT_RGB_GUN_FIRE_PATTERN,RGB Gun Fire Pattern,Rgb,RgbWeapon,,待移植
 PAT_RGB_TWO_SIDE_COMET,RGB Two Side Comet,Rgb,RgbFlow,,待移植
@@ -240,14 +240,14 @@ PAT_RGB_ORGANIC_LAYERED,RGB Organic Layered,Rgb,RgbEnergy,,待移植
 ,cross.breath_swipe_v3,Cross,Cross,cross_breath,部分參數
 ,cross.seq_on_v3,Cross,Cross,cross_meteor,部分參數
 ,cross.white_swipe_comet,Cross,Cross,cross_swipe,部分參數
-,cross.storing_energy,Cross,Cross,,待移植
-,cross.lightning_plasma,Cross,Cross,,待移植
+,cross.storing_energy,Cross,Cross,charge_effects.nce,部分參數
+,cross.lightning_plasma,Cross,Cross,plasma_effects.nce,部分參數
 ,cross.all_fade_in,Cross,Cross,cross_fade,部分參數
 ,cross.all_fade_between,Cross,Cross,cross_fade,部分參數
 ,cross.seq_on,Cross,Cross,cross_fade,部分參數
 ,cross.seq_fade_out,Cross,Cross,cross_fade,部分參數
 ,cross.seq_swipe_out,Cross,Cross,cross_fade,部分參數
-,cross.fixed_count_flash,Cross,Cross,,待移植
+,cross.fixed_count_flash,Cross,Cross,highlight_effects.nce,部分參數
 ,cross.organic_energy_veins,Cross,Cross,cross_veins,部分參數
 ,cross.organic_core_pulse,Cross,Cross,cross_pulse,部分參數
 ,cross.organic_layered,Cross,Cross,cross_veins,部分參數

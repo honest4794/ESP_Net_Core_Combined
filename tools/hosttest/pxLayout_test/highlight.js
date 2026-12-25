@@ -1,0 +1,229 @@
+// 用已打包 NCE 測試 guest 契約，獨立從演出 JSON 重建全域選取。
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const root = 'example/nightingale/';
+function load(module,count) {
+  const packed = fs.readFileSync(root+module+'.nce');
+  const wasm = new WebAssembly.Module(packed.subarray(packed.readUInt32LE(12)));
+  assert.deepEqual(WebAssembly.Module.imports(wasm), []);
+  const {memory,nc_declare,nc_bind,nc_init,nc_tick} = new WebAssembly.Instance(wasm).exports;
+  const b = Buffer.from(memory.buffer);
+  assert.equal(b.length,65536);
+  assert.equal(nc_declare(),4);
+  let end=160;
+  const [out,params,schema,clock] = [1,65535,65534,65533].map((id,i)=>{
+    const row=32+i*16;
+    assert.equal(b.readUInt16LE(row+2),id);
+    assert.equal(b[row],1-i%2);
+    const pos=(end+15)&~15;
+    end=pos+b.readUInt32LE(row+4);
+    b.writeUInt32LE(pos,row+8);
+    return pos;
+  });
+  assert.equal(nc_bind(),0);
+  assert.equal(nc_init(),0);
+  assert.equal(b.readUInt16LE(schema),count);
+  assert.notEqual(nc_tick(1,1),0);
+  return {b,out,params,schema,clock,nc_tick};
+}
+const {b,out,params,schema,clock,nc_tick}=load('highlight_effects',3);
+const wave = Function('document',fs.readFileSync('web_tools/webmaster/static/js/95-wave.js','utf8')+
+  '\nreturn WaveSim;')({addEventListener() {}});
+const {roles,colours,cross,matrices}=JSON.parse(fs.readFileSync(0,'utf8'));
+let frames=0;
+function rng(x) {
+  x ^= x << 13;
+  x ^= x >>> 17;
+  return (x ^ (x << 5)) >>> 0;
+}
+for (const {mode,clips,swipe} of roles) {
+  const values=mode.params.highlight_effects;
+  const {role_id:role,profile,brightness,pixel_n:bytes}=values;
+  b[params]=9; b[params+1]=1;
+  b.writeUInt16LE(bytes,params+2);
+  for(let i=0;i<3;i++){
+    const start=schema+b.readUInt16LE(schema+4+9*i);
+    const key=b.toString('ascii',start,b.indexOf(0,start));
+    assert.ok(Object.hasOwn(values,key));
+    b.writeUInt16LE(values[key],params+14+2*i);
+  }
+  const trail=swipe && wave.rawCompile([swipe]);
+  const n=bytes/3;
+  let level, speed, last=0;
+  const saved=[];
+  for(let frame=0;frame<mode.maxF;frame++){
+    const ms=frame*20;
+    const expected=Buffer.alloc(bytes);
+    function emit(i,v){expected.fill(Math.round(v*brightness/255),i*3,i*3+3);}
+    if(trail && ms>=2000 && ms<4660)
+      for(let i=0;i<n;i++) emit(i,wave.rawValue(trail,frame-100,i,n)>>4);
+    for(const c of clips){
+      const at=c.atMs??0;
+      if(ms<at || ms>=at+(c.durationMs??Infinity)) continue;
+      const {key,params:p}=c.effect;
+      if(key==='state.scalar_counter'){
+        if(p.operation==='initialize' && ms===at){level=p.value; speed=p.speed; last=ms;}
+        if(p.operation==='linear_speed')speed=7000+Math.floor(5000*Math.min(12000,ms-p.rampOffsetMs)/12000);
+        if(p.operation==='step' && ms-last>=2000){
+          if(level<=(p.valueThreshold??200))level++;
+          last=ms;
+        }
+      }
+      if(key==='cross.fixed_count_flash'){
+        const lengths=p.rgbLengths0;
+        const index=p.rgbSlaveMasks0.indexOf(1<<(role-1));
+        assert.equal(lengths[index],n);
+        const first=lengths.slice(0,index).reduce((a,b)=>a+b,0);
+        const extra=Object.entries(p).filter(([k])=>k.startsWith('extraOutputMask'))
+          .flatMap(([,v])=>v).reduce((a,v)=>a+(v>>>0).toString(2).replaceAll('0','').length,0);
+        const total=lengths.reduce((a,b)=>a+b)+extra;
+        const interval=Math.floor(60000/speed),slot=Math.floor((ms-at)/interval);
+        const ramp=p.totalDurationMs-interval;
+        const target=p.minLeds+Math.floor((p.maxLeds-p.minLeds)*Math.min(slot*interval,ramp)/ramp);
+        let state=profile^Math.imul(slot,0x9e3779b9),lit=0;
+        for(let i=0;i<total;i++){
+          state=rng(state);
+          if(state%(total-i)<target-lit){
+            lit++;
+            if(i>=first && i<first+n) emit(i-first,level);
+          }
+        }
+        assert.equal(lit,target);
+      }
+      if(key==='output.hash_fraction'){
+        for(let i=0;i<n;i++) if((rng(0x9e3779b9 ^ role*65537 ^ i)&3)<(p.threshold??4))
+          emit(i,parseInt(p.color.slice(1,3),16));
+      }
+    }
+    b.writeUInt32LE(frame+1,clock);
+    assert.equal(nc_tick(frame+100,0),0);
+    assert.deepEqual(b.subarray(out,out+bytes),expected,'v'+profile+' S'+role+' ms='+ms);
+    if(frame%137===0) saved.push([frame,expected]);
+    frames++;
+  }
+  for(const [frame,expected] of saved.reverse()){
+    b.writeUInt32LE(frame+1,clock);
+    assert.equal(nc_tick(1,0),0);
+    assert.deepEqual(b.subarray(out,out+bytes),expected);
+  }
+}
+assert.equal(frames,20400);
+b.writeUInt16LE(0,params+2);
+assert.notEqual(nc_tick(0,0),0);
+console.log('NCE highlight v1/v2 OK',frames);
+{
+  const {b,out,params,schema,clock,nc_tick}=load('colour_effects',2);
+  const dev=JSON.parse(fs.readFileSync(root+'library/master/led/dev.json'));
+  const pal=Object.values(dev.effects).find(e=>e.key==='RGB Gradient Dynamic Palette')
+    .params.paletteColors.map(s=>Buffer.from(s.slice(1),'hex'));
+  const keys=['pixel_n','speed','reverse','step','spacing','offset'];
+  for(let j=0;j<2;j++){
+    const st=schema+b.readUInt16LE(schema+4+9*j);
+    keys.push(b.toString('ascii',st,b.indexOf(0,st)));
+  }
+  assert.deepEqual(keys.slice(-2),['variant','brightness']);
+  for(const setting of [...colours,...colours.slice(0,5).map(p=>({...p,pixel_n:3,brightness:255})),
+                       ...colours.slice(0,5).map(p=>({...p,reverse:1,offset:31,speed:130,brightness:255}))]){
+    b[params]=8; b[params+1]=1;
+    keys.forEach((k,i)=>b.writeUInt16LE(setting[k],params+2+i*2));
+    const {pixel_n,speed,reverse,spacing,step,variant,brightness,offset}=setting;
+    const n=pixel_n/3;
+    for(let t=0;t<256;t++){
+      b.writeUInt32LE(t+1,clock);
+      assert.equal(nc_tick(0,0),0);
+      for(let i=0;i<n;i++){
+        const phase=[0,t*speed+i*spacing/Math.max(1,n-1),t*step+i*255/Math.max(1,n-1),
+                     t*(1+(speed>>5)),t*step,t*4+i*step][variant];
+        const h=(offset+Math.floor(phase))&255;
+        const sector=h*6/256, f=sector%1, up=Math.floor(f*255), down=Math.floor((1-f)*255);
+        const wheel=[[255,up,0],[down,255,0],[0,255,up],[0,down,255],[up,0,255],[255,0,down]];
+        for(let c=0;c<3;c++){
+          const a=pal[h>>4][c],z=pal[((h>>4)+1)%16][c];
+          const v=variant<4?a+Math.trunc((z-a)*(h%16)/16):wheel[Math.floor(sector)][c];
+          assert.equal(b[out+3*(reverse?n-i-1:i)+c],Math.round(v*brightness/255));
+        }
+      }
+    }
+  }
+  console.log('NCE colour OK');
+}
+// 來源 C++ 獨立執行，線性調色及亮度換算見 status §7.933。
+const digest=require('node:crypto').createHash('sha256');
+let samples=0;
+for(const {module,frames,values} of cross){
+  const {b,out,params,clock,nc_tick}=load(module,2);
+  b[params]=8; b[params+1]=1;
+  b.writeUInt16LE(values.pixel_n,params+2);
+  b.writeUInt16LE(values.role_id,params+14);
+  b.writeUInt16LE(values.brightness,params+16);
+  for(let i=1;i<=frames;i++){
+    b.writeUInt32LE(i,clock);
+    assert.equal(nc_tick(i,0),0);
+    digest.update(b.subarray(out,out+values.pixel_n));
+    samples+=values.pixel_n;
+  }
+}
+assert.equal(samples,6477060);
+assert.equal(digest.digest('hex'),'6afa232dba8592f0a3c3e6c7392c1a7e41b6f077d7fef75a4dba881a30e17ba6');
+console.log('NCE charge / plasma OK',samples);
+{
+  const {b,out,params,clock,nc_tick}=load('matrix_effects',4);
+  const dev=JSON.parse(fs.readFileSync(root+'library/master/led/dev.json'));
+  const pal=Object.values(dev.effects).find(e=>e.key==='RGB Gradient Dynamic Palette')
+    .params.paletteColors.map(s=>Buffer.from(s.slice(1),'hex'));
+  const scale=v=>Math.round(v*60/255);
+  assert.equal(matrices.length,7);
+  for(const {variant,size,speed,step} of matrices){
+    b[params]=10; b[params+1]=1;
+    const vals=[192,speed,0,step,0,0,variant,60,size,0];
+    vals.forEach((v,i)=>b.writeUInt16LE(v,params+2+2*i));
+    const rain=Array(64).fill(0);
+    for(let t=1;t<=256;t++){
+      const phase=t&255;
+      if(variant===1){
+        for(let j=63;j>=0;j--){
+          if(rain[j]===255){rain[j]=128; if(j<56)rain[j+8]=255;}
+        }
+        for(let j=0;j<64;j++)if(rain[j]!==255)rain[j]=rain[j]*192>>8;
+        const r=Math.imul(t,0x9e3779b9);
+        const column=Math.imul(r^(r>>>16),0x85ebca6b)>>>28;
+        if(column<8) rain[column]=255;
+      }
+      for(let z=0;z<=1;z++){
+        b.writeUInt16LE(z,params+20);
+        b.writeUInt32LE((t-1)*step+1,clock);
+        assert.equal(nc_tick(t,0),0);
+        for(let i=0;i<64;i++){
+          const x=i%8,y=i>>3;
+          let index=-1,level=255;
+          if(variant===2){
+            const d=Math.floor(Math.hypot(x-3,y-3)),age=(t+6-d)%6;
+            if(t>age) index=(51*d+t-age)&255;
+            level=200;
+            for(let j=0;j<age;j++)level=Math.floor(level*223/255);
+          }
+          if(variant===3 && [1,2].includes(x%4) && [1,2].includes(y%4))
+            index=(((x>>2)*2+(y>>2))*3+(y>>2)*5+phase)&255;
+          if(variant===4) index=(((x+y)%8)*16+phase)&255;
+          if(variant===5){
+            const v=Math.sin((x+y+phase)*size*Math.PI/128);
+            if(v>=-.7)index=Math.floor(v*127+128+1e-8);
+          }
+          if(variant===6){
+            const d=Math.abs(y-t%8),base=(t-1)*2&255;
+            if(d<size)index=base+Math.floor(d*(255-base)/(size-1));
+          }
+          for(let c=0;c<3;c++){
+            let expected=variant===1 && c===1 ? rain[i] : 0;
+            if(index>=0){
+              const a=pal[index>>4][c],next=pal[((index>>4)+1)&15][c];
+              expected=Math.floor((a+Math.trunc((next-a)*(index%16)/16))*level/255);
+            }
+            assert.equal(b[out+3*(z && y%2?8*y+7-x:i)+c],scale(expected),'matrix '+variant+' tick '+t);
+          }
+        }
+      }
+    }
+  }
+  console.log('NCE matrix OK');
+}

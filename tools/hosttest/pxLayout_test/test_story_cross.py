@@ -80,11 +80,12 @@ with tempfile.TemporaryDirectory() as tmp:
 
     class Bridge(SimLink):
         fail = False
+        clock = 0
 
         def send(self, cmd, payload=b''):
             self.device = devices[self.addr]
             if cmd == 0x1101:
-                state = dict(sys=dict(cid=self.addr), storage=dict(mode='app', free=100000, pending=0))
+                state = dict(sys=dict(cid=self.addr), ncm=dict(show_frame=self.clock,backend='wamr'), storage=dict(mode='app', free=100000, pending=0))
                 raw = json.dumps(state).encode()
                 self._dispatch([('frame', (0x1102, struct.pack('<H', len(raw)) + raw))])
             elif cmd == 0x3103:
@@ -108,3 +109,30 @@ with tempfile.TemporaryDirectory() as tmp:
     for cid, data in plan.items():
         for path, content in data.items():
             assert (devices[cid].root / path[1:]).read_bytes() == content
+
+    from story_nce import export
+    import zipfile
+    archive = root/'show.zip'
+    export(archive,'plasma')
+    targets = {str(i):i*17 for i in (1,3,4,5,6)}
+    devices = {cid: SimDevice(root / ('nce'+str(cid))) for cid in targets.values()}
+    plan = bundle(archive,targets)
+    link.fail = False
+    try:
+        deploy(link,plan,root/'old')
+        raise AssertionError('舊時基必須拒絕')
+    except ValueError as exc:
+        assert '時基' in str(exc)
+    link.clock = 1
+    deploy(link,plan,root/'nce')
+    for cid,data in plan.items():
+        for path,content in data.items():
+            assert (devices[cid].root/path[1:]).read_bytes()==content
+    with zipfile.ZipFile(archive) as src, zipfile.ZipFile(root/'bad.zip','w') as dest:
+        for path in src.namelist():
+            dest.writestr(path, b'bad' if path.endswith('.nce') else src.read(path))
+    try:
+        bundle(root/'bad.zip',targets)
+        raise AssertionError('拒絕改過的 NCE')
+    except ValueError as exc:
+        assert '不符' in str(exc)

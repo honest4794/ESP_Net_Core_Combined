@@ -217,7 +217,7 @@ static int ncm_declare(nc_task_res_t *out, int max)
 // ── ② 載入（start_all 之後；見 nc_task_post_run）──
 #if CONFIG_NETCORE_CONTENT
 static void ncm_load_tasks(void);    // post-start（任務管理器）叫：掃/載入 .nct
-static void ncm_effect_tick(void);   // 效果器每圈叫（見下面定義）
+static void ncm_effect_tick(const uint32_t *step);   // 效果器每圈叫（見下面定義）
 static void ncm_effect_load(void);   // 效果器 loop 開始前叫一次：ncm 掃/載入 .nce
 #if defined(CONFIG_NETCORE_PIXEL) && CONFIG_NETCORE_PIXEL
 static bool cat_lookup(const char *name, nc_px_cat_head_t *head,
@@ -460,6 +460,15 @@ static void ncm_effect_load(void)
         const nc_mod_entry_t *e = &sc->entries[i];
         if (e->probe.decl.kind == NC_NCD_KIND_EFFECT &&
             nc_mod_select(e->probe.name) == ESP_OK) {
+#if defined(CONFIG_NETCORE_PIXEL) && CONFIG_NETCORE_PIXEL
+            // 演出時基插件要等 layout 配對先有第一幀，先用已綁定的 OUT 申請信箱。
+            const uint8_t *fb;
+            uint32_t bytes;
+            if (nc_mod_region_ptr(e->probe.name, 0, &fb, &bytes) == ESP_OK &&
+                !nc_px_nce_init(bytes)) {
+                ESP_LOGE(TAG, "%s：未能建立效果信箱", e->probe.name);
+            }
+#endif
             break;
         }
     }
@@ -471,8 +480,12 @@ static void ncm_effect_load(void)
 
 // 效果器每圈叫：按 manifest fps rate-limit 之後 tick live effect 模組。
 // 執行 context = pixel_effect_task（effect 自己嘅 core），nce publish 都喺同一 core。
-static void ncm_effect_tick(void)
+static void ncm_effect_tick(const uint32_t *step)
 {
+    if (step != NULL) {
+        nc_mod_visual_step(*step);
+        return;
+    }
     const int64_t now = esp_timer_get_time();
     // 目錄要等 paint 掃完資產表＋ncm 載入完才寫；兩者都可能喺 start_all 內完成，
     // 所以第一次 tick 之後才做。資產表未就緒（paint on_start 較遲）就每 250 ms 再試。

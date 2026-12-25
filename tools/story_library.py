@@ -119,8 +119,13 @@ def library(source, dest, catalog):
             mode = modes[f"master/{kind}/{entry['key']}"]
             require(mode['durationMs'] == entry['durationMs'], f"{entry['key']} 時長衝突")
     write(dest / 'normal.json', normal_sequence(master, modes))
+    probes = {'output.hash_fraction':'highlight', 'state.scalar_counter':'highlight',
+              'RGB Gradient Dynamic Palette':'colour'}
     for key, uses in counts.items():
-        indexed.setdefault(key, dict(key=key, status='只匯入來源'))['clips'] = uses
+        entry = indexed.setdefault(key, dict(key=key, status='只匯入來源'))
+        entry['clips'] = uses
+        if key in probes:
+            entry.update(segment=probes[key]+'_effects.nce', status='試播限定')
     write(dest / 'catalog.json', list(indexed.values()))
     write(dest / 'index.json', dict(deployable=False, modes=modes, clips=sum(counts.values()),
                                     storyKeys=len(counts), catalogKeys=len(indexed)))

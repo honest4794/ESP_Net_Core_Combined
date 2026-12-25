@@ -805,6 +805,16 @@
 - 來源 ea35e84e0 工作樹含本機改過的 storyMode_0_v2.json。31 份演出共 6,783 段，使用 99 個效果鍵。目錄 307 項，含 237 項 ColorPicker、15 項跨板及 55 項額外來源鍵。4 項選色器及 12 項跨板支援部分參數。詳見[移植計劃](../nightingale-migration.md)。
 - 主機 47 套及 schema 通過。S2、S3 各 17,750 幀比較 C 與 JS，含四子幀，未與原版硬件對拍。WebMaster 425 通過，pycparser 未能解析 nc_file_action.c，跳過 1 項。選色後 API 匯出 ZIP，8 檔解壓檢查通過。
 
+<a id="7-933"></a>
+
+### 7.933 2026-12-26（演出幀號、五個 NCE 及跨板試播）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=2283aeb6`。SuperMini tests 映像 `artifacts/ESP32-S3-SuperMini__ESP32-S3-supermini-Net_Core_Combined.bin`，SHA-256 `10eb91d08b04ed517ab94161cdc4994550685193c29db5c6b3dc57ee708628ca`。未接板，未燒錄，未驗 WAMR 實機效能、RS485、50 fps 或光電總延遲。
+- 可選 IN 0xFFFD 由 pixel_effect_task 在有槽可寫時送幀號，載入即按 OUT 大小開信箱，舊模組沿用背景節拍。mode 參數上限由 6 增至 8，超限明確拒絕。五個模組用 clang wasm32 MVP 重建，與範例逐位元相同。參見[範圍與操作](../nightingale-migration.md#nce-試播與驗證)。
+- 主機 47 套及 schema 通過。從 ZIP 取 59 個模式經 C parser 及 layout 核對選燈順序，再由 Node 執行包內的 WASM。定量閃光按來源兩幕及六板 RGB1 重建，20,400 幀及跳轉通過。另核對五種色盤／彩虹及七種 8×8 點陣模式。沒有使用 FastLED 函式庫。
+- 從 ea35e84e0 工作樹的 patterns_cross_effects.cpp 抽出蓄能及自然節奏電漿函式，以 plasma_combinations.cpp、lightningStyle.h 及原 JSON 編排建立獨立 C++ 主機參考。色彩運算換成線性整數縮放、蓄能綠色控制點直接內插、電漿種子 0。這項對照只驗在此色彩政策下的演算法，未驗實燈觀感。按板號依次匯出蓄能 S2–6 每板 1,000 幀、電漿 S1/3/4/5/6 每板 3,765 幀。原始 RGB SHA-256 `5b497f896694c6ac013f47b45b690def6f359aa6d0ccd512ea825ed15171bb2a`。以 (x×60+127) 整除 255，修正轉場藍色通道 3 個值的捨入差異後，6,477,060 個值一致。驗證摘要留在 highlight.js。
+- WebMaster 426 通過，pycparser 對 nc_file_action.c 的限制跳過 1 項。五個 ZIP 下載成功。NC4 模擬五板電漿 20 檔寫入讀回，拒絕舊時基及竄改包。未發佈 Pages，外部倉庫無修改。仍須補 221 個選色器鍵與其他變體、全通道及完整演出。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

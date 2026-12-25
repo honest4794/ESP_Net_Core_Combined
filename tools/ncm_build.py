@@ -120,6 +120,12 @@ def find_compiler(suffix: str):
     if suffix == ".c":
         if shutil.which("clang") and shutil.which("wasm-ld"):
             return shutil.which("clang")
+        # Homebrew 的 emcc 自帶 wasm32 LLVM，Apple clang 冇呢個 target。
+        emcc = shutil.which("emcc")
+        if emcc:
+            llvm = Path(emcc).resolve().parents[1] / "libexec/llvm/bin"
+            if (llvm/"clang").is_file() and (llvm/"wasm-ld").is_file():
+                return str(llvm/"clang")
         return None
     return None
 
@@ -193,9 +199,14 @@ def build_one(entry, out_dir: Path, build_dir: Path,
                    if spec["abi"] == 2
                    else ["task_tick", "task_init"])
         cmd_c = [cc, "--target=wasm32", "-O2", "-nostdlib", "-Wl,--no-entry"]
+        # ABI v2 前 160 B 加 region 由 host 管理。C 預設 64 KiB stack 會多開一頁。
+        if spec["abi"] == 2:
+            cmd_c += ["-mcpu=mvp", "-Wl,-z,stack-size=" + str(spec["stack"]),
+                      "-Wl,--initial-memory=" + str(spec["mem"]),
+                      "-Wl,--max-memory=" + str(spec["mem"])]
         for e in exports:
             cmd_c.append(f"-Wl,--export={e}")
-        cmd_c += ["-Wl,--export=memory", "-o", str(wasm), str(src)]
+        cmd_c += ["-Wl,--export-memory", "-o", str(wasm), str(src)]
         subprocess.run(cmd_c, check=True)
 
     out = out_dir / f"{name}{ext}"

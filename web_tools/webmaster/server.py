@@ -1197,6 +1197,20 @@ def create_app(sim_root: str | Path | None = None,
         return {"ok": True, "handover": False, **res}
 
     # ── 狀態 ──
+    @app.get("/api/story/probe/{kind}")
+    def story_probe(kind: str):
+        from story_usb import FRAMES, export_nce
+        if kind not in FRAMES and kind != "matrix":
+            raise HTTPException(status_code=404, detail="未知試播包")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / f"{kind}.zip"
+                export_nce(path, kind)
+                return Response(content=path.read_bytes(), media_type="application/zip",
+                                headers={"Content-Disposition": f'attachment; filename="{kind}.zip"'})
+        except (ValueError, OSError, KeyError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     @app.post("/api/story/export")
     def story_export(body: dict = Body(...)):
         import io

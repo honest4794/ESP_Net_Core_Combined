@@ -294,3 +294,14 @@ def test_story_export(client):
         assert [e['program'][0]['swipe'] for e in effects] == [960, 0, 0]
     configs[1]['rgb'][0]['slot'] = 'RGB8'
     assert client.post('/api/story/export', json=body).status_code == 422
+
+
+def test_nce_probes(client):
+    import io
+    import zipfile
+    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10)]:
+        res = client.get('/api/story/probe/'+kind)
+        assert res.status_code == 200 and res.headers['content-type']=='application/zip'
+        with zipfile.ZipFile(io.BytesIO(res.content)) as z:
+            assert len(z.namelist()) == count and z.testzip() is None
+    assert client.get('/api/story/probe/missing').status_code == 404

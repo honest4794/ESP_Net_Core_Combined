@@ -5,6 +5,7 @@ import json
 import re
 import struct
 import sys
+import zipfile
 from contextlib import closing
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from link import SerialLink
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'tools'))
 from show_upload import check_tree, file_list
 from story_cross import require
+from story_nce import contents, FRAMES, export as export_nce
 
 
 def export_story(body, folder):
@@ -58,7 +60,32 @@ def diagnose(link, cid):
     return status
 
 
+def nce_bundle(root, targets):
+    # 只接受與本庫已驗證模組及接線逐位元一致的完整試播包，不執行外來 payload。
+    try:
+        with zipfile.ZipFile(root) as archive:
+            names = archive.namelist()
+            for kind in FRAMES:
+                expected = contents(kind)
+                if sorted(names) != sorted(expected):
+                    continue
+                result = {}
+                for path, data in expected.items():
+                    sid, rel = path[5:].split('/',1)
+                    require(sid in targets, '參與板同對映不符')
+                    require(archive.getinfo(path).file_size == len(data) and archive.read(path)==data,
+                            f'{path} 與本庫試播包不符')
+                    result.setdefault(targets[sid],{})['/'+rel] = data
+                require(len(result)==len(targets), '參與板同對映不符')
+                return result
+    except zipfile.BadZipFile as exc:
+        raise ValueError('損壞的 NCE 試播包') from exc
+    raise ValueError('未知的 NCE 試播包')
+
+
 def bundle(root, targets):
+    if root.is_file() and root.suffix.lower()=='.zip':
+        return nce_bundle(root,targets)
     require({p.name for p in root.glob('slave*')} == {'slave'+s for s in targets}, '參與板同對映不符')
     result = {}
     reference = None
@@ -85,6 +112,10 @@ def deploy(link, plan, backup):
     changes = []
     for cid, data in plan.items():
         state = diagnose(link, cid)
+        if any(path.endswith('.nce') for path in data):
+            ncm = state.get('ncm',{})
+            require(ncm.get('show_frame')==1 and ncm.get('backend')=='wamr',
+                    f'{cid:04X} 未確認 NCE 演出時基')
         st = state['storage']
         require(st['mode'] == 'app' and not st['pending'] and not state['playback']['running'],
                 f'{cid:04X} 未停播、FAT 未接管或有待確認檔案')

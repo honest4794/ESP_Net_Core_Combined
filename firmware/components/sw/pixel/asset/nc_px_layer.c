@@ -737,6 +737,8 @@ esp_err_t nc_px_mode_parse(const char *json, size_t len, nc_px_mode_entry_t *poo
                                         nc_px_name_dict_global_intern(k, strlen(k));
                                     out->param[out->nparam].value = v;
                                     out->nparam++;
+                                } else {
+                                    return ESP_ERR_INVALID_SIZE;
                                 }
                                 if (nc_px_js_eat(&j, ',')) {
                                     continue;

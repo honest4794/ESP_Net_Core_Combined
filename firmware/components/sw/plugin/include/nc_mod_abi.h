@@ -198,6 +198,8 @@ typedef struct {
 //   · **runtime／壓縮**：只存 slot（ID = 次序）——效果自己記住次序；
 //   · **用戶看的 JSON**：key（名）本身無次序，所以另存一份**字典表**記錄次序
 //     （catalog 的 `keys` 陣列，次序 = slot 次序）→ 載入時名 → slot。
+// 可選 IN，4 bytes，LE u32。從 1 開始的視覺幀，0 表示 host 未提供時基。
+#define NC_MOD_SHOW_FRAME_ID 0xFFFDu
 #define NC_MOD_PARAMS_REGION_ID    0xFFFFu
 #define NC_MOD_PARAMS_HDR          2u      // count u8 + version u8
 #define NC_MOD_PARAMS_STD          6u      // 標準 slot 數（永遠喺最前）

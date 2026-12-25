@@ -1,0 +1,80 @@
+"""核對跨板與獨立試播包內嘅 NCE、map、模式及演出幀。"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import zipfile
+from story_cross import resolve, white_swipe
+
+example = Path('example/nightingale')
+cases = []
+catalog = json.loads((example/'library/catalog.json').read_text())
+modules = {e['segment'] for e in catalog if e.get('segment','').endswith('.nce')}
+assert modules == {f.name for f in example.glob('*.nce')}
+assert len([e for e in catalog if e['key'].startswith('cross.') and e['status']=='部分參數'])==15
+with tempfile.TemporaryDirectory() as tmp:
+    colours, cross, matrices = [], [], []
+    for kind, entries in [('highlight',30), ('colour',48), ('charge',20), ('plasma',20),('matrix',10)]:
+        dest = Path(tmp) / (kind+'.zip')
+        module = kind+'_effects'
+        subprocess.run([sys.executable,'tools/story_nce.py',kind,dest],check=True)
+        subprocess.run([sys.executable,'tools/ncm.py','dump',example/(module+'.nce')],
+                       stdout=subprocess.DEVNULL,check=True)
+        with zipfile.ZipFile(dest) as archive:
+            assert len(archive.namelist()) == entries and archive.testzip() is None
+            for path in sorted(archive.namelist()):
+                if '/modes/' not in path:
+                    continue
+                root = path.split('modes/')[0]
+                role = 0 if kind=="matrix" else int(root[5])
+                assert archive.read(root+'effects/'+module+'.nce') == (example/(module+'.nce')).read_bytes()
+                mode = json.loads(archive.read(path))
+                mapping = json.loads(archive.read(root+'map/strip.json'))
+                values = mode['params'][module]
+                n = values['pixel_n']//3
+                payload = json.dumps(mapping)+'\n'+json.dumps(mode)+'\n'
+                cmd = [Path(__file__).parent/'build/pxLayout_test','nce',module,str(n*3),str(len(values))]
+                pixels = subprocess.check_output(cmd,text=True,input=payload)
+                if len(values)==8 and role==1:
+                    values['invalid']=1
+                    bad = json.dumps(mapping)+'\n'+json.dumps(mode)+'\n'
+                    assert subprocess.run(cmd,text=True,input=bad).returncode==2
+                    del values['invalid']
+                expected = list(range(n))
+                if kind=='charge' and role==3:
+                    expected = [*range(44),*range(89,93),*range(109,120)]
+                if kind=='charge' and role==4:
+                    expected = [*range(33),*range(150,183)]
+                assert list(map(int,pixels.split()))==expected
+                if kind=='matrix':
+                    matrices.append(values)
+                    continue
+                if kind=='colour':
+                    colours.append(values)
+                    continue
+                assert values['role_id']==role
+                if kind!='highlight':
+                    cross.append(dict(module=module,frames=mode['maxF'],values=values))
+                    continue
+                profile = values['profile']
+                story = json.loads((example/f'library/master/led/storyMode_0_v{profile}.json').read_text())
+                assert mode['maxF']*20 == story['durationMs']
+                clips = []
+                swipe = None
+                for t in sorted(story['tracks'], key=lambda t: t['layer']):
+                    if t['slaveId'] != role:
+                        continue
+                    out = t['output']
+                    if 'ref' in out:
+                        out = story['outputs'][out['ref']]
+                    if out['kind'] != 'rgb' or not any(m['slot']=='RGB1' for m in out.get('members',[out])):
+                        continue
+                    for c in resolve(story,t):
+                        if c['effect']['key']=='cross.white_swipe_comet':
+                            swipe = white_swipe(c['effect']['params'],role,range(2,7),n,133)[0]
+                        clips.append(c)
+                assert sum(c['effect']['key']=='cross.fixed_count_flash' for c in clips)==2
+                cases.append(dict(mode=mode,clips=clips,swipe=swipe))
+subprocess.run(['node', Path(__file__).with_name('highlight.js')],
+               input=json.dumps(dict(roles=cases,colours=colours,cross=cross,matrices=matrices)),text=True,check=True)

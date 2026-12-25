@@ -160,6 +160,7 @@ esp_err_t nc_mod_load_cfg(const char *path, int level, int aff0, int aff1, uint3
 
 // ── task ──
 void nc_mod_task(void *arg);          // FreeRTOS 迴圈（host 測試不編）
+void nc_mod_visual_step(uint32_t step);
 uint32_t nc_mod_tick(void);           // 一幀：退休 + render + 預算；host 測試直接呼叫
 
 // 每 tick step 完之後叫一次（給上層把 framebuffer 交出去，例如 .nce 值流）。

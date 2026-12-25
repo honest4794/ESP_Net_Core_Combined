@@ -136,6 +136,7 @@ struct nc_mod {
     uint32_t seq;                         // 模組自己的 tick 序號
     // params block v2（2026-12-04）：可變長度（+0 count u8、+1 version u8、+2 slots u16）。
     // NULL = 冇宣告（效果唔收參數）。host 喺 load 時寫 header／預設，mode 再覆寫。
+    uint8_t *show_frame;      // 有指定時基就只在視覺幀執行
     uint16_t *params;          // 指向 slot[0]（region + NC_MOD_PARAMS_HDR）
     uint32_t  params_bytes;    // region 大小
     uint8_t   n_slots;         // 總 slot 數（6 標準 + n_extra）
@@ -712,6 +713,7 @@ static esp_err_t load_ex_full(const char *path, int level, int aff0, int aff1,
             slot->bad = true;
             slot->ok = false;
         } else if (slot->decl.ver == NC_NCD_VERSION_V2) {
+            slot->show_frame = nc_plugin_show_frame(slot->plugin);
             // 效果參數 block v2（可變長度，可選）：有就寫 header＋預設值（mode 再覆寫）。
             uint8_t *blk = NULL;
             uint32_t nbytes = 0;
@@ -1543,6 +1545,16 @@ static void module_loop(void *arg)
 }
 #endif
 
+void nc_mod_visual_step(uint32_t step)
+{
+    nc_mod_t *m = s_live;
+    if (m && m->ok && m->plugin && m->show_frame) {
+        const uint32_t frame = step + 1u;
+        memcpy(m->show_frame, &frame, sizeof(frame));
+        (void)slot_tick(m, true);
+    }
+}
+
 uint32_t nc_mod_tick(void)
 {
     s_frame++;
@@ -1565,7 +1577,9 @@ uint32_t nc_mod_tick(void)
     if (ncm->decl.kind == NC_NCD_KIND_TASK && ncm->self_tick) {
         return s_frame;
     }
-    (void)slot_tick(ncm, true);
+    if (ncm->show_frame == NULL) {
+        (void)slot_tick(ncm, true);
+    }
     return s_frame;
 }
 
@@ -1625,12 +1639,17 @@ size_t nc_mod_info_json(char *buf, size_t cap)
     if (buf == NULL || cap == 0) {
         return 0;
     }
+#if CONFIG_NETCORE_CONTENT && CONFIG_NETCORE_PIXEL
+    const unsigned show_frame = 1;
+#else
+    const unsigned show_frame = 0;
+#endif
     size_t off = mod_append(buf, cap, 0,
                     "{\"arena\":%u,\"used\":%u,\"live\":\"%s\",\"frames\":%u,"
-                    "\"backend\":\"%s\",\"period_ms\":%u,\"task_core\":%d,\"modules\":[",
+                    "\"backend\":\"%s\",\"show_frame\":%u,\"period_ms\":%u,\"task_core\":%d,\"modules\":[",
                     (unsigned)s_arena_bytes, (unsigned)s_arena_used,
                     s_live ? s_live->name : "",
-                    (unsigned)s_frame, nc_plugin_backend_name(),
+                    (unsigned)s_frame, nc_plugin_backend_name(), show_frame,
                     (unsigned)nc_mod_period_ms(), s_task_core);
 
     bool first = true;

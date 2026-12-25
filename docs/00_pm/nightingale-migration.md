@@ -1,6 +1,12 @@
 # 夜鶯 RGB 與 StoryMode 移植計劃
 
-2026-12-23 · 目標 ESP_Net_Core_Combined dev_honest（基線 c022cf9f），來源 20261126_Nightingale dev_1213_Nightingale_Vios3（928fa833f）。已批准執行完整移植，今次略過 MP4 預覽。以下未勾項目尚未移植或驗收。
+2026-12-26 · 目標 ESP_Net_Core_Combined dev_honest（基線 c022cf9f），來源 20261126_Nightingale dev_1213_Nightingale_Vios3（ea35e84e0 工作樹）。已批准執行完整移植，今次略過 MP4 預覽。以下未勾項目尚未移植或驗收。
+
+## 交付目標
+
+- [ ] 完整移植全部效果、變體及 StoryMode，逐項通過主機、原版比對及真機驗收。不得以註冊鍵、試播、編譯成功或主機幀數代替實機驗收。
+- [x] 新增演出幀號驅動的 NCE，五個試播包可在 WebMaster 下載。原生 12-bit 呼吸保留。跨板 15 個鍵各有部分支援，ColorPicker 237 個鍵中有 16 個部分支援。
+- [ ] 尚有 121 個 RGB、67 個 WLED 1D、13 個 WLED 2D、20 個音訊效果未接通。另須補齊已接通項目的參數、其餘來源鍵、疊層、所有輸出及轉場。
 
 ## 現有程式入口
 
@@ -67,6 +73,30 @@ python3 tools/story_probe.py example/nightingale/library artifacts/rgb1_new
 ```sh
 python3 -B tools/story_library.py "../../Gundam Project/20261126_Nightingale" artifacts/nightingale_new
 ```
+
+## NCE 試播與驗證
+
+由 WebMaster 波形頁下載「夜鶯 NCE 試播包」，或執行下列指令。每包只載入一個模組。這批檔案只測指定段落和接線。單燈 SuperMini 不適用。
+
+| 包名 | 模組與輸出 | 已驗範圍 |
+|---|---|---|
+| highlight | highlight_effects.nce，S1–S6 RGB1 | v1、v2 的定量閃光、分段亮起、v1 白光掃過。全域抽選計入 946 個 RGB 位置及第二段 174／175 個額外位置，未驅動 PCA。亮度上限沿用各板 60，未合成 phase 的全局亮度。 |
+| colour | colour_effects.nce，S1–S6 RGB1 | variant 1–5 依次為動態漸層色盤、V2、全帶動態色盤、全帶彩虹及漸層彩虹。採 dev 的 16 色及來源預覽六段 HSV，未對拍 FastLED 硬件色相。 |
+| charge | charge_effects.nce，S2–S6 | 20 秒蓄能的八條 RGB 軌。S3 RGB1、7、9，S4 RGB1、9，其餘 RGB1。未串接後段。 |
+| plasma | plasma_effects.nce，S1、3、4、5、6 RGB1 | 75.3 秒閃電段，五組變奏，固定共用種子 0。獨立從 0 ms 開始，未接入 90 秒演出時鐘。 |
+| matrix | matrix_effects.nce，獨立 8×8 | 熄燈、動態雨、圓環、蜂巢、對角、波浪、掃線。預設直排，zigzag=1 為蛇形。雨滴用可重播亂數。未接入多板上載。 |
+
+```sh
+python3 tools/ncm_build.py highlight_effects colour_effects charge_effects plasma_effects matrix_effects
+python3 tools/story_nce.py charge artifacts/charge-new.zip
+bash tools/hosttest/run_all.sh
+```
+
+編譯產物在 modules/out。試播及測試用 example/nightingale 內已核對的同名 .nce。修改 C 後重建及核對範例，再做原版比對。工具以 ZIP 內各檔內容與本庫版本逐一比對，阻止未核對的模組上板。
+
+首四包支援 `web_tools/webmaster/story_usb.py` 的 `--show` 直接讀 ZIP。依上文填實際 SID=CID，須列齊該包參與板。先唯讀核對，停播後才可配合 `--apply-backup` 指定新備份目錄寫入。每板需支援 WAMR 及 `ncm.show_frame=1`，並核對沒有衝突的舊模式或模組。完成後重啟，讀回狀態再起播。舊映像不支援演出時基，更換韌體前須備份裝置資料。
+
+ABI v2 的可選 IN region `0xFFFD` 為 4 bytes，從 1 開始的視覺幀，0 表示未提供。只在有可寫輸出槽時渲染，普通 NCE 繼續原有背景節拍。模式最多 8 個參數。NCE 目前輸出 8-bit，再按原有信箱規則左移 4 位。需要低亮細分時用原生 12-bit JSON 路徑。詳見[驗證紀錄](status/page-10.md#7-933)。
 
 ## 完整燈效驗收
 

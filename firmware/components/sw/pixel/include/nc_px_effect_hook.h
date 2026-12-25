@@ -19,7 +19,8 @@
 extern "C" {
 #endif
 
-typedef void (*nc_px_effect_tick_fn_t)(void);
+// NULL 只處理背景工作，非 NULL 在輸出槽可寫時同步渲染當前幀。
+typedef void (*nc_px_effect_tick_fn_t)(const uint32_t *step);
 // 「請 ncm 掃描／載入效果插件」鉤子：效果器喺 loop 開始前叫一次。
 // ncm 只喺呢一刻做掃描／載入（唔係常駐 host）。
 typedef void (*nc_px_effect_load_fn_t)(void);

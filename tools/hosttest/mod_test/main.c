@@ -221,6 +221,7 @@ static uint8_t s_guest[4096] __attribute__((aligned(32)));
 static int s_v2calls;
 static int s_v2ticks;
 static int s_v2_slow;
+static int clock_bytes;
 
 static uint8_t *fake_linear(nc_plugin_t p, uint32_t *bytes)
 {
@@ -245,6 +246,12 @@ static esp_err_t fake_call(nc_plugin_t p, const char *fn, int argc,
         const uint32_t bytes = 64;
         memcpy(s_guest + NC_MOD_V2_TABLE_OFF + 4, &bytes, 4);
         *ret = 1;
+        if (clock_bytes) {
+            nc_mod_region_t clock = {.dir=NC_MOD_REGION_IN, .name_id=NC_MOD_SHOW_FRAME_ID,
+                                     .bytes=(uint32_t)clock_bytes};
+            memcpy(s_guest + NC_MOD_V2_TABLE_OFF + 16, &clock, sizeof(clock));
+            *ret = 2;
+        }
         return ESP_OK;
     }
     if (strcmp(fn, NC_MOD_V2_EXPORT_TICK) == 0) {
@@ -625,6 +632,19 @@ int main(void)
     nc_mod_tick();
     CHECK(s_v2ticks == 1, "tick 叫 nc_tick（實際 %d）", s_v2ticks);
     unload_all();
+    clock_bytes = 4;
+    CHECK(nc_mod_load(v2_good) == ESP_OK, "按演出幀驅動");
+    nc_mod_tick();
+    CHECK(s_v2ticks == 1, "暫停期間背景 tick 不推進");
+    nc_mod_visual_step(713);
+    uint32_t frame;
+    memcpy(&frame, s_guest + NC_MOD_V2_DATA_OFF + 64, 4);
+    CHECK(frame == 714 && s_v2ticks == 2, "跳轉到指定幀");
+    nc_mod_visual_step(0);
+    memcpy(&frame, s_guest + NC_MOD_V2_DATA_OFF + 64, 4);
+    CHECK(frame == 1 && s_v2ticks == 3, "重播回到第一幀");
+    unload_all();
+    clock_bytes = 0;
     CHECK(nc_mod_load(v2_badabi) == ESP_ERR_INVALID_ARG, "manifest abi=1 → 明示拒絕");
 
     case_begin("extras schema：模組自述（精簡 v1，名→slot、驗證規則）");
