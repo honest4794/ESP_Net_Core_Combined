@@ -14,8 +14,8 @@ modules = {e['segment'] for e in catalog if e.get('segment','').endswith('.nce')
 assert modules == {f.name for f in example.glob('*.nce')}
 assert len([e for e in catalog if e['key'].startswith('cross.') and e['status']=='部分參數'])==15
 with tempfile.TemporaryDirectory() as tmp:
-    colours, cross, matrices = [], [], []
-    for kind, entries in [('highlight',30), ('colour',48), ('charge',20), ('plasma',20),('matrix',10)]:
+    colours, cross, matrices, vu = [], [], [], []
+    for kind, entries in [('highlight',30), ('colour',48), ('charge',20), ('plasma',20),('matrix',10), ('vu',23)]:
         dest = Path(tmp) / (kind+'.zip')
         module = kind+'_effects'
         subprocess.run([sys.executable,'tools/story_nce.py',kind,dest],check=True)
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 if '/modes/' not in path:
                     continue
                 root = path.split('modes/')[0]
-                role = 0 if kind=="matrix" else int(root[5])
+                role = 0 if kind in ("matrix","vu") else int(root[5])
                 assert archive.read(root+'effects/'+module+'.nce') == (example/(module+'.nce')).read_bytes()
                 mode = json.loads(archive.read(path))
                 mapping = json.loads(archive.read(root+'map/strip.json'))
@@ -47,6 +47,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 if kind=='charge' and role==4:
                     expected = [*range(33),*range(150,183)]
                 assert list(map(int,pixels.split()))==expected
+                if kind=='vu':
+                    vu.append(values)
+                    continue
                 if kind=='matrix':
                     matrices.append(values)
                     continue
@@ -77,4 +80,4 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert sum(c['effect']['key']=='cross.fixed_count_flash' for c in clips)==2
                 cases.append(dict(mode=mode,clips=clips,swipe=swipe))
 subprocess.run(['node', Path(__file__).with_name('highlight.js')],
-               input=json.dumps(dict(roles=cases,colours=colours,cross=cross,matrices=matrices)),text=True,check=True)
+               input=json.dumps(dict(roles=cases,colours=colours,cross=cross,matrices=matrices,vu=vu)),text=True,check=True)

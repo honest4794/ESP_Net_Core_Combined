@@ -4,16 +4,6 @@
 static const Field fields[] = {{"variant",1,5,1}, {"brightness",0,255,60}};
 #include "../dev_palette.h"
 
-static byte spectrum(byte hue, u32 c)
-{
-    // 每色通道依次保持、下降、熄滅、上升。
-    u32 x = (hue*6 + (3-c)*512) % 1536;
-    if (x < 256 || x >= 1280) return 255;
-    if (x < 512) return (512-x)*255 >> 8;
-    if (x < 1024) return 0;
-    return (x-1024)*255 >> 8;
-}
-
 int nc_tick(u32 seq, u32 time_us)
 {
     (void)seq;

@@ -201,7 +201,7 @@ def build_one(entry, out_dir: Path, build_dir: Path,
         cmd_c = [cc, "--target=wasm32", "-O2", "-nostdlib", "-Wl,--no-entry"]
         # ABI v2 前 160 B 加 region 由 host 管理。C 預設 64 KiB stack 會多開一頁。
         if spec["abi"] == 2:
-            cmd_c += ["-mcpu=mvp", "-Wl,-z,stack-size=" + str(spec["stack"]),
+            cmd_c += ["-mcpu=mvp", "-ffreestanding", "-Wl,-z,stack-size=" + str(spec["stack"]),
                       "-Wl,--initial-memory=" + str(spec["mem"]),
                       "-Wl,--max-memory=" + str(spec["mem"])]
         for e in exports:

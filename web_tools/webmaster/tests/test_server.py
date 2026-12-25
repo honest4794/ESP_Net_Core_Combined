@@ -299,7 +299,7 @@ def test_story_export(client):
 def test_nce_probes(client):
     import io
     import zipfile
-    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10)]:
+    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10), ('vu',23)]:
         res = client.get('/api/story/probe/'+kind)
         assert res.status_code == 200 and res.headers['content-type']=='application/zip'
         with zipfile.ZipFile(io.BytesIO(res.content)) as z:

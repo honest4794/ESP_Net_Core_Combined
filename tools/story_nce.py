@@ -44,26 +44,32 @@ def assets(kind, role, count):
     yield 'registry', dict(auto_play=False,on_end='stop',list=names)
 
 
-def matrix_assets():
+def panel_assets(kind):
     yield 'map/strip', dict(id=1,name='strip',groups=[dict(id=1,name='panel',
           sel=[dict(type='ws2812',sel='0:64')])])
     names = []
-    for i, name in enumerate(('off','rain','rings','honeycomb','diagonal','wave','scan')):
+    module = kind+'_effects'
+    options = ('off','rain','rings','honeycomb','diagonal','wave','scan')
+    if kind=='vu':
+        options = [f'vu_{i:02}' for i in range(20)]
+    for i, name in enumerate(options):
         names.append(name)
-        fields = dict(pixel_n=192,speed=1,reverse=0,step=3,variant=i,brightness=60,size=4,zigzag=0)
-        yield 'modes/'+name, dict(id=i+1,name=name,mapping='strip',maxF=768,play_loop=-1,
-            map=[dict(group='strip.panel',effect='matrix_effects',write='rgb')],
-            params=dict(matrix_effects=fields))
+        if kind=='vu':
+            fields = dict(pixel_n=192,speed=128,pattern=i,level=4096,brightness=60,threshold=0,sensitivity=100)
+        else:
+            fields = dict(pixel_n=192,speed=1,reverse=0,step=3,variant=i,brightness=60,size=4,zigzag=0)
+        yield 'modes/'+name, dict(id=i+1,name=name,mapping='strip',maxF=500 if kind=='vu' else 768,play_loop=-1,
+            map=[dict(group='strip.panel',effect=module,write='rgb')],params={module:fields})
     yield 'registry', dict(auto_play=False,on_end='stop',list=names)
 
 
 def contents(kind):
     filename = kind+'_effects.nce'
     payload = (HERE / filename).read_bytes()
-    if kind=='matrix':
+    if kind in ('matrix','vu'):
         return {'pixel/effects/'+filename:payload, **{
             'pixel/'+stem+'.json':(json.dumps(dict(version=1,**doc),indent=2)+'\n').encode()
-            for stem,doc in matrix_assets()}}
+            for stem,doc in panel_assets(kind)}}
     entries = {}
     for role, count in enumerate((189,70,44,33,120,82),1):
         if (kind,role) in [('charge',1),('plasma',2)]:
@@ -84,7 +90,7 @@ def export(output,kind):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('kind',choices=[*FRAMES,"matrix"])
+    ap.add_argument('kind',choices=[*FRAMES,"matrix","vu"])
     ap.add_argument('output',type=Path)
     args = ap.parse_args()
     export(args.output,args.kind)

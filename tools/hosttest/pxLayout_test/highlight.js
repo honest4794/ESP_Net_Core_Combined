@@ -29,7 +29,7 @@ function load(module,count) {
 const {b,out,params,schema,clock,nc_tick}=load('highlight_effects',3);
 const wave = Function('document',fs.readFileSync('web_tools/webmaster/static/js/95-wave.js','utf8')+
   '\nreturn WaveSim;')({addEventListener() {}});
-const {roles,colours,cross,matrices}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {roles,colours,cross,matrices,vu}=JSON.parse(fs.readFileSync(0,'utf8'));
 let frames=0;
 function rng(x) {
   x ^= x << 13;
@@ -226,4 +226,72 @@ console.log('NCE charge / plasma OK',samples);
     }
   }
   console.log('NCE matrix OK');
+}
+{
+  const {b,out,params,clock,nc_tick,schema}=load('vu_effects',5);
+  const keys=['pixel_n','speed','reverse','step','spacing','offset'];
+  for(let j=0;j<5;j++){
+    const st=schema+b.readUInt16LE(schema+4+9*j);
+    keys.push(b.toString('ascii',st,b.indexOf(0,st)));
+  }
+  const signatures=new Set();
+  const samples=b.subarray(out,out+192);
+  function render(index){
+    b.writeUInt32LE(index+1,clock);
+    assert.equal(nc_tick(index+1,0),0);
+    assert.ok(samples.every(v=>v<=60));
+  }
+  assert.equal(vu.length,20);
+  for(const setting of vu){
+    const v=setting.pattern;
+    b[params]=keys.length; b[params+1]=1;
+    keys.forEach((k,i)=>b.writeUInt16LE(setting[k]??0,params+2+2*i));
+    function run(){
+      const hash=require('node:crypto').createHash('sha256');
+      let peak=0,last=0,max=0;
+      for(let t=0;t<500;t++){
+        render(t);
+        hash.update(samples);
+        const j=t%100;
+        const half=[2,4,6,15,18].includes(v);
+        const width=half?32:64;
+        const level=Math.floor(Math.min(j,100-j)*4095/50);
+        const lit=Math.round(level*width/4095);
+        if(lit>peak){peak=lit;last=t*20;}
+        if(!last)last=t*20;
+        const period=v===8?70:113;
+        while(peak>lit && t*20-last>=period){peak--;last+=period;}
+        max=Math.max(max,...samples);
+        if(v<=8 || (v>=15 && v<=18)){
+          for(let i=0;i<64;i++){
+            const pos=half ? v===18 ? Math.min(i,63-i) : i<32 ? 31-i : i-32 : v===17 ? 63-i : i;
+            const rgb=samples.subarray(3*i,3*i+3);
+            if(peak===pos+1){
+              const expected=({5:[0,60,0],6:[0,0,60],7:[60,0,0]})[v]??[60,60,60];
+              assert.ok(rgb.equals(Buffer.from(expected)));
+            }else if(pos>=lit || v===7)assert.equal(rgb[0]+rgb[1]+rgb[2],0);
+            else assert.ok(rgb.some(x=>x>0));
+            if(half)assert.ok(rgb.equals(samples.subarray((63-i)*3,(64-i)*3)));
+          }
+        }
+        if(v===19)for(let i=3;i<192;i++)assert.equal(samples[i],samples[i%3]);
+      }
+      assert.ok(max>0);
+      return hash.digest('hex');
+    }
+    const a=run();
+    assert.equal(run(),a);
+    signatures.add(a);
+    if(v===5){
+      b.writeUInt16LE(2048,params+16);
+      b.writeUInt16LE(2048,params+20);
+      render(0);
+      assert.ok(samples.every(x=>x===0));
+      b.writeUInt16LE(4095,params+16);
+      render(1);
+      assert.equal(samples[190],60);
+    }
+  }
+  assert.equal(signatures.size,20);
+  console.log('NCE VU OK');
 }

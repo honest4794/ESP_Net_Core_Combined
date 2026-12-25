@@ -815,6 +815,15 @@
 - 從 ea35e84e0 工作樹的 patterns_cross_effects.cpp 抽出蓄能及自然節奏電漿函式，以 plasma_combinations.cpp、lightningStyle.h 及原 JSON 編排建立獨立 C++ 主機參考。色彩運算換成線性整數縮放、蓄能綠色控制點直接內插、電漿種子 0。這項對照只驗在此色彩政策下的演算法，未驗實燈觀感。按板號依次匯出蓄能 S2–6 每板 1,000 幀、電漿 S1/3/4/5/6 每板 3,765 幀。原始 RGB SHA-256 `5b497f896694c6ac013f47b45b690def6f359aa6d0ccd512ea825ed15171bb2a`。以 (x×60+127) 整除 255，修正轉場藍色通道 3 個值的捨入差異後，6,477,060 個值一致。驗證摘要留在 highlight.js。
 - WebMaster 426 通過，pycparser 對 nc_file_action.c 的限制跳過 1 項。五個 ZIP 下載成功。NC4 模擬五板電漿 20 檔寫入讀回，拒絕舊時基及竄改包。未發佈 Pages，外部倉庫無修改。仍須補 221 個選色器鍵與其他變體、全通道及完整演出。
 
+<a id="7-934"></a>
+
+### 7.934 2026-12-26（VU 強度輸入與重播）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=c3885f40`。沿用 §7.933 韌體，沒有連接 SuperMini，未量度真機音訊、RS485、50 fps 或端到端延遲。
+- vu_effects.nce 支援 20 種 VU，接受指定強度或三角波。獨立 64 燈，主機測試每種 500 幀，合共 10,000 幀，再重播一次核對摘要。未驗證與原版逐幀相同。六個模組重建與範例一致。
+- 全套 host 及 schema 通過，lab gate 通過。WebMaster 426 通過，pycparser 限制跳過 1 項。六個試播包在本機下載並通過 ZIP 檢查。
+- [清單](../nightingale-effects.csv) 內 237 個選色器鍵有 36 個部分支援，餘下 201 個待移植。15 個跨板鍵仍只支援部分參數。31 份演出保留來源，未能整套部署。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

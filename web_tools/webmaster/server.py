@@ -1200,7 +1200,7 @@ def create_app(sim_root: str | Path | None = None,
     @app.get("/api/story/probe/{kind}")
     def story_probe(kind: str):
         from story_usb import FRAMES, export_nce
-        if kind not in FRAMES and kind != "matrix":
+        if kind not in FRAMES and kind not in ("matrix","vu"):
             raise HTTPException(status_code=404, detail="未知試播包")
         try:
             with tempfile.TemporaryDirectory() as tmp:

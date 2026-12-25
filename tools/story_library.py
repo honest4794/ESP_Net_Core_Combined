@@ -119,7 +119,7 @@ def library(source, dest, catalog):
             mode = modes[f"master/{kind}/{entry['key']}"]
             require(mode['durationMs'] == entry['durationMs'], f"{entry['key']} 時長衝突")
     write(dest / 'normal.json', normal_sequence(master, modes))
-    probes = {'output.hash_fraction':'highlight', 'state.scalar_counter':'highlight',
+    probes = {'RGB Audio Active VU':'vu', 'output.hash_fraction':'highlight', 'state.scalar_counter':'highlight',
               'RGB Gradient Dynamic Palette':'colour'}
     for key, uses in counts.items():
         entry = indexed.setdefault(key, dict(key=key, status='只匯入來源'))

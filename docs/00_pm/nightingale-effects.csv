@@ -78,26 +78,26 @@ PAT_MATRIX_HONEYCOMB,Matrix Honeycomb,NativeMatrix,NativeMatrix,matrix_effects.n
 PAT_MATRIX_DIAGONAL_GRAD,Matrix Diagonal Gradient,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
 PAT_MATRIX_WAVE_GRAD,Matrix Wave Gradient,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
 PAT_MATRIX_SCANLINE_GRAD,Matrix Scanline Gradient,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
-PAT_AUDIO_VU_RAINBOW,Audio VU Rainbow,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_RAINBOW_GRADIENT,Audio VU Rainbow Gradient,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_CENTER,Audio VU Center,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_MOVING_RAINBOW,Audio VU Moving Rainbow,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_CENTER_MOVING,Audio VU Center Moving,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_BLUE_GREEN_PEAK,Audio VU Blue Green Peak,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_RED_CENTER_PEAK,Audio VU Red Center Peak,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_PEAK_DOT,Audio VU Peak Dot,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_SHOOTING_STAR,Audio VU Shooting Star,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_RIPPLE,Audio VU Ripple,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_RIPPLE_LOOP,Audio VU Ripple Loop,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_SHATTER,Audio VU Shatter,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_JUGGLE,Audio VU Juggle,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_JUGGLE_GLITTER,Audio VU Juggle Glitter,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_STREAM_GLITTER,Audio VU Stream Glitter,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_CLASSIC,Audio VU Classic,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_PALETTE_BAR,Audio VU Palette Bar,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_BACKWARD,Audio VU Backward,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_CENTER_INWARD,Audio VU Center Inward,Audio1D,AudioReactive,,待移植
-PAT_AUDIO_VU_PULSE,Audio VU Pulse,Audio1D,AudioReactive,,待移植
+PAT_AUDIO_VU_RAINBOW,Audio VU Rainbow,Audio1D,AudioReactive,vu_effects.nce pattern=0,部分參數
+PAT_AUDIO_VU_RAINBOW_GRADIENT,Audio VU Rainbow Gradient,Audio1D,AudioReactive,vu_effects.nce pattern=1,部分參數
+PAT_AUDIO_VU_CENTER,Audio VU Center,Audio1D,AudioReactive,vu_effects.nce pattern=2,部分參數
+PAT_AUDIO_VU_MOVING_RAINBOW,Audio VU Moving Rainbow,Audio1D,AudioReactive,vu_effects.nce pattern=3,部分參數
+PAT_AUDIO_VU_CENTER_MOVING,Audio VU Center Moving,Audio1D,AudioReactive,vu_effects.nce pattern=4,部分參數
+PAT_AUDIO_VU_BLUE_GREEN_PEAK,Audio VU Blue Green Peak,Audio1D,AudioReactive,vu_effects.nce pattern=5,部分參數
+PAT_AUDIO_VU_RED_CENTER_PEAK,Audio VU Red Center Peak,Audio1D,AudioReactive,vu_effects.nce pattern=6,部分參數
+PAT_AUDIO_VU_PEAK_DOT,Audio VU Peak Dot,Audio1D,AudioReactive,vu_effects.nce pattern=7,部分參數
+PAT_AUDIO_VU_SHOOTING_STAR,Audio VU Shooting Star,Audio1D,AudioReactive,vu_effects.nce pattern=8,部分參數
+PAT_AUDIO_VU_RIPPLE,Audio VU Ripple,Audio1D,AudioReactive,vu_effects.nce pattern=9,部分參數
+PAT_AUDIO_VU_RIPPLE_LOOP,Audio VU Ripple Loop,Audio1D,AudioReactive,vu_effects.nce pattern=10,部分參數
+PAT_AUDIO_VU_SHATTER,Audio VU Shatter,Audio1D,AudioReactive,vu_effects.nce pattern=11,部分參數
+PAT_AUDIO_VU_JUGGLE,Audio VU Juggle,Audio1D,AudioReactive,vu_effects.nce pattern=12,部分參數
+PAT_AUDIO_VU_JUGGLE_GLITTER,Audio VU Juggle Glitter,Audio1D,AudioReactive,vu_effects.nce pattern=13,部分參數
+PAT_AUDIO_VU_STREAM_GLITTER,Audio VU Stream Glitter,Audio1D,AudioReactive,vu_effects.nce pattern=14,部分參數
+PAT_AUDIO_VU_CLASSIC,Audio VU Classic,Audio1D,AudioReactive,vu_effects.nce pattern=15,部分參數
+PAT_AUDIO_VU_PALETTE_BAR,Audio VU Palette Bar,Audio1D,AudioReactive,vu_effects.nce pattern=16,部分參數
+PAT_AUDIO_VU_BACKWARD,Audio VU Backward,Audio1D,AudioReactive,vu_effects.nce pattern=17,部分參數
+PAT_AUDIO_VU_CENTER_INWARD,Audio VU Center Inward,Audio1D,AudioReactive,vu_effects.nce pattern=18,部分參數
+PAT_AUDIO_VU_PULSE,Audio VU Pulse,Audio1D,AudioReactive,vu_effects.nce pattern=19,部分參數
 PAT_RGB_GRAD_DYN_PALETTE,RGB Gradient Dyn Palette,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_GRAD_DYN_RAINBOW,RGB Gradient Dyn Rainbow,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_CONFETTI,RGB Confetti,Rgb,RgbSignal,,待移植
