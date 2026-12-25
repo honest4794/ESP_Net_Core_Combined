@@ -68,7 +68,7 @@ def file_list(src: Path) -> list[str]:
         out.append("registry.json")
     return out
 
-SEG_TYPES = {"keep", "tri_now", "cross_breath", "cross_fade", "math_now", "square_wave_now", "pulse_wave", "pulse", "starter"}
+SEG_TYPES = {"keep", "tri_now", "cross_breath", "cross_veins", "cross_swipe", "cross_meteor", "cross_pulse", "cross_comet", "cross_fade", "math_now", "square_wave_now", "pulse_wave", "pulse", "starter"}
 HW_TYPES = {"ws2812", "apa102", "pca9685", "pwm", "uartMotor1"}
 WRITE_TYPES = {"r", "g", "b", "w", "ww", "rgb", "rgbw", "wwww"}
 
@@ -213,22 +213,52 @@ def _validate_effects(doc, rel: str, errs: list[str]):
             stype = seg.get("type")
             if not isinstance(stype, str) or stype not in SEG_TYPES:
                 errs.append(f"{sctx}: type={stype!r} 唔係 firmware 收的段型別")
-            if stype in ("cross_breath", "cross_fade") and e.get("spacing") != 0:
+            if stype in ("cross_breath", "cross_veins", "cross_swipe", "cross_meteor", "cross_pulse", "cross_comet", "cross_fade") and e.get("spacing") != 0:
                 errs.append(f"{sctx}: 空間效果 spacing 必須為 0")
             if stype == "cross_fade":
                 for key in ("delay_ms", "fade_ms"):
                     _int_field(seg, key, sctx, errs, 0, 65535)
                 _int_field(seg, "edge", sctx, errs, 0, 2)
-            elif stype == "cross_breath":
+            elif stype in ("cross_breath", "cross_veins", "cross_swipe", "cross_meteor", "cross_pulse", "cross_comet"):
                 _int_field(seg, "direction", sctx, errs, 0, 3, required=False)
                 start = _int_field(seg, "path_start", sctx, errs, 0, 65534)
                 length = _int_field(seg, "path_length", sctx, errs, 1, 65535)
                 total = _int_field(seg, "path_total", sctx, errs, 1, 65535)
                 if None not in (start, length, total) and start + length > total:
                     errs.append(f"{sctx}: 分支超出虛擬路徑")
-                _int_field(seg, "cycle_frames", sctx, errs, 1, 65535)
-                for key in ("swipe", "comet"):
-                    _int_field(seg, key, sctx, errs, 0, 4095)
+                if stype == "cross_veins":
+                    for key, lo, hi in (("cycle_ms", 1, 65535), ("unit", 1, 255), ("initial_count", 1, 16),
+                                        ("core", 1, 255), ("tail", 1, 255), ("depth", 0, 255),
+                                        ("swipe", 0, 4095), ("beat_ms", 0, 65535)):
+                        _int_field(seg, key, sctx, errs, lo, hi)
+                if stype == "cross_swipe":
+                    for key, lo, hi in (("trial1", 1, 65535), ("trial2", 0, 65535), ("trial3", 0, 65535),
+                                        ("core", 1, 255), ("direction", 0, 1), ("decay", 40, 255), ("l_lim", 0, 0)):
+                        _int_field(seg, key, sctx, errs, lo, hi)
+                    if not seg.get("trial2") and seg.get("trial3"):
+                        errs.append(f"{sctx}: 缺少第二次掃光")
+                if stype == "cross_meteor":
+                    for key, lo, hi in (("seek_ms", 0, 65535), ("meteor_speed", 112, 255), ("intensity", 0, 255), ("channel", 0, 2),
+                                        ("core", 1, 255), ("direction", 0, 1), ("path_total", 2, 65535),
+                                        ("l_lim", 0, 0)):
+                        _int_field(seg, key, sctx, errs, lo, hi)
+                if stype in ("cross_comet", "cross_pulse"):
+                    bounds = dict(cycle_ms=(1, 65535), core=(1, 255), tail=(0, 255))
+                    if stype == "cross_comet":
+                        bounds.update(ramp_ms=(1, 65535), final_ms=(1, 65535), initial_count=(1, 16),
+                                      final_count=(1, 16), half_sine=(0, 1), fade_ms=(0, 65534))
+                    else:
+                        bounds.update(beat_ms=(1, 65535), unit=(1, 255), back=(0, 255), depth=(0, 255))
+                    for key, (minimum, maximum) in bounds.items():
+                        _int_field(seg, key, sctx, errs, minimum, maximum)
+                if stype == "cross_comet":
+                    for a, b, delta in (("initial_count", "final_count", 0), ("fade_ms", "ramp_ms", 1)):
+                        if type(seg.get(a)) is int and type(seg.get(b)) is int and seg[a]+delta > seg[b]:
+                            errs.append(f"{sctx}: {a} 同 {b} 範圍錯誤")
+                elif stype == "cross_breath":
+                    _int_field(seg, "cycle_frames", sctx, errs, 1, 65535)
+                    for key in ("swipe", "comet"):
+                        _int_field(seg, key, sctx, errs, 0, 4095)
             else:
                 _int_field(seg, "F", sctx, errs, 0, 65535)
                 _int_field(seg, "phi", sctx, errs, 0, 4095)

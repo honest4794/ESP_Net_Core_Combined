@@ -56,8 +56,7 @@ esp_err_t nc_px_engine_program_compile(const nc_px_asset_t *a, nc_px_prog_t *out
     uint32_t prev = 0;
     for (uint16_t i = 0; i < a->nseg; i++) {
         const nc_px_seg_t *s = nc_px_asset_seg(a, i);
-        if (s == NULL || (a->spacing && (s->type == NC_PX_SEG_CROSS_BREATH ||
-                                        s->type == NC_PX_SEG_CROSS_FADE))) {
+        if (s == NULL || (a->spacing && nc_px_seg_spatial(s->type))) {
             nc_px_engine_program_free(out);
             return ESP_ERR_INVALID_ARG;
         }
@@ -119,6 +118,11 @@ uint16_t nc_px_engine_program_value(const nc_px_prog_t *p, uint32_t g)
         case NC_PX_SEG_KEEP:
             return (uint16_t)(s->l_range + s->l_lim);
         case NC_PX_SEG_STARTER:
+        case NC_PX_SEG_CROSS_PULSE:
+        case NC_PX_SEG_CROSS_METEOR:
+        case NC_PX_SEG_CROSS_SWIPE:
+        case NC_PX_SEG_CROSS_VEINS:
+        case NC_PX_SEG_CROSS_COMET:
         case NC_PX_SEG_CROSS_FADE:
         case NC_PX_SEG_CROSS_BREATH:
         case NC_PX_SEG_WAVE:                 // 整塊 RGB buffer，唔係純量 generator

@@ -797,6 +797,14 @@
 - 初版 36f2b83c／1ccad4d3 每 20 ms 只送一個子幀，500 ms 內 MODE_GET 只前進 120 ms。render 節拍改為視覺幀時間除以子幀數。主機 47/47。USB NC4 OTA tests 映像 `artifacts/ESP32-S3-SuperMini__ESP32-S3-supermini-Net_Core_Combined.bin`，SHA-256 `e0aaf1fae4cc5c8520f814981269aa21557fc67b47213be00a02c6247ede99f1`。sys、0x2207、映像版本及 app 一致。5 份 pixel JSON 上載及重啟後讀回一致。0x1005 四項 level 4 已啟動，模式 2 正弦及模式 1 三角波均有進度。
 - 三角波 0xF081 取樣 2,011 個輸出間隔，平均 4,999 µs，最短 4,413、最長 5,650。WebMaster 連線另測 20.005 s，每半秒抽查 0x3104，按兩秒循環累計 998 步，約 49.89 fps。同期輸出計數增加 4,005 個子幀，starved／late／overrun 無新增。抽查無法證明逐秒 50 幀或無掉幀。開機曾警告 GPIO48 已被佔用，隨後 RMT 初始化成功，0xF06B 有綠色值變化。實際光度及總延遲未量。
 
+<a id="7-932"></a>
+
+### 7.932 2026-12-26（夜鶯演出匯入與雙板 RGB1 試播）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=ec830087`。SuperMini 編譯通過，`artifacts/ESP32-S3-SuperMini__ESP32-S3-supermini-Net_Core_Combined.bin` SHA-256 `4165bbd61f84d842a4fcbe5bd546b24c95c4b88f5b92016a33d394df4a6882c7`。未接板，未燒錄，未量 RS485、50 fps 或 USB 至光度延遲。
+- 來源 ea35e84e0 工作樹含本機改過的 storyMode_0_v2.json。31 份演出共 6,783 段，使用 99 個效果鍵。目錄 307 項，含 237 項 ColorPicker、15 項跨板及 55 項額外來源鍵。4 項選色器及 12 項跨板支援部分參數。詳見[移植計劃](../nightingale-migration.md)。
+- 主機 47 套及 schema 通過。S2、S3 各 17,750 幀比較 C 與 JS，含四子幀，未與原版硬件對拍。WebMaster 425 通過，pycparser 未能解析 nc_file_action.c，跳過 1 項。選色後 API 匯出 ZIP，8 檔解壓檢查通過。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

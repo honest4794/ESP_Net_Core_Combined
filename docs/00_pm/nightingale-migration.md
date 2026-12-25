@@ -27,6 +27,9 @@
 - [x] 舊 Master 完成一輪 T01，見[逐組數據](../02_guides/nightingale-nc4.md#本輪量測)。新韌體實機驗收仍未開始。
 - [x] 建立 [SuperMini 單燈測試專案](../../ports/project/S3/ESP32-S3-supermini-Net_Core_Combined/README.md)，已編譯。
 - [x] SuperMini 已燒錄，逐檔讀回、切換兩個模式，修正四子幀節拍。[實測紀錄](status/page-10.md#7-931)。
+- [x] [演出資料庫](../../example/nightingale/library/index.json) 收錄 20 份 Master LED、4 份伺服及 7 份獨立演出，合共 6,783 段。保留 11 幕正常順序、段間休息及來源摘要。這批檔案供轉換，不能直接上板。
+- [x] [雙板六幕試播](../../example/nightingale/rgb1_probe/show.json) 核對 S2 及 S3 的 RGB1 基礎軌，主機逐板比較 17,750 幀及每幀四個子幀。
+- [ ] 補齊其餘效果、變體、通道、疊層、增益、包絡、馬達及狀態轉換，再逐幕與原版比對。
 - [ ] 逐秒核對完整幀、循環邊界、GPIO48 光度及 USB 至光電終點。未通過 50 fps 及延遲驗收。
 
 ### 如何試用
@@ -43,10 +46,27 @@ python3 web_tools/webmaster/story_usb.py "$PORT" "1=$CID1" "2=$CID2" --show "$OU
 | 已接通的來源鍵 | 現階段範圍 |
 |---|---|
 | RGB On (current color)、RGB Off、RGB Smooth Sine Breath | 靜態 RGB、明確熄燈及正弦。正弦週期需可用整數 F 表示。 |
+| RGB SpecificColorPattern | 分組支援 solid_on、off、long_turn_on、blink_twice。 |
+| cross.activation_comet、cross.white_swipe_comet、cross.seq_on_v3 | 啟動彗星、白光掃過及冰藍擴散。沿用虛擬路徑及各板入場時間。 |
+| cross.organic_core_pulse、cross.organic_energy_veins、cross.organic_layered | 核心脈衝及無色盤的能量脈絡子集，未涵蓋完整合成。 |
 | cross.breath_swipe_v3 | 單點白色或指定顏色彗星、無色盤、速度 255、四方向、每板一條虛擬支線，可有多路 RGB。 |
 | cross.all_fade_in、cross.all_fade_between、cross.seq_on、cross.seq_fade_out、cross.seq_swipe_out | 分組及毫秒延遲，掃走支援正反向。仍需逐項對照原版及驗收實機。 |
 
-目前接受嚴格 JSON、LED schema 2、一幕連續片段、show 時鐘及 onEnd=off。整幕及掃光週期要對齊 20 ms。片段用累計毫秒向上取整到首個到達邊界嘅視覺幀。registry 關閉自動播放，結尾 stop。未支援多幕排程、註解及時長表達式。正式清單嘅勾選仍需通過完整驗收。
+編譯器接受嚴格 JSON、LED schema 2、連續片段、show 時鐘及 onEnd=off。支援多幕串接及幕間休息。演出時長要對齊 20 ms，片段邊界向上取整到第一個到達嘅視覺幀。registry 關閉自動播放，結尾 stop。原版 985,500 ms 循環只保留排程資料。
+
+### 重建六幕試播
+
+WebMaster 選取 `example/nightingale/rgb1_probe/` 內的 show.json、slave2.json 及 slave3.json。試播依次抽取 develop、awakening_3、activation、core_pulse、storyMode_2 及 storyMode_0_v1 的 RGB1 基礎軌。S2 接 70 粒，S3 接 44 粒。不可直接用於單燈 SuperMini。
+
+```sh
+python3 tools/story_probe.py example/nightingale/library artifacts/rgb1_new
+```
+
+重新匯入時只可使用可信任的來源，因為工具會執行來源的 story_authoring.py。預設讀取來源 touch_lcd_controller/.pio/mon_catalog/native_catalog.json，也可用 --catalog 指定。
+
+```sh
+python3 -B tools/story_library.py "../../Gundam Project/20261126_Nightingale" artifacts/nightingale_new
+```
 
 ## 完整燈效驗收
 

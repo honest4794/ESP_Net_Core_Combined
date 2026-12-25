@@ -1170,7 +1170,7 @@ static void test_cross_breath(void)
 }
 
 // 由 Python 傳入轉換後嘅原生 JSON，逐格核對分色同抖動。
-static int story_test(unsigned n)
+static int story_test(unsigned n, unsigned steps)
 {
     char *line = NULL;
     size_t cap = 0;
@@ -1195,7 +1195,7 @@ static int story_test(unsigned n)
         lay.naprog != 3 || nc_px_layout_needs_clear(&lay) || lay.px != n) return 3;
     uint16_t v[3][189], *vp[] = {v[0],v[1],v[2]}, raw[189*4];
     uint8_t frames[4][189*4], *dst[] = {frames[0],frames[1],frames[2],frames[3]}, one[189*4];
-    for (unsigned t = 0; t < 3000; ++t) {
+    for (unsigned t = 0; t < steps; ++t) {
         if (t == 1500 && nc_px_layout_flatify(&lay) != ESP_OK) return 4;
         uint32_t nf = lay.nflat;
         if (t < 1500) lay.nflat = 0;
@@ -1215,7 +1215,11 @@ static int story_test(unsigned n)
             }
         }
         lay.nflat = nf;
-        if (t == 0 || t == 218 || t == 219 || t == 300 || t == 1200 || t == 2100)
+        if (steps != 3000) {
+            uint32_t hash = 2166136261u;
+            for (unsigned i = 0; i < n * 4; i++) hash = (hash ^ raw[i]) * 16777619u;
+            printf("%u\n", hash);
+        } else if (t == 0 || t == 218 || t == 219 || t == 300 || t == 1200 || t == 2100)
             printf("%u %u %u %u\n", t, raw[0], raw[1], raw[2]);
     }
     nc_px_layout_free(&lay);
@@ -1224,7 +1228,7 @@ static int story_test(unsigned n)
 
 int main(int argc, char **argv)
 {
-    if (argc == 2) return story_test((unsigned)atoi(argv[1]));
+    if (argc >= 2) return story_test((unsigned)atoi(argv[1]), argc == 3 ? (unsigned)atoi(argv[2]) : 3000);
     test_single_chain();
     test_reverse();
     test_step();

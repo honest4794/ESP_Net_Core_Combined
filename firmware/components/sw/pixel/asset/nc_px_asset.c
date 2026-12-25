@@ -277,6 +277,11 @@ static bool seg_type_of(const char *name, uint8_t *out)
         { "pulse",           NC_PX_SEG_PULSE },
         { "starter",         NC_PX_SEG_STARTER },
         { "tri_now",         NC_PX_SEG_TRI_NOW },
+        { "cross_pulse",     NC_PX_SEG_CROSS_PULSE },
+        { "cross_meteor",    NC_PX_SEG_CROSS_METEOR },
+        { "cross_swipe",     NC_PX_SEG_CROSS_SWIPE },
+        { "cross_veins",     NC_PX_SEG_CROSS_VEINS },
+        { "cross_comet",     NC_PX_SEG_CROSS_COMET },
         { "cross_breath",    NC_PX_SEG_CROSS_BREATH },
         { "cross_fade",      NC_PX_SEG_CROSS_FADE },
         { "wave",            NC_PX_SEG_WAVE },
@@ -303,6 +308,13 @@ static void seg_num(nc_px_js_t *j, uint32_t limit, uint16_t *out, bool *ok)
         (void)nc_px_js_skip(j);
     }
     *ok = false;
+}
+
+static void seg_byte(nc_px_js_t *j, uint32_t limit, uint8_t *out, bool *ok)
+{
+    uint16_t value = 0;
+    seg_num(j, limit, &value, ok);
+    *out = (uint8_t)value;
 }
 
 static bool parse_seg(nc_px_js_t *j, nc_px_seg_t *seg, bool *ok)
@@ -339,6 +351,46 @@ static bool parse_seg(nc_px_js_t *j, nc_px_seg_t *seg, bool *ok)
                 seg_num(j, 65535u, &seg->end_f, ok);
             } else if (strcmp(key, "pulse") == 0) {
                 seg_num(j, 4095u, &seg->pulse, ok);
+            } else if (strcmp(key, "ramp_ms") == 0) {
+                seg_num(j, 65535u, &seg->ramp_ms, ok);
+            } else if (strcmp(key, "cycle_ms") == 0) {
+                seg_num(j, 65535u, &seg->cycle_ms, ok);
+            } else if (strcmp(key, "final_ms") == 0) {
+                seg_num(j, 65535u, &seg->final_ms, ok);
+            } else if (strcmp(key, "initial_count") == 0) {
+                seg_byte(j, 16u, &seg->initial_count, ok);
+            } else if (strcmp(key, "final_count") == 0) {
+                seg_byte(j, 16u, &seg->final_count, ok);
+            } else if (strcmp(key, "core") == 0) {
+                seg_byte(j, 255u, &seg->core, ok);
+            } else if (strcmp(key, "tail") == 0) {
+                seg_byte(j, 255u, &seg->tail, ok);
+            } else if (strcmp(key, "half_sine") == 0) {
+                seg_byte(j, 1u, &seg->half_sine, ok);
+            } else if (strcmp(key, "beat_ms") == 0) {
+                seg_num(j, 65535u, &seg->beat_ms, ok);
+            } else if (strcmp(key, "unit") == 0) {
+                seg_byte(j, 255u, &seg->unit, ok);
+            } else if (strcmp(key, "back") == 0) {
+                seg_byte(j, 255u, &seg->back, ok);
+            } else if (strcmp(key, "depth") == 0) {
+                seg_byte(j, 255u, &seg->depth, ok);
+            } else if (strcmp(key, "seek_ms") == 0) {
+                seg_num(j, 65535u, &seg->seek_ms, ok);
+            } else if (strcmp(key, "meteor_speed") == 0) {
+                seg_byte(j, 255u, &seg->meteor_speed, ok);
+            } else if (strcmp(key, "intensity") == 0) {
+                seg_byte(j, 255u, &seg->intensity, ok);
+            } else if (strcmp(key, "channel") == 0) {
+                seg_byte(j, 2u, &seg->channel, ok);
+            } else if (strcmp(key, "trial1") == 0) {
+                seg_num(j, 65535u, &seg->trial1, ok);
+            } else if (strcmp(key, "trial2") == 0) {
+                seg_num(j, 65535u, &seg->trial2, ok);
+            } else if (strcmp(key, "trial3") == 0) {
+                seg_num(j, 65535u, &seg->trial3, ok);
+            } else if (strcmp(key, "decay") == 0) {
+                seg_byte(j, 255u, &seg->decay, ok);
             } else if (strcmp(key, "path_start") == 0) {
                 seg_num(j, 65535u, &seg->path_start, ok);
             } else if (strcmp(key, "path_length") == 0) {
@@ -379,9 +431,33 @@ static bool parse_seg(nc_px_js_t *j, nc_px_seg_t *seg, bool *ok)
             return false;
         }
     }
+    if (nc_px_seg_spatial(seg->type) && seg->type != NC_PX_SEG_CROSS_FADE &&
+        (!seg->path_length || (uint32_t)seg->path_start + seg->path_length > seg->path_total)) {
+        *ok = false;
+    }
+    if (seg->type == NC_PX_SEG_CROSS_PULSE &&
+        (!seg->unit || !seg->cycle_ms || !seg->beat_ms || !seg->core)) {
+        *ok = false;
+    }
+    if (seg->type == NC_PX_SEG_CROSS_METEOR &&
+        (seg->l_lim || seg->path_total < 2 || seg->meteor_speed < 112 || seg->direction > 1 || !seg->core)) {
+        *ok = false;
+    }
+    if (seg->type == NC_PX_SEG_CROSS_SWIPE &&
+        (seg->l_lim || !seg->trial1 || (!seg->trial2 && seg->trial3) || seg->decay < 40 || seg->direction > 1 || !seg->core)) {
+        *ok = false;
+    }
+    if (seg->type == NC_PX_SEG_CROSS_VEINS &&
+        (!seg->unit || !seg->initial_count || !seg->cycle_ms || !seg->core || !seg->tail)) {
+        *ok = false;
+    }
+    if (seg->type == NC_PX_SEG_CROSS_COMET &&
+        (!seg->cycle_ms || !seg->final_ms || seg->ramp_ms <= seg->fade_ms || !seg->core ||
+         !seg->initial_count || seg->initial_count > seg->final_count)) {
+        *ok = false;
+    }
     if (seg->type == NC_PX_SEG_CROSS_BREATH &&
-        (!seg->cycle_frames || !seg->path_length || seg->l_max < seg->l_lim ||
-         (uint32_t)seg->path_start + seg->path_length > seg->path_total)) {
+        (!seg->cycle_frames || seg->l_max < seg->l_lim)) {
         ESP_LOGW(TAG, "cross_breath 路徑、亮度或週期無效");
         *ok = false;
     }

@@ -1568,6 +1568,251 @@ static void cross_breath(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_
     }
 }
 
+// 每個單元六成時間前進、十五個百分點回彈、最後四分一圈加速。
+static uint32_t pulse_head(uint32_t phase, uint32_t size, uint32_t back)
+{
+    if (!back) return phase * size >> 8;
+    const uint32_t lap = size << 8, peak = lap * 5 / 8;
+    const uint32_t drop = back * 256 < peak / 2 ? back * 256 : peak / 2;
+    if (phase < 39322) {
+        uint64_t x = 39322 - phase;
+        return peak - peak * x * x / (39322u * 39322u);
+    }
+    if (phase < 49152) {
+        uint64_t x = phase - 39322, w = 49152 - 39322;
+        return peak - drop * x * x * (3 * w - 2 * x) / (w * w * w);
+    }
+    uint64_t x = phase - 49152;
+    return peak - drop + (((lap - peak + drop) * x * x) >> 28);
+}
+
+static uint32_t organic_index(uint32_t x, uint32_t total, uint32_t direction)
+{
+    const uint32_t mid = (total - 1) / 2;
+    if (direction == 1) return total - 1 - x;
+    if (direction == 2) return x <= mid ? 2 * (mid - x) : 2 * (x - mid) - 1;
+    if (direction == 3) return x <= mid ? 2 * x : 2 * (total - 1 - x) + 1;
+    return x;
+}
+
+static uint32_t organic_falloff(uint32_t d, uint32_t core, uint32_t tail)
+{
+    if (d <= core) return 4096;
+    if (d >= core + tail) return 0;
+    uint32_t x = 4096 - ((d - core) << 12) / tail;
+    return ((x * x >> 12) * (12288 - 2 * x)) >> 12;
+}
+
+static uint32_t blend12(uint32_t a, uint32_t b, uint32_t weight)
+{
+    return (a * (4096 - weight) + b * weight) >> 12;
+}
+
+// 最尾未滿一組時，用實際餘長計相位，跨板起點唔重新分組。
+static void cross_veins(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    uint32_t ms = t * (NC_PX_ENGINE_STEP_US / 1000u);
+    uint32_t phase = ((ms % s->cycle_ms) << 16) / s->cycle_ms;
+    uint32_t pulse = s->beat_ms ? ((ms % s->beat_ms) << 16) / s->beat_ms : 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t v = organic_index(s->path_start + i, s->path_total, s->direction);
+        uint32_t group = v / s->unit, x = (v % s->unit) << 8;
+        uint32_t size = s->path_total - group * s->unit;
+        if (size > s->unit) size = s->unit;
+        uint32_t lap = size << 8, base = s->l_lim;
+        if (s->beat_ms) {
+            uint32_t p = (pulse + group * 8192u) & 65535u;
+            uint32_t travel = p < 32768 ? p : 65535 - p;
+            uint32_t pos = (travel * 2u * (lap - 256u)) / 65535u;
+            uint32_t d = pos > x ? pos - x : x - pos;
+            bool behind = p < 32768 ? x <= pos : x >= pos;
+            uint32_t w = behind ? organic_falloff(d, 256, 512) :
+                         organic_falloff((x + lap - pos) % lap, 0, 256);
+            base = blend12(base, s->swipe, w);
+        }
+        uint32_t strongest = 0;
+        for (uint32_t j = 0; j < s->initial_count; j++) {
+            uint32_t head = ((phase * lap >> 16) + j * lap / s->initial_count) % lap;
+            uint32_t d = (head + lap - x) % lap;
+            uint32_t trail = organic_falloff(d, s->core << 8, s->tail << 8);
+            uint32_t front = organic_falloff((x + lap - head) % lap, 0, 256);
+            if (trail > strongest) strongest = trail;
+            if (front > strongest) strongest = front;
+        }
+        out[reverse ? n - 1 - i : i] = (uint16_t)blend12(base, s->l_max, strongest * s->depth / 255);
+    }
+}
+
+static void cross_pulse(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    const uint32_t ms = t * (NC_PX_ENGINE_STEP_US / 1000u);
+    const uint32_t phase = ((ms % s->cycle_ms) << 16) / s->cycle_ms;
+    const uint32_t beat = nc_px_engine_sin_lin(((ms % s->beat_ms) << 16) / s->beat_ms);
+    const uint32_t peak = 4096 - (s->depth * beat >> 8);
+    const uint32_t size = s->unit < s->path_total ? s->unit : s->path_total;
+    const uint32_t head = pulse_head(phase, size, s->back);
+    const uint32_t lap = size << 8, width = s->core << 8;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t v = organic_index(s->path_start + i, s->path_total, s->direction);
+        uint32_t d = (head + lap - ((v % size) << 8)) % lap;
+        uint32_t weight = 0, gain = peak;
+        for (uint32_t j = 0; j <= s->tail && j * 2 < size && gain; j++) {
+            uint32_t gap = d < lap - d ? d : lap - d;
+            if (gap < width) {
+                uint32_t w = gain * (width - gap) / width;
+                if (w > weight) weight = w;
+            }
+            gain = gain * 2 / 3;
+            if (d < 512) d += lap;
+            d -= 512;
+        }
+        out[reverse ? n - 1 - i : i] =
+            (uint16_t)((s->l_lim * (4096u - weight) + s->l_max * weight) >> 12);
+    }
+}
+
+// 來源以 60 Hz 推進，硬件仍按視覺幀抽樣。反推上一次掃過嘅時間，唔保存逐粒歷史。
+static uint32_t meteor_level(uint32_t t, uint32_t v, uint32_t total, const nc_px_seg_t *s)
+{
+    const uint32_t rate = s->meteor_speed + 1u;
+    const uint32_t phase = t * rate;
+    const uint32_t head = ((phase >> 6) & 255u) * (total - 1) / 255u;
+    if ((v + total - head) % total < s->core) return 4080;
+    uint32_t lap = phase >> 14;
+    if (head <= v) {
+        if (!lap) return 0;
+        lap--;
+    }
+    // 頭部跳過一粒時，來源會喺下一格補亮。回繞時同樣處理。
+    uint32_t end = v == total - 1 ? 256u : ((v + 1) * 255u + total - 2) / (total - 1);
+    uint32_t last = ((lap << 14) + (end << 6) - 1) / rate;
+    if (((last * rate >> 6) & 255u) * (total - 1) / 255u != v) last++;
+    uint32_t value = 4080;
+    for (uint32_t f = last + 1; f <= t && value; f++) {
+        uint32_t z = (f + 1) * 0x9e3779b9u ^ (v + 1) * 0x85ebca6bu;
+        z = (z ^ (z >> 16)) * 0x7feb352du;
+        z ^= z >> 15;
+        if ((z & 255u) <= 255u - s->intensity) value = value * (129u + (z >> 8) % 127u) >> 8;
+    }
+    return value;
+}
+
+static void cross_meteor(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    static const uint8_t ice[16][3] = {
+        {49,194,255},{0,10,80},{0,18,122},{0,26,158},{1,35,190},{2,45,220},
+        {3,56,240},{5,68,255},{7,80,255},{10,93,255},{14,108,255},{19,124,255},
+        {25,142,255},{32,160,255},{40,178,255},{49,194,255}
+    };
+    const uint32_t len = s->path_length, total = s->path_total, ch = s->channel;
+    const uint32_t frame = (t * (NC_PX_ENGINE_STEP_US / 1000u) + s->seek_ms) * 60u / 1000u;
+    for (uint32_t i = 0; i < n; i++) {
+        // 多個虛擬位置對一粒燈時，跟來源最後一次寫入。
+        uint32_t x = s->direction ? n - 1 - i : i;
+        uint32_t v = x + 1 == n ? len - 1 : ((x + 1) * (len - 1) - 1) / (n - 1);
+        v += s->direction ? total - s->path_start - len : s->path_start;
+        uint32_t level = meteor_level(frame, v, total, s);
+        uint32_t index = level >> 8, mix = level & 255u;
+        uint32_t color = ice[index][ch] * (256 - mix) + ice[(index+1) & 15][ch] * mix;
+        uint32_t light = (color * level + 32640u) / 65280u;
+        out[reverse ? n-1-i : i] = (uint16_t)((light * s->l_max + 2040u) / 4080u);
+    }
+}
+
+// 按輸出格向前搵最後一次寫入。最慢衰減 216/256，12-bit 經 50 格後必定歸零。
+static uint16_t swipe_level(const nc_px_seg_t *s, uint32_t t, uint32_t v)
+{
+    uint32_t step = NC_PX_ENGINE_STEP_US / 1000u;
+    uint32_t end = s->trial1 + s->trial2 + s->trial3;
+    uint32_t limit = t > 50 ? t - 50 : 0;
+    uint32_t value = 0;
+    for (uint32_t f = t + 1; f-- > limit;) {
+        uint32_t ms = f * step;
+        if (ms >= end) continue;
+        uint32_t duration = s->trial1;
+        if (ms >= duration) {
+            ms -= duration;
+            duration = s->trial2;
+            if (ms >= duration) {
+                ms -= duration;
+                duration = s->trial3;
+            }
+        }
+        uint32_t head = ms * s->path_total / duration;
+        if (v > head) continue;
+        uint32_t prev = ms < step ? 0 : (ms - step) * s->path_total / duration;
+        // 原版補齊兩格間走過嘅燈，再保留尾巴較暗嘅部分。
+        if (v >= prev) value = s->l_max;
+        else if (head - v < s->core) value = s->l_max * (255 - (head - v) * 235 / s->core) / 255;
+        else continue;
+        for (uint32_t j = f + 1; j <= t; j++) {
+            value = value * (256u - (j * step >= end ? 40 : s->decay)) >> 8;
+        }
+        break;
+    }
+    return (uint16_t)value;
+}
+
+static void cross_swipe(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t v = s->path_start + i;
+        if (s->direction) v = s->path_total - 1 - v;
+        out[reverse ? n - 1 - i : i] = swipe_level(s, t, v);
+    }
+}
+
+// 兩段週期之間按頻率線性加速。用共同時間直接積分，遲加入嘅板唔使追幀。
+static uint32_t comet_head(const nc_px_seg_t *s, uint32_t ms, uint32_t ramp)
+{
+    uint32_t mix = ms >= ramp ? 32768u : (ms << 15) / ramp;
+    uint64_t phase = (uint64_t)ms * (65536u - mix) / s->cycle_ms +
+                     (uint64_t)ms * mix / s->final_ms;
+    return ((uint32_t)phase & 65535u) * s->path_total >> 16;
+}
+
+static void cross_comet(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
+{
+    const uint32_t step = NC_PX_ENGINE_STEP_US / 1000u;
+    const uint32_t ms = t * step;
+    const uint32_t bg = ms < s->fade_ms ? s->l_lim * ms / s->fade_ms : s->l_lim;
+    for (uint32_t i = 0; i < n; i++) out[i] = (uint16_t)bg;
+    if (ms < s->fade_ms) return;
+
+    const uint32_t dt = ms - s->fade_ms, ramp = s->ramp_ms - s->fade_ms;
+    const uint32_t total = s->path_total;
+    uint32_t first = comet_head(s, dt, ramp);
+    if (dt >= step && first < comet_head(s, dt - step, ramp)) first = 0;
+    const uint32_t growth = s->initial_count * 4096u +
+        (s->final_count - s->initial_count) * 4096u * (dt < ramp ? dt : ramp) / ramp;
+    uint32_t tail = s->tail + (s->half_sine ? s->core : 0);
+    if (tail > total) tail = total;
+    // 所有尾巴先畫，保留重疊位置嘅亮核。
+    for (unsigned pass = 0; pass < (s->half_sine ? 1u : 2u); pass++) {
+        for (uint32_t j = 0; j * 4096u < growth; j++) {
+            uint32_t alpha = growth - j * 4096u;
+            if (alpha > 4096) alpha = 4096;
+            uint32_t head = (first + j * total / s->final_count) % total;
+            for (uint32_t k = pass ? 0 : 1; k < (pass ? s->core : tail + 1u); k++) {
+                uint32_t v = path_index((head + total - k % total) % total, total, s->direction);
+                v -= s->path_start;
+                if (v >= s->path_length) continue;
+                uint32_t i = branch_pixel(v, s->path_length, n);
+                if (reverse) i = n - 1 - i;
+                uint32_t w = alpha;
+                if (s->half_sine) {
+                    uint32_t wave = nc_px_engine_sin_lin((k << 15) / (tail + 1u));
+                    w = wave > 2048 ? (wave - 2048) * alpha >> 11 : 0;
+                } else if (!pass) {
+                    w = alpha * (tail - k + 1u) / (tail + 1u);
+                }
+                uint16_t value = (uint16_t)((bg * (4096u - w) + s->l_max * w) >> 12);
+                if (!s->half_sine || value > out[i]) out[i] = value;
+            }
+        }
+    }
+}
+
 // 組別延遲保留毫秒，避免逐段取整累積誤差。每個視覺幀 20 ms。
 static void cross_fade(const nc_px_seg_t *s, uint32_t t, bool reverse, uint16_t *out, uint32_t n)
 {
@@ -1605,10 +1850,24 @@ uint32_t nc_px_aprog_vals(const nc_px_aprog_t *ap, uint32_t step, uint16_t *out,
     for (uint16_t i = 0; i < ap->prog.n; ++i) {
         const nc_px_prog_seg_t *seg = &ap->prog.seg[i];
         if (ph >= seg->end) continue;
-        if (seg->kind == NC_PX_SEG_CROSS_BREATH || seg->kind == NC_PX_SEG_CROSS_FADE) {
+        if (nc_px_seg_spatial(seg->kind)) {
             const nc_px_seg_t *s = nc_px_asset_seg(a, i);
             if (!s || !n || cap < ap->nv) return 0;
-            if (seg->kind == NC_PX_SEG_CROSS_FADE) {
+            if (seg->kind == NC_PX_SEG_CROSS_VEINS) {
+                if (n > s->path_length) return 0;
+                cross_veins(s, ph - seg->start, a->reverse, out, n);
+            } else if (seg->kind == NC_PX_SEG_CROSS_SWIPE) {
+                if (n != s->path_length) return 0;
+                cross_swipe(s, ph - seg->start, a->reverse, out, n);
+            } else if (seg->kind == NC_PX_SEG_CROSS_METEOR) {
+                if (n > s->path_length) return 0;
+                cross_meteor(s, ph - seg->start, a->reverse, out, n);
+            } else if (seg->kind == NC_PX_SEG_CROSS_PULSE) {
+                if (n > s->path_length) return 0;
+                cross_pulse(s, ph - seg->start, a->reverse, out, n);
+            } else if (seg->kind == NC_PX_SEG_CROSS_COMET) {
+                cross_comet(s, ph - seg->start, a->reverse, out, n);
+            } else if (seg->kind == NC_PX_SEG_CROSS_FADE) {
                 cross_fade(s, ph - seg->start, a->reverse, out, n);
             } else {
                 if (!s->cycle_frames || !s->path_length) return 0;
@@ -1723,11 +1982,51 @@ uint32_t nc_px_layout_assets_hash(const nc_px_asset_tbl_t *t)
                 h = hash_u16(h, sg->fade_ms);
                 h = hash_u16(h, sg->edge);
             }
-            if (sg->type == NC_PX_SEG_CROSS_BREATH) {
+            if (nc_px_seg_spatial(sg->type) && sg->type != NC_PX_SEG_CROSS_FADE) {
                 h = hash_u16(h, sg->path_start);
                 h = hash_u16(h, sg->path_length);
                 h = hash_u16(h, sg->path_total);
                 h = hash_u16(h, sg->direction);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_METEOR) {
+                h = hash_u16(h, sg->core);
+                h = hash_u16(h, sg->seek_ms);
+                h = hash_u16(h, sg->meteor_speed);
+                h = hash_u16(h, sg->intensity);
+                h = hash_u16(h, sg->channel);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_SWIPE) {
+                h = hash_u16(h, sg->core);
+                h = hash_u16(h, sg->trial1);
+                h = hash_u16(h, sg->trial2);
+                h = hash_u16(h, sg->trial3);
+                h = hash_u16(h, sg->decay);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_VEINS) {
+                h = hash_u16(h, sg->initial_count);
+                h = hash_u16(h, sg->swipe);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_PULSE || sg->type == NC_PX_SEG_CROSS_VEINS) {
+                h = hash_u16(h, sg->cycle_ms);
+                h = hash_u16(h, sg->core);
+                h = hash_u16(h, sg->tail);
+                h = hash_u16(h, sg->beat_ms);
+                h = hash_u16(h, sg->unit);
+                h = hash_u16(h, sg->back);
+                h = hash_u16(h, sg->depth);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_COMET) {
+                h = hash_u16(h, sg->ramp_ms);
+                h = hash_u16(h, sg->cycle_ms);
+                h = hash_u16(h, sg->final_ms);
+                h = hash_u16(h, sg->initial_count);
+                h = hash_u16(h, sg->final_count);
+                h = hash_u16(h, sg->core);
+                h = hash_u16(h, sg->tail);
+                h = hash_u16(h, sg->half_sine);
+                h = hash_u16(h, sg->fade_ms);
+            }
+            if (sg->type == NC_PX_SEG_CROSS_BREATH) {
                 h = hash_u16(h, sg->cycle_frames);
                 h = hash_u16(h, sg->swipe);
                 h = hash_u16(h, sg->comet);

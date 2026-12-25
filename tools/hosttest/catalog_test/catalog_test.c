@@ -178,8 +178,8 @@ int main(void)
     free(payload);
     check(reg != NULL && payload_len == strlen(nc_px_registry_json()) &&
           strcmp(reg, nc_px_registry_json()) == 0, "registry payload == canonical JSON");
-    check(reg != NULL && strstr(reg, "\"counts\": {\"effects\": 3, \"value_generators\": 9}") != NULL,
-          "registry counts：3 effects／9 value generators");
+    check(reg != NULL && strstr(reg, "\"counts\": {\"effects\": 3, \"value_generators\": 14}") != NULL,
+          "registry counts：3 effects／14 value generators");
     check(reg != NULL && strstr(reg, "\"name\": \"wave\"") != NULL &&
           strstr(reg, "\"name\": \"solid\"") != NULL &&
           strstr(reg, "\"name\": \"ramp\"") != NULL, "registry 列 3 個 effect");
@@ -189,9 +189,14 @@ int main(void)
           strstr(reg, "\"name\": \"pulse\"") != NULL &&
           strstr(reg, "\"name\": \"keep\"") != NULL &&
           strstr(reg, "\"name\": \"starter\"") != NULL &&
+          strstr(reg, "\"name\": \"cross_meteor\"") != NULL &&
+          strstr(reg, "\"name\": \"cross_swipe\"") != NULL &&
+          strstr(reg, "\"name\": \"cross_veins\"") != NULL &&
+          strstr(reg, "\"name\": \"cross_pulse\"") != NULL &&
+          strstr(reg, "\"name\": \"cross_comet\"") != NULL &&
           strstr(reg, "\"name\": \"cross_fade\"") != NULL &&
           strstr(reg, "\"name\": \"cross_breath\"") != NULL &&
-          strstr(reg, "\"name\": \"tri_now\"") != NULL, "registry 列 9 個 generator");
+          strstr(reg, "\"name\": \"tri_now\"") != NULL, "registry 列 14 個 generator");
     check(reg != NULL && strstr(reg, "\"key\": \"end_Time\"") != NULL &&
           strstr(reg, "\"key\": \"F\"") != NULL &&
           strstr(reg, "\"key\": \"pulse\"") != NULL, "registry 有 param schema");

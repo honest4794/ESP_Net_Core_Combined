@@ -995,12 +995,11 @@ def test_task_json_watchdog_field_overrides_loop_default():
     assert '"watchdog": true' in tj
 
     # Every task entry in every project tasks.json now carries the bool, default false
-    # (except the two CP core flags explicitly true). 14 default projects after the
-    # 2026-12-22 cleanup; assert the current set so deleting presets can't silently
-    # shrink what this contract covers.
+    # (except the two CP core flags explicitly true). 14 個預設專案加 SuperMini 合併測試專案。
     import json as _json
     files = list((repo / "ports" / "project").glob("*/*/data/config/tasks.json"))
-    assert len(files) == 14
+    assert len(files) == 15
+    assert any(fp.parents[2].name == "ESP32-S3-supermini-Net_Core_Combined" for fp in files)
     n_false = 0
     for fp in files:
         d = _json.loads(fp.read_text(encoding="utf-8"))

@@ -10,7 +10,7 @@
 //   · 這裡只放「宣告」，唔放程式碼：畫波由 CORE 的 program interpreter 解釋（有界，冇指標）。
 //
 // 數值域：program 段係 12-bit（0..4095，MP 沿用）；入 8.8 畫布時 `<<4`。
-// 段型別只收 MP 的通用的六種；`uart_motor_*` 那類「畫波寫唔出」的效果唔入 program，走 `.nce`。
+// 段型別包括 MP 通用波形及跨板空間效果；`uart_motor_*` 那類「畫波寫唔出」的效果唔入 program，走 `.nce`。
 #pragma once
 
 #include <stdbool.h>
@@ -39,8 +39,18 @@ typedef enum {
     NC_PX_SEG_WAVE,              // builtin_c wave（RGB buffer；用 gain/breath_ms/wave_ms）
     NC_PX_SEG_CROSS_BREATH,
     NC_PX_SEG_CROSS_FADE,
+    NC_PX_SEG_CROSS_COMET,
+    NC_PX_SEG_CROSS_PULSE,
+    NC_PX_SEG_CROSS_METEOR,
+    NC_PX_SEG_CROSS_SWIPE,
+    NC_PX_SEG_CROSS_VEINS,
     NC_PX_SEG_TYPE_MAX
 } nc_px_seg_type_t;
+
+static inline bool nc_px_seg_spatial(uint8_t kind)
+{
+    return kind >= NC_PX_SEG_CROSS_BREATH && kind < NC_PX_SEG_TYPE_MAX;
+}
 
 typedef struct {
     uint8_t  type;      // nc_px_seg_type_t
@@ -56,6 +66,10 @@ typedef struct {
     uint16_t path_start, path_length, path_total;  // 分支喺共用虛擬路徑嘅位置
     uint16_t cycle_frames, swipe, comet, direction;           // 週期及各通道 12-bit 值
     uint16_t delay_ms, fade_ms, edge;              // 0 全段、1 正向掃走、2 反向掃走
+    uint16_t cycle_ms, ramp_ms, final_ms, beat_ms, seek_ms;
+    uint16_t trial1, trial2, trial3;
+    uint8_t core, tail, initial_count, final_count, half_sine;
+    uint8_t unit, back, depth, meteor_speed, intensity, channel, decay;
 } nc_px_seg_t;
 
 // ═══════════════════════ 一個效果資產 ═══════════════════════

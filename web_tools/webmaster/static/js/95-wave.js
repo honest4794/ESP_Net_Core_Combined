@@ -11,7 +11,7 @@
 "use strict";
 
 const WaveSim = (function () {
-  const KIND = { keep: 0, math_now: 1, square_wave_now: 2, pulse_wave: 3, pulse: 4, starter: 5, tri_now: 6, cross_breath: 8, cross_fade: 9 };
+  const KIND = { keep: 0, math_now: 1, square_wave_now: 2, pulse_wave: 3, pulse: 4, starter: 5, tri_now: 6, cross_breath: 8, cross_fade: 9, cross_comet: 10, cross_pulse: 11, cross_meteor: 12, cross_swipe: 13, cross_veins: 14 };
   const TOOLS = Object.keys(KIND);
 
   function clamp12(v) {
@@ -20,15 +20,33 @@ const WaveSim = (function () {
   }
 
   // 同 firmware 共用 256 個 Q15 錨點及整數插值。
-  const sine = Array.from({length: 257}, (_, i) => Math.round(Math.sin(i * Math.PI / 128) * 32767));
+  const sine = Array.from({length: 257}, (_, i) => {
+    const f = Math.fround;
+    const value = f(f(Math.sin(f(i * f(Math.PI) / 128))) * 32767);
+    return Math.sign(value) * Math.round(Math.abs(value));
+  });
   function wave01(phase) {
     const i = (phase >> 8) & 255;
     const v = sine[i] + (((sine[i + 1] - sine[i]) * (phase & 255)) >> 8);
     return clamp12(((v + 8) >> 4) + 2048);
   }
 
+  const ice = [[49,194,255],[0,10,80],[0,18,122],[0,26,158],[1,35,190],[2,45,220],
+    [3,56,240],[5,68,255],[7,80,255],[10,93,255],[14,108,255],[19,124,255],
+    [25,142,255],[32,160,255],[40,178,255],[49,194,255]];
   const spatial = {
+    cross_veins: {direction: 0, path_start: 0, path_length: 70, path_total: 184, core: 3,
+      tail: 12, initial_count: 2, depth: 255, swipe: 0, unit: 40, beat_ms: 0, cycle_ms: 2000},
+    cross_swipe: {direction: 0, path_start: 0, path_length: 70, path_total: 184, core: 2,
+      trial1: 1130, trial2: 850, trial3: 620, decay: 200},
+    cross_meteor: {direction: 0, path_start: 0, path_length: 70, path_total: 220,
+      seek_ms: 0, meteor_speed: 255, intensity: 138, core: 8, channel: 2},
     cross_breath: {direction: 0, path_start: 0, path_length: 1, path_total: 1, cycle_frames: 50, swipe: 0, comet: 0},
+    cross_pulse: {direction: 0, path_start: 0, path_length: 32, path_total: 32, cycle_ms: 390,
+      beat_ms: 125, unit: 32, back: 3, core: 4, tail: 2, depth: 48},
+    cross_comet: {direction: 0, path_start: 0, path_length: 1, path_total: 1, fade_ms: 0,
+      ramp_ms: 6000, cycle_ms: 2000, final_ms: 1000, initial_count: 1, final_count: 2,
+      core: 1, tail: 5, half_sine: 0},
     cross_fade: {delay_ms: 0, fade_ms: 1000, edge: 0}
   };
 
@@ -42,7 +60,7 @@ const WaveSim = (function () {
       const w = a.edge ? Math.max(0, Math.min(4096, Math.floor((pos - left) / edge))) : pos;
       return (s.l_lim * (4096 - w) + s.l_max * w) >> 12;
     }
-    const len = a.path_length, cycle = a.cycle_frames, total = a.path_total;
+    const len = a.path_length, cycle = s.kind === KIND.cross_breath ? a.cycle_frames : 1, total = a.path_total;
     if (!(len && cycle && total && a.path_start + len <= total)) return 0;
     const pos = (t % cycle) * total, head = Math.floor(pos / cycle);
     const local = v => len === 1 ? 0 : Math.floor(v * (n - 1) / (len - 1));
@@ -54,6 +72,136 @@ const WaveSim = (function () {
       if (direction === 3) return v % 2 ? total - 1 - d : d;
       return v;
     };
+    if (s.kind === KIND.cross_veins) {
+      if (!(a.unit > 0 && a.unit <= 255 && a.initial_count >= 1 && a.initial_count <= 16 && a.cycle_ms)) return 0;
+      const x0 = a.path_start + pixel;
+      const v = direction === 1 ? total - 1 - x0 :
+        direction === 2 ? (x0 <= mid ? 2 * (mid - x0) : 2 * (x0 - mid) - 1) :
+        direction === 3 ? (x0 <= mid ? 2 * x0 : 2 * (total - 1 - x0) + 1) : x0;
+      const group = Math.floor(v / a.unit), x = v % a.unit * 256;
+      const lap = Math.min(total - group * a.unit, a.unit) * 256;
+      const phase = cycle => Math.floor((t * 20 % cycle) * 65536 / cycle);
+      const fall = (d, core, tail) => {
+        if (d <= core) return 4096;
+        if (d >= core + tail) return 0;
+        const k = 4096 - Math.floor((d - core) * 4096 / tail);
+        return (k * k >> 12) * (12288 - 2 * k) >> 12;
+      };
+      const blend = (bg, fg, w) => (bg * (4096 - w) + fg * w) >> 12;
+      let base = s.l_lim, weight = 0;
+      if (a.beat_ms) {
+        const p = (phase(a.beat_ms) + group * 8192) & 65535;
+        const pos = Math.floor(Math.min(p, 65535 - p) * 2 * (lap - 256) / 65535);
+        const behind = p < 32768 ? x <= pos : x >= pos;
+        base = blend(base, a.swipe, behind ? fall(Math.abs(pos - x), 256, 512) :
+                     fall((x + lap - pos) % lap, 0, 256));
+      }
+      for (let j = 0; j < a.initial_count; j++) {
+        const h = (Math.floor(phase(a.cycle_ms) * lap / 65536) + Math.floor(j * lap / a.initial_count)) % lap;
+        weight = Math.max(weight, fall((h + lap - x) % lap, a.core * 256, a.tail * 256),
+                          fall((x + lap - h) % lap, 0, 256));
+      }
+      return blend(base, s.l_max, Math.floor(weight * a.depth / 255));
+    }
+    if (s.kind === KIND.cross_swipe) {
+      const v = a.direction ? total - 1 - a.path_start - pixel : a.path_start + pixel;
+      let value = 0;
+      for (let f = Math.max(0, t - 50); f <= t; f++) {
+        let ms = f * 20, duration = a.trial1;
+        if (ms >= duration) {
+          ms -= duration; duration = a.trial2;
+          if (ms >= duration) { ms -= duration; duration = a.trial3; }
+        }
+        if (ms >= duration) { value = value * 216 >> 8; continue; }
+        value = value * (256 - a.decay) >> 8;
+        const head = Math.floor(ms * total / duration);
+        const prev = Math.floor(Math.max(0, ms - 20) * total / duration);
+        if (v <= head && head - v < a.core)
+          value = Math.floor(s.l_max * (255 - Math.floor((head - v) * 235 / a.core)) / 255);
+        if (v >= prev && v <= head) value = s.l_max;
+      }
+      return value;
+    }
+    if (s.kind === KIND.cross_meteor) {
+      if (n > len || total < 2 || a.meteor_speed < 112 || a.channel > 2 || a.direction > 1) return 0;
+      const x = a.direction ? n - 1 - pixel : pixel;
+      const last = x + 1 === n ? len - 1 : Math.floor(((x + 1) * (len - 1) - 1) / (n - 1));
+      const v = last + (a.direction ? total - a.path_start - len : a.path_start);
+      const frame = Math.floor((t * 20 + (a.seek_ms || 0)) * 60 / 1000);
+      const at = f => Math.floor(((f * (a.meteor_speed + 1) >> 6) & 255) * (total - 1) / 255);
+      let value = 0;
+      // 速度下限 112，每 146 格至少掃一圈。獨立逐格重播作韌體對照。
+      let prev = at(Math.max(0, frame - 148));
+      for (let f = Math.max(0, frame - 147); f <= frame; f++) {
+        const h = at(f);
+        let z = Math.imul(f + 1, 0x9e3779b9) ^ Math.imul(v + 1, 0x85ebca6b);
+        z = Math.imul(z ^ (z >>> 16), 0x7feb352d);
+        z ^= z >>> 15;
+        if ((z & 255) <= 255 - a.intensity) value = value * (129 + (z >>> 8) % 127) >> 8;
+        const dist = (v + total - prev) % total;
+        if ((v + total - h) % total < a.core || (dist && dist < (h + total - prev) % total)) value = 4080;
+        prev = h;
+      }
+      const index = value >> 8, mix = value & 255;
+      const color = ice[index][a.channel] * (256 - mix) + ice[(index+1) & 15][a.channel] * mix;
+      return Math.round(Math.round(color * value / 65280) * s.l_max / 4080);
+    }
+    if (s.kind === KIND.cross_pulse) {
+      const size = Math.min(total, a.unit), lap = size * 256, ms = t * 20;
+      if (!(a.cycle_ms && a.beat_ms && size > 0 && size <= 255 && a.core && n <= len)) return 0;
+      const phase = Math.floor(ms % a.cycle_ms * 65536 / a.cycle_ms);
+      const peak = lap * 5 / 8, drop = Math.min(a.back * 256, peak / 2);
+      let h = Math.floor(phase * size / 256);
+      if (a.back && phase < 39322) h = peak - Math.floor(peak * (39322 - phase) ** 2 / 39322 ** 2);
+      else if (a.back && phase < 49152) {
+        const x = phase - 39322, w = 49152 - 39322;
+        h = peak - Math.floor(drop * x * x * (3 * w - 2 * x) / w ** 3);
+      } else if (a.back) h = peak - drop + Math.floor((lap - peak + drop) * (phase - 49152) ** 2 / 2 ** 28);
+      const index = a.path_start + pixel;
+      const v = direction === 1 ? total - 1 - index :
+        direction === 2 ? (index <= mid ? 2 * (mid - index) : 2 * (index - mid) - 1) :
+        direction === 3 ? (index <= mid ? 2 * index : 2 * (total - 1 - index) + 1) : index;
+      const beat = wave01(Math.floor(ms % a.beat_ms * 65536 / a.beat_ms));
+      let gain = 4096 - (a.depth * beat >> 8), weight = 0, d = (h + lap - v % size * 256) % lap;
+      for (let j = 0; j <= a.tail && j * 2 < size && gain; j++) {
+        const gap = Math.min(d, lap - d), width = a.core * 256;
+        weight = Math.max(weight, Math.floor(gain * (width - gap) / width));
+        gain = Math.floor(gain * 2 / 3);
+        d = (d + lap - 512) % lap;
+      }
+      return (s.l_lim * (4096 - weight) + s.l_max * weight) >> 12;
+    }
+    if (s.kind === KIND.cross_comet) {
+      const ms = t * 20, bg = s.l_lim, dt = ms - a.fade_ms, ramp = a.ramp_ms - a.fade_ms;
+      if (dt < 0) return Math.floor(bg * ms / a.fade_ms);
+      if (!(ramp > 0 && a.cycle_ms && a.final_ms && a.final_count <= 16 &&
+            a.initial_count <= a.final_count && a.tail <= 255 && a.core <= 255)) return 0;
+      const at = x => {
+        const mix = Math.min(32768, Math.floor(x * 32768 / ramp));
+        const phase = Math.floor(x * (65536 - mix) / a.cycle_ms) + Math.floor(x * mix / a.final_ms);
+        return Math.floor((phase & 65535) * total / 65536);
+      };
+      const first = dt >= 20 && at(dt) < at(dt - 20) ? 0 : at(dt);
+      const growth = a.initial_count * 4096 +
+        Math.floor((a.final_count - a.initial_count) * 4096 * Math.min(dt, ramp) / ramp);
+      const tail = Math.min(total, a.tail + (a.half_sine ? a.core : 0));
+      let result = bg;
+      for (let pass = 0; pass < (a.half_sine ? 1 : 2); pass++) {
+        for (let j = 0; j * 4096 < growth; j++) {
+          const alpha = Math.min(4096, growth - j * 4096);
+          const h = (first + Math.floor(j * total / a.final_count)) % total;
+          for (let k = pass ? 0 : 1; k < (pass ? a.core : tail + 1); k++) {
+            const v = directed((h + total - k % total) % total) - a.path_start;
+            if (v < 0 || v >= len || local(v) !== pixel) continue;
+            const w = a.half_sine ? Math.max(0, wave01(Math.floor(k * 32768 / (tail + 1))) - 2048) * alpha >> 11 :
+              pass ? alpha : Math.floor(alpha * (tail - k + 1) / (tail + 1));
+            const value = (bg * (4096 - w) + s.l_max * w) >> 12;
+            result = a.half_sine ? Math.max(result, value) : value;
+          }
+        }
+      }
+      return result;
+    }
     if (t < cycle) {
       const cover = (lo, hi) => {
         const first = Math.max(lo - a.path_start, 0);
@@ -114,7 +262,7 @@ const WaveSim = (function () {
       if (s.kind === 0) { return s.l_range + s.l_lim; }
       if (s.kind === 5) { return 0; }
       const rel = g - s.start;
-      if (s.kind === KIND.cross_breath || s.kind === KIND.cross_fade) return crossValue(s, rel, pixel, n);
+      if (Object.hasOwn(spatial, s.params.type)) return crossValue(s, rel, pixel, n);
       if (s.kind === 4) {
         return s.l_lim + (((rel + s.phi4) % s.gap) <= s.width ? s.l_range : 0);
       }
@@ -449,16 +597,33 @@ const WaveSim = (function () {
         boards = list.map(({slave_id, project, rgb_model, brightness, rgb}) =>
           ({slave_id, project, rgb_model, brightness, rgb: rgb.map(({slot, count}) => ({slot, count}))}));
         const labels = boards.map(b => "S" + b.slave_id + " " + b.rgb.map(lane => lane.slot + " × " + lane.count).join("、") + " · 亮度 " + b.brightness);
-        summary.textContent = [story.storyKey, ...labels].join("　");
-        for (const [name, effect] of Object.entries(story.effects || {})) {
-          for (const key of ["color", "fromColor", "toColor", "cometColor"]) {
-            if (!/^#[a-fA-F0-9]{6}$/.test(effect.params?.[key])) continue;
-            const label = document.createElement("label"), input = document.createElement("input");
-            input.type = "color";
-            input.value = effect.params[key];
-            input.oninput = () => { effect.params[key] = input.value; };
-            label.append(name + " · " + key + " ", input);
-            colors.append(label);
+        const order = story.playlist?.map(entry => entry.key).join(" → ");
+        const scope = story.scope === "rgb_probe" ? "局部試燈" : "";
+        summary.textContent = [scope, story.storyKey, order, ...labels].filter(Boolean).join("　");
+        const addColor = (name, object, key) => {
+          if (!/^#[a-fA-F0-9]{6}$/.test(object[key])) return;
+          const label = document.createElement("label"), input = document.createElement("input");
+          input.type = "color";
+          input.value = object[key];
+          input.oninput = () => { object[key] = input.value; };
+          label.append(name + " ", input);
+          colors.append(label);
+        };
+        function edit(name, effect) {
+          for (const [key, value] of Object.entries(effect.params || {})) {
+            if (Array.isArray(value)) {
+              value.forEach((v, i) => {
+                if (typeof v === "string") addColor(name + " · " + key + "[" + i + "]", value, i);
+              });
+            } else if (typeof value === "string") addColor(name + " · " + key, effect.params, key);
+          }
+        }
+        for (const [mode, item] of Object.entries(story.stories || {"": story})) {
+          const prefix = mode ? mode + " · " : "";
+          for (const [name, effect] of Object.entries(item.effects || {})) edit(prefix + name, effect);
+          for (const track of item.tracks || []) {
+            const lane = "S" + track.slaveId + " " + (track.output?.slot || track.output?.kind || "");
+            track.clips.forEach((clip, i) => edit(prefix + lane + " · " + (i + 1), clip.effect));
           }
         }
         save.disabled = false;

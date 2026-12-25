@@ -209,8 +209,7 @@ static bool waves_build(void)
         const nc_px_prog_t *prog = &s_set.aprog[i].prog;
         bool spatial = false;
         for (uint16_t j = 0; j < prog->n; ++j) {
-            if (prog->seg[j].kind == NC_PX_SEG_CROSS_BREATH ||
-                prog->seg[j].kind == NC_PX_SEG_CROSS_FADE) spatial = true;
+            if (nc_px_seg_spatial(prog->seg[j].kind)) spatial = true;
         }
         if (spatial || total == 0 || total > 8192) {
             continue;

@@ -188,7 +188,7 @@ PAT_RGB_GN_CAPACITOR_NORMAL,RGB GN Capacitor Normal,Rgb,RgbGn,,待移植
 PAT_RGB_GN_DRIVE_NORMAL,RGB GN Drive Normal,Rgb,RgbGn,,待移植
 PAT_RGB_GN_SWORD_PULSE,RGB GN Sword Pulse,Rgb,RgbGn,,待移植
 PAT_RGB_WHITE_SWIPE_BG_V3,RGB White Swipe Bg V3,Rgb,RgbFlow,,待移植
-PAT_RGB_SPECIFIC_COLOR,RGB SpecificColorPattern,Rgb,RgbSignal,,待移植
+PAT_RGB_SPECIFIC_COLOR,RGB SpecificColorPattern,Rgb,RgbSignal,keep / cross_fade,部分參數
 PAT_RGB_VENT_EFFECT,RGB VentEffect,Rgb,RgbVent,,待移植
 PAT_RGB_MISSILE_LAUNCHER_BREATH,RGB Missile Launcher Breath,Rgb,RgbBreath,,待移植
 PAT_RGB_MISSILE_LAUNCHER_F16,RGB Missile Launcher F16,Rgb,RgbWeapon,,待移植
@@ -236,10 +236,10 @@ PAT_WLED_PS_GHOST_RIDER,WLED PS Ghost Rider,Wled2D,Wled2D,,待移植
 PAT_RGB_ORGANIC_ENERGY_VEINS,RGB Organic Energy Veins,Rgb,RgbEnergy,,待移植
 PAT_RGB_ORGANIC_CORE_PULSE,RGB Organic Core Pulse,Rgb,RgbEnergy,,待移植
 PAT_RGB_ORGANIC_LAYERED,RGB Organic Layered,Rgb,RgbEnergy,,待移植
-,cross.activation_comet,Cross,Cross,,待移植
+,cross.activation_comet,Cross,Cross,cross_comet,部分參數
 ,cross.breath_swipe_v3,Cross,Cross,cross_breath,部分參數
-,cross.seq_on_v3,Cross,Cross,,待移植
-,cross.white_swipe_comet,Cross,Cross,,待移植
+,cross.seq_on_v3,Cross,Cross,cross_meteor,部分參數
+,cross.white_swipe_comet,Cross,Cross,cross_swipe,部分參數
 ,cross.storing_energy,Cross,Cross,,待移植
 ,cross.lightning_plasma,Cross,Cross,,待移植
 ,cross.all_fade_in,Cross,Cross,cross_fade,部分參數
@@ -248,6 +248,6 @@ PAT_RGB_ORGANIC_LAYERED,RGB Organic Layered,Rgb,RgbEnergy,,待移植
 ,cross.seq_fade_out,Cross,Cross,cross_fade,部分參數
 ,cross.seq_swipe_out,Cross,Cross,cross_fade,部分參數
 ,cross.fixed_count_flash,Cross,Cross,,待移植
-,cross.organic_energy_veins,Cross,Cross,,待移植
-,cross.organic_core_pulse,Cross,Cross,,待移植
-,cross.organic_layered,Cross,Cross,,待移植
+,cross.organic_energy_veins,Cross,Cross,cross_veins,部分參數
+,cross.organic_core_pulse,Cross,Cross,cross_pulse,部分參數
+,cross.organic_layered,Cross,Cross,cross_veins,部分參數

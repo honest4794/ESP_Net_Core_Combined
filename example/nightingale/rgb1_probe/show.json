@@ -1,0 +1,1344 @@
+{
+  "schemaVersion": 2,
+  "scope": "rgb_probe",
+  "modeType": "led",
+  "project": "one_wire_connection",
+  "storyKey": "rgb1_probe",
+  "modeId": 1,
+  "participants": [
+    2,
+    3
+  ],
+  "playlist": [
+    {
+      "key": "develop"
+    },
+    {
+      "key": "awakening_3"
+    },
+    {
+      "key": "activation"
+    },
+    {
+      "key": "core_pulse"
+    },
+    {
+      "key": "storyMode_2"
+    },
+    {
+      "key": "storyMode_0_v1"
+    }
+  ],
+  "restDurationMs": 0,
+  "stories": {
+    "develop": {
+      "schemaVersion": 2,
+      "project": "one_wire_connection",
+      "storyKey": "develop",
+      "modeType": "led",
+      "participants": [
+        2,
+        3
+      ],
+      "durationMs": 32000,
+      "tracks": [
+        {
+          "slaveId": 2,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 1000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 1000,
+              "durationMs": 31000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Smooth Sine Breath",
+                "params": {
+                  "brightnessMin": 8,
+                  "brightnessMax": 140,
+                  "cycleDurationMs": 5000,
+                  "color": "#ffffff"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slaveId": 3,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 500,
+              "durationMs": 31500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Smooth Sine Breath",
+                "params": {
+                  "brightnessMin": 8,
+                  "brightnessMax": 140,
+                  "cycleDurationMs": 5000,
+                  "color": "#ffffff"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "awakening_3": {
+      "schemaVersion": 2,
+      "project": "one_wire_connection",
+      "storyKey": "awakening_3",
+      "modeType": "led",
+      "participants": [
+        2,
+        3
+      ],
+      "durationMs": 80000,
+      "tracks": [
+        {
+          "slaveId": 2,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#00ff00"
+                }
+              }
+            },
+            {
+              "atMs": 20000,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#003cff"
+                }
+              }
+            },
+            {
+              "atMs": 40000,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#9000ff"
+                }
+              }
+            },
+            {
+              "atMs": 60000,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#ff5600"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slaveId": 3,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#00ff00"
+                }
+              }
+            },
+            {
+              "atMs": 20000,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#003cff"
+                }
+              }
+            },
+            {
+              "atMs": 40000,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#9000ff"
+                }
+              }
+            },
+            {
+              "atMs": 60000,
+              "durationMs": 20000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.breath_swipe_v3",
+                "params": {
+                  "brightnessMin": 0,
+                  "brightnessMax": 210,
+                  "cycleDurationMs": 10000,
+                  "totalDurationMs": 0,
+                  "direction": 0,
+                  "enableSwipe": false,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "color": "#ff5600"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "activation": {
+      "schemaVersion": 2,
+      "project": "one_wire_connection",
+      "storyKey": "activation",
+      "modeType": "led",
+      "participants": [
+        2,
+        3
+      ],
+      "durationMs": 60000,
+      "tracks": [
+        {
+          "slaveId": 2,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 750,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 750,
+              "durationMs": 59250,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.activation_comet",
+                "params": {
+                  "direction": 0,
+                  "fadeInDurationMs": 0,
+                  "effectDurationMs": 58000,
+                  "initialCycleDurationMs": 7000,
+                  "finalCycleDurationMs": 5000,
+                  "backgroundBrightness": 5,
+                  "positiveSineWave": true,
+                  "initialCometCount": 1,
+                  "finalCometCount": 3,
+                  "cometCoreLength": 3,
+                  "cometTailLength": 15,
+                  "backgroundColor": "#ff3200",
+                  "cometColor": "#ff5d07",
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slaveId": 3,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 2500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 2500,
+              "durationMs": 57500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.activation_comet",
+                "params": {
+                  "direction": 0,
+                  "fadeInDurationMs": 0,
+                  "effectDurationMs": 58000,
+                  "initialCycleDurationMs": 7000,
+                  "finalCycleDurationMs": 5000,
+                  "backgroundBrightness": 5,
+                  "positiveSineWave": true,
+                  "initialCometCount": 1,
+                  "finalCometCount": 3,
+                  "cometCoreLength": 3,
+                  "cometTailLength": 15,
+                  "backgroundColor": "#ff3200",
+                  "cometColor": "#ff5d07",
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    100,
+                    100,
+                    100
+                  ],
+                  "virtualLengths": [
+                    100,
+                    70,
+                    33,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "core_pulse": {
+      "schemaVersion": 2,
+      "project": "one_wire_connection",
+      "storyKey": "core_pulse",
+      "modeType": "led",
+      "participants": [
+        2,
+        3
+      ],
+      "durationMs": 60000,
+      "tracks": [
+        {
+          "slaveId": 2,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 60000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.organic_core_pulse",
+                "params": {
+                  "speed": 128,
+                  "cycleDurationMs": 390,
+                  "forwardPulsePeriodMs": 125,
+                  "stepBackPixels": 3,
+                  "brightnessMax": 245,
+                  "palette": "nightingale_core_pulse_palette",
+                  "unitSize": 32,
+                  "cometHeadLength": 4,
+                  "cometTrailLength": 2,
+                  "baseBrightness": 145,
+                  "surfaceBrightness": 255,
+                  "whiteHeatAmount": 205,
+                  "whitePulseDepth": 48,
+                  "paletteBaseColor": "#d40504",
+                  "palettePulseColor": "#ff3008",
+                  "paletteHeatColor": "#ff6847",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32,
+                    2
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    105,
+                    108,
+                    103
+                  ],
+                  "virtualLengths": [
+                    44,
+                    33,
+                    120,
+                    82,
+                    70
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slaveId": 3,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 60000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.organic_core_pulse",
+                "params": {
+                  "speed": 128,
+                  "cycleDurationMs": 390,
+                  "forwardPulsePeriodMs": 125,
+                  "stepBackPixels": 3,
+                  "brightnessMax": 245,
+                  "palette": "nightingale_core_pulse_palette",
+                  "unitSize": 32,
+                  "cometHeadLength": 4,
+                  "cometTrailLength": 2,
+                  "baseBrightness": 145,
+                  "surfaceBrightness": 255,
+                  "whiteHeatAmount": 205,
+                  "whitePulseDepth": 48,
+                  "paletteBaseColor": "#d40504",
+                  "palettePulseColor": "#ff3008",
+                  "paletteHeatColor": "#ff6847",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    100,
+                    105,
+                    108
+                  ],
+                  "virtualLengths": [
+                    44,
+                    33,
+                    120,
+                    82
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "storyMode_2": {
+      "schemaVersion": 2,
+      "project": "one_wire_connection",
+      "storyKey": "storyMode_2",
+      "modeType": "led",
+      "participants": [
+        2,
+        3
+      ],
+      "durationMs": 87000,
+      "tracks": [
+        {
+          "slaveId": 2,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 18000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 18000,
+              "durationMs": 11000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 255,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 0,
+                  "cycleDurationMs": 29000,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32,
+                    2
+                  ],
+                  "virtualStarts": [
+                    0,
+                    36,
+                    36,
+                    36,
+                    36
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82,
+                    70
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "seekMs": 18000
+                }
+              }
+            },
+            {
+              "atMs": 29000,
+              "durationMs": 29000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 112,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 0,
+                  "cycleDurationMs": 29000,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32,
+                    2
+                  ],
+                  "virtualStarts": [
+                    0,
+                    120,
+                    120,
+                    144,
+                    120
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82,
+                    70
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "atMs": 58000,
+              "durationMs": 14500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 112,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 1,
+                  "cycleDurationMs": 14500,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32,
+                    2
+                  ],
+                  "virtualStarts": [
+                    51,
+                    0,
+                    111,
+                    150,
+                    0
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82,
+                    70
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "atMs": 72500,
+              "durationMs": 14500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 112,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 0,
+                  "cycleDurationMs": 14500,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32,
+                    2
+                  ],
+                  "virtualStarts": [
+                    51,
+                    0,
+                    111,
+                    150,
+                    0
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82,
+                    70
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slaveId": 3,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 16500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 16500,
+              "durationMs": 12500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 255,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 0,
+                  "cycleDurationMs": 29000,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    36,
+                    36,
+                    36
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "seekMs": 16500
+                }
+              }
+            },
+            {
+              "atMs": 29000,
+              "durationMs": 29000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 112,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 0,
+                  "cycleDurationMs": 29000,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    120,
+                    120,
+                    144
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "atMs": 58000,
+              "durationMs": 14500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 112,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 1,
+                  "cycleDurationMs": 14500,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    51,
+                    0,
+                    111,
+                    150
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "atMs": 72500,
+              "durationMs": 14500,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.seq_on_v3",
+                "params": {
+                  "meteorIntensity": 138,
+                  "meteorSpeed": 112,
+                  "meteorSize": 8,
+                  "syncWithShowClock": true,
+                  "direction": 0,
+                  "cycleDurationMs": 14500,
+                  "palette": "nightingale_ice_blue_trace",
+                  "slaveMasks": [
+                    4,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    51,
+                    0,
+                    111,
+                    150
+                  ],
+                  "virtualLengths": [
+                    100,
+                    100,
+                    120,
+                    82
+                  ],
+                  "fillStartBlocks": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "storyMode_0_v1": {
+      "schemaVersion": 2,
+      "project": "one_wire_connection",
+      "storyKey": "storyMode_0_v1",
+      "modeType": "led",
+      "participants": [
+        2,
+        3
+      ],
+      "durationMs": 36000,
+      "tracks": [
+        {
+          "slaveId": 2,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 2000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 2000,
+              "durationMs": 2660,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.white_swipe_comet",
+                "params": {
+                  "color": "#ffffff",
+                  "palette": "whitePalette",
+                  "speed": 65535,
+                  "direction": 0,
+                  "cometLength": 2,
+                  "fadeAmount": 200,
+                  "trialCount": 3,
+                  "duration1Ms": 1130,
+                  "duration2Ms": 850,
+                  "duration3Ms": 620,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    44,
+                    44,
+                    44,
+                    102
+                  ],
+                  "virtualLengths": [
+                    44,
+                    70,
+                    33,
+                    120,
+                    82
+                  ]
+                }
+              }
+            },
+            {
+              "atMs": 4660,
+              "durationMs": 31340,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            }
+          ]
+        },
+        {
+          "slaveId": 3,
+          "output": {
+            "kind": "rgb",
+            "slot": "RGB1"
+          },
+          "clips": [
+            {
+              "atMs": 0,
+              "durationMs": 2000,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            },
+            {
+              "atMs": 2000,
+              "durationMs": 2660,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "cross.white_swipe_comet",
+                "params": {
+                  "color": "#ffffff",
+                  "palette": "whitePalette",
+                  "speed": 65535,
+                  "direction": 0,
+                  "cometLength": 2,
+                  "fadeAmount": 200,
+                  "trialCount": 3,
+                  "duration1Ms": 1130,
+                  "duration2Ms": 850,
+                  "duration3Ms": 620,
+                  "slaveMasks": [
+                    4,
+                    2,
+                    8,
+                    16,
+                    32
+                  ],
+                  "virtualStarts": [
+                    0,
+                    44,
+                    44,
+                    44,
+                    102
+                  ],
+                  "virtualLengths": [
+                    44,
+                    70,
+                    33,
+                    120,
+                    82
+                  ]
+                }
+              }
+            },
+            {
+              "atMs": 4660,
+              "durationMs": 31340,
+              "clock": "show",
+              "onEnd": "off",
+              "effect": {
+                "key": "RGB Off"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

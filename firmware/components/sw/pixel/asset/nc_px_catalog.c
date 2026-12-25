@@ -106,6 +106,11 @@ static const char *seg_type_name(uint8_t t)
     case NC_PX_SEG_STARTER:         return "starter";
     case NC_PX_SEG_TRI_NOW:         return "tri_now";
     case NC_PX_SEG_CROSS_BREATH:    return "cross_breath";
+    case NC_PX_SEG_CROSS_COMET:     return "cross_comet";
+    case NC_PX_SEG_CROSS_PULSE:     return "cross_pulse";
+    case NC_PX_SEG_CROSS_METEOR:    return "cross_meteor";
+    case NC_PX_SEG_CROSS_SWIPE:     return "cross_swipe";
+    case NC_PX_SEG_CROSS_VEINS:     return "cross_veins";
     case NC_PX_SEG_CROSS_FADE:      return "cross_fade";
     case NC_PX_SEG_WAVE:            return "wave";
     default:                        return "?";
@@ -180,6 +185,75 @@ static char *cat_build(nc_px_cat_lookup_t get)
                 const nc_px_seg_t *g = nc_px_asset_seg(a, s);
                 if (g == NULL) {
                     break;
+                }
+                if (g->type == NC_PX_SEG_CROSS_COMET) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_comet\",\"end_Time\":%u,"
+                                "\"path_start\":%u,\"path_length\":%u,\"path_total\":%u,"
+                                "\"direction\":%u,\"fade_ms\":%u,\"l_lim\":%u,\"l_max\":%u,"
+                                "\"ramp_ms\":%u,\"cycle_ms\":%u,\"final_ms\":%u,"
+                                "\"initial_count\":%u,\"final_count\":%u,"
+                                "\"core\":%u,\"tail\":%u,\"half_sine\":%u}",
+                            s ? "," : "", g->end_f,
+                            g->path_start, g->path_length, g->path_total,
+                            g->direction, g->fade_ms, g->l_lim, g->l_max,
+                            g->ramp_ms, g->cycle_ms, g->final_ms,
+                            g->initial_count, g->final_count,
+                            g->core, g->tail, g->half_sine);
+                    continue;
+                }
+                if (g->type == NC_PX_SEG_CROSS_PULSE) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_pulse\",\"end_Time\":%u,"
+                                "\"path_start\":%u,\"path_length\":%u,\"path_total\":%u,"
+                                "\"direction\":%u,\"l_lim\":%u,\"l_max\":%u,\"cycle_ms\":%u,"
+                                "\"core\":%u,\"tail\":%u,"
+                                "\"beat_ms\":%u,\"unit\":%u,\"back\":%u,\"depth\":%u}",
+                            s ? "," : "", g->end_f,
+                            g->path_start, g->path_length, g->path_total,
+                            g->direction, g->l_lim, g->l_max, g->cycle_ms,
+                            g->core, g->tail,
+                            g->beat_ms, g->unit, g->back, g->depth);
+                    continue;
+                }
+                if (g->type == NC_PX_SEG_CROSS_METEOR) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_meteor\",\"end_Time\":%u,"
+                                "\"path_start\":%u,\"path_length\":%u,\"path_total\":%u,"
+                                "\"direction\":%u,\"l_lim\":%u,\"l_max\":%u,"
+                                "\"core\":%u,"
+                                "\"seek_ms\":%u,\"meteor_speed\":%u,\"intensity\":%u,\"channel\":%u}",
+                            s ? "," : "", g->end_f,
+                            g->path_start, g->path_length, g->path_total,
+                            g->direction, g->l_lim, g->l_max,
+                            g->core,
+                            g->seek_ms, g->meteor_speed, g->intensity, g->channel);
+                    continue;
+                }
+                if (g->type == NC_PX_SEG_CROSS_SWIPE) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_swipe\",\"end_Time\":%u,"
+                                "\"path_start\":%u,\"path_length\":%u,\"path_total\":%u,"
+                                "\"direction\":%u,\"l_lim\":%u,\"l_max\":%u,"
+                                "\"core\":%u,"
+                                "\"trial1\":%u,\"trial2\":%u,\"trial3\":%u,\"decay\":%u}",
+                            s ? "," : "", g->end_f,
+                            g->path_start, g->path_length, g->path_total,
+                            g->direction, g->l_lim, g->l_max,
+                            g->core,
+                            g->trial1, g->trial2, g->trial3, g->decay);
+                    continue;
+                }
+                if (g->type == NC_PX_SEG_CROSS_VEINS) {
+                    sb_addf(&b, "%s\n         {\"type\":\"cross_veins\",\"end_Time\":%u,"
+                                "\"path_start\":%u,\"path_length\":%u,\"path_total\":%u,"
+                                "\"direction\":%u,\"l_lim\":%u,\"l_max\":%u,"
+                                "\"cycle_ms\":%u,"
+                                "\"core\":%u,\"tail\":%u,\"unit\":%u,"
+                                "\"initial_count\":%u,\"beat_ms\":%u,\"swipe\":%u,\"depth\":%u}",
+                            s ? "," : "", g->end_f,
+                            g->path_start, g->path_length, g->path_total,
+                            g->direction, g->l_lim, g->l_max,
+                            g->cycle_ms,
+                            g->core, g->tail, g->unit,
+                            g->initial_count, g->beat_ms, g->swipe, g->depth);
+                    continue;
                 }
                 if (g->type == NC_PX_SEG_CROSS_FADE) {
                     sb_addf(&b, "%s\n         {\"type\":\"cross_fade\",\"end_Time\":%u,"

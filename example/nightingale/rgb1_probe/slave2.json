@@ -1,0 +1,44 @@
+{
+  "slave_id": 2,
+  "project": "one_wire_connection",
+  "rgb_model": "ws2812b",
+  "brightness": 60,
+  "power_limit_ma": 3000,
+  "rgb": [
+    {
+      "slot": "RGB1",
+      "role": "strip",
+      "data_pin": 1,
+      "count": 70,
+      "color_order": "GBR"
+    },
+    {
+      "slot": "RGB2",
+      "role": "strip",
+      "data_pin": 2,
+      "count": 22,
+      "color_order": "GBR"
+    },
+    {
+      "slot": "RGB3",
+      "role": "strip",
+      "data_pin": 3,
+      "count": 10,
+      "color_order": "GBR"
+    },
+    {
+      "slot": "RGB4",
+      "role": "strip",
+      "data_pin": 4,
+      "count": 4,
+      "color_order": "GBR"
+    },
+    {
+      "slot": "RGB7",
+      "role": "strip",
+      "data_pin": 7,
+      "count": 4,
+      "color_order": "GBR"
+    }
+  ]
+}
