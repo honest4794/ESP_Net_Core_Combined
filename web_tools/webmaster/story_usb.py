@@ -16,7 +16,7 @@ from link import SerialLink
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'tools'))
 from show_upload import check_tree, file_list
 from story_cross import require
-from story_nce import contents, FRAMES, export as export_nce
+from story_nce import contents, FRAMES, picker, export as export_nce
 
 
 def export_story(body, folder):
@@ -65,7 +65,7 @@ def nce_bundle(root, targets):
     try:
         with zipfile.ZipFile(root) as archive:
             names = archive.namelist()
-            for kind in FRAMES:
+            for kind in (*FRAMES, 'standalone_demo'):
                 expected = contents(kind)
                 if sorted(names) != sorted(expected):
                     continue

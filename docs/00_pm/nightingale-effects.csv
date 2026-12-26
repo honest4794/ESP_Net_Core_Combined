@@ -1,76 +1,76 @@
 ﻿來源識別碼,效果鍵,類別,群組,原生段,狀態
-PAT_WLED_BOUNCING_BALLS,WLED Bouncing Balls,Wled1D,Wled1D,,待移植
-PAT_WLED_CHASE,WLED Chase,Wled1D,Wled1D,,待移植
-PAT_WLED_CHASE_FLASH_RND,WLED Chase Flash Rnd,Wled1D,Wled1D,,待移植
-PAT_WLED_CHASE_RAINBOW,WLED Chase Rainbow,Wled1D,Wled1D,,待移植
-PAT_WLED_CHUNCHUN,WLED Chunchun,Wled1D,Wled1D,,待移植
-PAT_WLED_COLORTWINKLES,WLED Colortwinkles,Wled1D,Wled1D,,待移植
-PAT_WLED_DISSOLVE,WLED Dissolve,Wled1D,Wled1D,,待移植
-PAT_WLED_FIREWORKS,WLED Fireworks,Wled1D,Wled1D,,待移植
-PAT_WLED_FIREWORKS_STARBURST,WLED Fireworks Starburst,Wled1D,Wled1D,,待移植
-PAT_WLED_FLOW,WLED Flow,Wled1D,Wled1D,,待移植
-PAT_WLED_FREQPIXELS,WLED Freqpixels,Wled1D,Wled1D,,待移植
-PAT_WLED_GRAVCENTRIC,WLED Gravcentric,Wled1D,Wled1D,,待移植
-PAT_WLED_METEOR,WLED Meteor,Wled1D,Wled1D,,待移植
-PAT_WLED_MIDNOISE,WLED Midnoise,Wled1D,Wled1D,,待移植
-PAT_WLED_NOISE1,WLED Noise 1,Wled1D,Wled1D,,待移植
-PAT_WLED_NOISE2,WLED Noise 2,Wled1D,Wled1D,,待移植
-PAT_WLED_PRIDE_2015,WLED Pride 2015,Wled1D,Wled1D,,待移植
-PAT_WLED_LIGHTHOUSE,WLED LightHouse,Wled1D,Wled1D,,待移植
-PAT_WLED_OSCILLATE,WLED Oscillate,Wled1D,Wled1D,,待移植
-PAT_WLED_FIREWORKS_1D,WLED Fireworks 1D,Wled1D,Wled1D,,待移植
-PAT_WLED_BLENDS,WLED Blends,Wled1D,Wled1D,,待移植
-PAT_WLED_BLURZ,WLED Blurz,Wled1D,Wled1D,,待移植
-PAT_WLED_BPM,WLED BPM,Wled1D,Wled1D,,待移植
-PAT_WLED_CANDLE_MULTI,WLED Candle Multi,Wled1D,Wled1D,,待移植
-PAT_WLED_FLOW_STRIPE,WLED Flow Stripe,Wled1D,Wled1D,,待移植
-PAT_WLED_CHASE_ENHANCED,WLED Chase Enhanced,Wled1D,Wled1D,,待移植
-PAT_WLED_COMET,WLED Comet,Wled1D,Wled1D,,待移植
-PAT_WLED_PHASED,WLED Phased,Wled1D,Wled1D,,待移植
-PAT_WLED_PHASED_NOISE,WLED Phased Noise,Wled1D,Wled1D,,待移植
-PAT_WLED_RAIN,WLED Rain,Wled1D,Wled1D,,待移植
-PAT_WLED_DANCING_SHADOWS,WLED Dancing Shadows,Wled1D,Wled1D,,待移植
-PAT_WLED_DJ_LIGHT,WLED DJ Light,Wled1D,Wled1D,,待移植
-PAT_WLED_GLITTER,WLED Glitter,Wled1D,Wled1D,,待移植
-PAT_WLED_MATRIPIX,WLED Matripix,Wled1D,Wled1D,,待移植
-PAT_WLED_NOISE3,WLED Noise 3,Wled1D,Wled1D,,待移植
-PAT_WLED_NOISEMETER,WLED Noisemeter,Wled1D,Wled1D,,待移植
-PAT_WLED_TETRIX,WLED Tetrix,Wled1D,Wled1D,,待移植
-PAT_WLED_FREQMATRIX,WLED Freqmatrix,Wled1D,Wled1D,,待移植
-PAT_WLED_FREQWAVE,WLED Freqwave,Wled1D,Wled1D,,待移植
-PAT_WLED_COLORWAVES,WLED Colorwaves,Wled1D,Wled1D,,待移植
-PAT_WLED_SINELON,WLED Sinelon,Wled1D,Wled1D,,待移植
-PAT_WLED_SINELON_DUAL,WLED Sinelon Dual,Wled1D,Wled1D,,待移植
-PAT_WLED_RUNNING,WLED Running,Wled1D,Wled1D,,待移植
-PAT_WLED_METABALLS,WLED Metaballs,Wled1D,Wled1D,,待移植
-PAT_WLED_ANDROID,WLED Android,Wled1D,Wled1D,,待移植
-PAT_WLED_SCANNER_DUAL,WLED Scanner Dual,Wled1D,Wled1D,,待移植
-PAT_WLED_LIGHTNING,WLED Lightning,Wled1D,Wled1D,,待移植
-PAT_WLED_STROBE_MEGA,WLED Strobe Mega,Wled1D,Wled1D,,待移植
-PAT_WLED_PLASMA,WLED Plasma,Wled1D,Wled1D,,待移植
-PAT_WLED_RAILWAY,WLED Railway,Wled1D,Wled1D,,待移植
-PAT_WLED_FIRE_2012,WLED Fire 2012,Wled1D,Wled1D,,待移植
-PAT_WLED_AURORA,WLED Aurora,Wled1D,Wled1D,,待移植
-PAT_WLED_PACIFICA,WLED Pacifica,Wled1D,Wled1D,,待移植
-PAT_WLED_LAKE,WLED Lake,Wled1D,Wled1D,,待移植
-PAT_WLED_GRADIENT,WLED Gradient,Wled1D,Wled1D,,待移植
-PAT_WLED_RUNNING_DUAL,WLED Running Dual,Wled1D,Wled1D,,待移植
-PAT_WLED_STREAM,WLED Stream,Wled1D,Wled1D,,待移植
-PAT_WLED_TWINKLEFOX,WLED Twinklefox,Wled1D,Wled1D,,待移植
-PAT_WLED_DYNAMIC_SMOOTH,WLED Dynamic Smooth,Wled1D,Wled1D,,待移植
-PAT_WLED_SUNRISE,WLED Sunrise,Wled1D,Wled1D,,待移植
-PAT_WLED_WIPE,WLED Wipe,Wled1D,Wled1D,,待移植
-PAT_WLED_DNA_SPIRAL,WLED DNA Spiral,Wled2D,Wled2D,,待移植
-PAT_WLED_DNA,WLED DNA,Wled2D,Wled2D,,待移植
-PAT_WLED_HIPHOTIC,WLED Hiphotic,Wled2D,Wled2D,,待移植
-PAT_WLED_LISSAJOUS,WLED Lissajous,Wled2D,Wled2D,,待移植
-PAT_WLED_MATRIX,WLED Matrix,Wled2D,Wled2D,,待移植
-PAT_WLED_OCTOPUS,WLED Octopus,Wled2D,Wled2D,,待移植
-PAT_WLED_WATERFALL,WLED Waterfall,Wled2D,Wled2D,,待移植
-PAT_WLED_ROTOZOOMER,WLED Rotozoomer,Wled2D,Wled2D,,待移植
-PAT_WLED_PS_VORTEX,WLED PS Vortex,Wled2D,Wled2D,,待移植
-PAT_WLED_TARTAN,WLED Tartan,Wled2D,Wled2D,,待移植
-PAT_WLED_PS_CHASE,WLED PS Chase,Wled2D,Wled2D,,待移植
+PAT_WLED_BOUNCING_BALLS,WLED Bouncing Balls,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_CHASE,WLED Chase,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_CHASE_FLASH_RND,WLED Chase Flash Rnd,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_CHASE_RAINBOW,WLED Chase Rainbow,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_CHUNCHUN,WLED Chunchun,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_COLORTWINKLES,WLED Colortwinkles,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_DISSOLVE,WLED Dissolve,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FIREWORKS,WLED Fireworks,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FIREWORKS_STARBURST,WLED Fireworks Starburst,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FLOW,WLED Flow,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FREQPIXELS,WLED Freqpixels,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_GRAVCENTRIC,WLED Gravcentric,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_METEOR,WLED Meteor,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_MIDNOISE,WLED Midnoise,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_NOISE1,WLED Noise 1,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_NOISE2,WLED Noise 2,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PRIDE_2015,WLED Pride 2015,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_LIGHTHOUSE,WLED LightHouse,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_OSCILLATE,WLED Oscillate,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FIREWORKS_1D,WLED Fireworks 1D,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_BLENDS,WLED Blends,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_BLURZ,WLED Blurz,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_BPM,WLED BPM,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_CANDLE_MULTI,WLED Candle Multi,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FLOW_STRIPE,WLED Flow Stripe,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_CHASE_ENHANCED,WLED Chase Enhanced,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_COMET,WLED Comet,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PHASED,WLED Phased,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PHASED_NOISE,WLED Phased Noise,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_RAIN,WLED Rain,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_DANCING_SHADOWS,WLED Dancing Shadows,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_DJ_LIGHT,WLED DJ Light,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_GLITTER,WLED Glitter,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_MATRIPIX,WLED Matripix,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_NOISE3,WLED Noise 3,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_NOISEMETER,WLED Noisemeter,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_TETRIX,WLED Tetrix,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FREQMATRIX,WLED Freqmatrix,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FREQWAVE,WLED Freqwave,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_COLORWAVES,WLED Colorwaves,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SINELON,WLED Sinelon,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SINELON_DUAL,WLED Sinelon Dual,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_RUNNING,WLED Running,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_METABALLS,WLED Metaballs,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_ANDROID,WLED Android,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SCANNER_DUAL,WLED Scanner Dual,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_LIGHTNING,WLED Lightning,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_STROBE_MEGA,WLED Strobe Mega,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PLASMA,WLED Plasma,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_RAILWAY,WLED Railway,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_FIRE_2012,WLED Fire 2012,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_AURORA,WLED Aurora,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PACIFICA,WLED Pacifica,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_LAKE,WLED Lake,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_GRADIENT,WLED Gradient,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_RUNNING_DUAL,WLED Running Dual,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_STREAM,WLED Stream,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_TWINKLEFOX,WLED Twinklefox,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_DYNAMIC_SMOOTH,WLED Dynamic Smooth,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SUNRISE,WLED Sunrise,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_WIPE,WLED Wipe,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_DNA_SPIRAL,WLED DNA Spiral,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_DNA,WLED DNA,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_HIPHOTIC,WLED Hiphotic,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_LISSAJOUS,WLED Lissajous,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_MATRIX,WLED Matrix,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_OCTOPUS,WLED Octopus,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_WATERFALL,WLED Waterfall,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_ROTOZOOMER,WLED Rotozoomer,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_PS_VORTEX,WLED PS Vortex,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_TARTAN,WLED Tartan,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_PS_CHASE,WLED PS Chase,Wled2D,Wled2D,catalog_effects.nce,部分參數
 PAT_MATRIX_OFF,Matrix Off,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
 PAT_MATRIX_DYNAMIC_FLOW,Matrix Dynamic Flow,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
 PAT_MATRIX_PATTERN,Matrix Pattern,NativeMatrix,NativeMatrix,matrix_effects.nce,部分參數
@@ -100,142 +100,142 @@ PAT_AUDIO_VU_CENTER_INWARD,Audio VU Center Inward,Audio1D,AudioReactive,vu_effec
 PAT_AUDIO_VU_PULSE,Audio VU Pulse,Audio1D,AudioReactive,vu_effects.nce pattern=19,部分參數
 PAT_RGB_GRAD_DYN_PALETTE,RGB Gradient Dyn Palette,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_GRAD_DYN_RAINBOW,RGB Gradient Dyn Rainbow,Rgb,RgbFlow,colour_effects.nce,部分參數
-PAT_RGB_CONFETTI,RGB Confetti,Rgb,RgbSignal,,待移植
-PAT_RGB_JUGGLE,RGB Juggle,Rgb,RgbFlow,,待移植
-PAT_RGB_SINELON,RGB Sinelon,Rgb,RgbFlow,,待移植
-PAT_RGB_SINELON_RAINBOW,RGB Sinelon Rainbow,Rgb,RgbFlow,,待移植
-PAT_RGB_THEATER_CHASE_RAINBOW,RGB Theater Chase Rainbow,Rgb,RgbFlow,,待移植
-PAT_RGB_TWO_COLOR_GRAD,RGB Two-Color Gradient,Rgb,RgbFlow,,待移植
-PAT_RGB_RANDOM_COLOR_FILL,RGB Random Color Fill,Rgb,RgbFlow,,待移植
+PAT_RGB_CONFETTI,RGB Confetti,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_JUGGLE,RGB Juggle,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_SINELON,RGB Sinelon,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_SINELON_RAINBOW,RGB Sinelon Rainbow,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_THEATER_CHASE_RAINBOW,RGB Theater Chase Rainbow,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_TWO_COLOR_GRAD,RGB Two-Color Gradient,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_COLOR_FILL,RGB Random Color Fill,Rgb,RgbFlow,catalog_effects.nce,部分參數
 PAT_RGB_DYNAMIC_PALETTE,RGB Dynamic Palette,Rgb,RgbFlow,colour_effects.nce,部分參數
 PAT_RGB_ON,RGB On (current color),Rgb,RgbOther,keep,部分參數
 PAT_RGB_OFF,RGB Off,Rgb,RgbOther,keep,部分參數
-PAT_RGB_RANDOM_FLASH_SINGLE,RGB Random Flash Single,Rgb,RgbFlash,,待移植
-PAT_RGB_RANDOM_FLASH_MULTIPLE,RGB Random Flash Multiple,Rgb,RgbFlash,,待移植
-PAT_RGB_RANDOM_LIGHT_UP,RGB Random Light Up,Rgb,RgbFlow,,待移植
+PAT_RGB_RANDOM_FLASH_SINGLE,RGB Random Flash Single,Rgb,RgbFlash,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_FLASH_MULTIPLE,RGB Random Flash Multiple,Rgb,RgbFlash,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_LIGHT_UP,RGB Random Light Up,Rgb,RgbFlow,catalog_effects.nce,部分參數
 PAT_RGB_DYNAMIC_RAINBOW,RGB Dynamic Rainbow,Rgb,RgbFlow,colour_effects.nce,部分參數
-PAT_RGB_BREATH,RGB Breath,Rgb,RgbBreath,,待移植
-PAT_RGB_RANDOM_BREATH,RGB Random Breath,Rgb,RgbBreath,,待移植
-PAT_RGB_GUNFIRE,RGB Gunfire,Rgb,RgbWeapon,,待移植
-PAT_RGB_TURBINE,RGB Turbine,Rgb,RgbTurbine,,待移植
-PAT_RGB_COMET,RGB Comet,Rgb,RgbFlow,,待移植
-PAT_RGB_GRAD_RAINBOW_THUNDER,RGB Gradient Rainbow Thunder,Rgb,RgbFlow,,待移植
-PAT_RGB_FLAME,RGB Flame,Rgb,RgbFlow,,待移植
-PAT_RGB_DISCRETE_BREATH_WAVE,RGB Discrete Breath Wave,Rgb,RgbBreath,,待移植
-PAT_RGB_SHOPPING_MALL,RGB Shopping Mall,Rgb,RgbVent,,待移植
-PAT_RGB_BREATH_SWIPE_ON,RGB Breath Swipe On,Rgb,RgbBreath,,待移植
+PAT_RGB_BREATH,RGB Breath,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_BREATH,RGB Random Breath,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_GUNFIRE,RGB Gunfire,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_TURBINE,RGB Turbine,Rgb,RgbTurbine,catalog_effects.nce,部分參數
+PAT_RGB_COMET,RGB Comet,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_GRAD_RAINBOW_THUNDER,RGB Gradient Rainbow Thunder,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_FLAME,RGB Flame,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_DISCRETE_BREATH_WAVE,RGB Discrete Breath Wave,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_SHOPPING_MALL,RGB Shopping Mall,Rgb,RgbVent,catalog_effects.nce,部分參數
+PAT_RGB_BREATH_SWIPE_ON,RGB Breath Swipe On,Rgb,RgbBreath,catalog_effects.nce,部分參數
 PAT_RGB_GRAD_DYN_PALETTE_V2,RGB Gradient Dyn Palette V2,Rgb,RgbFlow,colour_effects.nce,部分參數
-PAT_RGB_GRAD_RAINBOW_SWIPE,RGB Gradient Rainbow Swipe,Rgb,RgbFlow,,待移植
-PAT_RGB_GUN_FIRE_PATTERN,RGB Gun Fire Pattern,Rgb,RgbWeapon,,待移植
-PAT_RGB_TWO_SIDE_COMET,RGB Two Side Comet,Rgb,RgbFlow,,待移植
-PAT_RGB_RANDOM_FILL_ALL_V2,RGB Random Fill All V2,Rgb,RgbVent,,待移植
-PAT_RGB_GN_WIRE_TRANSAM,RGB GN Wire TransAM,Rgb,RgbGn,,待移植
-PAT_RGB_GN_CAPACITOR_TRANSAM,RGB GN Capacitor TransAM,Rgb,RgbGn,,待移植
-PAT_RGB_GN_SHIELD_NORMAL,RGB GN Shield Normal,Rgb,RgbGn,,待移植
-PAT_RGB_GN_DRIVE_RUNNING,RGB GN Drive Running,Rgb,RgbGn,,待移植
-PAT_RGB_GN_DRIVE_TRANSAM,RGB GN Drive TransAM,Rgb,RgbGn,,待移植
-PAT_RGB_GN_SWORD_NORMAL,RGB GN Sword Normal,Rgb,RgbGn,,待移植
-PAT_RGB_GN_SWORD_PULSE_COLOR,RGB GN Sword Pulse Color,Rgb,RgbGn,,待移植
-PAT_RGB_GN_SWORD_TRANSAM,RGB GN Sword TransAM,Rgb,RgbGn,,待移植
-PAT_RGB_GUNDAM_EYE_WAKE,RGB Gundam Eye Wake,Rgb,RgbGn,,待移植
-PAT_RGB_COMET_IRONMAN,RGB Comet IronMan,Rgb,RgbFlow,,待移植
-PAT_RGB_RIPPLE_CENTER_OUT,RGB Ripple Center Out,Rgb,RgbFlow,,待移植
-PAT_RGB_PALETTE_LIGHTDIM,RGB Palette Lightdim,Rgb,RgbFlow,,待移植
-PAT_RGB_RGB_BREATH,RGB Breath White,Rgb,RgbBreath,,待移植
-PAT_RGB_WHITE_COMET,RGB White Swipe Comet,Rgb,RgbBreath,,待移植
-PAT_RGB_BREATH_SWIPE,RGB Breath Swipe,Rgb,RgbBreath,,待移植
-PAT_RGB_BREATH_SWIPE_PALETTE,RGB Breath Swipe Palette,Rgb,RgbBreath,,待移植
-PAT_RGB_BREATH_SWIPE_PALETTE_V2,RGB Breath Swipe Palette V2,Rgb,RgbBreath,,待移植
-PAT_RGB_RANDOM_FLASH_FADEOUT,RGB Random Flash Fadeout,Rgb,RgbFlash,,待移植
-PAT_RGB_TURBINE_V3,RGB Turbine V3,Rgb,RgbTurbine,,待移植
-PAT_RGB_FOOTPLATE_V2,RGB Footplate V2,Rgb,RgbFootplate,,待移植
-PAT_RGB_MACHINE_GUN,RGB Machine Gun,Rgb,RgbWeapon,,待移植
-PAT_RGB_MACHINE_GUN_RED_ASTRAY,RGB Machine Gun Red Astray,Rgb,RgbWeapon,,待移植
-PAT_RGB_RGB_BREATH_PALETTE,RGB Breath Palette,Rgb,RgbBreath,,待移植
-PAT_RGB_PALETTE_WAVE,RGB Palette Wave,Rgb,RgbFlow,,待移植
-PAT_RGB_PALETTE_WAVE_V2,RGB Palette Wave V2,Rgb,RgbFlow,,待移植
-PAT_RGB_PALETTE_WAVE_STORING,RGB Palette Wave Storing,Rgb,RgbEnergy,,待移植
-PAT_RGB_PALETTE_WAVE_80_SPECIAL,RGB Palette Wave 80 Special,Rgb,RgbEnergy,,待移植
-PAT_RGB_SINGLE_RIPPLE_V2,RGB Single Ripple V2,Rgb,RgbFlow,,待移植
-PAT_RGB_WHITE_SWIPE_BG_V3_SYNCED,RGB White Swipe Bg V3 Synced,Rgb,RgbFlow,,待移植
-PAT_RGB_DUAL_SWIPE_TIME_MOD,RGB Dual Swipe Time Mod,Rgb,RgbFlow,,待移植
-PAT_RGB_SIGNAL_LIGHT,RGB Signal Light,Rgb,RgbSignal,,待移植
-PAT_RGB_PALETTE_FLOW,RGB Palette Flow,Rgb,RgbFlow,,待移植
-PAT_RGB_GRADUAL_FILL_IN_OUT,RGB Gradual Fill In/Out,Rgb,RgbFade,,待移植
-PAT_RGB_GRADUAL_FILL_IN_OUT_PALETTE,RGB Gradual Fill In/Out Palette,Rgb,RgbFade,,待移植
-PAT_RGB_TWINKLES,RGB Twinkles,Rgb,RgbFlow,,待移植
-PAT_RGB_METEOR_SHOWER,RGB Meteor Shower,Rgb,RgbFlow,,待移植
-PAT_RGB_SIGNAL_PALETTE,RGB Signal Palette,Rgb,RgbSignal,,待移植
-PAT_RGB_MISSILE_LAUNCHER,RGB Missile Launcher,Rgb,RgbWeapon,,待移植
-PAT_RGB_COLOR_SPINNER,RGB Color Spinner,Rgb,RgbFlow,,待移植
-PAT_RGB_DESTINY_WING,RGB Destiny Wing,Rgb,RgbFlow,,待移植
-PAT_RGB_AMBULANCE_RED_SINGLE,RGB Ambulance Red Single,Rgb,RgbSignal,,待移植
-PAT_RGB_TUNNEL_FIRE,RGB Tunnel Fire,Rgb,RgbFlow,,待移植
-PAT_RGB_TUNNEL_FIRE_OFF,RGB Tunnel Fire Off,Rgb,RgbFlow,,待移植
-PAT_RGB_FADE_OUT,RGB Fade Out,Rgb,RgbFade,,待移植
-PAT_RGB_SHOPPING_MALL_V2,RGB Shopping Mall V2,Rgb,RgbVent,,待移植
-PAT_RGB_FOOTPLATE,RGB Footplate,Rgb,RgbFootplate,,待移植
-PAT_RGB_AXE,RGB Axe,Rgb,RgbWeapon,,待移植
-PAT_RGB_GUN_STORING_ENERGY,RGB Gun Storing Energy,Rgb,RgbEnergy,,待移植
-PAT_RGB_RAND_FLASH_GAP,RGB Random Flash w/ Gap,Rgb,RgbFlash,,待移植
-PAT_RGB_WHITE_SWIPE,RGB White Swipe,Rgb,RgbFlow,,待移植
-PAT_RGB_SINGLE_RIPPLE,RGB Single Ripple,Rgb,RgbFlow,,待移植
-PAT_RGB_RANDOM_FILL_MULTI,RGB Random Fill MultiStage,Rgb,RgbVent,,待移植
-PAT_RGB_WARM_WHITE_PALETTE,RGB Warm White Palette,Rgb,RgbOther,,待移植
-PAT_RGB_GRAD_VENT_PALETTE,RGB Gradient Vent Palette,Rgb,RgbVent,,待移植
-PAT_RGB_GN_WIRE_NORMAL,RGB GN Wire Normal,Rgb,RgbGn,,待移植
-PAT_RGB_GN_CAPACITOR_NORMAL,RGB GN Capacitor Normal,Rgb,RgbGn,,待移植
-PAT_RGB_GN_DRIVE_NORMAL,RGB GN Drive Normal,Rgb,RgbGn,,待移植
-PAT_RGB_GN_SWORD_PULSE,RGB GN Sword Pulse,Rgb,RgbGn,,待移植
-PAT_RGB_WHITE_SWIPE_BG_V3,RGB White Swipe Bg V3,Rgb,RgbFlow,,待移植
+PAT_RGB_GRAD_RAINBOW_SWIPE,RGB Gradient Rainbow Swipe,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_GUN_FIRE_PATTERN,RGB Gun Fire Pattern,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_TWO_SIDE_COMET,RGB Two Side Comet,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_FILL_ALL_V2,RGB Random Fill All V2,Rgb,RgbVent,catalog_effects.nce,部分參數
+PAT_RGB_GN_WIRE_TRANSAM,RGB GN Wire TransAM,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_CAPACITOR_TRANSAM,RGB GN Capacitor TransAM,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_SHIELD_NORMAL,RGB GN Shield Normal,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_DRIVE_RUNNING,RGB GN Drive Running,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_DRIVE_TRANSAM,RGB GN Drive TransAM,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_SWORD_NORMAL,RGB GN Sword Normal,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_SWORD_PULSE_COLOR,RGB GN Sword Pulse Color,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_SWORD_TRANSAM,RGB GN Sword TransAM,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GUNDAM_EYE_WAKE,RGB Gundam Eye Wake,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_COMET_IRONMAN,RGB Comet IronMan,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_RIPPLE_CENTER_OUT,RGB Ripple Center Out,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_PALETTE_LIGHTDIM,RGB Palette Lightdim,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_RGB_BREATH,RGB Breath White,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_WHITE_COMET,RGB White Swipe Comet,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_BREATH_SWIPE,RGB Breath Swipe,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_BREATH_SWIPE_PALETTE,RGB Breath Swipe Palette,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_BREATH_SWIPE_PALETTE_V2,RGB Breath Swipe Palette V2,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_FLASH_FADEOUT,RGB Random Flash Fadeout,Rgb,RgbFlash,catalog_effects.nce,部分參數
+PAT_RGB_TURBINE_V3,RGB Turbine V3,Rgb,RgbTurbine,catalog_effects.nce,部分參數
+PAT_RGB_FOOTPLATE_V2,RGB Footplate V2,Rgb,RgbFootplate,catalog_effects.nce,部分參數
+PAT_RGB_MACHINE_GUN,RGB Machine Gun,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_MACHINE_GUN_RED_ASTRAY,RGB Machine Gun Red Astray,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_RGB_BREATH_PALETTE,RGB Breath Palette,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_PALETTE_WAVE,RGB Palette Wave,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_PALETTE_WAVE_V2,RGB Palette Wave V2,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_PALETTE_WAVE_STORING,RGB Palette Wave Storing,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_PALETTE_WAVE_80_SPECIAL,RGB Palette Wave 80 Special,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_SINGLE_RIPPLE_V2,RGB Single Ripple V2,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_WHITE_SWIPE_BG_V3_SYNCED,RGB White Swipe Bg V3 Synced,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_DUAL_SWIPE_TIME_MOD,RGB Dual Swipe Time Mod,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_SIGNAL_LIGHT,RGB Signal Light,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_PALETTE_FLOW,RGB Palette Flow,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_GRADUAL_FILL_IN_OUT,RGB Gradual Fill In/Out,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_RGB_GRADUAL_FILL_IN_OUT_PALETTE,RGB Gradual Fill In/Out Palette,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_RGB_TWINKLES,RGB Twinkles,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_METEOR_SHOWER,RGB Meteor Shower,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_SIGNAL_PALETTE,RGB Signal Palette,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_MISSILE_LAUNCHER,RGB Missile Launcher,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_COLOR_SPINNER,RGB Color Spinner,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_DESTINY_WING,RGB Destiny Wing,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_AMBULANCE_RED_SINGLE,RGB Ambulance Red Single,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_TUNNEL_FIRE,RGB Tunnel Fire,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_TUNNEL_FIRE_OFF,RGB Tunnel Fire Off,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_FADE_OUT,RGB Fade Out,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_RGB_SHOPPING_MALL_V2,RGB Shopping Mall V2,Rgb,RgbVent,catalog_effects.nce,部分參數
+PAT_RGB_FOOTPLATE,RGB Footplate,Rgb,RgbFootplate,catalog_effects.nce,部分參數
+PAT_RGB_AXE,RGB Axe,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_GUN_STORING_ENERGY,RGB Gun Storing Energy,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_RAND_FLASH_GAP,RGB Random Flash w/ Gap,Rgb,RgbFlash,catalog_effects.nce,部分參數
+PAT_RGB_WHITE_SWIPE,RGB White Swipe,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_SINGLE_RIPPLE,RGB Single Ripple,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_RANDOM_FILL_MULTI,RGB Random Fill MultiStage,Rgb,RgbVent,catalog_effects.nce,部分參數
+PAT_RGB_WARM_WHITE_PALETTE,RGB Warm White Palette,Rgb,RgbOther,catalog_effects.nce,部分參數
+PAT_RGB_GRAD_VENT_PALETTE,RGB Gradient Vent Palette,Rgb,RgbVent,catalog_effects.nce,部分參數
+PAT_RGB_GN_WIRE_NORMAL,RGB GN Wire Normal,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_CAPACITOR_NORMAL,RGB GN Capacitor Normal,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_DRIVE_NORMAL,RGB GN Drive Normal,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_GN_SWORD_PULSE,RGB GN Sword Pulse,Rgb,RgbGn,catalog_effects.nce,部分參數
+PAT_RGB_WHITE_SWIPE_BG_V3,RGB White Swipe Bg V3,Rgb,RgbFlow,catalog_effects.nce,部分參數
 PAT_RGB_SPECIFIC_COLOR,RGB SpecificColorPattern,Rgb,RgbSignal,keep / cross_fade,部分參數
-PAT_RGB_VENT_EFFECT,RGB VentEffect,Rgb,RgbVent,,待移植
-PAT_RGB_MISSILE_LAUNCHER_BREATH,RGB Missile Launcher Breath,Rgb,RgbBreath,,待移植
-PAT_RGB_MISSILE_LAUNCHER_F16,RGB Missile Launcher F16,Rgb,RgbWeapon,,待移植
-PAT_RGB_KAMPFER_GRENADE,RGB Kampfer Grenade,Rgb,RgbWeapon,,待移植
-PAT_RGB_ZOIDS_TAIL,RGB Zoids Tail,Rgb,RgbWeapon,,待移植
+PAT_RGB_VENT_EFFECT,RGB VentEffect,Rgb,RgbVent,catalog_effects.nce,部分參數
+PAT_RGB_MISSILE_LAUNCHER_BREATH,RGB Missile Launcher Breath,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_MISSILE_LAUNCHER_F16,RGB Missile Launcher F16,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_KAMPFER_GRENADE,RGB Kampfer Grenade,Rgb,RgbWeapon,catalog_effects.nce,部分參數
+PAT_RGB_ZOIDS_TAIL,RGB Zoids Tail,Rgb,RgbWeapon,catalog_effects.nce,部分參數
 PAT_RGB_SMOOTH_SINE_BREATH,RGB Smooth Sine Breath,Rgb,RgbBreath,math_now,部分參數
-PAT_RGB_COMET_BLOOM_SWEEP,RGB Comet Bloom Sweep,Rgb,RgbFlow,,待移植
-PAT_RGB_WINDOW_HEARTBEAT_RELAY,RGB Window Heartbeat Relay,Rgb,RgbSignal,,待移植
-PAT_RGB_LANTERN_WALTZ,RGB Lantern Waltz,Rgb,RgbBreath,,待移植
-PAT_RGB_DAWN_ROOM_CASCADE,RGB Dawn Room Cascade,Rgb,RgbFade,,待移植
-PAT_RGB_CURTAIN_BREEZE_PULSE,RGB Curtain Breeze Pulse,Rgb,RgbBreath,,待移植
-PAT_RGB_STAIRCASE_ECHO_CHASE,RGB Staircase Echo Chase,Rgb,RgbFlow,,待移植
-PAT_RGB_FIREFLY_DENSITY_BREATH,RGB Firefly Density Breath,Rgb,RgbBreath,,待移植
-PAT_RGB_CLOCK_PENDULUM_GLOW,RGB Clock Pendulum Glow,Rgb,RgbFlow,,待移植
-PAT_RGB_MOONLIGHT_RIPPLE_RELAY,RGB Moonlight Ripple Relay,Rgb,RgbFlow,,待移植
-PAT_RGB_HOMECOMING_SLOWDOWN,RGB Homecoming Slowdown,Rgb,RgbFade,,待移植
-PAT_RGB_STARTING_GRID_COUNTDOWN,RGB Starting Grid Countdown,Rgb,RgbSignal,,待移植
-PAT_RGB_GEARSHIFT_CHASE,RGB Gearshift Chase,Rgb,RgbFlow,,待移植
-PAT_RGB_REV_LIMITER_PULSE,RGB Rev Limiter Pulse,Rgb,RgbSignal,,待移植
-PAT_RGB_APEX_BRAKE_LAUNCH,RGB Apex Brake Launch,Rgb,RgbFlow,,待移植
-PAT_RGB_NITRO_COMET_STACK,RGB Nitro Comet Stack,Rgb,RgbFlow,,待移植
-PAT_RGB_CHECKERED_VELOCITY_WAVE,RGB Checkered Velocity Wave,Rgb,RgbFlow,,待移植
-PAT_RGB_PIT_LANE_SCANNER,RGB Pit Lane Scanner,Rgb,RgbSignal,,待移植
-PAT_RGB_DRAFT_OVERTAKE,RGB Draft Overtake,Rgb,RgbFlow,,待移植
-PAT_RGB_PINBALL_COMBO_MULTIPLIER,RGB Pinball Combo Multiplier,Rgb,RgbSignal,,待移植
-PAT_RGB_VICTORY_LAP_COAST,RGB Victory Lap Coast,Rgb,RgbFade,,待移植
-PAT_RGB_CONVEYOR_SURGE,RGB Conveyor Surge,Rgb,RgbFlow,,待移植
-PAT_RGB_PISTON_SYNCOPATION,RGB Piston Syncopation,Rgb,RgbSignal,,待移植
-PAT_RGB_TURBINE_SPOOL_CYCLE,RGB Turbine Spool Cycle,Rgb,RgbTurbine,,待移植
-PAT_RGB_FURNACE_CHARGE_RELEASE,RGB Furnace Charge Release,Rgb,RgbEnergy,,待移植
-PAT_RGB_PRESSURE_WAVE_BUILD,RGB Pressure Wave Build,Rgb,RgbEnergy,,待移植
-PAT_RGB_GEAR_MESH_COUNTERFLOW,RGB Gear Mesh Counterflow,Rgb,RgbFlow,,待移植
-PAT_RGB_WELDING_CADENCE,RGB Welding Cadence,Rgb,RgbFlash,,待移植
-PAT_RGB_VALVE_SEQUENCE_PULSE,RGB Valve Sequence Pulse,Rgb,RgbSignal,,待移植
-PAT_RGB_QUALITY_CONTROL_SCANNER,RGB Quality Control Scanner,Rgb,RgbSignal,,待移植
-PAT_RGB_FACTORY_SHUTDOWN_COAST,RGB Factory Shutdown Coast,Rgb,RgbFade,,待移植
-PAT_WLED_JUGGLES,WLED Juggles,Wled1D,Wled1D,,待移植
-PAT_WLED_SAW,WLED Saw,Wled1D,Wled1D,,待移植
-PAT_WLED_SCANNER,WLED Scanner,Wled1D,Wled1D,,待移植
-PAT_WLED_THEATER,WLED Theater,Wled1D,Wled1D,,待移植
-PAT_WLED_PS_SPRINGY,WLED PS Springy,Wled1D,Wled1D,,待移植
-PAT_WLED_SHIMMER,WLED Shimmer,Wled1D,Wled1D,,待移植
-PAT_WLED_PS_GEQ_NOVA,WLED PS GEQ Nova,Wled2D,Wled2D,,待移植
-PAT_WLED_PS_GHOST_RIDER,WLED PS Ghost Rider,Wled2D,Wled2D,,待移植
-PAT_RGB_ORGANIC_ENERGY_VEINS,RGB Organic Energy Veins,Rgb,RgbEnergy,,待移植
-PAT_RGB_ORGANIC_CORE_PULSE,RGB Organic Core Pulse,Rgb,RgbEnergy,,待移植
-PAT_RGB_ORGANIC_LAYERED,RGB Organic Layered,Rgb,RgbEnergy,,待移植
+PAT_RGB_COMET_BLOOM_SWEEP,RGB Comet Bloom Sweep,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_WINDOW_HEARTBEAT_RELAY,RGB Window Heartbeat Relay,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_LANTERN_WALTZ,RGB Lantern Waltz,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_DAWN_ROOM_CASCADE,RGB Dawn Room Cascade,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_RGB_CURTAIN_BREEZE_PULSE,RGB Curtain Breeze Pulse,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_STAIRCASE_ECHO_CHASE,RGB Staircase Echo Chase,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_FIREFLY_DENSITY_BREATH,RGB Firefly Density Breath,Rgb,RgbBreath,catalog_effects.nce,部分參數
+PAT_RGB_CLOCK_PENDULUM_GLOW,RGB Clock Pendulum Glow,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_MOONLIGHT_RIPPLE_RELAY,RGB Moonlight Ripple Relay,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_HOMECOMING_SLOWDOWN,RGB Homecoming Slowdown,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_RGB_STARTING_GRID_COUNTDOWN,RGB Starting Grid Countdown,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_GEARSHIFT_CHASE,RGB Gearshift Chase,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_REV_LIMITER_PULSE,RGB Rev Limiter Pulse,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_APEX_BRAKE_LAUNCH,RGB Apex Brake Launch,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_NITRO_COMET_STACK,RGB Nitro Comet Stack,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_CHECKERED_VELOCITY_WAVE,RGB Checkered Velocity Wave,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_PIT_LANE_SCANNER,RGB Pit Lane Scanner,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_DRAFT_OVERTAKE,RGB Draft Overtake,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_PINBALL_COMBO_MULTIPLIER,RGB Pinball Combo Multiplier,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_VICTORY_LAP_COAST,RGB Victory Lap Coast,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_RGB_CONVEYOR_SURGE,RGB Conveyor Surge,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_PISTON_SYNCOPATION,RGB Piston Syncopation,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_TURBINE_SPOOL_CYCLE,RGB Turbine Spool Cycle,Rgb,RgbTurbine,catalog_effects.nce,部分參數
+PAT_RGB_FURNACE_CHARGE_RELEASE,RGB Furnace Charge Release,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_PRESSURE_WAVE_BUILD,RGB Pressure Wave Build,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_GEAR_MESH_COUNTERFLOW,RGB Gear Mesh Counterflow,Rgb,RgbFlow,catalog_effects.nce,部分參數
+PAT_RGB_WELDING_CADENCE,RGB Welding Cadence,Rgb,RgbFlash,catalog_effects.nce,部分參數
+PAT_RGB_VALVE_SEQUENCE_PULSE,RGB Valve Sequence Pulse,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_QUALITY_CONTROL_SCANNER,RGB Quality Control Scanner,Rgb,RgbSignal,catalog_effects.nce,部分參數
+PAT_RGB_FACTORY_SHUTDOWN_COAST,RGB Factory Shutdown Coast,Rgb,RgbFade,catalog_effects.nce,部分參數
+PAT_WLED_JUGGLES,WLED Juggles,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SAW,WLED Saw,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SCANNER,WLED Scanner,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_THEATER,WLED Theater,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PS_SPRINGY,WLED PS Springy,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_SHIMMER,WLED Shimmer,Wled1D,Wled1D,catalog_effects.nce,部分參數
+PAT_WLED_PS_GEQ_NOVA,WLED PS GEQ Nova,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_WLED_PS_GHOST_RIDER,WLED PS Ghost Rider,Wled2D,Wled2D,catalog_effects.nce,部分參數
+PAT_RGB_ORGANIC_ENERGY_VEINS,RGB Organic Energy Veins,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_ORGANIC_CORE_PULSE,RGB Organic Core Pulse,Rgb,RgbEnergy,catalog_effects.nce,部分參數
+PAT_RGB_ORGANIC_LAYERED,RGB Organic Layered,Rgb,RgbEnergy,catalog_effects.nce,部分參數
 ,cross.activation_comet,Cross,Cross,cross_comet,部分參數
 ,cross.breath_swipe_v3,Cross,Cross,cross_breath,部分參數
 ,cross.seq_on_v3,Cross,Cross,cross_meteor,部分參數

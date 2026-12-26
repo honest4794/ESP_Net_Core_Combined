@@ -824,6 +824,15 @@
 - 全套 host 及 schema 通過，lab gate 通過。WebMaster 426 通過，pycparser 限制跳過 1 項。六個試播包在本機下載並通過 ZIP 檢查。
 - [清單](../nightingale-effects.csv) 內 237 個選色器鍵有 36 個部分支援，餘下 201 個待移植。15 個跨板鍵仍只支援部分參數。31 份演出保留來源，未能整套部署。
 
+<a id="7-935"></a>
+
+### 7.935 2026-12-26（全部選色器 ID 的試播及 S1 三段演出）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=88682a21`。沒有換韌體，未上板。237 個 ID 各自匯出獨立 64 燈模式，用 C loader、layout 核對排列。210 個進 catalog_effects，7 個點陣及 20 個音量沿用原模組。原生 12-bit 呼吸路徑仍在。
+- 模組用 Emscripten 5.0.7 的 clang、wasm-ld、Binaryen，128 KiB 線性記憶體。使用 Nightingale 分派表、效果原始碼及其模擬器 RGB 算術，沒有連結 FastLED。Rain 共用 Fireworks 畫面，修正二次借用。舊 Turbine 原本只寫黑，改用來源的 applyTurbinePattern 旋轉。Random Light Up 以固定種子選點，SpecificColor 以輪流配置示範，Fade Out 由指定色開始，三個額外色盤用四個控制點。上述取捨及預設參數不等同原版所有變體。
+- 初版 Node 通過，WAMR 無法載入。重編 libc 的非 MVP 指令，重寫 constructor export 避免 WAMR 自動執行兩次，取消使 8 KiB 堆疊溢位的跨函式最佳化。用 firmware/managed_components 的 WAMR（Darwin arm64 fast interpreter、8 KiB stack、app heap 0）載入正式包，逐一按原 ID、64 粒、speed 128、brightness 60、intensity 160、色 ff8000、矩陣 8×8、每款 400 幀輸出。210 款共 16,128,000 bytes，與 Node 逐 byte 一致，SHA256 `d0ae9c9715acf7598bbc7884573ad601f4bd70ca2b29a3a1a03f26ae88c2c88e`。兩個執行器用同一份 WASM，未對照原機。不能推論 S3 記憶體或延遲合格。
+- master/led/standalone_demo 依 S1 接線取 RGB1 的三個 10 秒時窗，略過無接線的 optional RGB2。1,500 幀對比獨立選擇三個效果的結果一致，採用演出時鐘、每段重設狀態。Host 全套及 schema、lab gate 通過。WebMaster 427 通過，1 項 pycparser 限制跳過。未推送外部服務。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →

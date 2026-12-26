@@ -63,7 +63,88 @@ def panel_assets(kind):
     yield 'registry', dict(auto_play=False,on_end='stop',list=names)
 
 
+def picker():
+    rows = json.loads((HERE/'library/catalog.json').read_text())
+    return {row['id']: row for row in rows if 'id' in row}
+
+
+def picker_mode(effect_id):
+    """用原 ID，目錄顯示次序與 ID 不同。每包一款，唔依賴之前模式留下嘅參數。"""
+    row = picker()[effect_id]
+    if row['family'] in ('audio1d', 'native-matrix'):
+        kind = 'vu' if row['family']=='audio1d' else 'matrix'
+        index = effect_id - (40 if kind=='vu' else 190)
+        modes = [m for path,m in panel_assets(kind) if path.startswith('modes/')]
+        return modes[index]
+    module = 'catalog_effects'
+    name = f'fx_{effect_id:03}'
+    params = dict(pixel_n=192,speed=128,brightness=60,pattern=effect_id,
+                  intensity=160,palette=0,direction=0,width=8 if row['family']=='wled2d' else 1)
+    return dict(id=1,name=name,mapping='strip',maxF=1500,play_loop=-1,
+                map=[dict(group='strip.panel',effect=module,write='rgb')],params={module:params})
+
+
+def picker_assets(effect_id):
+    mode = picker_mode(effect_id)
+    module, = mode['params']
+    name = mode['name']
+    filename = module+'.nce'
+    mapping = next(panel_assets('matrix'))[1]
+    docs = {'map/strip':mapping, 'modes/'+name:mode,
+            'registry':dict(auto_play=False,on_end='stop',list=[name])}
+    return {'pixel/effects/'+filename:(HERE/filename).read_bytes(), **{
+        'pixel/'+p+'.json':(json.dumps(dict(version=1,**doc),indent=2)+'\n').encode()
+        for p,doc in docs.items()}}
+
+
+def demo_assets():
+    """只處理 master/led/standalone_demo，S1 實接 RGB1，RGB2 為可選。"""
+    from story_cross import require, resolve
+    doc=json.loads((HERE/'library/master/led/standalone_demo.json').read_text())
+    cfg=json.loads((HERE/'library/config/slave1.json').read_text())
+    require(doc['storyKey']=='standalone_demo' and doc['durationMs']==30000
+            and cfg['slave_id']==1 and cfg['project']==doc['project']
+            and [(lane['slot'],lane['count']) for lane in cfg['rgb']]==[('RGB1',189)],
+            'standalone_demo 時長或 S1 接線變動')
+    by_key={row['key']:k for k,row in picker().items() if row['family']=='wled1d'}
+    order={}
+    for track in doc['tracks']:
+        output=track['output']
+        require(track['slaveId']==1 and output['kind']=='rgb', '示範演出改動')
+        if output['slot']=='RGB2' and output.get('optional'):
+            continue
+        require(output['slot']=='RGB1', '示範演出只支援 RGB1')
+        clip,=resolve(doc, track)
+        when=track['when']
+        (start,end),=when['windows']
+        require(when['clock']=='document_elapsed' and when['periodMs']==30000 and when['onEnter']=='clear'
+                and end==start+10000 and start not in order and clip['atMs']==0
+                and clip['durationMs']==30000 and clip['onEnd']=='continue' and clip['clock']=='uptime'
+                and clip['effect']['key'] in by_key and not clip['effect']['params'], '示範演出參數改動')
+        order[start]=by_key[clip['effect']['key']]
+    require(sorted(order)==[0,10000,20000], '三段時窗不完整')
+    name=doc['storyKey']
+    module='catalog_effects'
+    gain=min(255,(cfg['brightness']*doc['composition']['rgbBrightnessPercent']+50)//100)
+    params=dict(pixel_n=567,speed=128,brightness=gain,pattern=238,step=order[0],
+                spacing=order[10000],offset=order[20000],intensity=128)
+    docs={'map/strip':dict(id=1,name='strip',groups=[dict(id=1,name='rgb1',
+               sel=[dict(type='ws2812',sel='0:189')])]),
+          'modes/'+name:dict(id=doc['modeId'],name=name,mapping='strip',maxF=1500,play_loop=-1,
+              map=[dict(group='strip.rgb1',effect=module,write='rgb')],params={module:params}),
+          'registry':dict(auto_play=False,on_end='stop',list=[name])}
+    root='slave1/pixel/'
+    return {root+'effects/'+module+'.nce':(HERE/(module+'.nce')).read_bytes(),
+            **{root+p+'.json':(json.dumps(dict(version=1,**data),indent=2)+'\n').encode()
+               for p,data in docs.items()}}
+
+
 def contents(kind):
+    if kind=='standalone_demo':
+        return demo_assets()
+    if kind.startswith('fx_') and kind[3:].isdigit():
+        return picker_assets(int(kind[3:]))
+
     filename = kind+'_effects.nce'
     payload = (HERE / filename).read_bytes()
     if kind in ('matrix','vu'):
@@ -90,7 +171,7 @@ def export(output,kind):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('kind',choices=[*FRAMES,"matrix","vu"])
+    ap.add_argument('kind',choices=[*FRAMES,"matrix","vu","standalone_demo",*(f"fx_{k}" for k in picker())])
     ap.add_argument('output',type=Path)
     args = ap.parse_args()
     export(args.output,args.kind)

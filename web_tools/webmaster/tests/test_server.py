@@ -299,9 +299,20 @@ def test_story_export(client):
 def test_nce_probes(client):
     import io
     import zipfile
-    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10), ('vu',23)]:
+    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10), ('vu',23), ('standalone_demo',4)]:
         res = client.get('/api/story/probe/'+kind)
         assert res.status_code == 200 and res.headers['content-type']=='application/zip'
         with zipfile.ZipFile(io.BytesIO(res.content)) as z:
             assert len(z.namelist()) == count and z.testzip() is None
     assert client.get('/api/story/probe/missing').status_code == 404
+
+
+def test_picker(client):
+    import io
+    import zipfile
+    rows = client.get('/api/story/picker').json()
+    assert [r['id'] for r in rows] == list(range(1,238))
+    for i,module in [(30,'catalog'),(40,'vu'),(191,'matrix'),(237,'catalog')]:
+        with zipfile.ZipFile(io.BytesIO(client.get(f'/api/story/probe/fx_{i}').content)) as z:
+            assert len(z.namelist())==4 and f'pixel/effects/{module}_effects.nce' in z.namelist()
+    assert client.get('/api/story/probe/fx_238').status_code == 404

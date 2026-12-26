@@ -809,3 +809,24 @@ const WaveSim = (function () {
   return { loadText: loadText, loadFromPath: loadFromPath, play: play, tick: tick,
            rawCompile: compile, rawValue: valueAt };
 })();
+
+document.addEventListener('DOMContentLoaded', () => {
+  const select=document.getElementById('nce-picker');
+  const link=document.getElementById('nce-picker-link');
+  if(!select || !link) return;
+  select.onchange=()=>{link.href='/api/story/probe/fx_'+select.value;};
+  document.getElementById('nce-picker-open').parentElement.addEventListener('toggle', async e=>{
+    if(!e.target.open || link.hasAttribute('href')) return;
+    try {
+      const response=await fetch('/api/story/picker');
+      if(!response.ok) throw Error();
+      const rows=await response.json();
+      if(!rows.length) throw Error();
+      select.replaceChildren(...rows.map(r=>new Option(r.id+' · '+r.label,r.id)));
+      select.onchange();
+      link.hidden=false;
+    } catch {
+      select.replaceChildren(new Option('載入失敗，請重新展開'));
+    }
+  });
+});

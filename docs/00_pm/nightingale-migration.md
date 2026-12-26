@@ -5,8 +5,8 @@
 ## 交付目標
 
 - [ ] 完整移植全部效果、變體及 StoryMode，逐項通過主機、原版比對及真機驗收。不得以註冊鍵、試播、編譯成功或主機幀數代替實機驗收。
-- [x] 新增演出幀號驅動的 NCE，六個試播包可在 WebMaster 下載。原生 12-bit 呼吸保留。跨板 15 個鍵各有部分支援，ColorPicker 237 個鍵中有 36 個部分支援。
-- [ ] 尚有 121 個 RGB、67 個 WLED 1D、13 個 WLED 2D，合共 201 個效果未接通。20 個 VU 仍須接入實機音訊。另須補齊已接通項目的參數、其餘來源鍵、疊層、所有輸出及轉場。
+- [x] 新增演出幀號驅動的 NCE，WebMaster 可下載試播包。原生 12-bit 呼吸保留。跨板 15 個鍵各有部分支援，ColorPicker 237 個鍵均有試播。
+- [ ] 210 個 RGB／WLED 已執行各自的核心，特定參數仍用來源預設值。20 個 VU 仍須接入實機音訊。另須補齊已接通項目的參數、其餘來源鍵、疊層、所有輸出及轉場。
 
 ## 現有程式入口
 
@@ -86,18 +86,23 @@ python3 -B tools/story_library.py "../../Gundam Project/20261126_Nightingale" ar
 | plasma | plasma_effects.nce，S1、3、4、5、6 RGB1 | 75.3 秒閃電段，五組變奏，固定共用種子 0。獨立從 0 ms 開始，未接入 90 秒演出時鐘。 |
 | matrix | matrix_effects.nce，獨立 8×8 | 熄燈、動態雨、圓環、蜂巢、對角、波浪、掃線。預設直排，zigzag=1 為蛇形。雨滴用可重播亂數。未接入多板上載。 |
 | vu | vu_effects.nce，獨立 64 燈 | pattern 0–19。level 0–4095 為指定強度，4096 為循環三角波測試訊號。每款試播 500 幀，未接入咪高峰或多板上載。 |
+| fx_1 至 fx_237 | catalog_effects.nce、matrix_effects.nce 或 vu_effects.nce | 每包一款。64 燈。選取原 ID，非顯示次序。210 款 RGB／WLED 可調整 speed、brightness、intensity、direction、palette、red、gb、width，按模式最多八欄，包含 pixel_n 與 pattern。gb = 綠 × 256 + 藍，palette 0–2 為彩虹、熱度、森林。 |
+| standalone_demo | catalog_effects.nce，S1 RGB1 | 三個 10 秒時窗。按 S1 的 189 粒接線轉換，選用 Chase Rainbow、BPM、Pride 2015。由演出開始計時，與板上 uptime 有別。 |
 
 ```sh
 python3 tools/ncm_build.py highlight_effects colour_effects charge_effects plasma_effects matrix_effects vu_effects
+python3 modules/effects/catalog_effects/build.py "../../Gundam Project/20261126_Nightingale"
+python3 tools/story_nce.py fx_30 artifacts/rain.zip
+python3 tools/story_nce.py standalone_demo artifacts/s1_demo.zip
 python3 tools/story_nce.py charge artifacts/charge-new.zip
 bash tools/hosttest/run_all.sh
 ```
 
 編譯產物在 modules/out。試播及測試用 example/nightingale 內已核對的同名 .nce。修改 C 後重建及核對範例，再做原版比對。工具以 ZIP 內各檔內容與本庫版本逐一比對，阻止未核對的模組上板。
 
-首四包支援 `web_tools/webmaster/story_usb.py` 的 `--show` 直接讀 ZIP。依上文填實際 SID=CID，須列齊該包參與板。先唯讀核對，停播後才可配合 `--apply-backup` 指定新備份目錄寫入。每板需支援 WAMR 及 `ncm.show_frame=1`，並核對沒有衝突的舊模式或模組。完成後重啟，讀回狀態再起播。舊映像不支援演出時基，更換韌體前須備份裝置資料。
+首四包及 standalone_demo 支援 `web_tools/webmaster/story_usb.py` 的 `--show` 直接讀 ZIP。依上文填實際 SID=CID，須列齊該包參與板。先唯讀核對，停播後才可配合 `--apply-backup` 指定新備份目錄寫入。每板需支援 WAMR 及 `ncm.show_frame=1`，並核對沒有衝突的舊模式或模組。完成後重啟，讀回狀態再起播。舊映像不支援演出時基，更換韌體前須備份裝置資料。
 
-ABI v2 的可選 IN region `0xFFFD` 為 4 bytes，從 1 開始的視覺幀，0 表示未提供。只在有可寫輸出槽時渲染，普通 NCE 繼續原有背景節拍。模式最多 8 個參數。NCE 目前輸出 8-bit，再按原有信箱規則左移 4 位。需要低亮細分時用原生 12-bit JSON 路徑。詳見[驗證紀錄](status/page-10.md#7-933)。
+ABI v2 的可選 IN region `0xFFFD` 為 4 bytes，從 1 開始的視覺幀，0 表示未提供。只在有可寫輸出槽時渲染，普通 NCE 繼續原有背景節拍。模式最多 8 個參數。NCE 目前輸出 8-bit，再按原有信箱規則左移 4 位。需要低亮細分時用原生 12-bit JSON 路徑。詳見[驗證紀錄](status/page-10.md#7-935)。
 
 ## 完整燈效驗收
 

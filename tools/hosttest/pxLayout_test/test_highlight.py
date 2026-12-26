@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from story_nce import picker, picker_assets, demo_assets
 from story_cross import resolve, white_swipe
 
 example = Path('example/nightingale')
@@ -79,5 +80,34 @@ with tempfile.TemporaryDirectory() as tmp:
                         clips.append(c)
                 assert sum(c['effect']['key']=='cross.fixed_count_flash' for c in clips)==2
                 cases.append(dict(mode=mode,clips=clips,swipe=swipe))
+demo=demo_assets()
+mapping=json.loads(demo['slave1/pixel/map/strip.json'])
+mode=json.loads(demo['slave1/pixel/modes/standalone_demo.json'])
+settings=mode['params']['catalog_effects']
+assert [settings[k] for k in ('step','spacing','offset')]==[4,23,17] and mode['maxF']==1500
+payload=json.dumps(mapping)+'\n'+json.dumps(mode)+'\n'
+cmd=[Path(__file__).parent/'build/pxLayout_test','nce','catalog_effects','567','8']
+assert list(map(int,subprocess.check_output(cmd,text=True,input=payload).split()))==list(range(189))
+presets = []
+assert sorted(picker())==list(range(1,238))
+for effect_id, row in picker().items():
+    assets = picker_assets(effect_id)
+    root='pixel/'
+    name, = json.loads(assets[root+'registry.json'])['list']
+    mode = json.loads(assets[root+'modes/'+name+'.json'])
+    module, = mode['params']
+    value=mode['params'][module]
+    payload = (json.dumps(json.loads(assets[root+'map/strip.json']))+'\n'+json.dumps(mode)+'\n').encode()
+    cmd=[Path(__file__).parent/'build/pxLayout_test','nce',module,'192',str(len(value))]
+    pixels=subprocess.check_output(cmd,input=payload)
+    assert list(map(int,pixels.split()))==list(range(64))
+    if row['family']=='native-matrix':
+        assert module=='matrix_effects' and value['variant']==effect_id-190
+    elif row['family']=='audio1d':
+        assert module=='vu_effects' and value['pattern']==effect_id-40
+    else:
+        assert module=='catalog_effects' and value['pattern']==effect_id
+        presets.append(value)
+assert len(presets)==210
 subprocess.run(['node', Path(__file__).with_name('highlight.js')],
-               input=json.dumps(dict(roles=cases,colours=colours,cross=cross,matrices=matrices,vu=vu)),text=True,check=True)
+               input=json.dumps(dict(roles=cases,demo=settings,presets=presets,colours=colours,cross=cross,matrices=matrices,vu=vu)),text=True,check=True)

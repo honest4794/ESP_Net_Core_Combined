@@ -8,7 +8,7 @@ function load(module,count) {
   assert.deepEqual(WebAssembly.Module.imports(wasm), []);
   const {memory,nc_declare,nc_bind,nc_init,nc_tick} = new WebAssembly.Instance(wasm).exports;
   const b = Buffer.from(memory.buffer);
-  assert.equal(b.length,65536);
+  assert.equal(b.length,module==='catalog_effects'?131072:65536);
   assert.equal(nc_declare(),4);
   let end=160;
   const [out,params,schema,clock] = [1,65535,65534,65533].map((id,i)=>{
@@ -29,7 +29,7 @@ function load(module,count) {
 const {b,out,params,schema,clock,nc_tick}=load('highlight_effects',3);
 const wave = Function('document',fs.readFileSync('web_tools/webmaster/static/js/95-wave.js','utf8')+
   '\nreturn WaveSim;')({addEventListener() {}});
-const {roles,colours,cross,matrices,vu}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {roles,demo,presets,colours,cross,matrices,vu}=JSON.parse(fs.readFileSync(0,'utf8'));
 let frames=0;
 function rng(x) {
   x ^= x << 13;
@@ -294,4 +294,61 @@ console.log('NCE charge / plasma OK',samples);
   }
   assert.equal(signatures.size,20);
   console.log('NCE VU OK');
+}
+{
+  const {b,out,params,schema,clock,nc_tick}=load('catalog_effects',8);
+  const keys=['pixel_n','speed','reverse','step','spacing','offset'];
+  const defaults=[0,1,0,1,0,0];
+  for(let i=0;i<8;i++){
+    const off=schema+4+i*9;
+    const pos=schema+b.readUInt16LE(off);
+    keys.push(b.toString('ascii',pos,b.indexOf(0,pos)));
+    defaults.push(b.readUInt16LE(off+6));
+  }
+  b[params]=14;
+  for(const v of presets){
+    for(const key of Object.keys(v)) assert.ok(keys.includes(key),key);
+    keys.forEach((key,i)=>b.writeUInt16LE(v[key]??defaults[i],params+2+2*i));
+    const run=()=>{
+      const hash=require('node:crypto').createHash('sha256');
+      let lit=false;
+      for(let f=1;f<=400;f++){
+        b.writeUInt32LE(f,clock);
+        assert.equal(nc_tick(f,20000),0,'pattern '+v.pattern+' frame '+f);
+        const frame=b.subarray(out,out+v.pixel_n);
+        for(const x of frame){
+          assert.ok(x<=v.brightness);
+          if(x) lit=true;
+        }
+        hash.update(frame);
+      }
+      assert.equal(lit,v.pattern!==71,'RGB Off 以外須有亮燈 '+v.pattern);
+      return hash.digest('hex');
+    };
+    assert.equal(run(),run(),'重播 '+v.pattern);
+  }
+  for(const id of [0,40,190,239]){
+    b.writeUInt16LE(id,params+16);
+    assert.notEqual(nc_tick(1,20000),0);
+  }
+  keys.forEach((key,i)=>b.writeUInt16LE(demo[key]??defaults[i],params+2+2*i));
+  const movie=()=>{
+    const hash=require('node:crypto').createHash('sha256');
+    for(let f=1;f<=1500;f++){
+      b.writeUInt32LE(f,clock);
+      assert.equal(nc_tick(f,20000),0);
+      hash.update(b.subarray(out,out+567));
+    }
+    return hash.digest('hex');
+  };
+  const first=movie();
+  const hash=require('node:crypto').createHash('sha256');
+  for(let f=1;f<=1500;f++){
+    b.writeUInt16LE([4,23,17][Math.floor((f-1)/500)],params+16);
+    b.writeUInt32LE(f,clock);
+    assert.equal(nc_tick(f,20000),0);
+    hash.update(b.subarray(out,out+567));
+  }
+  assert.equal(hash.digest('hex'),first);
+  console.log('NCE catalog OK',presets.length);
 }

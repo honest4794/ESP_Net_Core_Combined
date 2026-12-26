@@ -1418,10 +1418,15 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
               </div>
             </details>
             <details class="card">
-              <summary class="card-h" style="cursor:pointer">夜鶯 NCE 試播包</summary>
+              <summary id="nce-picker-open" class="card-h" style="cursor:pointer">夜鶯 NCE 試播包</summary>
               <div class="card-b">
                 <p>下載 ZIP 前請核對各板接線。需要支援演出幀號的新版韌體，單燈 SuperMini 不適用。</p>
                 <div class="btn-row">
+                  <label>64 燈效果 <select id="nce-picker"><option>展開後載入</option></select></label>
+                  <a class="btn" id="nce-picker-link" download hidden>下載效果</a>
+                </div>
+                <div class="btn-row">
+                  <a class="btn" href="/api/story/probe/standalone_demo" download>S1 三段 WLED 演出</a>
                   <a class="btn" href="/api/story/probe/highlight" download>六板定量閃光</a>
                   <a class="btn" href="/api/story/probe/colour" download>六板色盤與彩虹</a>
                   <a class="btn" href="/api/story/probe/charge" download>五板蓄能</a>
@@ -1882,7 +1887,7 @@ code { font-family: var(--font-mono); color: var(--bench-100); font-size: 11.5px
 <script src="/static/js/85-container.js?v=20261221b"></script>
 <script src="/static/js/86-ncbin.js?v=20261221a7"></script>
 <script src="/static/js/90-env.js?v=20261120b"></script>
-<script src="/static/js/95-wave.js?v=20261223cross1"></script>
+<script src="/static/js/95-wave.js?v=20261226catalog"></script>
 <script src="/static/js/96-mode.js?v=20261208q"></script>
 <script src="/static/js/97-test.js?v=20261208q"></script>
 <script src="/static/js/99-app.js?v=20261129a"></script>

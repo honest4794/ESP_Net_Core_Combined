@@ -1197,10 +1197,15 @@ def create_app(sim_root: str | Path | None = None,
         return {"ok": True, "handover": False, **res}
 
     # ── 狀態 ──
+    @app.get("/api/story/picker")
+    def story_picker():
+        from story_usb import picker
+        return [dict(id=k,key=r["key"],label=r["label"]) for k,r in sorted(picker().items())]
+
     @app.get("/api/story/probe/{kind}")
     def story_probe(kind: str):
-        from story_usb import FRAMES, export_nce
-        if kind not in FRAMES and kind not in ("matrix","vu"):
+        from story_usb import FRAMES, export_nce, picker
+        if kind not in FRAMES and kind not in ("matrix","vu","standalone_demo") and kind not in {f"fx_{k}" for k in picker()}:
             raise HTTPException(status_code=404, detail="未知試播包")
         try:
             with tempfile.TemporaryDirectory() as tmp:
