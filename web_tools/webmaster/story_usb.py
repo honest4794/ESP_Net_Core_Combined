@@ -65,7 +65,7 @@ def nce_bundle(root, targets):
     try:
         with zipfile.ZipFile(root) as archive:
             names = archive.namelist()
-            for kind in (*FRAMES, 'standalone_demo'):
+            for kind in (*FRAMES, 'standalone_demo', 'develop_rgb'):
                 expected = contents(kind)
                 if sorted(names) != sorted(expected):
                     continue

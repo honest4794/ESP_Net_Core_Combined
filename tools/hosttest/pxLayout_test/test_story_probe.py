@@ -113,3 +113,35 @@ for item in sequence['playlist']:
     assert locate(sequence, start + item['durationMs'] + item['restMs'] - 1)['rest']
 assert sequence['durationMs'] == 985500 and locate(sequence, 985500)['lap'] == 1
 assert locate(sequence, 985500)['key'] == 'signals'
+
+from story_roles import develop_assets, export
+import zipfile
+with tempfile.TemporaryDirectory() as temp:
+    dest=Path(temp)/'roles.zip'
+    export(dest)
+    with zipfile.ZipFile(dest) as archive:
+        assert archive.testzip() is None
+        shows=json.loads(archive.read('index.json'))['shows']
+        assert shows.keys()==index['modes'].keys()
+        for name, row in shows.items():
+            source=index['modes'][name]
+            assert row['tracks']==source['tracks'] and row['clips']==sum(source['effects'].values())
+            keys=Counter()
+            for sid in row['roles']:
+                role=json.loads(archive.read(f'{name}/slave{sid}/timeline.json'))
+                for track in role['tracks']:
+                    assert 'ref' not in track['target']
+                    keys.update(c['effect']['key'] for c in track['clips'])
+            assert keys==source['effects']
+        assert json.loads(archive.read('master/servo/storyMode_0_v3/slave4/timeline.json'))['unmapped']
+assets=develop_assets()
+for sid,n in enumerate([189,110,120,183,194,152],1):
+    data=[json.loads(assets[f'slave{sid}/pixel/'+key+'.json']) for key in
+           ['effects/effects','map/strip','modes/develop_rgb']]
+    payload=''.join(json.dumps(d)+'\n' for d in data)
+    hashes=subprocess.check_output([here/'build/pxLayout_test',str(n),'1601',str(len(data[0]['effects']))],
+                                   input=payload,text=True).splitlines()
+    assert len(hashes)==1601 and hashes[0]==hashes[-1]
+    if sid==2:
+        # 1890 ms 在兩幀之間，下一段由第 95 幀起。
+        assert any([s['end_Time'] for s in e['program']][:4]==[50,90,95,101] for e in data[0]['effects'])

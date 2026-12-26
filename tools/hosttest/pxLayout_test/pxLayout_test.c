@@ -1170,37 +1170,39 @@ static void test_cross_breath(void)
 }
 
 // 由 Python 傳入轉換後嘅原生 JSON，逐格核對分色同抖動。
-static int story_test(unsigned n, unsigned steps)
+static int story_test(unsigned n, unsigned steps, unsigned count, unsigned max_level)
 {
     char *line = NULL;
     size_t cap = 0;
-    nc_px_group_t group;
-    nc_px_group_sel_t sel;
-    nc_px_map_pool_t pool = {.group=&group, .cap_group=1, .sel=&sel, .cap_sel=1};
+    nc_px_group_t group[32];
+    nc_px_group_sel_t sel[256];
+    nc_px_map_pool_t pool = {.group=group, .cap_group=32, .sel=sel, .cap_sel=256};
     nc_px_map_t map;
-    nc_px_mode_entry_t entries[3];
+    nc_px_mode_entry_t entries[96];
     nc_px_mode_t mode;
     nc_px_engine_tables_init();
-    if (n < 1 || n > 189 || getline(&line, &cap, stdin) < 0 ||
-        nc_px_asset_add_json(line, strlen(line), NULL) != ESP_OK || nc_px_asset_count() != 3 ||
+    if (n < 1 || n > 256 || count > 96 || !count || getline(&line, &cap, stdin) < 0 ||
+        nc_px_asset_add_json(line, strlen(line), NULL) != ESP_OK || nc_px_asset_count() != (int)count ||
         getline(&line, &cap, stdin) < 0 || nc_px_map_parse(line, strlen(line), &pool, &map) != ESP_OK ||
-        getline(&line, &cap, stdin) < 0 || nc_px_mode_parse(line, strlen(line), entries, 3, &mode) != ESP_OK ||
-        mode.nentry != 3) return 2;
+        getline(&line, &cap, stdin) < 0 || nc_px_mode_parse(line, strlen(line), entries, 96, &mode) != ESP_OK ||
+        mode.nentry != count) return 2;
     free(line);
-    nc_px_asset_t items[] = {*nc_px_asset_at(0), *nc_px_asset_at(1), *nc_px_asset_at(2)};
-    nc_px_asset_tbl_t assets = {.item=items, .n=3, .cap=3};
+    nc_px_asset_t items[96];
+    for (unsigned i = 0; i < count; ++i) items[i] = *nc_px_asset_at(i);
+    nc_px_asset_tbl_t assets = {.item=items, .n=count, .cap=count};
     nc_px_hw_inv_t inv = {.hw=NC_PX_HW_WS2812, .px=n};
     nc_px_layout_t lay;
     if (nc_px_layout_build(&mode, &map, &assets, &inv, 1, &lay) != ESP_OK ||
-        lay.naprog != 3 || nc_px_layout_needs_clear(&lay) || lay.px != n) return 3;
-    uint16_t v[3][189], *vp[] = {v[0],v[1],v[2]}, raw[189*4];
-    uint8_t frames[4][189*4], *dst[] = {frames[0],frames[1],frames[2],frames[3]}, one[189*4];
+        lay.naprog != count || nc_px_layout_needs_clear(&lay) || lay.px != n) return 3;
+    uint16_t v[96][256], *vp[96], raw[256*4];
+    for (unsigned i = 0; i < count; ++i) vp[i]=v[i];
+    uint8_t frames[4][256*4], *dst[] = {frames[0],frames[1],frames[2],frames[3]}, one[256*4];
     for (unsigned t = 0; t < steps; ++t) {
         if (t == 1500 && nc_px_layout_flatify(&lay) != ESP_OK) return 4;
         uint32_t nf = lay.nflat;
         if (t < 1500) lay.nflat = 0;
-        for (unsigned ch = 0; ch < 3; ch++)
-            if (nc_px_aprog_vals(&lay.aprog[ch], t, vp[ch], n) != n) return 5;
+        for (unsigned ch = 0; ch < count; ch++)
+            if (nc_px_aprog_vals(&lay.aprog[ch], t, vp[ch], n) != lay.aprog[ch].nv) return 5;
         memset(raw, 0xff, sizeof raw);
         memset(frames, 0xaa, sizeof frames);
         nc_px_layout_apply12(&lay, vp, raw);
@@ -1211,7 +1213,7 @@ static int story_test(unsigned n, unsigned steps)
             if (memcmp(one, dst[sf], n*4)) return 6;
             for (unsigned i = 0; i < n*4; i++) {
                 if (i%4 == 3) { if (one[i] != 0) return 7; continue; }
-                if (raw[i] > 960 || one[i] != (raw[i]>>4) + (((sf+t)%4) < ((raw[i]%16+2)/4))) return 8;
+                if (raw[i] > max_level || one[i] != (raw[i]>>4) + (((sf+t)%4) < ((raw[i]%16+2)/4))) return 8;
             }
         }
         lay.nflat = nf;
@@ -1268,7 +1270,8 @@ static int nce_story(const char *name, unsigned values, unsigned params)
 int main(int argc, char **argv)
 {
     if (argc == 5 && !strcmp(argv[1],"nce")) return nce_story(argv[2],atoi(argv[3]),atoi(argv[4]));
-    if (argc >= 2) return story_test((unsigned)atoi(argv[1]), argc == 3 ? (unsigned)atoi(argv[2]) : 3000);
+    if (argc >= 2) return story_test((unsigned)atoi(argv[1]), argc >= 3 ? (unsigned)atoi(argv[2]) : 3000,
+                                    argc == 4 ? (unsigned)atoi(argv[3]) : 3, argc == 4 ? 1152 : 960);
     test_single_chain();
     test_reverse();
     test_step();

@@ -299,7 +299,7 @@ def test_story_export(client):
 def test_nce_probes(client):
     import io
     import zipfile
-    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10), ('vu',23), ('standalone_demo',4)]:
+    for kind, count in [('charge',20), ('highlight',30), ('colour',48), ('plasma',20), ('matrix',10), ('vu',23), ('standalone_demo',4), ('develop_rgb',24)]:
         res = client.get('/api/story/probe/'+kind)
         assert res.status_code == 200 and res.headers['content-type']=='application/zip'
         with zipfile.ZipFile(io.BytesIO(res.content)) as z:
@@ -316,3 +316,14 @@ def test_picker(client):
         with zipfile.ZipFile(io.BytesIO(client.get(f'/api/story/probe/fx_{i}').content)) as z:
             assert len(z.namelist())==4 and f'pixel/effects/{module}_effects.nce' in z.namelist()
     assert client.get('/api/story/probe/fx_238').status_code == 404
+
+
+def test_role_export(client):
+    import io
+    import json
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(client.get('/api/story/roles').content)) as z:
+        index=json.loads(z.read('index.json'))
+        assert not index['deployable'] and len(index['shows'])==31
+        assert sum(d['clips'] for d in index['shows'].values())==6783
+        assert 'pixel_exports/develop_rgb/slave6/pixel/modes/develop_rgb.json' in z.namelist()

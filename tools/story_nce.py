@@ -140,6 +140,9 @@ def demo_assets():
 
 
 def contents(kind):
+    if kind=='develop_rgb':
+        from story_roles import develop_assets
+        return develop_assets()
     if kind=='standalone_demo':
         return demo_assets()
     if kind.startswith('fx_') and kind[3:].isdigit():
@@ -171,7 +174,7 @@ def export(output,kind):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('kind',choices=[*FRAMES,"matrix","vu","standalone_demo",*(f"fx_{k}" for k in picker())])
+    ap.add_argument('kind',choices=[*FRAMES,"matrix","vu","standalone_demo","develop_rgb",*(f"fx_{k}" for k in picker())])
     ap.add_argument('output',type=Path)
     args = ap.parse_args()
     export(args.output,args.kind)

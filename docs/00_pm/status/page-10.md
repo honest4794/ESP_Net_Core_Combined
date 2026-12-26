@@ -833,6 +833,13 @@
 - 初版 Node 通過，WAMR 無法載入。重編 libc 的非 MVP 指令，重寫 constructor export 避免 WAMR 自動執行兩次，取消使 8 KiB 堆疊溢位的跨函式最佳化。用 firmware/managed_components 的 WAMR（Darwin arm64 fast interpreter、8 KiB stack、app heap 0）載入正式包，逐一按原 ID、64 粒、speed 128、brightness 60、intensity 160、色 ff8000、矩陣 8×8、每款 400 幀輸出。210 款共 16,128,000 bytes，與 Node 逐 byte 一致，SHA256 `d0ae9c9715acf7598bbc7884573ad601f4bd70ca2b29a3a1a03f26ae88c2c88e`。兩個執行器用同一份 WASM，未對照原機。不能推論 S3 記憶體或延遲合格。
 - master/led/standalone_demo 依 S1 接線取 RGB1 的三個 10 秒時窗，略過無接線的 optional RGB2。1,500 幀對比獨立選擇三個效果的結果一致，採用演出時鐘、每段重設狀態。Host 全套及 schema、lab gate 通過。WebMaster 427 通過，1 項 pycparser 限制跳過。未推送外部服務。
 
+<a id="7-936"></a>
+
+### 7.936 2026-12-26（逐板時間表及六板 develop RGB）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=e921d9cd`。離線驗證，無連板。31 份演出轉為 381 份逐板時間表，4,366 軌、6,783 片段。247 份未綁接線。另有四份超界，保留數值，詳見匯出索引。時間表不直接上板。
+- `tools/story_roles.py` 按實際接線編譯 develop 的 RGB，起播延遲依次 0、1000、500、1000、2500、1000 ms。原模式 0 對應本地 1。六板各 1,600 幀連重播及抖動驗證。未含非 RGB、馬達及整體結束淡出。WebMaster 兩個下載端點 ZIP 完整。Host 全套通過，WebMaster 428 通過、1 項 pycparser 限制跳過。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →
