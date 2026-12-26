@@ -6,7 +6,7 @@
 
 - [ ] 完整移植全部效果、變體及 StoryMode，逐項通過主機、原版比對及真機驗收。不得以註冊鍵、試播、編譯成功或主機幀數代替實機驗收。
 - [x] 新增演出幀號驅動的 NCE，WebMaster 可下載試播包。原生 12-bit 呼吸保留。跨板 15 個鍵各有部分支援，ColorPicker 237 個鍵均有試播。
-- [ ] 210 個 RGB／WLED 已執行各自的核心，特定參數仍用來源預設值。20 個 VU 仍須接入實機音訊。另須補齊已接通項目的參數、其餘來源鍵、疊層、所有輸出及轉場。
+- [ ] 210 個 RGB／WLED 已執行各自的核心，1,826 個專用欄位已確認分派器讀取，仍須逐一核對畫面。20 個 VU 仍須接入實機音訊。另須補齊已接通項目的參數、其餘來源鍵、疊層、所有輸出及轉場。
 
 - [x] 將 31 份來源演出展開為 381 份逐板時間表，含 4,366 條軌道、6,783 個片段。保留圖層、階段、轉場、時間視窗及馬達提示。WebMaster 可下載 `/api/story/roles`。壓縮檔的 `index.json` 列出 247 份未綁接線的角色及 4 份超界角色。獨立版不借用 Master 接線。只有 `pixel_exports` 內指定演出可交給裝置。
 - [ ] 補齊 S7–S20 及獨立版接線，核對 `master/servo/storyMode_0_v3` S3–S6 燈數。完成非 RGB、馬達、全局淡出和轉場後再驗收整套演出。
@@ -97,6 +97,7 @@ python3 -B tools/story_library.py "../../Gundam Project/20261126_Nightingale" ar
 python3 tools/ncm_build.py highlight_effects colour_effects charge_effects plasma_effects matrix_effects vu_effects
 python3 modules/effects/catalog_effects/build.py "../../Gundam Project/20261126_Nightingale"
 python3 tools/story_nce.py fx_30 artifacts/rain.zip
+python3 tools/story_nce.py fx_2 artifacts/chase.zip --specific example/nightingale/chase.json
 python3 tools/story_roles.py artifacts/nightingale_roles.zip
 python3 tools/story_nce.py develop_rgb artifacts/develop_rgb.zip
 python3 tools/story_nce.py standalone_demo artifacts/s1_demo.zip
@@ -105,6 +106,10 @@ bash tools/hosttest/run_all.sh
 ```
 
 編譯產物在 modules/out。試播及測試用 example/nightingale 內已核對的同名 .nce。修改 C 後重建及核對範例，再做原版比對。工具以 ZIP 內各檔內容與本庫版本逐一比對，阻止未核對的模組上板。
+
+專用參數用 `--specific` 指定一份 JSON 物件，欄名和範圍見 [catalog.json](../../example/nightingale/library/catalog.json) 的 specific。需要 Node.js。匯出器只改內建 NCE 設定區和 CRC，離線試跑 400 幀才寫檔。每包綁定一個效果 ID。重新配色要再匯出。111 的 stepDelayMs 和 machineGunSpeed 二選一，131 的 bpm 上限 255。原函式有機會忽略時間或顏色，例如彈跳球有色盤時優先用色盤。自訂包仍需手動核對，USB 工具不接受任意修改的 NCE。
+
+離線壓力測試以每幀 20 ms 的演出時鐘模擬。210 款各 1,500 幀，兩次 WAMR 及一次 Node 共用同一 guest，每輪 60,480,000 個色值一致。WAMR 兩輪各有 5、4 幀耗時達 20 ms，最長 85.901、41.565 ms。第二輪 CPU 最長 1.569 ms。未能確認實機 50 fps 及端到端延遲。詳見 [測試紀錄](status/page-10.md#7-937)。
 
 首四包、develop_rgb 及 standalone_demo 支援 `web_tools/webmaster/story_usb.py` 的 `--show` 直接讀 ZIP。依上文填實際 SID=CID，須列齊該包參與板。先唯讀核對，停播後才可配合 `--apply-backup` 指定新備份目錄寫入。每板需支援 WAMR 及 `ncm.show_frame=1`，並核對沒有衝突的舊模式或模組。完成後重啟，讀回狀態再起播。舊映像不支援演出時基，更換韌體前須備份裝置資料。
 

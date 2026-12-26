@@ -1,4 +1,6 @@
 """核對跨板與獨立試播包內嘅 NCE、map、模式及演出幀。"""
+import struct
+import zlib
 import json
 from pathlib import Path
 import subprocess
@@ -109,5 +111,22 @@ for effect_id, row in picker().items():
         assert module=='catalog_effects' and value['pattern']==effect_id
         presets.append(value)
 assert len(presets)==210
+lookups = [(v['pattern'],zlib.crc32(field['key'].encode()),field['key'])
+           for v in presets for field in next(r for r in catalog if r.get('id')==v['pattern'])['specific']]
+assert len(lookups)==1826
 subprocess.run(['node', Path(__file__).with_name('highlight.js')],
-               input=json.dumps(dict(roles=cases,demo=settings,presets=presets,colours=colours,cross=cross,matrices=matrices,vu=vu)),text=True,check=True)
+               input=json.dumps(dict(lookups=lookups,roles=cases,demo=settings,presets=presets,colours=colours,cross=cross,matrices=matrices,vu=vu)),text=True,check=True)
+
+# 色盤關閉後應用指定的三色，對比 400 幀 WAMR 輸出的摘要。
+custom=picker_assets(2,json.loads((example/'chase.json').read_text()))
+packed=custom['pixel/effects/catalog_effects.nce']
+assert zlib.crc32(packed[80:])==struct.unpack_from('<I',packed,20)[0]
+mode=json.loads(custom['pixel/modes/fx_002.json'])['params']['catalog_effects']
+digest=subprocess.check_output(['node','tools/story_profile.js',json.dumps(mode)],input=packed)
+assert digest.strip()==b'2bf62ae720cae747df296d519cece3faf73ecfe19d0527ad04092225b32811e5'
+for bad in ({}, {'usePalette':2}, {'color1':'#ff'}, {'gravity':1}, {'color2':-1}):
+    try:
+        picker_assets(2,bad)
+    except ValueError:
+        continue
+    raise AssertionError(bad)

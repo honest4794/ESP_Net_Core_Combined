@@ -29,7 +29,7 @@ function load(module,count) {
 const {b,out,params,schema,clock,nc_tick}=load('highlight_effects',3);
 const wave = Function('document',fs.readFileSync('web_tools/webmaster/static/js/95-wave.js','utf8')+
   '\nreturn WaveSim;')({addEventListener() {}});
-const {roles,demo,presets,colours,cross,matrices,vu}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {lookups,roles,demo,presets,colours,cross,matrices,vu}=JSON.parse(fs.readFileSync(0,'utf8'));
 let frames=0;
 function rng(x) {
   x ^= x << 13;
@@ -350,5 +350,20 @@ console.log('NCE charge / plasma OK',samples);
     hash.update(b.subarray(out,out+567));
   }
   assert.equal(hash.digest('hex'),first);
+  // 每次回到第一幀，獨立核對單一欄位是否有進入分派器。
+  const at=b.indexOf('NC_COLOR_CFG_V1')+16;
+  assert.ok(at>16);
+  const cases=new Map(presets.map(v=>[v.pattern,v]));
+  for(const [id,crc,key] of lookups){
+    const v=cases.get(id);
+    keys.forEach((name,i)=>b.writeUInt16LE(v[name]??defaults[i],params+2+2*i));
+    // 在初始化前的記憶體副本寫入測試資料，重播時由 NCE 自動還原。
+    const pos=80000+at-12288;
+    b.writeUInt32LE(id,pos);
+    b.writeUInt32LE(1,pos+4);
+    b.writeUInt32LE(crc,pos+8);
+    b.writeUInt32LE(1,clock);
+    assert.equal(nc_tick(1,20000),0,id+' '+key);
+  }
   console.log('NCE catalog OK',presets.length);
 }

@@ -1,6 +1,10 @@
 """夜鶯跨板試播。每包一個 NCE，輸出目錄同 CID 由使用者核對，唔自動上板。"""
 import argparse
 import json
+import re
+import struct
+import subprocess
+import zlib
 from pathlib import Path
 import zipfile
 
@@ -84,7 +88,46 @@ def picker_mode(effect_id):
                 map=[dict(group='strip.panel',effect=module,write='rgb')],params={module:params})
 
 
-def picker_assets(effect_id):
+def profile_nce(effect_id, values):
+    """只改本庫固定模組的設定區，拒絕不屬於本效果的欄位。"""
+    row = picker()[effect_id]
+    if row['family'] in ('audio1d', 'native-matrix') or not isinstance(values, dict) or not 1 <= len(values) <= 32:
+        raise ValueError('只接受 RGB 或 WLED 的 1 至 32 個專用參數')
+    if effect_id==111 and 'stepDelayMs' in values and 'machineGunSpeed' in values:
+        raise ValueError('同一速度只可指定一個名稱')
+    fields = {v['key']: v for v in row['specific']}
+    data = bytearray((HERE/'catalog_effects.nce').read_bytes())
+    start, size, crc = struct.unpack_from('<III', data, 12)
+    tag = b'NC_COLOR_CFG_V1\0' + bytes(264) + b'END!'
+    if (data[:4]!=b'NCM1' or start!=80 or size!=len(data)-start or
+            zlib.crc32(data[start:])!=crc or data.count(tag,start)!=1):
+        raise ValueError('NCE 版本或設定區不符')
+    pos = data.index(tag,start)+16
+    struct.pack_into('<II',data,pos,effect_id,len(values))
+    for key, value in sorted(values.items()):
+        if key not in fields:
+            raise ValueError(f'{effect_id} 沒有 {key}')
+        field = fields[key]
+        kind = field['kind']
+        if kind=='Color' and isinstance(value,str) and re.fullmatch('#[0-9a-fA-F]{6}',value):
+            value=int(value[1:],16)
+        if kind=='Boolean' and type(value) is bool:
+            value=int(value)
+        if not (type(value) is int or kind=='Float' and type(value) is float) or not field['min']<=value<=field['max']:
+            raise ValueError(f'{key} 類型或範圍不符')
+        if effect_id==131 and key=='bpm' and value>255:
+            raise ValueError('AmbulanceRedSingle 的 bpm 只支援 8-bit')
+        pos+=8
+        struct.pack_into('<If' if kind=='Float' else '<II',data,pos,
+                         zlib.crc32(key.encode()),value if kind=='Float' else value & 0xffffffff)
+    struct.pack_into('<I',data,20,zlib.crc32(data[start:]))
+    mode = picker_mode(effect_id)['params']['catalog_effects']
+    subprocess.run(['node',Path(__file__).with_name('story_profile.js'),json.dumps(mode)],
+                   input=data,stdout=subprocess.PIPE,check=True,timeout=10)
+    return bytes(data)
+
+
+def picker_assets(effect_id, specific=None):
     mode = picker_mode(effect_id)
     module, = mode['params']
     name = mode['name']
@@ -92,7 +135,8 @@ def picker_assets(effect_id):
     mapping = next(panel_assets('matrix'))[1]
     docs = {'map/strip':mapping, 'modes/'+name:mode,
             'registry':dict(auto_play=False,on_end='stop',list=[name])}
-    return {'pixel/effects/'+filename:(HERE/filename).read_bytes(), **{
+    payload = (HERE/filename).read_bytes() if specific is None else profile_nce(effect_id,specific)
+    return {'pixel/effects/'+filename:payload, **{
         'pixel/'+p+'.json':(json.dumps(dict(version=1,**doc),indent=2)+'\n').encode()
         for p,doc in docs.items()}}
 
@@ -165,8 +209,10 @@ def contents(kind):
     return entries
 
 
-def export(output,kind):
-    entries = contents(kind)
+def export(output,kind,specific=None):
+    if specific is not None and not kind.startswith('fx_'):
+        raise ValueError('專用參數需要 fx_ID')
+    entries = contents(kind) if specific is None else picker_assets(int(kind[3:]),specific)
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as archive:
         for path, data in entries.items():
             archive.writestr(path,data)
@@ -176,5 +222,6 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('kind',choices=[*FRAMES,"matrix","vu","standalone_demo","develop_rgb",*(f"fx_{k}" for k in picker())])
     ap.add_argument('output',type=Path)
+    ap.add_argument('--specific',type=Path,help='效果專用參數 JSON')
     args = ap.parse_args()
-    export(args.output,args.kind)
+    export(args.output,args.kind,json.loads(args.specific.read_text()) if args.specific else None)

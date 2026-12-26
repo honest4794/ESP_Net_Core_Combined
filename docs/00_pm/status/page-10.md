@@ -840,6 +840,15 @@
 - `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=e921d9cd`。離線驗證，無連板。31 份演出轉為 381 份逐板時間表，4,366 軌、6,783 片段。247 份未綁接線。另有四份超界，保留數值，詳見匯出索引。時間表不直接上板。
 - `tools/story_roles.py` 按實際接線編譯 develop 的 RGB，起播延遲依次 0、1000、500、1000、2500、1000 ms。原模式 0 對應本地 1。六板各 1,600 幀連重播及抖動驗證。未含非 RGB、馬達及整體結束淡出。WebMaster 兩個下載端點 ZIP 完整。Host 全套通過，WebMaster 428 通過、1 項 pycparser 限制跳過。
 
+<a id="7-937"></a>
+
+### 7.937 2026-12-26（專用參數及離線壓力測試）
+
+- `env=macOS idf=v6.1.1 dev_idf=- board=- cid=- fw=- app=- img=unknown git=f31c0a48`。按要求離線，無連板。主機全套及 lab gate 通過。WebMaster 428 通過，1 項 pycparser 跳過。
+- `tools/story_nce.py fx_2 ... --specific example/nightingale/chase.json`。新增固定資料區及讀取檢查，分拆 switch 解決 WAMR 8 KiB operand stack overflow。439,396 B，線性記憶體 128 KiB。逐項檢查 1,826 個欄位在首幀進入分派器。未確認全部視覺變化。ID 2 自訂三色 400 幀 WAMR 與 Node 一致，SHA256 `2bf62ae720cae747df296d519cece3faf73ecfe19d0527ad04092225b32811e5`，與預設不同。ID 1 同時傳入色盤會覆蓋指定色，重力及阻尼亦受來源初始化影響。
+- 沿用 §7.935 條件，按原 ID 逐一以 64 燈、每幀 20 ms 虛擬時間連跑 1,500 幀，無 sleep。每輪 315,000 幀，共兩輪 WAMR 加一輪 Node，RGB 全同，SHA256 `a20c7fe0419dcfac9635f689aa0dff0d70be43863e450a08abe9cf2fafb76578`。只計主機 nc_tick 呼叫，未含通訊、配對、編碼及送燈。
+- CLOCK_MONOTONIC_RAW 的最短／中位／P99／最長（ms）第一輪 0.005625／0.016708／0.333458／85.900708，5 幀超時。第二輪 0.005333／0.015458／0.280667／41.564917，4 幀超時。第二輪同時量 CLOCK_THREAD_CPUTIME_ID，0.005458／0.015500／0.263334／1.568958。四幀 CPU 均低於 0.47 ms，主要延遲在執行緒未佔用 CPU 時。保留超時，未達嚴格時間門檻，不能據此判定 S3 效能。
+
 ---
 
 [← 上一頁](page-09.md) · [索引](../status.md) · 最後一頁 →
