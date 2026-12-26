@@ -109,7 +109,9 @@ bash tools/hosttest/run_all.sh
 
 專用參數用 `--specific` 指定一份 JSON 物件，欄名和範圍見 [catalog.json](../../example/nightingale/library/catalog.json) 的 specific。需要 Node.js。匯出器只改內建 NCE 設定區和 CRC，離線試跑 400 幀才寫檔。每包綁定一個效果 ID。重新配色要再匯出。111 的 stepDelayMs 和 machineGunSpeed 二選一，131 的 bpm 上限 255。原函式有機會忽略時間或顏色，例如彈跳球有色盤時優先用色盤。自訂包仍需手動核對，USB 工具不接受任意修改的 NCE。
 
-離線壓力測試以每幀 20 ms 的演出時鐘模擬。210 款各 1,500 幀，兩次 WAMR 及一次 Node 共用同一 guest，每輪 60,480,000 個色值一致。WAMR 兩輪各有 5、4 幀耗時達 20 ms，最長 85.901、41.565 ms。第二輪 CPU 最長 1.569 ms。未能確認實機 50 fps 及端到端延遲。詳見 [測試紀錄](status/page-10.md#7-937)。
+離線測試以 64 燈、210 款各 1,500 幀，比對原版與新版。節奏效果按速度上下限建立累加表，每幀直接取值。30 款節奏效果 CPU 中位耗時由 199.6 µs 降至 38.5 µs。WAMR 連續運算兩輪各 315,000 幀，全數低於 20 ms，最長分別為 19.515 和 16.175 ms，兩輪輸出均與改動前完全相同。詳見 [測試紀錄](status/page-10.md#7-938)。
+
+固定 50 fps 另跑 63 秒，210 款各 15 幀。直接喚醒及分段喚醒各有 4、3 幀超時。改用 macOS 週期排程，從預定出幀時間到 NCE 完成，3,150 幀零超時，最長 3.303 ms。只有累加表優化寫入 NCE。週期排程只用於離線測量，實機全程延遲仍待驗收。
 
 首四包、develop_rgb 及 standalone_demo 支援 `web_tools/webmaster/story_usb.py` 的 `--show` 直接讀 ZIP。依上文填實際 SID=CID，須列齊該包參與板。先唯讀核對，停播後才可配合 `--apply-backup` 指定新備份目錄寫入。每板需支援 WAMR 及 `ncm.show_frame=1`，並核對沒有衝突的舊模式或模組。完成後重啟，讀回狀態再起播。舊映像不支援演出時基，更換韌體前須備份裝置資料。
 
@@ -179,6 +181,8 @@ ABI v2 的可選 IN region `0xFFFD` 為 4 bytes，從 1 開始的視覺幀，0 �
 - [ ] **Configurator、ColorPicker、診斷**。沿用 WebMaster，設定器由 schema 匯入及驗證接線、投影、playlist，顯示差異先寫。控制器按 registry 提供色盤、速度、亮度、參數，USB/Web 同一請求與 applied 讀回，驗 preset 儲存及 playlist 恢復。診斷逐 CID 分開 configured、online、ack、實際播放，列 CRC、逾時、queue、記憶體、重啟原因。逐路試色限流，退出還原。量測指令限 tests 映像。涉及 FastLED 客戶端時再核對 catalog、schema、renderer、生成檔及 Pages。
 
 ## 壓測及硬性門檻
+
+- [x] 優化 30 款節奏效果。將 45,000 幀舊版 RGB 摘要加入主機回歸測試，並檢查全部 210 款 NCE 連續運算時間。
 
 - [ ] 先讀 [三板驗收](acceptance-3board-2026-12-01.md)、[FPS](../02_guides/fps-stability.md)、[測試](../02_guides/testing.md) 及[來源紀錄](../02_guides/nightingale-nc4.md)。舊 accept3.py 已移除。記 tenv stamp、映像 SHA、板 MAC、線長、負載及線速。同板同映像每組三輪。
 - [ ] 重現 8 月 RS485 三板，Master → S1 → S2，115200 8N1 半雙工、硬件 RTS。另跑 12 月 AO3400 單線反相 TX，唔混合結果。對照 T01，S1、S2、交替各 100／1000／10000 次 MODE_GET，零壞幀及逾時。再做 T03 停播、T04 查詢、T09、C06、T05 同步 100 次及停播。T 指令屬來源 Master，NC4 要按機能對映。另量正常演出、監測、上下載預檢、斷線恢復及一小時連播，唔用暫停排程的測試當演出證明。

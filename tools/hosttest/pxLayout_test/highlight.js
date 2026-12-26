@@ -327,6 +327,17 @@ console.log('NCE charge / plasma OK',samples);
     };
     assert.equal(run(),run(),'重播 '+v.pattern);
   }
+  // 舊版逐段積分的 30 款基準。跨過多個週期，核對切換及取整。
+  const rhythm=require('node:crypto').createHash('sha256');
+  for(const v of presets.filter(v=>v.pattern>=197 && v.pattern<=226).sort((a,b)=>a.pattern-b.pattern)){
+    keys.forEach((key,i)=>b.writeUInt16LE(v[key]??defaults[i],params+2+2*i));
+    for(let f=1;f<=1500;f++){
+      b.writeUInt32LE(f,clock);
+      assert.equal(nc_tick(f,20000),0);
+      rhythm.update(b.subarray(out,out+v.pixel_n));
+    }
+  }
+  assert.equal(rhythm.digest('hex'),'dfa6f063a98ff3945961104f6cecb44135f9fb830585976f7e55015db243424e');
   for(const id of [0,40,190,239]){
     b.writeUInt16LE(id,params+16);
     assert.notEqual(nc_tick(1,20000),0);
